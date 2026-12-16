@@ -1,20 +1,35 @@
 # MyFinance v2
 
-A working personal finance learning application: Next.js/TypeScript frontend and API, PostgreSQL, a Go transaction synchronization service, and explainable Naive Bayes categorization. Bank connections use a local simulator by default or **Plaid Sandbox only**. No real money moves.
+**A transaction sync should survive a retry.** MyFinance pairs a Next.js dashboard with a Go service that imports transactions into PostgreSQL. It runs with simulated accounts or Plaid Sandbox. No real money moves.
 
-This v2 implementation modernizes the original Express/CSV application at baseline `92f23aa`. Legacy source is retained under `src/` for historical review; its unsafe server entry point is disabled. The main backend checkout did not contain a complete runnable frontend, migrations, sessions, Plaid, or Go infrastructure. The related original homepage and dashboard repositories were subsequently supplied and their designs are now integrated into this Next.js application; see [original UI provenance and integration](docs/ORIGINAL_UI_INTEGRATION.md). See [the audit](docs/AUDIT.md). No performance or real-world model-accuracy claims are made.
+[Run locally](#run-locally-with-docker-compose) · [Architecture](docs/ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [7 integration tests](services/sync/internal/syncer/store_integration_test.go)
 
-## View the interactive demo
+## Try the same import twice
 
-[Open the private original-design preview](https://myfinance-aryan-demo.calmluck3.chatgpt.site). It reuses the original homepage, authentication styling and navy dashboard components with synthetic browser-local data; it does **not** host the Node/Go/PostgreSQL backend. The preview footer identifies this boundary. Choose **Demo App**, then explore Dashboard, Transactions, Budget and Profile. Use sample data only. Clear this site's tab/session storage to reset examples.
+Connect a simulated account, run **Sync**, then repeat it. The balance and transaction count should stay the same. The integration tests also exercise rollback after a failed cursor write, modified and removed transactions, and concurrent requests.
 
-`npm run preview:build` builds this separate demo into `preview/dist`. See [preview details](preview/README.md), [the follow-up audit](docs/FOLLOW_UP_AUDIT.md), and [the project interview walkthrough](docs/ROBINHOOD_PROJECT_PREP.md).
+| Component | Responsibility |
+| --- | --- |
+| [Next.js and TypeScript](apps/web) | Dashboard, budgets, CSV import and category overrides |
+| [Go sync service](services/sync) | Read paginated updates, handle retries and keep the sync cursor consistent with the ledger |
+| PostgreSQL | Persist accounts and transactions, including user corrections |
+
+The app also includes a Naive Bayes categorizer. [Engineering decisions](docs/ENGINEERING_DECISIONS.md) explain the design. The [browser-only preview](preview/README.md) uses synthetic data and runs separately from the backend.
+
+<details>
+<summary>Project history and original design</summary>
+
+This branch modernizes the original Express and CSV application. The legacy server entry point is disabled. See the [original UI integration](docs/ORIGINAL_UI_INTEGRATION.md), [initial audit](docs/AUDIT.md) and [follow-up audit](docs/FOLLOW_UP_AUDIT.md).
+
+</details>
 
 ## Run locally with Docker Compose
 
 Requirements: Node.js 24 (to generate local configuration), Docker Engine/Desktop with Compose v2. No paid services or Plaid credentials are required in mock mode.
 
 ```bash
+git clone --branch feature/myfinance-v2 https://github.com/AryanSaini26/MyFinance.git
+cd MyFinance
 npm run env:init
 docker compose up --build
 ```

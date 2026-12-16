@@ -1,32 +1,11 @@
 # MyFinance
 
-This repository contains MyFinance, a personal finance management application. MyFinance helps you track your income, expenses, and budget to gain better control of your finances.
+A personal budgeting application for logging income and expenses, setting budgets and reviewing spending.
 
+## Example workflow
 
-![image](https://github.com/eatekha/MyFinance/assets/77559961/992ad40a-8caf-4017-8519-a0c6456f1fcf)
-![image](https://github.com/eatekha/MyFinance/assets/77559961/5ff9a6e5-29cd-434e-90e5-47e308bf94ee)
+1. Sign in and create a monthly budget.
+2. Add an income entry and categorize expenses.
+3. Compare recorded spending with the budget in the financial reports.
 
-
-
-## Features
-
-- Expense Tracking
-- Income Management
-- Budget Planning
-- Financial Reports
-
-
-
-
-
-1. Create a new account or log in.
-
-2. Add expenses and categorize them.
-
-3. Record your income sources.
-
-4. Set budgets for different categories.
-
-5. Generate financial reports.
-
-
+This overview covers manual expense tracking. Use sample data when exploring the project.

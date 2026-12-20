@@ -12,7 +12,14 @@ const responseShape = z.object({
   dailyBar: z.object({ c: z.number() }).nullish(),
   bars: z
     .array(
-      z.object({ t: z.string(), o: z.number(), c: z.number(), v: z.number() }),
+      z.object({
+        t: z.string(),
+        o: z.number(),
+        h: z.number().optional(),
+        l: z.number().optional(),
+        c: z.number(),
+        v: z.number(),
+      }),
     )
     .nullish(),
   snapshots: z.record(z.string(), z.unknown()).nullish(),
@@ -81,6 +88,8 @@ export async function direct(
         bars.bars.map((v) => ({
           day: v.t.slice(0, 10),
           open: v.o,
+          high: v.h,
+          low: v.l,
           close: v.c,
           volume: v.v,
         })),

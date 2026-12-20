@@ -1,6 +1,7 @@
 import { date } from "./validation";
 import { cents, decimal } from "./goal-plan";
-export type Bar = { day: string; open: number; close: number };
+import { hasRange, type Bar } from "./execution";
+export { practice, type Bar, type Ticket } from "./execution";
 const round = (n: number) => Math.round(n * 100) / 100;
 export function fixture(): Bar[] {
   let seed = 1147,
@@ -17,27 +18,41 @@ export function fixture(): Bar[] {
     price = round(
       open * (1 + 0.001 + 0.006 * Math.sin(i / 17) + rand() * 0.035),
     );
-    return { day, open, close: price };
+    // Preserve the seeded open/close sequence for the strategy benchmarks.
+    const wick = 0.002 + 0.005 * Math.abs(Math.sin(i * 31));
+    const high = round(Math.max(open, price) * (1 + wick));
+    const low = round(Math.min(open, price) * (1 - wick));
+    return { day, open, high, low, close: price };
   });
 }
 export function bars(text: string) {
   const rows = text.trim().split(/\r?\n/);
-  if (rows[0]?.trim().toLowerCase() === "date,open,close") rows.shift();
+  const header = rows[0]?.trim().toLowerCase();
+  const full =
+    header === "date,open,high,low,close" ||
+    (header !== "date,open,close" && header.split(",").length === 5);
+  if (header === "date,open,high,low,close" || header === "date,open,close")
+    rows.shift();
   if (rows.length < 3 || rows.length > 5000) throw Error("Use 3 to 5,000 bars");
   let last = "";
-  return rows.map((row, i) => {
-    const [day, a, b, ...rest] = row.split(",").map((x) => x.trim());
-    const open = Number(a),
-      close = Number(b);
+  return rows.map((row, i): Bar => {
+    const [day, ...cells] = row.split(",").map((x) => x.trim());
+    const numbers = cells.map(Number);
+    const open = numbers[0],
+      close = numbers[numbers.length - 1];
+    const bar = full
+      ? { day, open, high: numbers[1], low: numbers[2], close }
+      : { day, open, close };
     if (
-      rest.length ||
+      cells.length !== (full ? 4 : 2) ||
       !date.safeParse(day).success ||
       day <= last ||
-      ![open, close].every((x) => x >= 0.01 && x <= 1e7)
+      !numbers.every((x) => x >= 0.01 && x <= 1e7) ||
+      (full && !hasRange(bar))
     )
-      throw Error("Check dates and prices at bar " + (i + 1));
+      throw Error("Check dates, prices and range at bar " + (i + 1));
     last = day;
-    return { day, open, close };
+    return bar;
   });
 }
 export type Strategy = "Trend" | "Reversal" | "Momentum" | "Hold";
@@ -295,80 +310,6 @@ export function holdings(csv: string) {
       income: decimal(h.dividends),
     };
   });
-}
-
-export type Ticket = {
-  side: "Buy" | "Sell" | "Wait";
-  units: number;
-  note: string;
-};
-// Reconstruct all positions from decisions. A rejection consumes the next bar
-// as well, so the user cannot change the order after seeing its fill price.
-export function practice(
-  data: Bar[],
-  orders: Ticket[],
-  initial: number,
-  fee: number,
-  bps: number,
-  multiplier: 1 | 100,
-) {
-  const start = Math.min(29, Math.floor((data.length - 1) / 3));
-  if (
-    !Number.isFinite(initial + fee + bps) ||
-    initial <= 0 ||
-    fee < 0 ||
-    bps < 0 ||
-    bps > 1000 ||
-    orders.length >= data.length - start
-  )
-    throw Error("Invalid replay settings");
-  let cash = round(initial),
-    units = 0;
-  const audit = orders.map(({ side, units: qty, note }, index) => {
-    const i = start + index,
-      bar = data[i + 1];
-    if (!Number.isInteger(qty) || qty <= 0 || qty > 1000000)
-      throw Error("Choose a positive whole quantity");
-    const sign = side === "Buy" ? 1 : side === "Sell" ? -1 : 0;
-    const price = Math.max(0.01, round(bar.open * (1 + (sign * bps) / 10000)));
-    const next = round(cash - sign * qty * multiplier * price - fee);
-    const status = !sign
-      ? "No order"
-      : next < 0
-        ? "Insufficient cash"
-        : units + sign * qty < 0
-          ? "Insufficient units"
-          : "Filled";
-    if (status === "Filled") {
-      cash = next;
-      units += sign * qty;
-    }
-    return {
-      signal: data[i].day,
-      day: bar.day,
-      side,
-      qty: sign ? qty : 0,
-      price: status === "Filled" ? price : null,
-      status,
-      note,
-      cash,
-      units,
-      equity: round(cash + units * bar.close * multiplier),
-    };
-  });
-  const visible = data.slice(0, start + orders.length + 1);
-  const current = visible[visible.length - 1];
-  const equity = round(cash + units * current.close * multiplier);
-  return {
-    visible,
-    current,
-    audit,
-    cash,
-    units,
-    equity,
-    profit: round(equity - initial),
-    remaining: data.length - visible.length,
-  };
 }
 
 export function settlement(

@@ -2,6 +2,8 @@
 import { remember, recall, forget } from "@/lib/paper-session";
 import { OptionLog, usePaper } from "./option-log";
 import Intraday from "./intraday";
+import { CandleTape } from "./candle-tape";
+import { hasRange } from "@/lib/execution";
 import {
   accepts,
   verify,
@@ -317,6 +319,8 @@ export default function Markets({
   const series = b?.stock.slice(-range) ?? [],
     last = series.at(-1),
     prev = series.at(-2);
+  const [candlestick, candlesOn] = useState(true);
+  const complete = series.length > 1 && series.every(hasRange);
   const anchor = series[0]?.close;
   const quote = current && (bid ? current.bid : current.ask);
   const stars = watch.includes(symbol);
@@ -333,9 +337,17 @@ export default function Markets({
   }
   const load = (i: number) => {
     if (!b || !b.stock.length) return;
+    const ranges = b.stock.every(hasRange);
     bars(
       {
-        text: b.stock.map((x) => [x.day, x.open, x.close].join(",")).join("\n"),
+        text: b.stock
+          .map((x) =>
+            (ranges
+              ? [x.day, x.open, x.high, x.low, x.close]
+              : [x.day, x.open, x.close]
+            ).join(","),
+          )
+          .join("\n"),
         title:
           b.symbol +
           " · USD · " +
@@ -582,7 +594,7 @@ export default function Markets({
                   <p>Price as of {iso(lastTrade?.at ?? b.at ?? last.day)}</p>
                 </div>
                 <div className="mx-choice">
-                  {[5, 21, 63, 180].map((n, i) => (
+                  {[5, 21, 63, 250].map((n, i) => (
                     <button
                       key={n}
                       aria-pressed={range === n}
@@ -593,13 +605,40 @@ export default function Markets({
                   ))}
                 </div>
               </div>
-              {series.length > 1 && (
-                <Plot
-                  labels={series.map((x) => x.day)}
-                  series={[
-                    { name: "Close", values: series.map((x) => x.close) },
-                  ]}
+              {complete && (
+                <div
+                  className="mx-row"
+                  role="group"
+                  aria-label="Daily chart type"
+                >
+                  <button
+                    aria-pressed={candlestick}
+                    onClick={() => candlesOn(true)}
+                  >
+                    Candles
+                  </button>
+                  <button
+                    aria-pressed={!candlestick}
+                    onClick={() => candlesOn(false)}
+                  >
+                    Line
+                  </button>
+                </div>
+              )}
+              {complete && candlestick ? (
+                <CandleTape
+                  market
+                  session={{ visible: series, audit: [], active: null }}
                 />
+              ) : (
+                series.length > 1 && (
+                  <Plot
+                    labels={series.map((x) => x.day)}
+                    series={[
+                      { name: "Close", values: series.map((x) => x.close) },
+                    ]}
+                  />
+                )
               )}
               <Metrics
                 rows={[

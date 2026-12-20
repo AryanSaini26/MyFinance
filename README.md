@@ -2,7 +2,7 @@
 
 [![Build and tests](https://github.com/AryanSaini26/MyFinance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AryanSaini26/MyFinance/actions/workflows/ci.yml)
 
-MyFinance turns a transaction history into a dated cash-flow plan. It answers two questions. How much take-home pay funds every goal? Will the money be in the right account when rent is due?
+MyFinance turns a transaction history into a dated cash-flow plan. See how much take-home pay your goals require, check that rent is covered and practice trades with virtual money.
 
 [View the dashboard](https://aryansaini.dev/work/myfinance/#finance-view) · [PostgreSQL benchmark](docs/REPLAY.md) · [Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
 
@@ -13,6 +13,12 @@ MyFinance turns a transaction history into a dated cash-flow plan. It answers tw
 [![Fictional household overview showing upcoming bills and savings goals](docs/assets/overview.jpg)](https://aryansaini.dev/work/myfinance/#finance-view)
 
 [Spending](docs/assets/spending.jpg) · [Scenario lab](docs/assets/lab.jpg) · [Mobile view](docs/assets/mobile.jpg)
+
+## What if a stock opens below your stop?
+
+The [paper trading desk](hosted/README.md#replay-an-opening-gap-without-an-account) replays candles one session at a time. Buy ten shares at $100, set a $98 stop and a $104 target, then step through a fictional $90 opening gap. The stop fills at the open even though the price later reaches $108. The loss is $102 including two $1 fees. No brokerage orders are sent.
+
+[Order execution](hosted/lib/execution.ts) · [Candlestick chart](hosted/finance/candle-tape.tsx) · [Replay tests](hosted/scripts/test-market.mjs)
 
 ## What if the worker exits after committing?
 

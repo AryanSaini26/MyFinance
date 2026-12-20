@@ -207,7 +207,9 @@ global.fetch = async (url, opts) => {
     );
     if (url.includes("bars?"))
       return Response.json({
-        bars: [{ t: "2026-12-17T00:00:00Z", o: 100, c: 101, v: 6000 }],
+        bars: [
+          { t: "2026-12-17T00:00:00Z", o: 100, h: 104, l: 99, c: 101, v: 6000 },
+        ],
       });
     if (url.includes("snapshots/"))
       return Response.json({
@@ -233,6 +235,8 @@ const connected = await (
 assert.equal(connected.options[0].ask, 3.32);
 assert.equal(connected.price, 104);
 assert.equal(connected.stock[0].close, 101);
+assert.equal(connected.stock[0].high, 104);
+assert.equal(connected.stock[0].low, 99);
 assert(!JSON.stringify(connected).includes("fixture-secret"));
 global.fetch = direct;
 console.log(
@@ -284,3 +288,261 @@ assert.equal(
 console.log(
   "Paper journal entry, close, mark, missing bid and source/date protections passed",
 );
+
+const { bars, fixture, practice } = req("../work/check/market.cjs");
+const { candles } = req("../work/market.cjs");
+const sample = (open = 100, high = 102, low = 98, close = 100) => ({
+  day: "2025-01-01",
+  open,
+  high,
+  low,
+  close,
+});
+const basic = (side, extras = {}) => ({ side, units: 2, note: "", ...extras });
+const buy = basic("Buy"),
+  sell = basic("Sell"),
+  wait = basic("Wait");
+const exits = basic("Wait", { protect: { stop: 95, target: 105 } });
+const session = (
+  orders,
+  first = sample(),
+  second = sample(),
+  third = sample(),
+  slip = 0,
+) =>
+  practice(
+    [sample(), sample(), first, second, third].map((b, i) => ({
+      ...b,
+      day: "2025-01-0" + (1 + i),
+    })),
+    orders,
+    2000,
+    1,
+    slip,
+    1,
+  );
+const outcome = (...args) => session(...args).audit.at(-1);
+const instruction = (side, kind, trigger) => basic(side, { kind, trigger });
+
+assert.equal(session([buy]).cash, 1799);
+assert.equal(session([buy]).unrealized, -1);
+assert.equal(outcome([sell]).status, "Insufficient units");
+assert.equal(
+  outcome([basic("Buy", { units: 200 })]).status,
+  "Insufficient cash",
+);
+assert.equal(session([buy, sell]).realized, -2);
+assert.equal(
+  session([buy, basic("Sell", { units: 1 }), basic("Sell", { units: 1 })])
+    .realized,
+  -3,
+);
+assert.equal(session([buy, sell]).fees, 2);
+assert.equal(outcome([instruction("Buy", "Limit", 99)]).price, 99);
+assert.equal(
+  outcome([instruction("Buy", "Limit", 98)], sample(), sample(), sample(), 50)
+    .price,
+  98,
+);
+assert.equal(outcome([instruction("Buy", "Limit", 97)]).status, "Expired");
+assert.equal(
+  session(
+    [instruction("Buy", "Limit", 97), wait],
+    sample(),
+    sample(90, 92, 89, 91),
+  ).units,
+  0,
+);
+assert.equal(outcome([instruction("Buy", "Limit", 103)]).price, 100);
+assert.equal(
+  outcome([instruction("Buy", "Stop", 101)], sample(111, 112, 110, 111)).price,
+  111,
+);
+assert.equal(
+  outcome([instruction("Buy", "Stop", 101)], sample(), sample(), sample(), 100)
+    .price,
+  102.01,
+);
+assert.equal(
+  outcome(
+    [buy, instruction("Sell", "Limit", 102)],
+    sample(),
+    sample(),
+    sample(),
+    100,
+  ).price,
+  102,
+);
+assert.equal(outcome([buy, instruction("Sell", "Stop", 99)]).price, 99);
+assert.equal(
+  outcome([buy, instruction("Sell", "Stop", 99)], sample(), sample(90, 111, 85))
+    .price,
+  90,
+);
+assert.equal(
+  outcome([buy, exits], sample(), sample(100, 105, 95)).reason,
+  "Both touched · stop first",
+);
+assert.equal(outcome([buy, exits], sample(), sample(110, 115, 90)).price, 110);
+assert.equal(outcome([buy, exits], sample(), sample(90, 115, 90)).price, 90);
+assert.equal(outcome([buy, exits], sample(), sample(100, 106, 96)).price, 105);
+assert.deepEqual(session([buy, exits]).active, exits.protect);
+assert.equal(
+  session([buy, exits, wait], sample(), sample(), sample(100, 101, 89)).active,
+  null,
+);
+assert.equal(
+  session([buy, exits, wait], sample(), sample(), sample(100, 101, 89))
+    .realized,
+  -12,
+);
+assert.equal(
+  session(
+    [buy, exits, basic("Wait", { cancel: true })],
+    sample(),
+    sample(),
+    sample(100, 101, 89),
+  ).units,
+  2,
+);
+assert.equal(
+  session(
+    [buy, exits, wait],
+    sample(),
+    sample(100, 106, 96),
+    sample(100, 101, 89),
+  ).fees,
+  2,
+);
+assert.throws(() => session([buy, exits, sell]));
+assert.throws(() => session([exits]));
+assert.throws(() => session([instruction("Buy", "Stop", 99)]));
+assert.throws(() =>
+  session([buy, basic("Wait", { protect: { stop: 100, target: 103 } })]),
+);
+assert.throws(() => session([buy, wait, wait, wait]));
+assert.throws(() => session([instruction("Buy", "Limit", NaN)]));
+assert.throws(() => session([instruction("Buy", "Limit", 99.001)]));
+assert.throws(() => session([basic("Wait", { cancel: true })]));
+const limited = bars(
+  "date,open,close\n2025-01-01,1,1\n2025-01-02,1,1\n2025-01-03,2,2",
+);
+assert.equal(practice(limited, [buy, sell], 1000, 1, 0, 100).realized, 198);
+assert.throws(() =>
+  practice(limited, [instruction("Buy", "Limit", 1)], 1000, 1, 0, 1),
+);
+const fullCSV =
+  "date,open,high,low,close\n2025-01-01,1,3,1,2\n2025-01-02,1,3,1,2\n2025-01-03,1,3,1,2";
+assert.equal(bars(fullCSV)[1].high, 3);
+assert.throws(() => bars(fullCSV.replace(",3,1,2", ",1,1,2")));
+assert.throws(() => bars(fullCSV.replace(",3,1,2", ",3,2,2")));
+assert.throws(() => bars(fullCSV.replace(",3,1,2", ",2")));
+assert.equal(candles([sample()])[0].low, 98);
+assert.equal(candles([sample(100, 99, 97)])[0].high, undefined);
+assert.equal(
+  history({ s: "ok", t: [1735689600], o: [10], h: [12], l: [8], c: [9] })[0]
+    .high,
+  12,
+);
+const unrevealed = sample(110, 130, 90, 105);
+assert.deepEqual(
+  session([buy]),
+  session([buy], sample(), unrevealed, unrevealed),
+);
+assert.deepEqual(
+  session([buy, exits]),
+  session([buy, exits], sample(), sample(), unrevealed),
+);
+
+// Exercise both order directions across all 5,000 bars with an independent
+// cash check. Portfolio identity includes fees, partial closes and open P&L.
+const seed = fixture();
+const dataset = Array.from({ length: 5000 }, (_, index) => ({
+  ...seed[index % seed.length],
+  day: new Date(Date.UTC(2000, 0, 1 + index)).toISOString().slice(0, 10),
+}));
+const actions = Array.from({ length: 4970 }, (_, i) => {
+  const ref = dataset[i + 29].close;
+  const kind = ["Market", "Limit", "Stop"][i % 3];
+  const side = i % 4 < 2 ? "Buy" : "Sell";
+  const trigger =
+    Math.round((ref + (side === "Buy" ? 0.35 : -0.35)) * 100) / 100;
+  return basic(side, { units: (i % 11) + 1, kind, trigger });
+});
+const longRun = practice(dataset, actions, 100000, 0.65, 5, 1);
+let independentCash = 10000000,
+  owned = 0,
+  filled = 0;
+for (const [i, row] of longRun.audit.entries()) {
+  assert.equal(row.day, dataset[i + 30].day);
+  assert.equal(row.signal, dataset[i + 29].day);
+  if (row.status === "Filled") {
+    filled++;
+    const signed = row.side === "Buy" ? row.qty : -row.qty;
+    independentCash -= signed * Math.round(row.price * 100) + 65;
+    owned += signed;
+    if (actions[i].kind === "Limit")
+      assert(
+        row.side === "Buy"
+          ? row.price <= actions[i].trigger
+          : row.price >= actions[i].trigger,
+      );
+  } else assert.equal(row.price, null);
+  assert.equal(independentCash, Math.round(row.cash * 100));
+  assert.equal(owned, row.units);
+  assert(owned >= 0 && independentCash >= 0);
+}
+assert.equal(longRun.remaining, 0);
+assert.equal(
+  Math.round(longRun.realized * 100) + Math.round(longRun.unrealized * 100),
+  Math.round(longRun.profit * 100),
+);
+assert.deepEqual(longRun, practice(dataset, actions, 100000, 0.65, 5, 1));
+console.log(
+  "Paper desk verified",
+  dataset.length,
+  "bars,",
+  actions.length,
+  "decisions,",
+  filled,
+  "fills, 0 cash or position mismatches",
+);
+
+assert.equal(session([]).hold, 2000);
+assert.equal(session([wait]).hold, 1999);
+assert.equal(
+  session([wait, wait], sample(), sample(110, 120, 109, 111)).hold,
+  2208,
+);
+assert.equal(session([buy, sell]).drawdown.toFixed(4), "0.0010");
+assert.equal(session([wait]).drawdown, 0);
+assert.deepEqual(
+  session([wait], sample(), unrevealed, unrevealed),
+  session([wait]),
+);
+assert.equal(session([buy, wait]).hold, session([wait, wait]).hold);
+assert.equal(session([wait], sample(), sample(), sample(), 100).hold, 1980);
+
+// The guided gap scenario must settle at the open before intraday highs.
+const drill = practice(
+  [
+    sample(),
+    sample(),
+    sample(),
+    sample(100, 101, 99),
+    sample(90, 108, 87, 102),
+  ],
+  [
+    basic("Buy", { units: 10 }),
+    basic("Wait", { protect: { stop: 98, target: 104 } }),
+    wait,
+  ],
+  10000,
+  1,
+  0,
+  1,
+);
+assert.equal(drill.realized, -102);
+assert.equal(drill.equity, 9898);
+assert.equal(drill.audit.at(-1).reason, "Stop at open");
+assert.equal(drill.active, null);

@@ -30,6 +30,8 @@ const stamp = (v: unknown) => {
 type Candle = {
   day: string;
   open: number;
+  high?: number;
+  low?: number;
   close: number;
   volume: number | null;
 };
@@ -168,8 +170,24 @@ export function candles(rows: any[]): Candle[] {
     const d = String(x.day),
       open = positive(x.open),
       close = positive(x.close);
-    if (open && close && date.safeParse(d).success && d <= day(Date.now()))
-      result.set(d, { day: d, open, close, volume: numeric(x.volume) });
+    if (open && close && date.safeParse(d).success && d <= day(Date.now())) {
+      const high = positive(x.high),
+        low = positive(x.low);
+      const range =
+        high &&
+        low &&
+        high >= Math.max(open, close) &&
+        low <= Math.min(open, close)
+          ? { high, low }
+          : {};
+      result.set(d, {
+        day: d,
+        open,
+        close,
+        ...range,
+        volume: numeric(x.volume),
+      });
+    }
   }
   return required(
     [...result.values()].sort((a, b) => a.day.localeCompare(b.day)),
@@ -181,6 +199,8 @@ export function history(x: any) {
     x.t.map((t: number, i: number) => ({
       day: day(t * 1000),
       open: x.o?.[i],
+      high: x.h?.[i],
+      low: x.l?.[i],
       close: x.c[i],
       volume: x.v?.[i],
     })),
@@ -397,6 +417,8 @@ async function get(
                 x.bars.map((b: any) => ({
                   day: b.t.slice(0, 10),
                   open: b.o,
+                  high: b.h,
+                  low: b.l,
                   close: b.c,
                   volume: b.v,
                 })),

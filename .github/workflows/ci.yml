@@ -48,7 +48,7 @@ jobs:
       - run: npm run test:integration
       - run: go test -race -count=1 -v ./... && go vet ./... && test -z "$(gofmt -l .)"
         working-directory: services/sync
-      - run: npm audit --omit=dev --audit-level=moderate
+      - run: npm audit --audit-level=moderate
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

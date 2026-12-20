@@ -62,9 +62,11 @@ func TestWorkerProcessResume(t *testing.T) {
 		}
 		return Page{Added: []Transaction{txEntry("second", "5.50")}, NextCursor: "published"}, nil
 	}}}
+	start := time.Now()
 	if err = svc.RecoverOne(ctx); err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("RECOVERY after_forced_expiry_us=%d", time.Since(start).Microseconds())
 	if err = svc.RecoverOne(ctx); err != nil {
 		t.Fatal(err)
 	}

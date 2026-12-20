@@ -4,7 +4,7 @@
 
 MyFinance turns a transaction history into a dated cash-flow plan. It answers two questions. How much take-home pay funds every goal? Will the money be in the right account when rent is due?
 
-[Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
+[PostgreSQL benchmark](docs/REPLAY.md) · [Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
 
 ## Try a fictional household
 
@@ -51,7 +51,7 @@ The Go service encrypts nonterminal pages and resumes them after worker loss. St
 
 ### Verify 10,000 transactions against PostgreSQL
 
-The [replay workload](services/sync/internal/syncer/replay_scale_test.go) imports 500 rows for each of 20 synthetic users. It then sends 1,000 corrections, 500 removals and 500 unchanged records, followed by identical redelivery. The test compares every row and verifies that the audit event count stays at 11,500. It runs once with one worker and once with four. [Reproduce the run and interpret the timings](docs/REPLAY.md).
+The [replay workload](services/sync/internal/syncer/replay_scale_test.go) imports 500 rows for each of 20 synthetic users. It then sends 1,000 corrections, 500 removals and 500 unchanged records, followed by identical redelivery. The test compares every row and verifies that the audit event count stays at 11,500. CI runs five pairs with one and four workers in alternating order. Open the Actions summary for median throughput and tail latency, or download `postgres-replay` for all 600 item timings. [Reproduce the run and interpret the timings](docs/REPLAY.md).
 
 ## Repository map
 

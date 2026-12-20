@@ -50,16 +50,18 @@ export function replay(
   fee: number,
   bps: number,
 ) {
-  if (!(
-    fast >= 1 &&
-    fast < slow &&
-    slow < data.length &&
-    capital > 0 &&
-    fee >= 0 &&
-    bps >= 0 &&
-    bps <= 1000 &&
-    [fast, slow].every(Number.isInteger)
-  ))
+  if (
+    !(
+      fast >= 1 &&
+      fast < slow &&
+      slow < data.length &&
+      capital > 0 &&
+      fee >= 0 &&
+      bps >= 0 &&
+      bps <= 1000 &&
+      [fast, slow].every(Number.isInteger)
+    )
+  )
     throw Error(
       "Use positive capital and whole windows with fast < slow < bar count",
     );
@@ -67,6 +69,11 @@ export function replay(
     shares = 0,
     peak = capital,
     drawdown = 0,
+    peakAt = -1,
+    worstPeak = -1,
+    trough = -1,
+    recovery = -1,
+    invested = 0,
     costs = 0,
     signal = false;
   const trades = [] as {
@@ -78,6 +85,8 @@ export function replay(
     cash: number;
   }[];
   const values: number[] = [],
+    declines: number[] = [],
+    exposure: number[] = [],
     ma: number[] = [];
   let sum = 0;
   data.forEach((bar, i) => {
@@ -104,8 +113,21 @@ export function replay(
       });
     }
     const equity = round(cash + shares * bar.close);
-    peak = Math.max(peak, equity);
-    drawdown = Math.max(drawdown, 1 - equity / peak);
+    if (equity >= peak) {
+      peak = equity;
+      peakAt = i;
+      if (trough >= 0 && recovery < 0) recovery = i;
+    }
+    const loss = 1 - equity / peak;
+    if (loss > drawdown) {
+      drawdown = loss;
+      worstPeak = peakAt;
+      trough = i;
+      recovery = -1;
+    }
+    declines.push(-loss);
+    exposure.push(equity > 0 ? (shares * bar.close) / equity : 0);
+    if (i >= slow && shares > 0) invested++;
     values.push(equity);
     sum += bar.close;
     ma.push(sum);
@@ -123,6 +145,19 @@ export function replay(
     values,
     trades,
     drawdown,
+    declines,
+    exposure,
+    investedFraction: invested / (data.length - slow),
+    worst:
+      trough < 0
+        ? null
+        : {
+            peak: data[worstPeak]?.day ?? "Opening cash",
+            trough: data[trough].day,
+            recovery: data[recovery]?.day ?? null,
+            barsSincePeak:
+              (recovery < 0 ? data.length - 1 : recovery) - worstPeak,
+          },
     costs,
     shares,
     cash,

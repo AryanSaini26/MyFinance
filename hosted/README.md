@@ -2,6 +2,10 @@
 
 This directory contains the application deployed as a private Site. It has its own lockfile, Worker entrypoint and D1 schema. The source includes the interactive forecast, CAD statement reconciliation, Alpaca paper market data and browser-only practice ledger. It never places broker orders.
 
+## Compare a strategy with buy and hold
+
+In **Strategy lab**, switch between **Equity**, **Drawdown** and **Exposure**. Inspect each close with the arrow keys. Both rules warm up on the same bars and execute at the next open with the same fee and slippage. The table pairs the worst decline with the first close that regained its prior peak. An open decline ends at the final observation for the duration calculation. The run export includes the full series. A synthetic path illustrates mechanics and cannot establish expected investment returns.
+
 ## Explore without linking a bank
 
 Open **Fictional demo** at `/demo`. The sample follows Jordan through three monthly closes in CAD. A mismatch holds the rolling budget at the last balanced month. The last update replays the corrected batch. Check for 42 rows, $36,064 in net worth and $2,254.67 in average monthly surplus. Reset goes back to January. Refresh restores the corrected March view. Only **Export scenario** writes a file.

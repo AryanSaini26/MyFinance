@@ -134,9 +134,11 @@ export function FileInput({ set }: { set: (s: string) => void }) {
 export function Plot({
   series,
   labels,
+  format = fmt,
 }: {
   series: { name: string; values: number[] }[];
   labels: string[];
+  format?: (value: number) => string;
 }) {
   const id = useId(),
     [focus, hover] = useState<number | null>(null);
@@ -154,7 +156,7 @@ export function Plot({
         <b>{labels[at]}</b>
         {series.map((s, i) => (
           <span key={s.name} style={{ color: colors[i] }}>
-            {s.name} {fmt(s.values[at])}
+            {s.name} {format(s.values[at])}
           </span>
         ))}
       </div>
@@ -168,7 +170,7 @@ export function Plot({
           aria-valuetext={
             labels[at] +
             " · " +
-            series.map((x) => x.name + " " + fmt(x.values[at])).join(", ")
+            series.map((x) => x.name + " " + format(x.values[at])).join(", ")
           }
           onKeyDown={(e) => {
             const idx = (
@@ -254,7 +256,7 @@ export function Plot({
       <div className="mx-row">
         <span>{labels[0]}</span>
         <small>
-          Range {fmt(low)} to {fmt(high)}
+          Range {format(low)} to {format(high)}
         </small>
         <span>{labels[n]}</span>
       </div>

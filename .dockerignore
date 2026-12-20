@@ -9,3 +9,5 @@ src
 public
 playwright-report
 test-results
+/hosted
+/verification

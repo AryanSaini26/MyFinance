@@ -1,4 +1,4 @@
-name: MyFinance v2 checks
+name: MyFinance checks
 on:
   push:
     branches: [main, feature/myfinance-v2]
@@ -6,6 +6,29 @@ on:
 permissions:
   contents: read
 jobs:
+  hosted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: hosted
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: hosted/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run benchmark
+      - run: npm run build
+      - name: Apply the schema to disposable local D1
+        run: npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_fuzzy_bruce_banner.sql
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -42,6 +65,11 @@ jobs:
       - run: npm run format:check
       - run: npm run model:train && git diff --exit-code -- packages/classifier/model.json services/sync/internal/syncer/model.json
       - run: npm run preview:build
+      - name: Verify the offline application and independent Decimal model
+        run: |
+          node scripts/build-offline.cjs verification/MyFinance_Workspace.html
+          node verification/verify.cjs
+          python3 verification/oracle.py
       - run: npm run typecheck
       - run: npm test
       - run: npm run db:migrate && npm run db:migrate

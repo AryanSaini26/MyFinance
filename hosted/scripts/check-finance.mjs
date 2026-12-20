@@ -1,0 +1,194 @@
+import { DatabaseSync } from "node:sqlite";
+import { buildSync } from "esbuild";
+import fs from "node:fs";
+import { strict as assert } from "node:assert";
+import { createRequire } from "node:module";
+fs.mkdirSync("work", { recursive: true });
+buildSync({
+  stdin: {
+    contents:
+      'export * from "./lib/revisions";export * from "./lib/backend";export * from "./lib/statement";export * from "./lib/sources";',
+    resolveDir: process.cwd(),
+  },
+  bundle: true,
+  platform: "node",
+  outfile: "work/check.cjs",
+});
+const { route, sampleStatement, feed } = createRequire(import.meta.url)(
+  "../work/check.cjs",
+);
+const sql = new DatabaseSync(":memory:");
+sql.exec(fs.readFileSync("drizzle/0000_fuzzy_bruce_banner.sql", "utf8"));
+const db = {
+  prepare: (s) => ({
+    bind: (...xs) => {
+      const q = sql.prepare(s);
+      return {
+        first: () => q.get(...xs),
+        all: () => ({ results: q.all(...xs) }),
+        run: () => ({ meta: q.run(...xs) }),
+      };
+    },
+  }),
+  batch: (a) => a.map((q) => q.run()),
+};
+const root = "https://myfinance.test";
+let count = 0;
+async function call(
+  path,
+  method = "GET",
+  body,
+  code = 200,
+  user = "owner",
+  origin = root,
+) {
+  const req = new Request(root + "/api/" + path, {
+    method,
+    body: JSON.stringify(body),
+    headers: { origin, "Content-Type": "application/json" },
+  });
+  const response = await route(req, db, user);
+  const result = await response.json();
+  assert.equal(
+    response.status,
+    code,
+    path + " unexpected response " + JSON.stringify(result).slice(0, 130),
+  );
+  count++;
+  return result;
+}
+const goals = await call("goals");
+const draft = {
+  schema: 1,
+  name: "Trial",
+  observations: [
+    { month: "2026-12", income: "6000.00", expenses: "3500.00", count: 2 },
+  ],
+  parent: 0,
+  request: crypto.randomUUID(),
+  plan: {
+    currency: "CAD",
+    start: "2027-01",
+    years: 18,
+    returnBps: 500,
+    inflationBps: 0,
+    invested: "25000",
+    target: "1000000",
+    cost: "0",
+    costMonth: 12,
+    takeHome: "6000",
+    expenses: "3500",
+    includeGoals: true,
+  },
+  goals,
+};
+await call("goals/versions", "POST", draft, 401, null);
+await call(
+  "goals/versions",
+  "POST",
+  draft,
+  403,
+  "owner",
+  "https://bad.invalid",
+);
+await call("goals/versions", "POST", draft);
+await call("goals/versions", "POST", draft);
+await call("goals/versions", "POST", { ...draft, name: "New" }, 409);
+await call(
+  "goals/versions",
+  "POST",
+  { ...draft, request: crypto.randomUUID() },
+  409,
+);
+assert.deepEqual(
+  (await call("goals/versions"))[0].payload.observations,
+  draft.observations,
+);
+assert.equal((await call("goals/versions"))[0].result.takeHome, "6441.90");
+assert.equal(
+  (await call("goals/versions", "GET", undefined, 200, "other")).length,
+  0,
+);
+await call(
+  "goals/versions",
+  "PATCH",
+  { revision: 1, archived: true },
+  404,
+  "other",
+);
+await call("goals/versions", "PATCH", { revision: 1, archived: true });
+assert.equal((await call("goals/versions"))[0].archived, true);
+const sheet = {
+  text: sampleStatement,
+  rules: "",
+  limits: "",
+  roll: true,
+  version: 0,
+};
+await call("sheet", "POST", sheet);
+await call("sheet", "POST", sheet, 409);
+await call("sheet", "POST", { ...sheet, version: 1 });
+assert.equal((await call("sheet")).version, 2);
+assert.equal((await call("sheet", "GET", undefined, 200, "other")).version, 0);
+assert.equal((await call("transactions")).length, 22);
+const p = {
+  start: 10000,
+  monthly: 2500,
+  rent: 100,
+  extra: 0,
+  gap: 2,
+  annual: 0.05,
+  sigma: 0.2,
+  at: 10,
+  crash: 0.3,
+  due: Array(216).fill(0),
+  seed: 234,
+};
+for (let n = 1; n <= 8; n++)
+  assert.equal((await call("goals/risk", "POST", p)).paths.length, n * 250);
+assert.equal((await call("goals/risk", "POST", p)).resumed, 2000);
+assert.equal((await call("goals/risk", "POST", { ...p, seed: 10 })).resumed, 0);
+await call("storage", "DELETE", undefined, 200, "other");
+assert.equal((await call("storage")).records.length, 2);
+await call("storage", "DELETE");
+assert.equal((await call("storage")).records.length, 0);
+assert.equal((await call("goals/versions")).length, 0);
+global.fetch = async (url) =>
+  url.includes("frankfurter")
+    ? Response.json([
+        { date: "2026-12-01", rate: 1.375, base: "USD", quote: "CAD" },
+      ])
+    : new Response("outage", { status: 503 });
+assert.equal((await feed()).data[0].source, "Frankfurter");
+console.log(count, "route calls verified on SQLite, fallback feed passed");
+const { explain, snapshot, monthlyMean } = createRequire(import.meta.url)(
+  "../work/check.cjs",
+);
+const old = snapshot(draft);
+const months = [
+  { month: "2026-12", count: 3, income: "6200", expenses: "3700" },
+  { month: "2027-01", count: 1, income: "6200", expenses: "3800.01" },
+];
+assert.equal(monthlyMean(months, "expenses"), 375001n);
+const differences = explain(
+  old,
+  { ...draft.plan, expenses: "3600" },
+  goals,
+  months,
+);
+assert.equal(differences.spending, 25001n);
+assert.equal(differences.rest, -15001n);
+assert.equal(differences.total, 10000n);
+assert.equal(differences.months.length, 2);
+for (const change of [100, 71000, 300000]) {
+  const out = explain(
+    { ...old, result: { ...old.result, takeHome: "6400.00" } },
+    { ...draft.plan, target: String(change) },
+    [],
+    months,
+  );
+  assert.equal(out.total, out.policy + out.goals + out.spending + out.rest);
+}
+console.log(
+  "Monthly history reconciliation, added months and residuals passed",
+);

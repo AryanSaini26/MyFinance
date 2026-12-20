@@ -305,6 +305,7 @@ func TestExpiredWorkerCannotPublish(t *testing.T) {
 	if e := db.QueryRow("SELECT count(*) FROM sync_publications WHERE item_id=$1", item).Scan(&n); e != nil || n != 1 {
 		t.Fatal("publication count")
 	}
+	t.Log("FENCE stale_publications_rejected=1 visible_publications=1")
 }
 
 func TestCrossPageSettlementKeepsIdentity(t *testing.T) {

@@ -28,3 +28,22 @@ The verifier reads the database after each phase and checks ownership, account, 
 - `samples_us` reports all 20 service durations in item order. p50 and p95 use nearest ranks 10 and 19. One sample runs from the call to Sync through its return, excluding queue time before a worker picks it up.
 - `records_per_sec` divides input records by wall time for the phase. Replay counts redelivered records even when no new state is created. User setup and the verification scan are outside the timer.
 - The per-phase samples use one shared CI runner. The [report generator](../verification/replay_report.py) checks the phase order, input counts, sample size, nearest ranks, reconciliation result and throughput arithmetic before publishing. The job summary shows medians across five trials, including the median of five per-trial p95s. The `postgres-replay` artifact retains the raw 600 item durations, phase metrics and commit for 30 days. Compare the two load medians within the same run. Shared runner noise and cache effects remain. This is a synthetic workload with no timing threshold or service-level guarantee.
+
+## Competing workers
+
+With the same disposable PostgreSQL instance, run the integration package from
+`services/sync` with `go test -race -v -count=1 -run 'TestContendedSync|TestExpiredWorkerCannotPublish|TestWorkerProcessResume' ./internal/syncer`.
+Tests truncate the fixture tables. Never target a personal ledger.
+
+Three bursts per configuration cover one, two, four and eight workers. Each burst
+queues 320 requests across eight bank connections. Half target the same deliberately
+slow connection. Two child processes compete at every concurrency above one.
+A single worker uses one child. All configurations share a limit of four database
+connections in total. The second 160 jobs reuse the original transaction IDs.
+
+Each process starts its queue clock after the start barrier. The nearest-rank p95
+covers time before first dispatch and, separately, total time including retries.
+The test rejects missing IDs, incorrect owners or amounts, duplicate events,
+missing publications and unreleased leases. This is a finite burst test with an
+artificial provider delay, not an estimate of sustained production capacity.
+The recovery clock begins after forced lease expiry and excludes outage detection.

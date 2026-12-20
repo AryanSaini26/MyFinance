@@ -22,6 +22,7 @@ import Overview from "./overview";
 import Transactions from "./transactions";
 import Budgeting from "./budgeting";
 import Profile from "./profile";
+import Goals from "./goals";
 const originalTheme = extendTheme(theme, {
   config: { initialColorMode: "dark", useSystemColorMode: false },
 });
@@ -102,6 +103,8 @@ function Pages() {
               <Transactions />
             ) : path.endsWith("/budget") ? (
               <Budgeting />
+            ) : path.endsWith("/goals") ? (
+              <Goals />
             ) : path.endsWith("/profile") ? (
               <Profile />
             ) : (

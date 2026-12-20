@@ -1,4 +1,10 @@
 // Browser-only demonstration adapter. Never imported by the Next.js application.
+import {
+  cents as exactCents,
+  decimal as exactDecimal,
+  forecastGoals,
+  type GoalInput,
+} from "../apps/web/src/lib/goal-plan";
 import { parse } from "csv-parse/browser/esm/sync";
 import { predict, type Model } from "../packages/classifier/classifier";
 import model from "../packages/classifier/model.json";
@@ -69,7 +75,14 @@ type Budget = {
   currency: string;
   amount: string;
 };
+type DemoGoal = GoalInput & {
+  currency: string;
+  archived?: boolean;
+  email: string;
+  contributions: { key: string; amount: string; id: string }[];
+};
 type State = {
+  goals?: DemoGoal[];
   user: { email: string; name?: string } | null;
   accounts: Account[];
   items: Item[];
@@ -253,6 +266,106 @@ function run(url: URL, method: string, body: any): unknown {
   if (path === "auth/logout") {
     state.user = null;
     return { ok: true };
+  }
+  // Synthetic demo only. Server persistence and authorization are tested separately.
+  const demoGoals = (state.goals ??= []);
+  const owner = state.user.email;
+  const activeGoals = (code: string) =>
+    demoGoals.filter(
+      (g) => g.email === owner && g.currency === code && !g.archived,
+    );
+  if (path === "goals" && method === "GET") {
+    const code = currency.parse(url.searchParams.get("currency") ?? "CAD");
+    return activeGoals(code).map(
+      ({ id, name, target, saved, due_month, currency }) => ({
+        id,
+        name,
+        target,
+        saved,
+        due_month,
+        currency,
+      }),
+    );
+  }
+  if (path === "goals" && method === "POST") {
+    const code = currency.parse(body.currency),
+      target = money.parse(body.target),
+      due = calendarMonth.parse(body.dueMonth);
+    if (
+      typeof body.name !== "string" ||
+      !body.name.trim() ||
+      body.name.trim().length > 100 ||
+      exactCents(target) <= 0n
+    )
+      throw new Error("Provide a name and positive goal target");
+    if (demoGoals.filter((g) => g.email === owner && !g.archived).length >= 100)
+      throw new Error("Goal limit reached");
+    const g = {
+      id: id(),
+      name: body.name.trim(),
+      target: exactDecimal(exactCents(target)),
+      saved: "0.00",
+      due_month: due,
+      currency: code,
+      email: owner,
+      contributions: [],
+    };
+    demoGoals.push(g);
+    return { id: g.id };
+  }
+  if (path === "goals/forecast" && method === "POST") {
+    const code = currency.parse(body.currency);
+    return forecastGoals(
+      activeGoals(code),
+      calendarMonth.parse(body.startMonth),
+      money.parse(body.monthlyIncome),
+      money.parse(body.monthlyExpenses),
+      body.months,
+    );
+  }
+  if (path.startsWith("goals/")) {
+    const parts = path.split("/");
+    const g = demoGoals.find((g) => g.id === parts[1] && g.email === owner);
+    if (!g) throw new Error("Goal not found");
+    if (parts.length === 2 && method === "DELETE") {
+      g.archived = true;
+      return { archived: true };
+    }
+    if (
+      parts.length === 3 &&
+      parts[2] === "contributions" &&
+      method === "POST"
+    ) {
+      const amount = exactCents(money.parse(body.amount));
+      if (
+        typeof body.idempotencyKey !== "string" ||
+        !body.idempotencyKey ||
+        amount === 0n
+      )
+        throw new Error("Invalid contribution");
+      const existing = g.contributions.find(
+        (c) => c.key === body.idempotencyKey,
+      );
+      if (existing) {
+        if (exactCents(existing.amount) !== amount)
+          throw new Error("Request key conflict");
+        return { id: existing.id, replay: true };
+      }
+      if (g.archived) throw new Error("Goal is archived");
+      const next = exactCents(g.saved) + amount;
+      if (next < 0n || next > exactCents(g.target))
+        throw new Error(
+          "Contribution would put saved funds outside the goal target",
+        );
+      const event = {
+        id: id(),
+        key: body.idempotencyKey,
+        amount: exactDecimal(amount),
+      };
+      g.contributions.push(event);
+      g.saved = exactDecimal(next);
+      return { id: event.id, replay: false };
+    }
   }
   if (path === "categories") return categories;
   if (path === "accounts" && method === "GET") return state.accounts;

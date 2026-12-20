@@ -1,5 +1,11 @@
 import { Icon } from "@chakra-ui/react";
-import { MdHome, MdBarChart, MdAttachMoney, MdPerson } from "react-icons/md";
+import {
+  MdHome,
+  MdBarChart,
+  MdAttachMoney,
+  MdPerson,
+  MdFlag,
+} from "react-icons/md";
 export const routes = [
   {
     name: "Dashboard",
@@ -23,6 +29,13 @@ export const routes = [
     icon: (
       <Icon as={MdAttachMoney} width="20px" height="20px" color="inherit" />
     ),
+  },
+  {
+    name: "Goals",
+    layout: "/admin",
+    path: "/goals",
+    href: "/dashboard/goals",
+    icon: <Icon as={MdFlag} width="20px" height="20px" color="inherit" />,
   },
   {
     name: "Profile",

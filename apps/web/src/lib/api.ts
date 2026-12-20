@@ -6,6 +6,7 @@ import { ApiError } from "./errors";
 import { accounts } from "./routes/accounts";
 import { authentication } from "./routes/authentication";
 import { connections } from "./routes/connections";
+import { goals } from "./routes/goals";
 import { reporting } from "./routes/reporting";
 import { ok } from "./routes/shared";
 import { transactions } from "./routes/transactions";
@@ -20,7 +21,13 @@ export async function handle(req: Request, path: string[]): Promise<Response> {
     const publicResponse = await authentication(req, path);
     if (publicResponse) return publicResponse;
     const user = await requireUser(req);
-    for (const handler of [accounts, connections, transactions, reporting]) {
+    for (const handler of [
+      accounts,
+      connections,
+      transactions,
+      reporting,
+      goals,
+    ]) {
       const response = await handler(req, path, user);
       if (response) return response;
     }

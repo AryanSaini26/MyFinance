@@ -1,8 +1,8 @@
-# MyFinance v2
+# MyFinance — v3 planning preview
 
-**A transaction sync should survive a retry.** MyFinance pairs a Next.js dashboard with a Go service that imports transactions into PostgreSQL. It runs with simulated accounts or Plaid Sandbox. No real money moves.
+**A transaction sync should survive a retry.** MyFinance pairs a Next.js dashboard with a Go service that imports transactions into PostgreSQL. It runs with simulated accounts or Plaid Sandbox. No real money moves. The goals branch adds savings goals, user-scoped contribution history, and exact-cent deadline forecasts.
 
-[Run locally](#run-locally-with-docker-compose) · [Architecture](docs/ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [7 integration tests](services/sync/internal/syncer/store_integration_test.go)
+[Run locally](#run-locally-with-docker-compose) · [Architecture](docs/ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [7 Go integration tests](services/sync/internal/syncer/store_integration_test.go) · [Savings goals & planning](docs/GOAL_PLANNING.md)
 
 ## Try the same import twice
 
@@ -28,7 +28,7 @@ This branch modernizes the original Express and CSV application. The legacy serv
 Requirements: Node.js 24 (to generate local configuration), Docker Engine/Desktop with Compose v2. No paid services or Plaid credentials are required in mock mode.
 
 ```bash
-git clone --branch feature/myfinance-v2 https://github.com/AryanSaini26/MyFinance.git
+git clone --branch feature/myfinance-v3-goals https://github.com/AryanSaini26/MyFinance.git
 cd MyFinance
 npm run env:init
 docker compose up --build
@@ -204,4 +204,5 @@ Read [API walkthrough](docs/API_WALKTHROUGH.md) for routes and full requests. Th
 - **Playwright browser download unavailable:** install Chromium through a trusted supported path and optionally set PLAYWRIGHT_CHROMIUM_EXECUTABLE to it. CI uses Playwright's normal browser installation.
 - Balances are provider metadata, not a ledger-derived or real-time available balance. No FX conversion, payments, investments, webhook worker, password recovery or automatic legacy-data migration is implemented. Link errors requiring re-authentication currently require disconnect/reconnect. [Security limits](docs/SECURITY.md) and [verification](docs/VERIFICATION.md) are explicit.
 
-No public deployment or merge is part of this change.
+The planning changes are a review branch; no public deployment or merge is part of this change.
+

@@ -420,3 +420,115 @@ it("searches descriptions literally with currency and ownership filters", async 
     400,
   );
 });
+
+it("isolates savings goals, preserves exact contributions and replays a request once", async () => {
+  const created = await request("goals", "POST", {
+    name: "Trip",
+    currency: "CAD",
+    target: "100.00",
+    dueMonth: "2027-03",
+  });
+  expect(created.status).toBe(201);
+  const { id } = await created.json();
+  const url = "goals/" + id + "/contributions";
+  const body = {
+    amount: "40.01",
+    idempotencyKey: "9a66c6c2-9a83-4c17-a8de-fef29456e91b",
+  };
+  const responses = await Promise.all([
+    request(url, "POST", body),
+    request(url, "POST", body),
+  ]);
+  expect(responses.map((r) => r.status).sort()).toEqual([200, 201]);
+  expect(
+    (await request(url, "POST", { ...body, amount: "40.02" })).status,
+  ).toBe(409);
+  expect((await request(url, "POST", body, cookieB)).status).toBe(404);
+  expect(
+    await (
+      await request("goals?currency=CAD", "GET", undefined, cookieB)
+    ).json(),
+  ).toEqual([]);
+  expect(await (await request("goals?currency=USD")).json()).toEqual([]);
+  expect((await (await request("goals?currency=CAD")).json())[0].saved).toBe(
+    "40.01",
+  );
+  expect(
+    (
+      await request(url, "POST", {
+        amount: "60.00",
+        idempotencyKey: "4a66c6c2-9a83-4c17-a8de-fef29456e91b",
+      })
+    ).status,
+  ).toBe(409);
+  expect(
+    (
+      await request(url, "POST", {
+        amount: "-40.02",
+        idempotencyKey: "5a66c6c2-9a83-4c17-a8de-fef29456e91b",
+      })
+    ).status,
+  ).toBe(409);
+  const forecast = await request("goals/forecast", "POST", {
+    currency: "CAD",
+    startMonth: "2027-01",
+    monthlyIncome: "100",
+    monthlyExpenses: "70",
+    months: 3,
+  });
+  expect(forecast.status).toBe(200);
+  expect((await forecast.json()).goals[0]).toMatchObject({
+    completionMonth: "2027-02",
+    deadlineShortfall: "0.00",
+  });
+  expect(
+    (await request("goals/" + id, "DELETE", undefined, cookieB)).status,
+  ).toBe(404);
+  expect((await request("goals/" + id, "DELETE")).status).toBe(200);
+  expect(await (await request("goals?currency=CAD")).json()).toEqual([]);
+  expect(
+    (
+      await request(url, "POST", {
+        amount: "1",
+        idempotencyKey: "6a66c6c2-9a83-4c17-a8de-fef29456e91b",
+      })
+    ).status,
+  ).toBe(409);
+});
+
+it("serializes concurrent competing contributions to prevent overfunding", async () => {
+  const { id } = await (
+    await request("goals", "POST", {
+      name: "Emergency",
+      currency: "CAD",
+      target: "10",
+      dueMonth: "2027-03",
+    })
+  ).json();
+  const route = "goals/" + id + "/contributions";
+  const responses = await Promise.all([
+    request(route, "POST", {
+      amount: "6",
+      idempotencyKey: "7a66c6c2-9a83-4c17-a8de-fef29456e91b",
+    }),
+    request(route, "POST", {
+      amount: "6",
+      idempotencyKey: "8a66c6c2-9a83-4c17-a8de-fef29456e91b",
+    }),
+  ]);
+  expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
+  expect((await (await request("goals?currency=CAD")).json())[0].saved).toBe(
+    "6.00",
+  );
+  expect(
+    (
+      await request(route, "POST", {
+        amount: "-2",
+        idempotencyKey: "1a66c6c2-9a83-4c17-a8de-fef29456e91b",
+      })
+    ).status,
+  ).toBe(201);
+  expect((await (await request("goals?currency=CAD")).json())[0].saved).toBe(
+    "4.00",
+  );
+});

@@ -4,7 +4,11 @@
 
 MyFinance turns a transaction history into a dated cash-flow plan. It answers two questions. How much take-home pay funds every goal? Will the money be in the right account when rent is due?
 
-[PostgreSQL benchmark](docs/REPLAY.md) · [Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
+[View the dashboard](https://aryansaini.aryansaini2626.chatgpt.site/work/myfinance/#finance-view) · [PostgreSQL benchmark](docs/REPLAY.md) · [Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
+
+[![Import throughput rose 2.66× at the cost of higher p95 sync latency](docs/assets/myfinance-results.svg)](https://aryansaini.aryansaini2626.chatgpt.site/work/myfinance/#finance-view)
+
+In a [PostgreSQL 16 benchmark](https://github.com/AryanSaini26/MyFinance/actions/runs/50652140694/job/156295882739), increasing concurrency from one to four workers cut the median time to import 10,000 synthetic transactions from **5.75 s to 2.17 s**. The median per-trial p95 for a 500-record sync rose from **294 ms to 486 ms**, excluding queue time. [Reproduce the five paired trials and correction replay](docs/REPLAY.md).
 
 ## Try a fictional household
 

@@ -23,7 +23,7 @@ export function deriveBudget(
 ) {
   const totals = new Map<string, MonthFact>();
   for (const r of b.rows) {
-    if (r.pending || r.paired || r.day > asOf) continue;
+    if (r.excluded || r.pending || r.paired || r.day > asOf) continue;
     const month = r.day.slice(0, 7);
     const t = totals.get(month) ?? {
       month,
@@ -46,7 +46,12 @@ export function deriveBudget(
     };
   const inRange = (d: string) =>
     d <= asOf && d.slice(0, 7) >= budget.start && d.slice(0, 7) <= budget.stop;
-  if (suggestions(b).some(([a, c]) => inRange(a.day) || inRange(c.day)))
+  if (
+    suggestions(b).some(
+      ([a, c]) =>
+        (!a.excluded && inRange(a.day)) || (!c.excluded && inRange(c.day)),
+    )
+  )
     return {
       error: "Review possible transfers before updating the plan.",
       budget: null,

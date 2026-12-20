@@ -1,5 +1,6 @@
 "use client";
 import { useState, useMemo, useRef, useEffect } from "react";
+import { cents, decimal } from "@/lib/goal-plan";
 import { api } from "@/lib/client-api";
 import {
   blank,
@@ -115,6 +116,13 @@ export default function BankSync({
     [book, policy, sample, date],
   );
   const budget = result?.budget;
+  const anchor = follow?.base.plan ?? base?.plan;
+  const difference =
+    anchor && budget
+      ? decimal(
+          cents(budget.net) - cents(anchor.takeHome) + cents(anchor.expenses),
+        )
+      : undefined;
   useEffect(() => {
     onFlow(
       follow && result
@@ -225,7 +233,13 @@ export default function BankSync({
         } else if (op === "check" && body.check) {
           show(checkPeriod(sample, body.check));
           say("Example statement checked.");
-        } else if (op === "pair" || op === "unpair" || op === "category") {
+        } else if (
+          op === "pair" ||
+          op === "unpair" ||
+          op === "category" ||
+          op === "exclude" ||
+          op === "include"
+        ) {
           show(adjust(sample, body.id!, op, body.value ?? ""));
           say("Example updated.");
         }
@@ -703,7 +717,8 @@ export default function BankSync({
                 <>
                   <p>
                     One Canadian institution · CAD accounts only · 90 days
-                    requested. Authorize on Plaid, then refresh on demand.
+                    requested. Authorize on Plaid, then sync manually or enable
+                    timed checks.
                   </p>
                   <button disabled={busy} onClick={() => act("start")}>
                     Begin Plaid link
@@ -778,16 +793,62 @@ export default function BankSync({
                 {budget.start} – {budget.stop} · {budget.observations.length}{" "}
                 active month(s).{" "}
                 {budget.partial ? "Includes a partial month. " : ""}Excludes
-                pending entries and matched transfers. All other credits count
-                as income, including refunds.
+                pending entries and matched transfers. All included credits
+                count as income. In the ledger, use Skip in plan for refunds,
+                loans or exceptional items. Statement balances stay unchanged.
               </p>
+              {anchor && difference && (
+                <p>
+                  <strong>{fmt(difference)} per month</strong> compared with the{" "}
+                  {follow ? "original linked" : "current"} budget. Income
+                  changed by{" "}
+                  {fmt(
+                    decimal(cents(budget.takeHome) - cents(anchor.takeHome)),
+                  )}{" "}
+                  and spending by{" "}
+                  {fmt(
+                    decimal(cents(budget.expenses) - cents(anchor.expenses)),
+                  )}
+                  .
+                </p>
+              )}
               <details>
-                <summary>Review monthly totals</summary>
+                <summary>Review monthly totals and sources</summary>
                 {budget.observations.map((m) => (
-                  <p key={m.month}>
-                    {m.month} · {m.count} posted · {fmt(m.income)} in ·{" "}
-                    {fmt(m.expenses)} out
-                  </p>
+                  <details key={m.month}>
+                    <summary>
+                      {m.month} · {m.count} posted · {fmt(m.income)} in ·{" "}
+                      {fmt(m.expenses)} out
+                    </summary>
+                    <Grid
+                      head={[
+                        "Date",
+                        "Account",
+                        "Description",
+                        "CAD",
+                        "Treatment",
+                      ]}
+                      rows={rows
+                        .filter((r) => r.day.slice(0, 7) === m.month)
+                        .map((r) => [
+                          r.day,
+                          r.account,
+                          r.memo,
+                          fmt(r.amount),
+                          r.pending
+                            ? "Pending"
+                            : r.paired
+                              ? "Transfer"
+                              : r.excluded
+                                ? "Skipped"
+                                : r.day > (sample ? "2027-01-01" : date)
+                                  ? "Future"
+                                  : Number(r.amount) > 0
+                                    ? "Inflow"
+                                    : "Spending",
+                        ])}
+                    />
+                  </details>
                 ))}
               </details>
             </>
@@ -1051,7 +1112,14 @@ export default function BankSync({
               </label>
             </div>
             <Grid
-              head={["Date", "Description", "Account", "CAD", "Category"]}
+              head={[
+                "Date",
+                "Description",
+                "Account",
+                "CAD",
+                "Category",
+                "Forecast",
+              ]}
               rows={selected.slice(start, start + 10).map((r) => [
                 r.day,
                 <>
@@ -1084,6 +1152,20 @@ export default function BankSync({
                     }}
                   >
                     {categoryFor(r) || "Categorize"}
+                  </button>
+                ),
+                r.paired ? (
+                  "Transfer"
+                ) : r.pending ? (
+                  "Pending"
+                ) : (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      act(r.excluded ? "include" : "exclude", { id: r.uid })
+                    }
+                  >
+                    {r.excluded ? "Include in plan" : "Skip in plan"}
                   </button>
                 ),
               ])}

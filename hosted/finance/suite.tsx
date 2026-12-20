@@ -436,7 +436,16 @@ export default function Suite({
     [plan, goals, valid],
   );
   const apply = (p: Partial<WealthInput>) => {
-    if (following) pause(true);
+    if (following) {
+      if (!("years" in p)) {
+        setGoals(goals);
+        setCalendar(calendar);
+        rename(name);
+        freeze(null);
+        branch(undefined);
+      }
+      pause(true);
+    }
     edit({ ...plan, ...p });
     reset((k) => k + 1);
     go(0);
@@ -453,7 +462,7 @@ export default function Suite({
         goals,
         calendar,
         observations: observed,
-        basedOn: base,
+        basedOn: following ? undefined : base,
       };
       const body = JSON.stringify(input);
       if (request.current.body !== body)

@@ -247,6 +247,16 @@ assert.equal(
 );
 await action("pause");
 assert.equal((await endpoint()).follow, undefined);
+await action("exclude", { id: prior });
+assert.equal(calc().difference, "0.00");
+assert.equal(deriveBudget(v.book, policy, asOf).budget.expenses, "1250.00");
+const replay = reconcile(v.book, {
+  items: [{ ...g, amount: "-59.99" }],
+  removed: [],
+});
+assert.equal(replay.book.rows.find((r) => r.uid === prior).excluded, true);
+await action("include", { id: prior });
+assert.equal(deriveBudget(v.book, policy, asOf).budget.net, "2490.00");
 const report = statement(asSheet(v.book), "", "");
 assert.equal(Number(report.observations[0].expenses), 1310);
 assert.equal(Number(report.observations[0].income), 3800);

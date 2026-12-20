@@ -54,6 +54,8 @@ const input = z.strictObject({
     "pair",
     "unpair",
     "category",
+    "exclude",
+    "include",
     "start",
     "finish",
     "sync",
@@ -335,7 +337,13 @@ export async function bankService(
         });
       return view(r.summary + " · " + r.stats.unchanged + " unchanged");
     }
-    if (op === "pair" || op === "unpair" || op === "category") {
+    if (
+      op === "pair" ||
+      op === "unpair" ||
+      op === "category" ||
+      op === "exclude" ||
+      op === "include"
+    ) {
       let updated;
       try {
         updated = adjust(state.book, body.id ?? "", op, body.value ?? "");

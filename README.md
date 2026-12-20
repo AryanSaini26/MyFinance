@@ -41,7 +41,7 @@ The Go worker claims a time-limited lease in PostgreSQL, reads the committed cur
 | A pending charge posts under a new ID          | Retain transaction identity and manual categorization                             | [Settlement and correction tests](hosted/scripts/test-bank.mjs)                     |
 | The hosted sync worker dies after a page write | Hide partial data, resume from a durable checkpoint and publish one settled entry | [Process-kill test](hosted/scripts/test-sync-crash.mjs)                             |
 
-The Go service restarts uncommitted batches from the last published cursor. The hosted Worker persists a staged page between requests. Each runtime has its own storage, authentication and deployment lifecycle.
+The Go service encrypts nonterminal pages and resumes them after worker loss. Stale, invalid or mutated batches restart from the last published cursor. See the [worker process recovery test](services/sync/internal/syncer/checkpoint_test.go). The hosted Worker persists a staged page between requests. Each runtime has its own storage, authentication and deployment lifecycle.
 
 ### Verify 10,000 transactions against PostgreSQL
 

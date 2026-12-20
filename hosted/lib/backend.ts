@@ -1,4 +1,6 @@
 import { z } from "zod/v4";
+import { deriveBudget, type FollowPlan } from "./ledger-plan";
+import type { Book } from "./bank";
 import { bankService } from "./bank-service";
 import { simulate } from "./planning";
 import { savePlan, snapshot } from "./revisions";
@@ -127,7 +129,8 @@ export async function route(
         if (!response.ok) throw Error("Ledger self-check failed");
         return (await response.json()) as {
           version: number;
-          book: { rows: unknown[]; checks?: unknown[] };
+          book: Book;
+          follow?: FollowPlan;
         };
       };
       const batch = {
@@ -159,8 +162,44 @@ export async function route(
         },
       });
       const verified = await sync();
+      await sync({
+        op: "follow",
+        version: verified.version,
+        follow: {
+          base: { plan: draft.plan, goals, name: draft.name },
+          months: 3,
+          partial: false,
+        },
+      });
+      const linked = await sync();
+      if (
+        !linked.follow ||
+        deriveBudget(linked.book, linked.follow, "2027-01-01").budget
+          ?.expenses !== "1.25"
+      )
+        throw Error("Missing linked expense");
+      const corrected = await sync({
+        ...batch,
+        version: linked.version,
+        items: [{ ...batch.items[0], amount: "-1.30" }],
+      });
+      if (
+        !corrected.follow ||
+        deriveBudget(corrected.book, corrected.follow, "2027-01-01").budget
+      )
+        throw Error("Variance failed to hold plan");
+      const restored = await sync({ ...batch, version: corrected.version });
+      if (
+        !restored.follow ||
+        deriveBudget(restored.book, restored.follow, "2027-01-01").budget
+          ?.expenses !== "1.25"
+      )
+        throw Error("Plan did not recover");
       return answer({
         bank: {
+          linkedPlan: true,
+          varianceHeld: true,
+          recovery: true,
           rows: verified.book.rows.length,
           retry: first.version === repeated.version,
           checks: verified.book.checks?.length,

@@ -92,6 +92,8 @@ jobs:
       - run: npm audit --audit-level=moderate
       - run: npm run build
       - run: npx playwright install --with-deps chromium
+      - name: Check linked bank files and plan persistence in Chromium
+        run: node verification/watch.cjs
       - run: npm run test:e2e
       - name: Keep synthetic studio screenshots for visual checks
         if: always()

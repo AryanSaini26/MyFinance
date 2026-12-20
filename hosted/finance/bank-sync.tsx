@@ -627,11 +627,13 @@ export default function BankSync({
                     </div>
                     <div className="mx-choice">
                       <button
-                        disabled={busy || !preview.data.changed}
+                        disabled={busy || (!preview.data.changed && !file)}
                         className="mx-go"
                         onClick={() => act("import", { items: batch })}
                       >
-                        Save &amp; reconcile
+                        {preview.data.changed
+                          ? "Save & reconcile"
+                          : "Approve unchanged file"}
                       </button>
                       <button disabled={busy} onClick={() => stage(undefined)}>
                         Discard preview

@@ -8,6 +8,8 @@ Open **Fictional demo** at `/demo`. The sample follows Jordan through three mont
 
 The stress test assumes fixed income and spending, end-of-month saving and a hypothetical return. It searches for the minimum extra take-home pay, to the cent, that covers the dated goals and terminal target. Tax figures are illustrative 2026 Ontario estimates. Investment returns assume external flows at period end. The real calendar also compares scheduled events with posted rows for a followed ledger. Only unique matches with the same account, date, name and amount are confirmed automatically.
 
+In **Cash calendar**, add employer holidays under **Payroll closures** and opt in when editing a positive income event. Each affected occurrence moves to the preceding business day without moving the next scheduled date. In **Portfolio**, try **Returns after deposits and withdrawals**. Enter the account opening value, then one row per valuation with date, closing value and signed external flow. A deposit is positive. Include cash in the valuation and exclude internal trades from external flows.
+
 ## Run locally
 
 From this directory with Node 24 and npm, run the following commands. The first build produces the local Worker configuration. Use a fresh local database for the initial schema.

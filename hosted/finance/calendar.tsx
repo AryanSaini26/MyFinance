@@ -85,6 +85,7 @@ export default function Calendar({
       message("Cannot load posted entries. Try again later.");
     }
   };
+  const [closed, chooseClosed] = useState("");
   const [error, fail] = useState("");
   return (
     <>
@@ -407,6 +408,48 @@ export default function Calendar({
       )}
       <div className="mx-panel">
         <h3>Schedule</h3>
+        <details>
+          <summary>Payroll closures ({v.closures?.length ?? 0})</summary>
+          <p>
+            Enter employer holidays for paydays set to the preceding business
+            day. Saturdays and Sundays are already skipped. Actual payroll rules
+            vary. If a payment moves before this calendar, include it in opening
+            cash.
+          </p>
+          <div className="mx-row">
+            <input
+              type="date"
+              aria-label="Payroll closure"
+              value={closed}
+              onChange={(e) => chooseClosed(e.target.value)}
+            />
+            <button
+              disabled={
+                !closed ||
+                (v.closures?.length ?? 0) >= 100 ||
+                v.closures?.includes(closed)
+              }
+              onClick={() => {
+                patch({ closures: [...(v.closures ?? []), closed].sort() });
+                chooseClosed("");
+              }}
+            >
+              Add closure
+            </button>
+          </div>
+          <div className="mx-row">
+            {(v.closures ?? []).map((day) => (
+              <button
+                key={day}
+                onClick={() =>
+                  patch({ closures: v.closures?.filter((d) => d !== day) })
+                }
+              >
+                Remove {day}
+              </button>
+            ))}
+          </div>
+        </details>
         <Grid
           head={[
             "First date",
@@ -424,7 +467,7 @@ export default function Calendar({
                 ? " → " + v.accounts[x.to].name + " +" + x.delay + "d"
                 : ""),
             fmt(x.amount),
-            x.every,
+            x.every + (x.earlyPay ? " · earlier on closures" : ""),
             <div className="mx-row" key={i}>
               <button
                 onClick={() => {
@@ -450,6 +493,10 @@ export default function Calendar({
             e.preventDefault();
             const item = {
               ...draft,
+              earlyPay:
+                draft.to === null &&
+                Number(draft.amount) > 0 &&
+                !!draft.earlyPay,
               amount:
                 draft.to !== null
                   ? "-" + draft.amount.replace(/^-/, "")
@@ -560,6 +607,17 @@ export default function Calendar({
               </select>
             </label>
           </div>
+          {draft.to === null && Number(draft.amount) > 0 && (
+            <label>
+              <input
+                type="checkbox"
+                checked={!!draft.earlyPay}
+                onChange={(e) => update({ earlyPay: e.target.checked })}
+              />{" "}
+              Move pay to the preceding business day on weekends and payroll
+              closures
+            </label>
+          )}
           <p>
             Use negative amounts for bills and positive amounts for income.
             Transfers always debit the source. Month-end payments clamp to the

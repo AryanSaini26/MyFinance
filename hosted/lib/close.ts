@@ -1,19 +1,10 @@
-import { date } from "./validation";
+import { date, money } from "./validation";
 import { balance, type Book, type Row } from "./bank";
 import { cents, decimal } from "./goal-plan";
 import { timeline, type Timeline } from "./timeline";
 
-export const shiftDay = (d: string, n: number) =>
-  new Date(Date.parse(d) + 86400000 * n).toISOString().slice(0, 10);
-export function payDay(d: string, closures: string[] = []) {
-  const closed = new Set(closures);
-  for (let i = 0; i < 32; i++) {
-    const day = shiftDay(d, -i),
-      weekday = new Date(day).getUTCDay();
-    if (weekday !== 0 && weekday !== 6 && !closed.has(day)) return day;
-  }
-  throw Error("No business day within the preceding month.");
-}
+import { shiftDay } from "./timeline";
+export { shiftDay, payDay } from "./timeline";
 function words(label: string) {
   return label
     .normalize("NFKD")
@@ -153,6 +144,8 @@ export function performance(opening: string, marks: Mark[]) {
       );
     const gain = value - flow - prior;
     factor *= Number(value - flow) / Number(prior);
+    if (!Number.isFinite(factor * 100))
+      throw Error("Return exceeds the supported range.");
     profit += gain;
     added += flow;
     prior = value;
@@ -166,4 +159,29 @@ export function performance(opening: string, marks: Mark[]) {
     flow: decimal(added),
     value: decimal(prior),
   };
+}
+
+export function performanceStatement(opening: string, input: string) {
+  if (input.length > 100000) throw Error("Statement is too long.");
+  const lines = input.trim().split(/\r?\n/);
+  if (lines.length > 600) throw Error("Use at most 600 valuation rows.");
+  const marks = lines.map((line, i) => {
+    const cells = line.split(",").map((c) => c.trim());
+    const [day, value, flow] = cells;
+    if (
+      cells.length !== 3 ||
+      !date.safeParse(day).success ||
+      !money.safeParse(value).success ||
+      !money.safeParse(flow).success
+    )
+      throw Error(
+        "Check row " +
+          (i + 1) +
+          ". Use YYYY-MM-DD, closing value and signed external flow with no currency symbols.",
+      );
+    return { day, value, flow };
+  });
+  if (!money.safeParse(opening).success)
+    throw Error("Check the starting value.");
+  return performance(opening, marks);
 }

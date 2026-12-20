@@ -6,7 +6,8 @@ fs.mkdirSync("work", { recursive: true });
 buildSync({
   stdin: {
     resolveDir: process.cwd(),
-    contents: 'export * from "./lib/household";export * from "./lib/close";',
+    contents:
+      'export * from "./lib/household";export * from "./lib/close";export {timeline,calendarDiff} from "./lib/timeline";',
   },
   platform: "node",
   bundle: true,
@@ -21,6 +22,9 @@ const {
   reconcileCalendar,
   openingAudit,
   performance,
+  performanceStatement,
+  timeline,
+  calendarDiff,
 } = createRequire(import.meta.url)("../work/household.cjs");
 const steps = Array.from({ length: 6 }, (_, i) => replay(i));
 assert.throws(() => replay(6));
@@ -144,4 +148,65 @@ for (const step of steps) {
 }
 console.log(
   "Fictional household passed 6 updates, 48 stress paths, statement holds, allocation, attribution and ambiguous matches",
+);
+const payCal = {
+  start: "2026-12-31",
+  days: 30,
+  accounts: [{ name: "Cash", asOf: "2026-12-31", balance: "0", buffer: "0" }],
+  events: [
+    {
+      ...e,
+      name: "Pay",
+      date: "2027-01-31",
+      amount: "1300",
+      every: "Monthly",
+      earlyPay: true,
+    },
+  ],
+};
+assert.equal(timeline(payCal).logs[0].day, "2027-01-29");
+const moved = { ...payCal, closures: ["2027-01-29"], days: 90 };
+assert.deepEqual(
+  timeline(moved).logs.map((x) => x.day),
+  ["2027-01-28", "2027-02-26"],
+);
+assert.ok(
+  calendarDiff(payCal, moved).some((row) =>
+    row.join(" ").includes("2027-01-29"),
+  ),
+);
+assert.equal(
+  timeline({ ...payCal, events: [{ ...payCal.events[0], earlyPay: false }] })
+    .logs.length,
+  0,
+);
+assert.throws(() =>
+  timeline({ ...payCal, events: [{ ...payCal.events[0], amount: "-99" }] }),
+);
+assert.equal(
+  timeline({
+    ...payCal,
+    start: "2027-01-30",
+    accounts: [{ ...payCal.accounts[0], asOf: "2027-01-30" }],
+  }).logs.length,
+  1,
+);
+const series = performanceStatement(
+  "1000",
+  "2027-01-31,1200,100\r\n2027-02-28,1030,-50",
+);
+assert.equal(series.gain, "-20.00");
+assert.equal(series.flow, "50.00");
+assert.equal(series.returnPct.toFixed(2), "-1.00");
+for (const bad of [
+  "",
+  "2027-01-01,1200,100,2",
+  "2027-01-01,-1,0",
+  "2027-01-01,100,200",
+  "2027-01-01,0,0\n2027-01-02,2,1",
+  "2027-01-01,12,abc",
+])
+  assert.throws(() => performanceStatement("100", bad));
+console.log(
+  "Payday shifts across month boundaries and external flow CSV checks passed",
 );

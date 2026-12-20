@@ -1,4 +1,5 @@
 "use client";
+import { performanceStatement } from "@/lib/close";
 import { FxReplay } from "./cloud";
 import { useState } from "react";
 import {
@@ -30,6 +31,87 @@ const sampleBook = [
   "2026-12-01,NORTH,MARK,30,71",
   "2026-12-01,MAPLE,MARK,25,83",
 ].join("\n");
+const sampleMarks =
+  "2027-01-31,26100,600\n2027-02-28,26300,600\n2027-03-31,27600,600";
+function Returns() {
+  const [start, setStart] = useState("25000"),
+    [marks, setMarks] = useState(sampleMarks);
+  const r = attempt(() => performanceStatement(start, marks));
+  const demo = marks === sampleMarks && start === "25000";
+  return (
+    <section className="mx-panel">
+      <h3>Returns after deposits and withdrawals</h3>
+      <p>
+        {demo ? "Fictional example · " : "Manual valuations · "}Separate from
+        the holdings above. Use total account value including cash in a single
+        currency. Record a valuation after each external flow. Enter deposits as
+        positive and withdrawals as negative. Trades and reinvested dividends
+        stay inside the account.
+      </p>
+      <label>
+        Opening value
+        <input
+          inputMode="decimal"
+          value={start}
+          onChange={(e) => setStart(e.target.value)}
+        />
+      </label>
+      <label>
+        Valuation date, closing value, net external flow
+        <textarea
+          rows={4}
+          value={marks}
+          onChange={(e) => setMarks(e.target.value)}
+        />
+      </label>
+      <FileInput set={setMarks} />
+      <button
+        onClick={() => {
+          setStart("25000");
+          setMarks(sampleMarks);
+        }}
+      >
+        Restore return example
+      </button>
+      {r.ok ? (
+        <>
+          <Metrics
+            rows={[
+              ["Closing value", fmt(r.data.value)],
+              ["Net deposits", fmt(r.data.flow)],
+              ["Investment gain", fmt(r.data.gain)],
+              ["Time-weighted return", r.data.returnPct.toFixed(2) + "%"],
+            ]}
+          />
+          <Grid
+            head={["Date", "Value", "Flow", "Gain", "Cumulative return"]}
+            rows={r.data.path.map((x) => [
+              x.day,
+              fmt(x.value),
+              fmt(x.flow),
+              fmt(x.gain),
+              x.returnPct.toFixed(2) + "%",
+            ])}
+          />
+          <p>
+            Each external flow is assumed to occur at the period close. Returns
+            are linked across periods and are not annualized. Use a new series
+            if the account reaches zero.
+          </p>
+          <button
+            onClick={() =>
+              download("returns.json", { opening: start, ...r.data })
+            }
+          >
+            Export returns
+          </button>
+        </>
+      ) : (
+        <p role="alert">{r.message}</p>
+      )}
+    </section>
+  );
+}
 export function Portfolio({ apply }: { apply: (v: string) => void }) {
   const [csv, set] = useState(sampleBook),
     result = attempt(() => holdings(csv));
@@ -126,6 +208,7 @@ export function Portfolio({ apply }: { apply: (v: string) => void }) {
         <FileInput set={set} />
         <button onClick={() => set(sampleBook)}>Restore example</button>
       </div>
+      <Returns />
     </>
   );
 }

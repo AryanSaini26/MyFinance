@@ -193,7 +193,8 @@ export function replay(at: number) {
         every: "Once" as const,
         delay: 0,
         amount: String(value),
-        date: id.startsWith("pay") ? payDay(date, ["2027-03-19"]) : date,
+        date,
+        earlyPay: id.startsWith("pay"),
       };
     }),
   );
@@ -201,6 +202,7 @@ export function replay(at: number) {
     {
       start: "2027-01-01",
       days: 90,
+      closures: ["2027-03-19"],
       accounts: [
         { name: names[0], balance: "2500", asOf: "2027-01-01", buffer: "1000" },
       ],
@@ -209,20 +211,18 @@ export function replay(at: number) {
     book,
     end,
   );
-  const marks = ends
-    .slice(0, m + 1)
-    .map((day, i) => ({
-      day,
-      value: String([26100, 26300, 27600][i]),
-      flow: decimal(
-        book.rows
-          .filter(
-            (x) =>
-              x.paired && x.account === names[2] && x.day.startsWith(starts[i]),
-          )
-          .reduce((a, x) => a + cents(x.amount), 0n),
-      ),
-    }));
+  const marks = ends.slice(0, m + 1).map((day, i) => ({
+    day,
+    value: String([26100, 26300, 27600][i]),
+    flow: decimal(
+      book.rows
+        .filter(
+          (x) =>
+            x.paired && x.account === names[2] && x.day.startsWith(starts[i]),
+        )
+        .reduce((a, x) => a + cents(x.amount), 0n),
+    ),
+  }));
   const portfolio = performance("25000", marks);
   const cashPath = [] as { day: string; cash: number }[];
   let cash = 250000n;

@@ -12,6 +12,17 @@ MyFinance turns a transaction history into a dated cash-flow plan. It answers tw
 
 ## When more workers help
 
+**Across two CI runs**, four workers delivered **2.45× to 2.59×** the median bulk import throughput of one. Four workers won the first skewed workload, while two narrowly won the repeat. Eight workers had more retries and slower p95 completion than either. The data supports a range of useful concurrency levels for this synthetic workload.
+
+| Recorded run | 1 worker | 4 workers | Batch speedup | Per-sync p95, 1 → 4 |
+|---|---:|---:|---:|---:|
+| [First](docs/contention.json) | 1,489.3/s | 3,861.0/s | 2.59× | 342 → 574 ms |
+| [Repeat on main](docs/contention-repeat.json) | 2,357.5/s | 5,785.8/s | 2.45× | 219 → 355 ms |
+
+The [repeat](https://github.com/AryanSaini26/MyFinance/actions/runs/50661222943/job/156324232012) measured 1,802 / 1,346 / 1,366 / 1,419 ms p95 completion for 1 / 2 / 4 / 8 workers under skew. It also reconciled all 3,840 requests without error. We keep these two fixed runs for comparison. Later CI executions check correctness independently.
+
+### First run in detail
+
 A [PostgreSQL 16 run](https://github.com/AryanSaini26/MyFinance/actions/runs/50659580784/job/156319128250) compared one and four workers with four database connections. Five paired trials each imported 10,000 synthetic transactions. Median throughput rose **2.59×**, from 1,489 to 3,861 records/s. Batch duration fell from 6.71 s to 2.59 s, but the median p95 for an individual 500-record sync rose from 342 to 574 ms before counting queue time.
 
 A separate test sent half the requests to one slow bank connection. Every burst repeated the original transaction IDs. All **3,840 requests** reconciled to **1,920 unique events**, including after 7,421 busy retries. Four workers had the lowest median p95 for end-to-end completion. Eight spent more time retrying.

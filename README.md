@@ -38,6 +38,10 @@ The Go worker claims a time-limited lease in PostgreSQL, reads the committed cur
 
 The Go service restarts uncommitted batches from the last published cursor. The hosted Worker persists a staged page between requests. Each runtime has its own storage, authentication and deployment lifecycle.
 
+### Verify 10,000 transactions against PostgreSQL
+
+The [replay workload](services/sync/internal/syncer/replay_scale_test.go) imports 500 rows for each of 20 synthetic users. It then sends 1,000 corrections, 500 removals and 500 unchanged records, followed by identical redelivery. The test compares every row and verifies that the audit event count stays at 11,500. It runs once with one worker and once with four. [Reproduce the run and interpret the timings](docs/REPLAY.md).
+
 ## Repository map
 
 | Path | Purpose |

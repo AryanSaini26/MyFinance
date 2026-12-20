@@ -76,6 +76,11 @@ jobs:
       - run: npm run test:integration
       - run: go test -race -count=1 -v ./... && go vet ./... && test -z "$(gofmt -l .)"
         working-directory: services/sync
+      - name: Check 10000 PostgreSQL rows and replay corrections
+        working-directory: services/sync
+        env:
+          MYFINANCE_SCALE: "1"
+        run: go test -count=1 -v -run '^TestSyncReplayWorkload$' ./internal/syncer
       - name: Compare Go HTTP batches with the browser model
         run: |
           (cd services/sync && go build -o "$RUNNER_TEMP/worker" ./cmd/sync)

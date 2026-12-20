@@ -568,3 +568,51 @@ it("solves wealth requirements using only active goals owned by the user in the 
   await request("goals/" + id, "DELETE");
   expect((await solve()).required).toBe("1.00");
 });
+
+it("serializes simultaneous plan saves, isolates archives and replays the recorded facts", async () => {
+  const path = "goals/versions",
+    body = {
+      schema: 1,
+      parent: 0,
+      request: crypto.randomUUID(),
+      name: "First job",
+      goals: [],
+      plan: {
+        currency: "CAD",
+        start: "2027-01",
+        target: "1200",
+        invested: "0",
+        takeHome: "400",
+        expenses: "300",
+        years: 1,
+        returnBps: 0,
+        inflationBps: 0,
+        cost: "0",
+        costMonth: 1,
+        includeGoals: true,
+      },
+    };
+  const save = () => request(path, "POST", body);
+  const pair = await Promise.all([save(), save()]);
+  expect(pair.map((x) => x.status).sort()).toEqual([200, 201]);
+  expect((await pair[0].json()).result.takeHome).toBe("400.00");
+  expect(
+    (await request(path, "POST", { ...body, name: "Changed" })).status,
+  ).toBe(409);
+  const branch = () =>
+    request(path, "POST", { ...body, parent: 1, request: crypto.randomUUID() });
+  expect(
+    (await Promise.all([branch(), branch()])).map((x) => x.status).sort(),
+  ).toEqual([201, 409]);
+  const list = path + "?currency=CAD";
+  expect(await (await request(list, "GET", undefined, cookieB)).json()).toEqual(
+    [],
+  );
+  const change = { currency: "CAD", revision: 1, archived: true };
+  expect((await request(path, "PATCH", change, cookieB)).status).toBe(404);
+  expect((await request(path, "PATCH", change)).status).toBe(200);
+  const rows = await (await request(list)).json();
+  expect(rows).toHaveLength(2);
+  expect(rows[1].archived).toBe(true);
+  expect(rows[1].payload).toEqual(body);
+});

@@ -265,3 +265,44 @@ func TestIntegrationCursorWriteFailureRollsBack(t *testing.T) {
 		t.Fatal("cursor failure did not roll back transactions")
 	}
 }
+
+func TestExpiredWorkerCannotPublish(t *testing.T) {
+	db := integrationDB(t)
+	user, item, key := fixture(t, db)
+	db.SetMaxOpenConns(1)
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	stale := Service{DB: db, Key: key, Provider: &fake{fn: func(string, int) (Page, error) { close(entered); <-release; return Page{NextCursor: "stale"}, nil }}}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { _, e := stale.Sync(ctx, item, user); done <- e }()
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("no fetch")
+	}
+	if _, e := db.ExecContext(ctx, `UPDATE sync_state SET lease_until=now()-interval '1 minute' WHERE item_id=$1`, item); e != nil {
+		t.Fatal(e)
+	}
+	next := Service{DB: db, Key: key, Provider: &fake{fn: func(c string, _ int) (Page, error) {
+		if c != "persisted" {
+			return Page{}, errors.New("unexpected cursor")
+		}
+		return Page{NextCursor: "fresh"}, nil
+	}}}
+	if e := next.RecoverOne(ctx); e != nil {
+		t.Fatal(e)
+	}
+	close(release)
+	if e := <-done; !errors.Is(e, ErrBusy) {
+		t.Fatalf("stale worker: %v", e)
+	}
+	if c, _ := state(t, db, item); c != "fresh" {
+		t.Fatal("stale data won")
+	}
+	var n int
+	if e := db.QueryRow("SELECT count(*) FROM sync_publications WHERE item_id=$1", item).Scan(&n); e != nil || n != 1 {
+		t.Fatal("publication count")
+	}
+}

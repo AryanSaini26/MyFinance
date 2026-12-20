@@ -1,3 +1,8 @@
+import {
+  savePlan,
+  snapshot,
+  type Revision,
+} from "../apps/web/src/lib/revisions";
 import { solveWealth, wealthInput } from "../apps/web/src/lib/wealth-plan";
 // Browser-only demonstration adapter. Never imported by the Next.js application.
 import {
@@ -313,6 +318,38 @@ function run(url: URL, method: string, body: any): unknown {
     };
     demoGoals.push(g);
     return { id: g.id };
+  }
+  if (path === "goals/versions") {
+    const key =
+      storageKey +
+      ":versions:" +
+      owner +
+      ":" +
+      (url.searchParams.get("currency") ??
+        body?.plan?.currency ??
+        body?.currency);
+    const list: Revision[] = JSON.parse(sessionStorage.getItem(key) ?? "[]");
+    if (method === "GET")
+      return list
+        .filter(
+          (x) =>
+            x.revision < Number(url.searchParams.get("before") ?? 2147483647),
+        )
+        .slice(0, 20);
+    if (method === "PATCH") {
+      const row = list.find((x) => x.revision === body.revision);
+      if (!row) throw Error("Version missing");
+      row.archived = body.archived;
+      sessionStorage.setItem(key, JSON.stringify(list));
+      return { archived: row.archived };
+    }
+    const p = savePlan.parse(body);
+    const old = list.find((x) => x.payload.request === p.request);
+    if (old && JSON.stringify(p) === JSON.stringify(old.payload)) return old;
+    if (old || p.parent !== list.length) throw Error("Refresh history first");
+    const row = snapshot(p);
+    sessionStorage.setItem(key, JSON.stringify([row, ...list]));
+    return row;
   }
   if (path === "goals/wealth" && method === "POST") {
     const plan = wealthInput.parse(body);

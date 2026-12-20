@@ -46,6 +46,24 @@ func main() {
 		log.Fatal("PLAID_MODE must be mock or sandbox")
 	}
 	service := &syncer.Service{DB: database, Provider: provider, Key: key}
+	worker, stopWorker := context.WithCancel(context.Background())
+	defer stopWorker()
+	go func() {
+		ticker := time.NewTicker(15 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-worker.Done():
+				return
+			case <-ticker.C:
+				ctx, cancel := context.WithTimeout(worker, 90*time.Second)
+				if err := service.RecoverOne(ctx); err != nil && !errors.Is(err, syncer.ErrBusy) {
+					log.Print("sync recovery failed")
+				}
+				cancel()
+			}
+		}
+	}()
 	mux := http.NewServeMux()
 	uuid := regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
@@ -105,6 +123,7 @@ func main() {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
 	<-stop
+	stopWorker()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	srv.Shutdown(ctx)

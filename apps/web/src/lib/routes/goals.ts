@@ -1,3 +1,4 @@
+import { versions } from "./versions";
 import { solveWealth, wealthInput } from "../wealth-plan";
 import { z } from "zod";
 import { db, transaction } from "../db";
@@ -24,6 +25,7 @@ async function listGoals(user: string, selected: string): Promise<Goal[]> {
 
 export async function goals(req: Request, path: string[], user: string) {
   const route = path.join("/");
+  if (route === "goals/versions") return versions(req, user);
   if (route === "goals" && req.method === "GET") {
     const selected = currency.parse(
       new URL(req.url).searchParams.get("currency") ?? "CAD",

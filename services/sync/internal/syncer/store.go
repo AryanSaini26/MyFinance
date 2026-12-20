@@ -73,42 +73,77 @@ func Amount(value string, invert bool) (string, error) {
 	return r.FloatString(2), nil
 }
 func (s *Service) Sync(ctx context.Context, item, user string) (Result, error) {
-	started := time.Now()
-	result, err := s.sync(ctx, item, user)
-	if err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrNotFound) {
-		// Fixed safe code, not provider payloads. Reporting errors is best effort, never cursor success.
+	// Persist intent first. A second trigger during a fetch becomes one follow-up.
+	r, err := s.DB.ExecContext(ctx, `UPDATE sync_state s SET requested=true,retry_at=now(),failures=0
+ FROM plaid_items i WHERE s.item_id=i.id AND i.id=$1 AND i.user_id=$2 AND i.status='active'`, item, user)
+	if err != nil {
+		return Result{}, err
+	}
+	if n, err := r.RowsAffected(); err != nil {
+		return Result{}, err
+	} else if n == 0 {
+		return Result{}, ErrNotFound
+	}
+	return s.claim(ctx, item, user)
+}
+
+// RecoverOne can be called from multiple instances. Only the successful
+// conditional update below grants ownership, even with a stale candidate.
+func (s *Service) RecoverOne(ctx context.Context) error {
+	var item, user string
+	err := s.DB.QueryRowContext(ctx, `SELECT i.id,i.user_id FROM sync_state s JOIN plaid_items i ON s.item_id=i.id WHERE i.status='active' AND (requested OR lease_until IS NOT NULL) AND (lease_until IS NULL OR lease_until<=now()) AND retry_at<=now() AND failures<5 ORDER BY retry_at,i.id LIMIT 1`).Scan(&item, &user)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = s.claim(ctx, item, user)
+	return err
+}
+
+func (s *Service) claim(ctx context.Context, item, user string) (Result, error) {
+	var encrypted, start string
+	var fence int64
+	err := s.DB.QueryRowContext(ctx, `UPDATE sync_state s SET requested=false,lease_until=now()+interval '2 minutes',fence=fence+1
+FROM plaid_items i WHERE s.item_id=i.id AND i.id=$1 AND i.user_id=$2 AND i.status='active'
+AND (requested OR lease_until IS NOT NULL) AND (lease_until IS NULL OR lease_until<=now()) AND retry_at<=now() AND failures<5
+RETURNING i.access_token_encrypted,s.cursor,s.fence`, item, user).Scan(&encrypted, &start, &fence)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Result{}, ErrBusy
+	}
+	if err != nil {
+		return Result{}, err
+	}
+	result, err := s.fetchAndPublish(ctx, item, user, encrypted, start, fence)
+	if err != nil {
 		reportCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
-		_, _ = s.DB.ExecContext(reportCtx, `UPDATE sync_state SET last_error='SYNC_FAILED' WHERE item_id=$1 AND (last_synced_at IS NULL OR last_synced_at <= $3) AND EXISTS(SELECT 1 FROM plaid_items WHERE id=$1 AND user_id=$2 AND status='active')`, item, user, started)
+		_, _ = s.DB.ExecContext(reportCtx, `UPDATE sync_state SET lease_until=NULL,last_error='SYNC_FAILED',requested=true,failures=failures+1,retry_at=now()+interval '15 seconds' * power(2,least(failures,4)) WHERE item_id=$1 AND fence=$2 AND lease_until IS NOT NULL`, item, fence)
 	}
 	return result, err
 }
-func (s *Service) sync(ctx context.Context, item, user string) (Result, error) {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return Result{}, err
-	}
-	defer tx.Rollback()
-	var locked bool
-	if err = tx.QueryRowContext(ctx, `SELECT pg_try_advisory_xact_lock(hashtextextended($1,0))`, item).Scan(&locked); err != nil {
-		return Result{}, err
-	}
-	if !locked {
-		return Result{}, ErrBusy
-	}
-	var encrypted, start string
-	err = tx.QueryRowContext(ctx, `SELECT i.access_token_encrypted,s.cursor FROM plaid_items i JOIN sync_state s ON s.item_id=i.id WHERE i.id=$1 AND i.user_id=$2 AND i.status='active' FOR UPDATE OF i,s`, item, user).Scan(&encrypted, &start)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Result{}, ErrNotFound
-	}
-	if err != nil {
-		return Result{}, err
-	}
+
+func (s *Service) fetchAndPublish(ctx context.Context, item, user, encrypted, start string, fence int64) (Result, error) {
 	token, err := Decrypt(s.Key, encrypted)
 	if err != nil {
 		return Result{}, err
 	}
 	pages, cursor, err := Collect(ctx, s.Provider, token, start, s.Pause)
+	if err != nil {
+		return Result{}, err
+	}
+	// Stage complete pages in memory. No DB connection is held over network I/O.
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Result{}, err
+	}
+	defer tx.Rollback()
+	var valid bool
+	err = tx.QueryRowContext(ctx, `SELECT true FROM plaid_items i JOIN sync_state s ON s.item_id=i.id WHERE i.id=$1 AND i.user_id=$2 AND i.status='active' AND i.access_token_encrypted=$3 AND s.cursor=$4 AND s.fence=$5 AND lease_until>clock_timestamp() FOR UPDATE OF i,s`, item, user, encrypted, start, fence).Scan(&valid)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Result{}, ErrBusy
+	}
 	if err != nil {
 		return Result{}, err
 	}
@@ -172,8 +207,11 @@ func (s *Service) sync(ctx context.Context, item, user string) (Result, error) {
 		result.Modified += len(page.Modified)
 		result.Removed += len(page.Removed)
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE sync_state SET cursor=$1,last_synced_at=now(),last_error=NULL WHERE item_id=$2`, cursor, item)
+	_, err = tx.ExecContext(ctx, `UPDATE sync_state SET cursor=$1,last_synced_at=now(),last_error=NULL,lease_until=NULL,failures=0 WHERE item_id=$2`, cursor, item)
 	if err != nil {
+		return Result{}, err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO sync_publications(item_id,fence,pages,added,modified,removed) VALUES($1,$2,$3,$4,$5,$6)`, item, fence, result.Pages, result.Added, result.Modified, result.Removed); err != nil {
 		return Result{}, err
 	}
 	if err = tx.Commit(); err != nil {

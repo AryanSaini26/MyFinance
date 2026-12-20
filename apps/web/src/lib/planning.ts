@@ -192,6 +192,11 @@ export type RiskInput = {
   rent: number;
   seed: number;
   extra: number;
+  lostIncome?: number;
+  bonus?: number;
+  bonusMonth?: number;
+  delay?: number;
+  fxLoss?: number;
 };
 export function simulate(p: RiskInput, offset: number, count: number) {
   const n = p.due.length;
@@ -203,7 +208,12 @@ export function simulate(p: RiskInput, offset: number, count: number) {
         p.monthly +
         extra -
         p.due[i] -
-        (stressed ? p.rent + (i < p.gap ? Math.max(0, p.monthly) : 0) : 0);
+        (stressed
+          ? p.rent + (i < p.gap ? (p.lostIncome ?? Math.max(0, p.monthly)) : 0)
+          : 0) +
+        (i === (p.bonusMonth ?? 0) + (stressed ? (p.delay ?? 0) : 0)
+          ? (p.bonus ?? 0)
+          : 0);
       dep[i] = Math.max(0, cash - reserve);
       reserve = Math.max(0, reserve - cash);
     }
@@ -228,7 +238,9 @@ export function simulate(p: RiskInput, offset: number, count: number) {
           sigma * Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u()),
       );
       a = a * r + base.dep[i];
-      b = b * r * (i === p.at ? 1 - p.crash : 1) + stress.dep[i];
+      b =
+        b * r * (i === p.at ? (1 - p.crash) * (1 - (p.fxLoss ?? 0)) : 1) +
+        stress.dep[i];
     }
     paths.push([a, b]);
   }
@@ -253,4 +265,24 @@ export function recovery(input: RiskInput, target: number) {
     else low = mid + 1;
   }
   return low;
+}
+
+export function cashStress(p: RiskInput) {
+  let running = 0,
+    peak = 0,
+    drawdown = 0,
+    first: number | null = null;
+  for (let i = 0; i < p.due.length; i++) {
+    running +=
+      p.monthly +
+      p.extra -
+      p.due[i] -
+      p.rent -
+      (i < p.gap ? (p.lostIncome ?? Math.max(p.monthly, 0)) : 0) +
+      (i === (p.bonusMonth ?? 0) + (p.delay ?? 0) ? (p.bonus ?? 0) : 0);
+    if (first === null && running < -0.005) first = i + 1;
+    peak = Math.max(peak, running);
+    drawdown = Math.max(drawdown, peak - running);
+  }
+  return { first, drawdown };
 }

@@ -6,6 +6,10 @@ Open **Goals → Wealth planner** to solve for monthly and annual take-home inco
 
 [Run locally](#run-locally-with-docker-compose) · [Architecture](docs/ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [Go integration tests](services/sync/internal/syncer/store_integration_test.go) · [Savings goals & planning](docs/GOAL_PLANNING.md)
 
+## Explore without connecting an account
+
+After installing dependencies, run `node scripts/build-offline.cjs` from the repository root and open `MyFinance_Workspace.html`. Use the synthetic sample to try Overview, add a dated expense to Cash calendar, save a plan and compare it from History. Browser data can be cleared by the browser. Use fictional inputs. For account reconciliation, sandbox holdings, rate refresh and database checkpoints use the full app.
+
 ## Try the same import twice
 
 Connect a simulated account, run **Sync**, then repeat it. The balance and transaction count should stay the same. The integration tests also exercise rollback after a failed cursor write, modified and removed transactions, and concurrent requests.

@@ -6,6 +6,11 @@ const amount = z.number().min(0).max(1e16);
 const input = z
   .strictObject({
     start: amount,
+    lostIncome: amount.optional(),
+    bonus: amount.optional(),
+    bonusMonth: z.number().int().nonnegative().optional(),
+    delay: z.number().int().min(0).max(600).optional(),
+    fxLoss: z.number().min(0).max(1).optional(),
     monthly: z.number().min(-1e16).max(1e16),
     annual: z.number().min(-0.1).max(0.15),
     sigma: z.number().min(0).max(0.6),
@@ -17,7 +22,12 @@ const input = z
     seed: z.number().int().min(0).max(4294967295),
     due: z.array(amount).min(1).max(600),
   })
-  .refine((v) => v.at < v.due.length && v.gap <= v.due.length);
+  .refine(
+    (v) =>
+      (v.bonusMonth ?? 0) < v.due.length &&
+      v.at < v.due.length &&
+      v.gap <= v.due.length,
+  );
 const response = z.object({
   paths: z.array(z.tuple([z.number(), z.number()])).length(250),
   baseReserve: z.number(),

@@ -5,7 +5,7 @@ export const fmt = (x: number | string) =>
     style: "currency",
     currency: "CAD",
     currencyDisplay: "narrowSymbol",
-    minimumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(Number(x)) ? 0 : 2,
     maximumFractionDigits: 2,
   });
 export const pct = (x: number) => (100 * x).toFixed(1) + "%";

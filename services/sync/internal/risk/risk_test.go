@@ -55,3 +55,12 @@ func BenchmarkPaths(b *testing.B) {
 		})
 	}
 }
+
+func TestIncomeAndFXShock(t *testing.T) {
+	lost := 500.0
+	p := Input{Start: 1000, Monthly: 100, LostIncome: &lost, Due: []float64{0, 0}, Crash: .2, FXLoss: .1, Bonus: 500, Delay: 1, Gap: 1}
+	x, e := Run(context.Background(), Batch{Input: p, Count: 1}, 1)
+	if e != nil || x.StressReserve != 400 || x.Paths[0][1] != 1320 {
+		t.Fatalf("cash path mismatch %v %v", x, e)
+	}
+}

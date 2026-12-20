@@ -2,7 +2,7 @@ import { z } from "zod";
 import { cents, decimal } from "./goal-plan";
 import { date, money, calendarMonth } from "./validation";
 const label = z.string().trim().min(1).max(60);
-const positive = money.refine((v) => cents(v) >= 0n);
+const positive = money.refine((v) => Number(v) >= 0);
 export const timing = z
   .strictObject({
     start: date.refine((x) => x.slice(0, 4) < "9998"),
@@ -24,7 +24,7 @@ export const timing = z
           name: label,
           from: z.number().int().nonnegative(),
           to: z.number().int().nonnegative().nullable(),
-          amount: money.refine((v) => cents(v) !== 0n),
+          amount: money.refine((v) => Number(v) !== 0),
           date,
           delay: z.number().int().min(0).max(30),
           every: z.enum(["Once", "Weekly", "Biweekly", "Monthly", "Yearly"]),
@@ -39,7 +39,7 @@ export const timing = z
         (x.to === null ||
           (x.to < v.accounts.length &&
             x.to !== x.from &&
-            cents(x.amount) < 0n)),
+            Number(x.amount) < 0)),
     ),
   );
 export const facts = z
@@ -220,4 +220,73 @@ export function payoffMonths(amount: number, apr: number, payment: number) {
   return balance
     ? null
     : { months: path.length - 1, interest: interest / 100, path };
+}
+type Posted = {
+  id: string;
+  account_id: string;
+  date: string;
+  amount: string;
+  description: string;
+  pending: boolean;
+  category_id: string;
+};
+// Conservative suggestions only. Keep different accounts separate and require three consistent charges.
+export function recurring(rows: Posted[], start: string) {
+  if (!date.safeParse(start).success) return [];
+  const groups = new Map<string, Posted[]>();
+  for (const x of rows) {
+    if (
+      x.pending ||
+      x.category_id === "transfer" ||
+      !date.safeParse(x.date).success ||
+      !money.safeParse(x.amount).success ||
+      Number(x.amount) >= 0
+    )
+      continue;
+    const normalized = x.description.trim().toLowerCase().replace(/\s+/g, " ");
+    const key = JSON.stringify([
+      x.account_id,
+      normalized,
+      cents(x.amount).toString(),
+    ]);
+    groups.set(key, [...(groups.get(key) ?? []), x]);
+  }
+  return Array.from(groups.values()).flatMap((group) => {
+    const recent = group
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 3);
+    if (recent.length !== 3) return [];
+    const [a, b, c] = recent;
+    const intervals = [
+      stamp(a.date) - stamp(b.date),
+      stamp(b.date) - stamp(c.date),
+    ].map((n) => n / dayMS);
+    const every = intervals.every((x) => x === 7)
+      ? "Weekly"
+      : intervals.every((x) => x === 14)
+        ? "Biweekly"
+        : intervals.every((x) => x >= 27 && x <= 32)
+          ? "Monthly"
+          : null;
+    if (!every || stamp(start) - stamp(a.date) > dayMS * 65) return [];
+    // Keep the original monthly anchor to avoid permanent February drift.
+    const anchor =
+      every === "Monthly"
+        ? recent
+            .map((x) => x.date)
+            .sort((x, y) => Number(y.slice(8)) - Number(x.slice(8)))[0]
+        : a.date;
+    let next = Math.max(stamp(start), stamp(a.date) + dayMS);
+    while (!occurs(iso(next), anchor, every)) next += dayMS;
+    return [
+      {
+        id: a.id,
+        name: a.description.slice(0, 60),
+        amount: a.amount,
+        date: iso(next),
+        last: a.date,
+        every: every as Timeline["events"][number]["every"],
+      },
+    ];
+  });
 }

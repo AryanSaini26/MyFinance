@@ -186,3 +186,27 @@ it("finds the smallest whole-dollar recovery with a binding payment", () => {
   expect(recovery(p, 0)).toBe(21);
   expect(recovery(p, 90)).toBe(31);
 });
+
+it("loses all pay during a job gap, delays the bonus and shocks only exposed funds", () => {
+  const p = {
+    start: 1000,
+    monthly: 100,
+    lostIncome: 500,
+    due: [0, 0],
+    annual: 0,
+    sigma: 0,
+    at: 0,
+    crash: 0.2,
+    fxLoss: 0.1,
+    bonus: 500,
+    bonusMonth: 0,
+    delay: 1,
+    gap: 1,
+    rent: 0,
+    seed: 1,
+    extra: 0,
+  };
+  expect(simulate(p, 0, 1).stressReserve).toBe(400);
+  expect(simulate(p, 0, 1).paths[0][1]).toBeCloseTo(1320);
+  expect(simulate({ ...p, delay: 2 }, 0, 1).paths[0][1]).toBeCloseTo(820);
+});

@@ -1,13 +1,16 @@
 "use client";
 import { useState, useMemo } from "react";
-import { timeline, type Timeline } from "@/lib/timeline";
+import { api } from "@/lib/client-api";
+import { recurring, timeline, type Timeline } from "@/lib/timeline";
 import { attempt, Grid, Metrics, Plot, download, fmt } from "./instruments";
 type Event = Timeline["events"][number];
 export default function Calendar({
   v,
   set,
+  currency,
 }: {
   v: Timeline;
+  currency?: string;
   set: (p: Timeline) => void;
 }) {
   const [selected, select] = useState(0),
@@ -38,6 +41,33 @@ export default function Calendar({
       delay: 0,
     });
   };
+  const [matches, suggest] = useState<ReturnType<typeof recurring>>([]);
+  const [feedback, message] = useState("");
+  const review = async () => {
+    try {
+      const rows = await api<Parameters<typeof recurring>[0]>(
+        "transactions?currency=" + currency + "&limit=100",
+      );
+      const items = recurring(rows, v.start).filter(
+        (x) =>
+          !v.events.some(
+            (y) =>
+              y.name.toLowerCase() === x.name.toLowerCase() &&
+              Number(x.amount) === Number(y.amount) &&
+              x.every === y.every,
+          ),
+      );
+      suggest(items);
+      message(
+        items.length +
+          " new candidates across " +
+          rows.length +
+          " recent entries.",
+      );
+    } catch {
+      message("Cannot load posted entries. Try again later.");
+    }
+  };
   const [error, fail] = useState("");
   return (
     <>
@@ -47,6 +77,48 @@ export default function Calendar({
         Same-day debits go first. Transfers in transit are unavailable. Amounts
         already in flight on day one need an explicit incoming entry.
       </p>
+      {currency && (
+        <details>
+          <summary>Review recurring payments</summary>
+          <p>
+            Looks for three matching posted debits in the most recent 100
+            entries. Review the next date and choose the right scenario account
+            before adding.
+          </p>
+          <button onClick={review}>Find recurring bills</button>
+          <p>{feedback}</p>
+          {matches.map((x) => (
+            <div key={x.id} className="mx-row">
+              <span>
+                {x.name} · {fmt(x.amount)} {x.every} · last posted {x.last}
+              </span>
+              <button
+                onClick={() => {
+                  change({
+                    name: x.name,
+                    from: 0,
+                    to: null,
+                    date: x.date,
+                    every: x.every,
+                    amount: x.amount,
+                    delay: 0,
+                  });
+                  edit(null);
+                  suggest(matches.filter((y) => y.id !== x.id));
+                  message("Review the draft in Schedule below.");
+                }}
+              >
+                Review draft
+              </button>
+              <button
+                onClick={() => suggest(matches.filter((y) => y.id !== x.id))}
+              >
+                Ignore
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
       <div className="mx-panel">
         <div className="mx-row">
           <label>

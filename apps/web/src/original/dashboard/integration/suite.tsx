@@ -604,6 +604,7 @@ export default function Suite({
           {seen.includes(2) && (
             <div hidden={tab !== 2}>
               <Calendar
+                currency={offline ? undefined : currency}
                 key={epoch + "-" + (base ?? 0)}
                 v={calendar}
                 set={setCalendar}

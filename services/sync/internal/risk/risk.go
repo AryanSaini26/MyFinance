@@ -9,6 +9,9 @@ import (
 )
 
 type Input struct {
+	LostIncome                                        *float64
+	Bonus, FXLoss                                     float64
+	BonusMonth, Delay                                 int
 	Start, Monthly, Annual, Sigma, Crash, Rent, Extra float64
 	Due                                               []float64
 	At, Gap                                           int
@@ -33,8 +36,15 @@ func deposits(p Input, stress bool) ([]float64, float64) {
 		if stress {
 			cash += p.Extra - p.Rent
 			if i < p.Gap {
-				cash -= math.Max(0, p.Monthly)
+				if p.LostIncome == nil {
+					cash -= math.Max(0, p.Monthly)
+				} else {
+					cash -= *p.LostIncome
+				}
 			}
+		}
+		if (!stress && i == p.BonusMonth) || (stress && i == p.BonusMonth+p.Delay) {
+			cash += p.Bonus
 		}
 		out[i] = math.Max(0, cash-reserve)
 		reserve = math.Max(0, reserve-cash)
@@ -44,7 +54,7 @@ func deposits(p Input, stress bool) ([]float64, float64) {
 func Run(ctx context.Context, b Batch, workers int) (Result, error) {
 	p := b.Input
 	n := len(p.Due)
-	if b.Count < 1 || b.Count > 2000 || b.Offset < 0 || b.Offset > 2000-b.Count || workers < 1 || workers > 4 || n < 1 || n > 600 || p.Annual < -.10 || p.Annual > .15 || p.Sigma < 0 || p.Sigma > .6 || p.Crash < 0 || p.Crash > 1 || p.Gap < 0 || p.Gap > n || p.At < 0 || p.At >= n || p.Start < 0 || p.Rent < 0 || p.Extra < 0 {
+	if p.Bonus < 0 || p.Bonus > 1e16 || p.FXLoss < 0 || p.FXLoss > 1 || p.BonusMonth < 0 || p.BonusMonth >= n || p.Delay < 0 || p.Delay > 600 || (p.LostIncome != nil && (*p.LostIncome < 0 || *p.LostIncome > 1e16)) || b.Count < 1 || b.Count > 2000 || b.Offset < 0 || b.Offset > 2000-b.Count || workers < 1 || workers > 4 || n < 1 || n > 600 || p.Annual < -.10 || p.Annual > .15 || p.Sigma < 0 || p.Sigma > .6 || p.Crash < 0 || p.Crash > 1 || p.Gap < 0 || p.Gap > n || p.At < 0 || p.At >= n || p.Start < 0 || p.Rent < 0 || p.Extra < 0 {
 		return Result{}, errors.New("invalid simulation bounds")
 	}
 	for _, x := range append([]float64{p.Start, math.Abs(p.Monthly), p.Rent, p.Extra}, p.Due...) {
@@ -74,7 +84,7 @@ func Run(ctx context.Context, b Batch, workers int) (Result, error) {
 					x = x*factor + base[i]
 					y *= factor
 					if i == p.At {
-						y *= 1 - p.Crash
+						y *= (1 - p.Crash) * (1 - p.FXLoss)
 					}
 					y += stress[i]
 				}

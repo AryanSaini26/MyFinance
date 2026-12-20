@@ -64,7 +64,9 @@ test("offline studio works with all network requests blocked", async ({
   await button("Paper desk").click();
   await button("Buy next open").click();
   await button("Sell next open").click();
-  await expect(page.getByText("Sell", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "Sell", exact: true }),
+  ).toBeVisible();
   await button("Stress test").click();
   await button("Run simulation").click();
   await expect(

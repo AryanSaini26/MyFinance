@@ -6,6 +6,7 @@ import {
   minimumSalary,
   simulate,
   recovery,
+  cashStress,
   type RiskInput,
 } from "@/lib/planning";
 import type { WealthInput, WealthResult } from "@/lib/wealth-plan";
@@ -416,6 +417,11 @@ export function Risk({ p, r, remote }: Model & { remote: boolean }) {
     rent: 0,
     seed: 42,
     extra: 250,
+    loss: 0,
+    foreign: 0,
+    bonus: 0,
+    payMonth: Math.min(12, p.years * 12),
+    delay: 0,
   });
   const [job, start] = useState<AbortController | null>(null),
     [progress, tick] = useState(0);
@@ -448,10 +454,16 @@ export function Risk({ p, r, remote }: Model & { remote: boolean }) {
     crash: v.crash / 100,
     at: v.at - 1,
     gap: v.gap,
+    lostIncome: Number(p.takeHome),
+    fxLoss: (v.loss * v.foreign) / 10000,
+    bonus: v.bonus,
+    bonusMonth: v.payMonth - 1,
+    delay: v.delay,
     rent: v.rent,
     extra: v.extra,
     seed: v.seed,
   };
+  const liquidity = cashStress(input);
   const saving = recovery(input, Number(r.target));
   const run = async () => {
     const controller = new AbortController();
@@ -517,9 +529,14 @@ export function Risk({ p, r, remote }: Model & { remote: boolean }) {
           {field("sigma", "Annual volatility %", 0, 60)}
           {field("crash", "One-time fall %", 0, 100)}
           {field("at", "Shock month", 1, due.length)}
-          {field("gap", "Months of paused saving", 0, due.length)}
+          {field("gap", "Months without income", 0, due.length)}
           {field("rent", "Extra monthly rent")}
           {field("extra", "Recovery saving / mo")}
+          {field("foreign", "Unhedged assets %", 0, 100)}
+          {field("loss", "FX decline %", 0, 100)}
+          {field("bonus", "After-tax bonus")}
+          {field("payMonth", "Expected month", 1, due.length)}
+          {field("delay", "Bonus delay · months", 0, due.length)}
           {field("seed", "Random seed", 0, 9999999)}
         </fieldset>
         {remote && (
@@ -585,14 +602,36 @@ export function Risk({ p, r, remote }: Model & { remote: boolean }) {
         </p>
         <p>
           Monthly independent lognormal returns with the plan’s annual expected
-          net growth. The shock case pauses positive savings at the start,
-          applies rent and recovery adjustments every month, and includes a
-          one-time fall before that month’s deposit.
+          net growth. The shock case removes income but keeps expenses at the
+          start, applies rent and recovery adjustments every month, and includes
+          a one-time fall before that month’s deposit. Currency exposure is
+          shocked after the market fall. The base case receives the bonus on
+          time. A delayed bonus beyond the plan is excluded.
         </p>
       </div>
       {out && (
         <div className="mx-panel">
           <h3>Terminal outcomes</h3>
+          <Metrics
+            rows={[
+              ["First missed month", liquidity.first ?? "None"],
+              ["Maximum cash drawdown", fmt(liquidity.drawdown)],
+              [
+                "Median terminal shortfall",
+                fmt(
+                  Math.max(
+                    0,
+                    Number(r.target) -
+                      out.paths.map((x) => x[1]).sort((a, b) => a - b)[1000],
+                  ),
+                ),
+              ],
+            ]}
+          />
+          <p>
+            Cash drawdown measures the largest peak-to-trough decline in
+            cumulative cash before investing any surplus.
+          </p>
           <p>
             Distribution of terminal balances, from the lowest 5% to the highest
             5%. The chart compares ranks across paths.

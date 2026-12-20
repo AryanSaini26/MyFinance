@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { example, timeline, payoffMonths } from "../apps/web/src/lib/timeline";
+import {
+  example,
+  timeline,
+  payoffMonths,
+  recurring,
+  timing,
+} from "../apps/web/src/lib/timeline";
 import { savePlan, snapshot } from "../apps/web/src/lib/revisions";
 it("reserves each dollar once, debits first and tracks settlement time", () => {
   const p = example("2027-01");
@@ -82,4 +88,31 @@ it("clamps February then recovers the 31st and round trips the calendar", () => 
     path: [100, 70, 40, 10, 0],
   });
   expect(payoffMonths(1000, 12, 9)).toBeNull();
+});
+it("suggests only repeated posted debits and does not repeat the most recent charge", () => {
+  const rows = ["2026-12-31", "2027-01-31", "2027-02-28"].map((date, i) => ({
+    date,
+    id: String(i),
+    account_id: "a",
+    description: "Phone",
+    pending: false,
+    amount: "-90",
+    category_id: "utilities",
+  }));
+  expect(recurring(rows, "2027-03-01")[0].date).toBe("2027-03-31");
+  expect(
+    recurring(
+      rows.map((x, i) => ({ ...x, pending: i === 1 })),
+      "2027-03-01",
+    ),
+  ).toHaveLength(0);
+  expect(
+    recurring(
+      rows.map((x, i) => ({ ...x, account_id: String(i) })),
+      "2027-03-01",
+    ),
+  ).toHaveLength(0);
+  const p = example("2027-01");
+  p.accounts[0].buffer = "";
+  expect(timing.safeParse(p).success).toBe(false);
 });

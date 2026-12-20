@@ -114,8 +114,14 @@ test("saves a version and moves between planning, stress and trade tools", async
     "Break-even",
     "Strategy lab",
     "History",
+    "Overview",
+    "Paper desk",
+    "Job offers",
+    "Balance sheet",
+    "Data health",
+    "Stress test",
   ]) {
-    await button(name).click();
+    await page.getByLabel("Select workspace").selectOption({ label: name });
     const root = page.locator(".mx");
     expect(
       await root.evaluate((e) => e.scrollWidth <= e.clientWidth + 1),

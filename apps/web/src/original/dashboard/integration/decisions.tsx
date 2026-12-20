@@ -1,7 +1,7 @@
 "use client";
+import { api } from "@/lib/client-api";
 import { useState, useEffect } from "react";
 import {
-  cashCalendar,
   ontario,
   minimumSalary,
   simulate,
@@ -20,132 +20,11 @@ import {
   download,
 } from "./instruments";
 type Model = { p: WealthInput; r: WealthResult };
-export function Calendar({ p }: { p: WealthInput }) {
-  const [start, day] = useState(p.start + "-01"),
-    [opening, balance] = useState(1400),
-    [buffer, floor] = useState(500);
-  const [text, set] = useState(
-    p.start +
-      "-01,Rent,-1800,30\n" +
-      p.start +
-      "-03,Deposit,-400,0\n" +
-      p.start +
-      "-07,Pay,2200,14\n" +
-      p.start +
-      "-09,Groceries,-120,7",
-  );
-  const result = attempt(() =>
-    cashCalendar(start, opening.toFixed(2), buffer.toFixed(2), text),
-  );
-  const a = result.ok ? result.data : null;
-  return (
-    <>
-      <h2>90-day cash calendar</h2>
-      <p>
-        Independent cash scenario · Replace the sample with a confirmed opening
-        balance and schedule. Debits post first on the same day.
-      </p>
-      <div className="mx-split">
-        <div className="mx-panel">
-          <label>
-            First day
-            <input
-              type="date"
-              value={start}
-              onChange={(e) => day(e.target.value)}
-            />
-          </label>
-          <div className="mx-fields">
-            <Field
-              label="Opening cash"
-              value={opening}
-              set={balance}
-              min={-1000000}
-            />
-            <Field label="Keep in reserve" value={buffer} set={floor} />
-          </div>
-          <label>
-            Scheduled payments
-            <textarea
-              value={text}
-              onChange={(e) => set(e.target.value)}
-              rows={8}
-            />
-          </label>
-          <p>
-            Enter date, description, signed amount and days between repeats. Use
-            0 for one-time events. A 30-day interval can drift from calendar
-            months.
-          </p>
-        </div>
-        <div className="mx-panel">
-          {a ? (
-            <>
-              <Metrics
-                rows={[
-                  ["Lowest cash", fmt(a.minimum)],
-                  [
-                    Number(a.free) < 0 ? "Extra cash needed" : "Above buffer",
-                    fmt(Math.abs(Number(a.free))),
-                  ],
-                  ["First breach", a.first ?? "None"],
-                ]}
-              />
-              <Plot
-                labels={[start, ...a.path.map((x) => x.day)]}
-                series={[
-                  {
-                    name: "Cash",
-                    values: [opening, ...a.path.map((x) => Number(x.balance))],
-                  },
-                  {
-                    name: "Reserve",
-                    values: Array(a.path.length + 1).fill(buffer),
-                  },
-                ]}
-              />
-              <p>
-                {a.first
-                  ? "An earlier debit can make the plan fail even if the period ends in surplus."
-                  : "Scheduled payments stay above the requested buffer."}{" "}
-                Closing cash {fmt(a.closing)}.
-              </p>
-              <button
-                onClick={() =>
-                  download("cash-calendar.json", {
-                    start,
-                    opening,
-                    buffer,
-                    text,
-                    ...a,
-                  })
-                }
-              >
-                Export calendar
-              </button>
-            </>
-          ) : (
-            <p role="alert">{!result.ok && result.message}</p>
-          )}
-        </div>
-      </div>
-      {a && (
-        <Grid
-          head={["Day", "Event", "Change", "Balance", "Reserve"]}
-          rows={a.path.map((x) => [
-            x.day,
-            x.label,
-            fmt(x.amount),
-            fmt(x.balance),
-            x.breach ? <em>Below</em> : "Covered",
-          ])}
-        />
-      )}
-    </>
-  );
-}
 const initial = {
   salary: 105000,
+  sign: 0,
+  equity: 0,
+  periods: 26,
   bonus: 8000,
   move: 2500,
   rent: 1950,
@@ -194,6 +73,21 @@ function OfferCard({
       <div className="mx-fields">
         {field("salary", "Base salary")}
         {field("bonus", "Possible bonus")}
+        {field("sign", "Guaranteed signing cash")}
+        {field("equity", "Unvested equity · excluded")}
+        <label>
+          Pay schedule
+          <select
+            value={v.periods}
+            onChange={(e) => set({ ...v, periods: Number(e.target.value) })}
+          >
+            {[12, 24, 26, 52].map((n, i) => (
+              <option key={n} value={n}>
+                {["Monthly", "Twice a month", "Biweekly", "Weekly"][i]}
+              </option>
+            ))}
+          </select>
+        </label>
         {field("rent", "Monthly rent")}
         {field("benefits", "Monthly benefits cost")}
         {field("move", "Moving cost")}
@@ -202,6 +96,11 @@ function OfferCard({
       <Grid
         head={["Annual model", "Amount"]}
         rows={[
+          ["Average net per pay", fmt(tax.net / v.periods)],
+          [
+            "Signing cash after estimated tax",
+            fmt(ontario(v.salary + v.sign).net - tax.net),
+          ],
           ["Federal", fmt(tax.federal)],
           ["Ontario incl. health & surtax", fmt(tax.provincial)],
           ["CPP incl. CPP2", fmt(tax.cpp)],
@@ -211,8 +110,8 @@ function OfferCard({
             fmt(tax.net - fixed * 12 - v.move),
           ],
           [
-            "With full bonus",
-            fmt(ontario(v.salary + v.bonus).net - fixed * 12 - v.move),
+            "With signing cash and bonus",
+            fmt(ontario(v.salary + v.sign + v.bonus).net - fixed * 12 - v.move),
           ],
           [
             "Delayed start, no bonus",
@@ -245,14 +144,19 @@ export function Offers({
       gap: 1,
     }),
     [base, spend] = useState(1500);
+  const [delay, D] = useState(0),
+    [years, Y] = useState(10),
+    [growth, G] = useState(4),
+    [exit, Q] = useState(true),
+    [reuse, U] = useState(true);
   const [rrsp, R] = useState(0),
     [fhsa, F] = useState(0),
     [tfsa, T] = useState(0),
     [verified, check] = useState(false),
     [withdraw, W] = useState(25);
   const diff =
-    ontario(b.salary).net -
-    ontario(a.salary).net -
+    ontario(b.salary + b.sign).net -
+    ontario(a.salary + a.sign).net -
     12 * (b.rent + b.benefits - a.rent - a.benefits) -
     b.move +
     a.move;
@@ -267,8 +171,10 @@ export function Offers({
       <h2>Which offer funds the plan?</h2>
       <p>
         Ontario · 2026 rules held constant · Single employee with basic credits,
-        full CPP and EI coverage. Annual estimate only. Excludes benefits
-        credits, tuition, other income and payroll timing.
+        full CPP and EI coverage. Annual estimate only. Excludes credits
+        including LIFT, tuition and other income. Net per pay is an annual
+        average. Actual withholding varies. Signing cash counts only in the
+        first-year comparison.
       </p>
       <div className="mx-panel mx-row">
         <Field label="Other spending / month" value={base} set={spend} />
@@ -310,9 +216,8 @@ export function Offers({
       <div className="mx-panel">
         <h3>Registered accounts · Offer A</h3>
         <p>
-          Model contributions with immediate deductions and a qualifying FHSA
-          home withdrawal. No growth assumed. Enter only amounts you have
-          verified against personal room and eligibility.
+          Model contributions and future withdrawals. Enter only amounts you
+          have verified against personal room and eligibility.
         </p>
         <div className="mx-fields">
           <Field label="RRSP deduction" value={rrsp} set={R} />
@@ -325,6 +230,52 @@ export function Offers({
             max={100}
           />
         </div>
+        <div className="mx-fields">
+          <Field
+            label="Years invested"
+            value={years}
+            set={Y}
+            min={1}
+            max={50}
+            step={1}
+          />
+          <Field
+            label="Assumed net return %"
+            value={growth}
+            set={G}
+            min={-10}
+            max={15}
+          />
+          <Field
+            label="Deduction delay · years"
+            value={delay}
+            set={D}
+            max={50}
+            step={1}
+          />
+        </div>
+        <label>
+          <input
+            type="checkbox"
+            checked={exit}
+            onChange={(e) => Q(e.target.checked)}
+          />{" "}
+          Qualifying FHSA withdrawal
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={reuse}
+            onChange={(e) => U(e.target.checked)}
+          />{" "}
+          Reinvest estimated tax reduction
+        </label>
+        <p>
+          Assumes the same tax situation when claimed, reinvestment at the
+          stated net rate and the exit tax above on any nonqualifying FHSA
+          withdrawal. Room and timing require independent verification. This
+          model does not forecast eligibility.
+        </p>
         <label>
           <input
             type="checkbox"
@@ -336,11 +287,22 @@ export function Offers({
         {saved !== null ? (
           <Metrics
             rows={[
-              ["Estimated tax reduction", fmt(saved)],
-              ["Net cash cost", fmt(rrsp + fhsa + tfsa - saved)],
+              ["Reduction within horizon", fmt(delay <= years ? saved : 0)],
+              [
+                "Cash cost today",
+                fmt(rrsp + fhsa + tfsa - (delay === 0 ? saved : 0)),
+              ],
               [
                 "After assumed withdrawal tax",
-                fmt(rrsp * (1 - withdraw / 100) + tfsa + fhsa),
+                fmt(
+                  (rrsp * (1 - withdraw / 100) +
+                    tfsa +
+                    fhsa * (exit ? 1 : 1 - withdraw / 100)) *
+                    (1 + growth / 100) ** years +
+                    (reuse && delay <= years
+                      ? saved * (1 + growth / 100) ** (years - delay)
+                      : 0),
+                ),
               ],
             ]}
           />
@@ -443,7 +405,9 @@ function runBatches(
     }
   });
 }
-export function Risk({ p, r }: Model) {
+export function Risk({ p, r, remote }: Model & { remote: boolean }) {
+  const [server, enable] = useState(false),
+    [status, info] = useState("");
   const [v, set] = useState({
     sigma: 16,
     crash: 30,
@@ -495,8 +459,34 @@ export function Risk({ p, r }: Model) {
     finish(null);
     tick(0);
     try {
-      finish(await runBatches(input, controller.signal, tick));
-    } catch {
+      info("");
+      if (server) {
+        for (let i = 0; i < 8; i++) {
+          const chunk = await api<
+            ReturnType<typeof simulate> & { resumed: number }
+          >("goals/risk", "POST", input, controller.signal);
+          if (!i)
+            info(
+              chunk.resumed
+                ? "Resumed from " + chunk.resumed + " saved paths."
+                : "Started a new checkpoint.",
+            );
+          tick(chunk.paths.length);
+          if (chunk.paths.length === 2000) {
+            finish(chunk);
+            return;
+          }
+        }
+        throw Error("Run changed elsewhere. Resume again.");
+      } else finish(await runBatches(input, controller.signal, tick));
+    } catch (e) {
+      info(
+        controller.signal.aborted
+          ? "Run cancelled."
+          : e instanceof Error
+            ? e.message
+            : "Run failed",
+      );
       finish(null);
     } finally {
       start(null);
@@ -532,6 +522,39 @@ export function Risk({ p, r }: Model) {
           {field("extra", "Recovery saving / mo")}
           {field("seed", "Random seed", 0, 9999999)}
         </fieldset>
+        {remote && (
+          <div className="mx-row">
+            <label>
+              <input
+                type="checkbox"
+                disabled={!!job}
+                checked={server}
+                onChange={(e) => {
+                  enable(e.target.checked);
+                  finish(null);
+                  info("");
+                }}
+              />{" "}
+              Use Go workers and keep one checkpoint on my account
+            </label>
+            {server && (
+              <button
+                disabled={!!job}
+                onClick={async () => {
+                  try {
+                    await api("goals/risk", "DELETE");
+                    info("Checkpoint cleared.");
+                  } catch {
+                    info("Unable to clear checkpoint.");
+                  }
+                }}
+              >
+                Clear checkpoint
+              </button>
+            )}
+          </div>
+        )}
+        {status && <p role="status">{status}</p>}
         <div className="mx-row">
           <button
             className="mx-go"

@@ -52,6 +52,14 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - name: Keep synthetic studio screenshots for visual checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-previews
+          path: test-results/studio/*.jpg
+          retention-days: 1
+          if-no-files-found: ignore
       - name: Validate container configuration and builds
         run: |
           cp .env.example .env

@@ -1,3 +1,4 @@
+import { timing, facts } from "./timeline";
 import { z } from "zod";
 import { wealthInput, solveWealth } from "./wealth-plan";
 import { calendarMonth, money, uuid } from "./validation";
@@ -15,6 +16,9 @@ export const savePlan = z.strictObject({
   plan: wealthInput,
   goals: z.array(goal).max(100),
   schema: z.literal(1),
+  calendar: timing.optional(),
+  observations: facts.optional(),
+  basedOn: z.number().int().positive().optional(),
 });
 export type SavePlan = z.infer<typeof savePlan>;
 export function snapshot(payload: SavePlan) {

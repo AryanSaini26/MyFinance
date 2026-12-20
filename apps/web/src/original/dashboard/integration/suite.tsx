@@ -2,7 +2,10 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import Wealth, { sample } from "./wealth";
 import { Portfolio, Lab, Options } from "./lab";
-import { Calendar, Offers, Risk } from "./decisions";
+import { Dashboard, Debts, DataHealth, SymbolIcon } from "./cockpit";
+import Calendar from "./calendar";
+import { timeline, example, timing, type Timeline } from "@/lib/timeline";
+import { Offers, Risk } from "./decisions";
 import Monitor from "./monitor";
 import Desk from "./practice";
 import { api } from "@/lib/client-api";
@@ -24,6 +27,9 @@ const tabs = [
   "Rate watch",
   "History",
   "Paper desk",
+  "Overview",
+  "Balance sheet",
+  "Data health",
 ];
 type Props = {
   currency: WealthInput["currency"];
@@ -40,11 +46,34 @@ function Comparison({
   row,
   p,
   goals,
+  calendar,
+  observed,
 }: {
   row: Revision;
+  calendar: Timeline;
+  observed: Props["observed"];
   p: WealthInput;
   goals: GoalInput[];
 }) {
+  const prev = attempt(() =>
+    row.payload.calendar ? timeline(row.payload.calendar) : null,
+  );
+  const next = attempt(() => timeline(calendar));
+  const old = row.payload.observations ?? [];
+  const changes = (observed ?? []).flatMap((x) => {
+    const other = old.find((y) => x.month === y.month);
+    return other &&
+      (Number(x.income) !== Number(other.income) ||
+        Number(x.expenses) !== Number(other.expenses))
+      ? [
+          [
+            x.month,
+            fmt(Number(x.income) - Number(other.income)),
+            fmt(Number(x.expenses) - Number(other.expenses)),
+          ],
+        ]
+      : [];
+  });
   const before = row.payload.plan,
     original = cents(row.result.takeHome),
     refreshed = cents(solveWealth(before, goals).takeHome),
@@ -64,6 +93,25 @@ function Comparison({
           ["Monthly change", fmt(decimal(after - original))],
         ]}
       />
+      {prev.ok && prev.data && next.ok && (
+        <p>
+          Opening cash gap changed from {fmt(prev.data.needed)} to{" "}
+          {fmt(next.data.needed)}. First reserve breach changed from{" "}
+          {prev.data.first ?? "none"} to {next.data.first ?? "none"}.
+        </p>
+      )}
+      {!!changes.length && (
+        <>
+          <p>
+            Posted changes for overlapping months. Use posted cash flow in Plan
+            to explicitly update your budget.
+          </p>
+          <Grid
+            head={["Month", "Income change", "Spending change"]}
+            rows={changes}
+          />
+        </>
+      )}
       <Grid
         head={["Assumption", "Saved", "Now"]}
         rows={changed.map((k) => [k, String(before[k]), String(p[k])])}
@@ -161,11 +209,18 @@ export default function Suite({
   offline,
   observed = [],
 }: Props) {
-  const [tab, open] = useState(0),
+  const [calendar, setCalendar] = useState<Timeline>(() => example(start));
+  const [base, branch] = useState<number>();
+  const [tab, open] = useState(offline ? 11 : 0),
     [seen, visit] = useState<number[]>([0]);
   const go = (i: number) => {
     visit((s) => (s.includes(i) ? s : [...s, i]));
     open(i);
+    requestAnimationFrame(() => {
+      const top = document.querySelector(".mx-toolbar");
+      if (top && top.getBoundingClientRect().bottom < 0)
+        top.scrollIntoView({ block: "start" });
+    });
   };
   const [plan, edit] = useState(() => sample(currency, start)),
     [epoch, reset] = useState(0);
@@ -248,7 +303,16 @@ export default function Suite({
     if (!valid || !goals || busy) return;
     lock(true);
     try {
-      const input = { schema: 1, parent: version, name, plan, goals };
+      const input = {
+        schema: 1,
+        parent: version,
+        name,
+        plan,
+        goals,
+        calendar,
+        observations: observed,
+        basedOn: base,
+      };
       const body = JSON.stringify(input);
       if (request.current.body !== body)
         request.current = { body, id: crypto.randomUUID() };
@@ -261,7 +325,7 @@ export default function Suite({
           localStorage.setItem(key, JSON.stringify([snapshot(draft), ...all]));
         }
       } else await api("goals/versions", "POST", draft);
-      notify("Saved v" + (version + 1) + " · Plan inputs and goals");
+      notify("Saved v" + (version + 1) + " · Plan, calendar and goals");
       await history();
     } catch (e) {
       message(e);
@@ -300,293 +364,407 @@ export default function Suite({
     <section className="mx" aria-label="Finance workspace">
       <div className="mx-top">
         <span>
-          MYFINANCE <i>/</i> WORKSPACE
+          MyFinance <i>/</i> Wealth studio
         </span>
         <span>
-          {currency} · {offline ? "Offline" : "Signed in"} ·{" "}
+          {plan.start} · {currency} · {offline ? "Offline" : "Signed in"} ·{" "}
           {frozen !== null ? "Frozen goals v" + frozen : "Scenario"}
         </span>
       </div>
-      <nav aria-label="Planning tools">
-        {[0, 1, 2, 3, 4, 5, 6, 10, 7, 8, 9].map((i) => (
-          <button key={tabs[i]} aria-pressed={tab === i} onClick={() => go(i)}>
-            {tabs[i]}
-          </button>
-        ))}
-      </nav>
-      <div className="mx-row mx-toolbar">
-        <div className="mx-row">
-          <b>{r ? "Need " + fmt(r.takeHome) + "/mo" : "Check plan"}</b>
-          <small>{r && "by " + r.end}</small>
-        </div>
-        <div className="mx-row">
-          <input
-            aria-label="Scenario name"
-            maxLength={60}
-            value={name}
-            onChange={(e) => rename(e.target.value)}
-          />
-          <button
-            disabled={!valid || !name.trim() || busy || loading}
-            className="mx-go"
-            onClick={save}
-          >
-            Save plan
-          </button>
-        </div>
-      </div>
-      {notice && (
-        <div role="status" className="mx-row">
-          <p>{notice}</p>
-          <button onClick={() => notify("")}>Dismiss</button>
-        </div>
-      )}
-      {(!goals || frozen !== null) && (
-        <div className="mx-row">
-          <p>
-            {goals
-              ? "Replaying stored goal amounts."
-              : "Waiting for goal data."}
-          </p>
-          <button disabled={loading} onClick={refresh}>
-            {offline ? "Reset goals" : "Refresh goals"}
-          </button>
-        </div>
-      )}
-      <div hidden={tab !== 0}>
-        {actuals.length > 0 && (
-          <details>
-            <summary>
-              Use posted cash flow · {actuals.length} months with activity
-            </summary>
-            <Grid
-              head={["Month", "In", "Out"]}
-              rows={actuals.map((x) => [
-                x.month,
-                fmt(x.income),
-                fmt(x.expenses),
-              ])}
-            />
-            <p>
-              Months with entries may be incomplete. Transfers and pending
-              entries are excluded.
-            </p>
-            <button
-              onClick={() =>
-                apply({ takeHome: mean("income"), expenses: mean("expenses") })
-              }
+      <div className="mx-shell">
+        <nav aria-label="Planning tools">
+          {(
+            [
+              ["Planning", [11, 0, 1, 2, 3, 4]],
+              ["Investing", [12, 5, 6, 10, 7]],
+              ["Records", offline ? [8, 9] : [8, 9, 13]],
+            ] as [string, number[]][]
+          ).map(([title, links]) => (
+            <div key={title}>
+              <small>{title}</small>
+              {links.map((i) => (
+                <button key={i} aria-pressed={tab === i} onClick={() => go(i)}>
+                  <SymbolIcon i={i} />
+                  {tabs[i]}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="mx-body">
+          <label className="mx-mobile">
+            Workspace
+            <select
+              value={tab}
+              aria-label="Select workspace"
+              onChange={(e) => go(Number(e.target.value))}
             >
-              Apply monthly averages
-            </button>
-          </details>
-        )}
-        {offline && (
-          <details>
-            <summary>Edit example goals · {goals?.length}</summary>
-            <p>
-              One goal per row. Enter name, target, saved and YYYY-MM. Apply an
-              empty list to remove all goals.
-            </p>
-            <button
-              onClick={() =>
-                change(
-                  goals
-                    ?.map((g) =>
-                      [g.name, g.target, g.saved, g.due_month].join(","),
-                    )
-                    .join("\n") ?? "",
-                )
-              }
-            >
-              Load current goals
-            </button>
-            <textarea
-              aria-label="Offline goals"
-              rows={3}
-              value={localGoalText}
-              onChange={(e) => change(e.target.value)}
-            />
-            <button
-              onClick={() => {
-                const parsed = attempt(() =>
-                  savePlan.shape.goals.parse(
-                    localGoalText.trim()
-                      ? localGoalText
-                          .trim()
-                          .split(/\r?\n/)
-                          .map((line, i) => {
-                            const [name, target, saved, due_month, ...rest] =
-                              line.split(",").map((x) => x.trim());
-                            if (
-                              rest.length ||
-                              !name ||
-                              !(Number(target) > 0) ||
-                              Number(saved) < 0
-                            )
-                              throw Error();
-                            return {
-                              id: String(i),
-                              name,
-                              target,
-                              saved,
-                              due_month,
-                            };
-                          })
-                      : [],
-                  ),
-                );
-                if (!parsed.ok)
-                  return notify("Check goal names, amounts and months.");
-                setGoals(parsed.data);
-                freeze(null);
-                notify("Updated scenario goals");
-              }}
-            >
-              Apply goals
-            </button>
-          </details>
-        )}
-        {goals && (
-          <Wealth
-            key={epoch}
-            initial={plan}
-            changed={edit}
-            currency={currency}
-            start={start}
-            calculate={calculate}
-          />
-        )}
-      </div>
-      {tab === 1 && r && <Limits p={plan} goals={goals!} />}
-      {seen.includes(2) && (
-        <div hidden={tab !== 2}>
-          <Calendar p={plan} />
-        </div>
-      )}
-      {seen.includes(3) && r && (
-        <div hidden={tab !== 3}>
-          <Offers
-            p={plan}
-            r={r}
-            apply={(takeHome, expenses) => apply({ takeHome, expenses })}
-          />
-        </div>
-      )}
-      {seen.includes(4) && r && (
-        <div hidden={tab !== 4}>
-          <Risk key={JSON.stringify([plan, goals])} p={plan} r={r} />
-        </div>
-      )}
-      {!r && [1, 3, 4].includes(tab) && <p>Complete the Plan fields first.</p>}
-      {seen.includes(5) && (
-        <div hidden={tab !== 5}>
-          <Portfolio apply={(invested) => apply({ invested })} />
-        </div>
-      )}
-      {seen.includes(6) && (
-        <div hidden={tab !== 6}>
-          <Lab />
-        </div>
-      )}
-      {seen.includes(7) && (
-        <div hidden={tab !== 7}>
-          <Options />
-        </div>
-      )}
-      {seen.includes(8) && (
-        <div hidden={tab !== 8}>
-          <Monitor offline={!!offline} />
-        </div>
-      )}
-      {seen.includes(10) && (
-        <div hidden={tab !== 10}>
-          <Desk />
-        </div>
-      )}
-      {tab === 9 && (
-        <>
-          <h2>Scenario history</h2>
-          <p>
-            Save plan records assumptions, goals and results{" "}
-            {offline ? "in this browser’s local storage" : "in this account"}.
-            Other labs are temporary. Reopen a version to edit a copy.
-          </p>
-          <div className="mx-row">
-            <button onClick={() => void history()}>Refresh history</button>
-            <label>
+              {[
+                11,
+                0,
+                1,
+                2,
+                3,
+                4,
+                12,
+                5,
+                6,
+                10,
+                7,
+                8,
+                9,
+                ...(offline ? [] : [13]),
+              ].map((i) => (
+                <option key={i} value={i}>
+                  {tabs[i]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="mx-row mx-toolbar">
+            <div className="mx-row">
+              <b>{r ? "Need " + fmt(r.takeHome) + "/mo" : "Check plan"}</b>
+              <small>{r && "by " + r.end}</small>
+            </div>
+            <div className="mx-row">
               <input
-                type="checkbox"
-                checked={archived}
-                onChange={(e) => filter(e.target.checked)}
-              />{" "}
-              Include archived
-            </label>
-          </div>
-          {selected && r && (
-            <Comparison row={selected} p={plan} goals={goals!} />
-          )}
-          {!rows.length && <p>No saved scenarios yet.</p>}
-          {rows
-            .filter((x) => !x.archived || archived)
-            .map((x) => (
-              <div key={x.revision} className="mx-panel">
-                <div className="mx-row">
-                  <h3>
-                    {x.payload.name} · v{x.revision}
-                  </h3>
-                  <small>
-                    {new Date(x.created).toLocaleString()} · {x.result.version}
-                  </small>
-                </div>
-                <p>
-                  {fmt(x.result.takeHome)}/mo required · {fmt(x.result.target)}{" "}
-                  by {x.result.end}
-                </p>
-                <div className="mx-row">
-                  <button
-                    onClick={() => {
-                      setGoals(x.payload.goals);
-                      change(
-                        x.payload.goals
-                          .map((g) =>
-                            [g.name, g.target, g.saved, g.due_month].join(","),
-                          )
-                          .join("\n"),
-                      );
-                      freeze(x.revision);
-                      rename(x.payload.name);
-                      apply(x.payload.plan);
-                    }}
-                  >
-                    Reopen copy
-                  </button>
-                  <button onClick={() => compare(x)}>Compare to draft</button>
-                  <button
-                    onClick={() =>
-                      download("scenario-" + x.revision + ".json", x)
-                    }
-                  >
-                    Export
-                  </button>
-                  <button onClick={() => archive(x)}>
-                    {x.archived ? "Unarchive" : "Archive"}
-                  </button>
-                </div>
-              </div>
-            ))}
-          {!offline &&
-            rows.length > 0 &&
-            rows[rows.length - 1].revision > 1 && (
-              <button onClick={() => history(rows[rows.length - 1].revision)}>
-                Earlier versions
+                aria-label="Scenario name"
+                maxLength={60}
+                value={name}
+                onChange={(e) => rename(e.target.value)}
+              />
+              <button
+                disabled={
+                  !valid ||
+                  !name.trim() ||
+                  busy ||
+                  loading ||
+                  !timing.safeParse(calendar).success
+                }
+                className="mx-go"
+                onClick={save}
+              >
+                Save plan
               </button>
+            </div>
+          </div>
+          {!timing.safeParse(calendar).success && (
+            <p role="alert">
+              Fix dates and amounts in Cash calendar before saving.
+            </p>
+          )}
+          {tab === 11 && r && goals && (
+            <Dashboard
+              p={plan}
+              r={r}
+              goals={goals}
+              calendar={calendar}
+              go={go}
+            />
+          )}
+          {tab === 12 && <Debts p={plan} />}
+          {tab === 13 && !offline && <DataHealth currency={currency} />}
+          {notice && (
+            <div role="status" className="mx-row">
+              <p>{notice}</p>
+              <button onClick={() => notify("")}>Dismiss</button>
+            </div>
+          )}
+          {(!goals || frozen !== null) && (
+            <div className="mx-row">
+              <p>
+                {goals
+                  ? "Replaying stored goal amounts."
+                  : "Waiting for goal data."}
+              </p>
+              <button disabled={loading} onClick={refresh}>
+                {offline ? "Reset goals" : "Refresh goals"}
+              </button>
+            </div>
+          )}
+          <div hidden={tab !== 0}>
+            {plan.start !== calendar.start.slice(0, 7) && (
+              <p>
+                Calendar starts in {calendar.start.slice(0, 7)}. Verify its
+                opening dates independently.
+              </p>
             )}
-        </>
-      )}
-      <footer>
-        Planning estimates · {currency} · No transactions executed · Save plan
-        stores only the Plan tab and its goals.
-      </footer>
+            {actuals.length > 0 && (
+              <details>
+                <summary>
+                  Use posted cash flow · {actuals.length} months with activity
+                </summary>
+                <Grid
+                  head={["Month", "In", "Out"]}
+                  rows={actuals.map((x) => [
+                    x.month,
+                    fmt(x.income),
+                    fmt(x.expenses),
+                  ])}
+                />
+                <p>
+                  Months with entries may be incomplete. Transfers and pending
+                  entries are excluded.
+                </p>
+                <button
+                  onClick={() =>
+                    apply({
+                      takeHome: mean("income"),
+                      expenses: mean("expenses"),
+                    })
+                  }
+                >
+                  Apply monthly averages
+                </button>
+              </details>
+            )}
+            {offline && (
+              <details>
+                <summary>Edit example goals · {goals?.length}</summary>
+                <p>
+                  One goal per row. Enter name, target, saved and YYYY-MM. Apply
+                  an empty list to remove all goals.
+                </p>
+                <button
+                  onClick={() =>
+                    change(
+                      goals
+                        ?.map((g) =>
+                          [g.name, g.target, g.saved, g.due_month].join(","),
+                        )
+                        .join("\n") ?? "",
+                    )
+                  }
+                >
+                  Load current goals
+                </button>
+                <textarea
+                  aria-label="Offline goals"
+                  rows={3}
+                  value={localGoalText}
+                  onChange={(e) => change(e.target.value)}
+                />
+                <button
+                  onClick={() => {
+                    const parsed = attempt(() =>
+                      savePlan.shape.goals.parse(
+                        localGoalText.trim()
+                          ? localGoalText
+                              .trim()
+                              .split(/\r?\n/)
+                              .map((line, i) => {
+                                const [
+                                  name,
+                                  target,
+                                  saved,
+                                  due_month,
+                                  ...rest
+                                ] = line.split(",").map((x) => x.trim());
+                                if (
+                                  rest.length ||
+                                  !name ||
+                                  !(Number(target) > 0) ||
+                                  Number(saved) < 0
+                                )
+                                  throw Error();
+                                return {
+                                  id: String(i),
+                                  name,
+                                  target,
+                                  saved,
+                                  due_month,
+                                };
+                              })
+                          : [],
+                      ),
+                    );
+                    if (!parsed.ok)
+                      return notify("Check goal names, amounts and months.");
+                    setGoals(parsed.data);
+                    freeze(null);
+                    notify("Updated scenario goals");
+                  }}
+                >
+                  Apply goals
+                </button>
+              </details>
+            )}
+            {goals && (
+              <Wealth
+                key={epoch}
+                initial={plan}
+                changed={edit}
+                currency={currency}
+                start={start}
+                calculate={calculate}
+              />
+            )}
+          </div>
+          {tab === 1 && r && <Limits p={plan} goals={goals!} />}
+          {seen.includes(2) && (
+            <div hidden={tab !== 2}>
+              <Calendar
+                key={epoch + "-" + (base ?? 0)}
+                v={calendar}
+                set={setCalendar}
+              />
+            </div>
+          )}
+          {seen.includes(3) && r && (
+            <div hidden={tab !== 3}>
+              <Offers
+                p={plan}
+                r={r}
+                apply={(takeHome, expenses) => apply({ takeHome, expenses })}
+              />
+            </div>
+          )}
+          {seen.includes(4) && r && (
+            <div hidden={tab !== 4}>
+              <Risk
+                remote={!offline}
+                key={JSON.stringify([plan, goals])}
+                p={plan}
+                r={r}
+              />
+            </div>
+          )}
+          {!r && [1, 3, 4, 11].includes(tab) && (
+            <p>Complete the Plan fields first.</p>
+          )}
+          {seen.includes(5) && (
+            <div hidden={tab !== 5}>
+              <Portfolio apply={(invested) => apply({ invested })} />
+            </div>
+          )}
+          {seen.includes(6) && (
+            <div hidden={tab !== 6}>
+              <Lab />
+            </div>
+          )}
+          {seen.includes(7) && (
+            <div hidden={tab !== 7}>
+              <Options />
+            </div>
+          )}
+          {seen.includes(8) && (
+            <div hidden={tab !== 8}>
+              <Monitor offline={!!offline} />
+            </div>
+          )}
+          {seen.includes(10) && (
+            <div hidden={tab !== 10}>
+              <Desk />
+            </div>
+          )}
+          {tab === 9 && (
+            <>
+              <h2>Scenario history</h2>
+              <p>
+                Save plan records assumptions, goals, calendar, posted monthly
+                totals and results{" "}
+                {offline
+                  ? "in this browser’s local storage"
+                  : "in this account"}
+                . Other labs are temporary. Reopen a version to edit a copy.
+              </p>
+              <div className="mx-row">
+                <button onClick={() => void history()}>Refresh history</button>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={archived}
+                    onChange={(e) => filter(e.target.checked)}
+                  />{" "}
+                  Include archived
+                </label>
+              </div>
+              {selected && r && (
+                <Comparison
+                  calendar={calendar}
+                  observed={observed}
+                  row={selected}
+                  p={plan}
+                  goals={goals!}
+                />
+              )}
+              {!rows.length && <p>No saved scenarios yet.</p>}
+              {rows
+                .filter((x) => !x.archived || archived)
+                .map((x) => (
+                  <div key={x.revision} className="mx-panel">
+                    <div className="mx-row">
+                      <h3>
+                        {x.payload.name} · v{x.revision}
+                        {x.payload.basedOn ? " from v" + x.payload.basedOn : ""}
+                      </h3>
+                      <small>
+                        {new Date(x.created).toLocaleString()} ·{" "}
+                        {x.result.version}
+                      </small>
+                    </div>
+                    <p>
+                      {fmt(x.result.takeHome)}/mo required ·{" "}
+                      {fmt(x.result.target)} by {x.result.end}
+                    </p>
+                    <div className="mx-row">
+                      <button
+                        onClick={() => {
+                          setGoals(x.payload.goals);
+                          setCalendar(
+                            x.payload.calendar ?? example(x.payload.plan.start),
+                          );
+                          branch(x.revision);
+                          change(
+                            x.payload.goals
+                              .map((g) =>
+                                [g.name, g.target, g.saved, g.due_month].join(
+                                  ",",
+                                ),
+                              )
+                              .join("\n"),
+                          );
+                          freeze(x.revision);
+                          rename(x.payload.name);
+                          apply(x.payload.plan);
+                        }}
+                      >
+                        Reopen copy
+                      </button>
+                      <button onClick={() => compare(x)}>
+                        Compare to draft
+                      </button>
+                      <button
+                        onClick={() =>
+                          download("scenario-" + x.revision + ".json", x)
+                        }
+                      >
+                        Export
+                      </button>
+                      <button onClick={() => archive(x)}>
+                        {x.archived ? "Unarchive" : "Archive"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              {!offline &&
+                rows.length > 0 &&
+                rows[rows.length - 1].revision > 1 && (
+                  <button
+                    onClick={() => history(rows[rows.length - 1].revision)}
+                  >
+                    Earlier versions
+                  </button>
+                )}
+            </>
+          )}
+          <footer>
+            Planning estimates · {currency} · No transactions executed · Save
+            plan includes the plan, goals, calendar and monthly totals. Other
+            tools are temporary.
+          </footer>
+        </div>
+      </div>
     </section>
   );
 }

@@ -42,7 +42,7 @@ export async function versions(req: Request, user: string) {
     return ok({ archived: p.archived });
   }
   if (req.method !== "POST") return;
-  const p = savePlan.parse(await json(req, 65536));
+  const p = savePlan.parse(await json(req, 131072));
   const row = snapshot(p);
   // These are historical scenario inputs, never writes to the user's actual goals.
   return transaction(async (c) => {

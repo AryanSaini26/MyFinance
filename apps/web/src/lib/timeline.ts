@@ -1,0 +1,223 @@
+import { z } from "zod";
+import { cents, decimal } from "./goal-plan";
+import { date, money, calendarMonth } from "./validation";
+const label = z.string().trim().min(1).max(60);
+const positive = money.refine((v) => cents(v) >= 0n);
+export const timing = z
+  .strictObject({
+    start: date.refine((x) => x.slice(0, 4) < "9998"),
+    days: z.union([z.literal(30), z.literal(90), z.literal(365)]),
+    accounts: z
+      .array(
+        z.strictObject({
+          name: label,
+          asOf: date,
+          balance: money,
+          buffer: positive,
+        }),
+      )
+      .min(1)
+      .max(6),
+    events: z
+      .array(
+        z.strictObject({
+          name: label,
+          from: z.number().int().nonnegative(),
+          to: z.number().int().nonnegative().nullable(),
+          amount: money.refine((v) => cents(v) !== 0n),
+          date,
+          delay: z.number().int().min(0).max(30),
+          every: z.enum(["Once", "Weekly", "Biweekly", "Monthly", "Yearly"]),
+        }),
+      )
+      .max(100),
+  })
+  .refine((v) =>
+    v.events.every(
+      (x) =>
+        x.from < v.accounts.length &&
+        (x.to === null ||
+          (x.to < v.accounts.length &&
+            x.to !== x.from &&
+            cents(x.amount) < 0n)),
+    ),
+  );
+export const facts = z
+  .array(
+    z.object({
+      month: calendarMonth,
+      income: positive,
+      expenses: positive,
+      count: z.number().int().nonnegative(),
+    }),
+  )
+  .max(6);
+export type Timeline = z.infer<typeof timing>;
+export function example(start: string): Timeline {
+  const day = start + "-01";
+  return {
+    start: day,
+    days: 90,
+    accounts: [
+      { name: "Chequing", balance: "1400", asOf: day, buffer: "500" },
+      { name: "Savings", balance: "3500", asOf: day, buffer: "1000" },
+    ],
+    events: [
+      {
+        name: "Rent",
+        date: day,
+        amount: "-1800",
+        from: 0,
+        to: null,
+        every: "Monthly",
+        delay: 0,
+      },
+      {
+        name: "Paycheque",
+        date: start + "-07",
+        amount: "2200",
+        from: 0,
+        to: null,
+        every: "Biweekly",
+        delay: 0,
+      },
+      {
+        name: "Groceries",
+        date: start + "-09",
+        amount: "-120",
+        from: 0,
+        to: null,
+        every: "Weekly",
+        delay: 0,
+      },
+    ],
+  };
+}
+const dayMS = 86400000;
+function stamp(s: string) {
+  return Date.parse(s + "T00:00:00Z");
+}
+const iso = (n: number) => new Date(n).toISOString().slice(0, 10);
+function occurs(s: string, first: string, every: string) {
+  const diff = (stamp(s) - stamp(first)) / dayMS;
+  if (diff < 0) return false;
+  if (diff === 0) return true;
+  if (every === "Once") return false;
+  if (every === "Weekly" || every === "Biweekly")
+    return diff % (every === "Weekly" ? 7 : 14) === 0;
+  if (every === "Yearly" && s.slice(5, 7) !== first.slice(5, 7)) return false;
+  const d = new Date(stamp(s));
+  d.setUTCMonth(d.getUTCMonth() + 1, 0);
+  return (
+    Number(s.slice(8)) === Math.min(d.getUTCDate(), Number(first.slice(8)))
+  );
+}
+export function timeline(input: Timeline) {
+  const p = timing.parse(input);
+  if (p.accounts.some((x) => x.asOf !== p.start))
+    throw Error(
+      "Confirm each opening balance for the first day before using the forecast.",
+    );
+  const sums = p.accounts.map((x) => cents(x.balance)),
+    buffers = p.accounts.map((x) => cents(x.buffer));
+  const minimum = sums.map((x, i) => x - buffers[i]);
+  const first = minimum.map((x) => (x < 0n ? p.start : ""));
+  const logs: {
+    day: string;
+    name: string;
+    account: string;
+    change: string;
+    balance: string;
+    gap: string;
+  }[] = [];
+  const daily: { day: string; balances: string[]; total: string }[] = [];
+  let inTransit = 0n;
+  for (let i = 0; i < p.days; i++) {
+    const now = stamp(p.start) + dayMS * i,
+      day = iso(now);
+    const ops: {
+      name: string;
+      amount: bigint;
+      index: number;
+      transfer: boolean;
+    }[] = [];
+    for (const e of p.events) {
+      if (occurs(day, e.date, e.every))
+        ops.push({
+          name: e.name,
+          index: e.from,
+          amount: cents(e.amount),
+          transfer: e.to !== null,
+        });
+      // Earlier debits are already reflected in confirmed opening balances.
+      if (
+        e.to !== null &&
+        i >= e.delay &&
+        occurs(iso(now - e.delay * dayMS), e.date, e.every)
+      )
+        ops.push({
+          name: e.name,
+          index: e.to,
+          amount: -cents(e.amount),
+          transfer: true,
+        });
+    }
+    for (const op of ops.sort((a, b) => Number(a.amount - b.amount))) {
+      const j = op.index;
+      sums[j] += op.amount;
+      if (op.transfer) inTransit -= op.amount;
+      const gap = sums[j] - buffers[j];
+      if (gap < minimum[j]) minimum[j] = gap;
+      if (gap < 0n && !first[j]) first[j] = day;
+      logs.push({
+        day,
+        name: op.name,
+        account: p.accounts[j].name,
+        change: decimal(op.amount),
+        balance: decimal(sums[j]),
+        gap: decimal(gap),
+      });
+    }
+    daily.push({
+      day,
+      balances: sums.map(decimal),
+      total: decimal(sums.reduce((s, x) => s + x, 0n)),
+    });
+  }
+  return {
+    logs,
+    daily,
+    inTransit: decimal(inTransit),
+    first: first.filter(Boolean).sort()[0] ?? null,
+    needed: decimal(minimum.reduce((s, x) => (x < 0n ? s - x : s), 0n)),
+    accounts: p.accounts.map((x, i) => ({
+      name: x.name,
+      first: first[i],
+      closing: decimal(sums[i]),
+      low: decimal(minimum[i] + buffers[i]),
+      free: decimal(minimum[i]),
+    })),
+  };
+}
+export function payoffMonths(amount: number, apr: number, payment: number) {
+  if (
+    ![amount, apr, payment].every(Number.isFinite) ||
+    amount < 0 ||
+    apr < 0 ||
+    payment < 0
+  )
+    throw Error("Check loan inputs");
+  let balance = Math.round(amount * 100),
+    interest = 0;
+  const path = [balance / 100];
+  while (balance > 0 && path.length <= 600) {
+    const charge = Math.round((balance * apr) / 1200);
+    if (charge >= Math.round(payment * 100)) return null;
+    interest += charge;
+    balance = Math.max(0, balance + charge - Math.round(payment * 100));
+    path.push(balance / 100);
+  }
+  return balance
+    ? null
+    : { months: path.length - 1, interest: interest / 100, path };
+}

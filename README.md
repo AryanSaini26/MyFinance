@@ -1,10 +1,10 @@
-# MyFinance — Wealth planner
+# MyFinance — Wealth workspace
 
-Open **Goals → Wealth planner** to solve for monthly and annual take-home income. Use **Pin baseline** to compare deadlines, costs, investment returns and inflation. The planner includes active goals in the selected currency by default. All figures are hypothetical. Inputs reset when leaving the view. [Model, limitations and roadmap](docs/WEALTH_PLAN.md).
+Open **Goals → Wealth planner** to solve for monthly and annual take-home income. Use **Pin baseline** to compare deadlines, costs, investment returns and inflation. The planner includes active goals in the selected currency by default. All figures are hypothetical. Save a plan to replay its goals later. Compare Ontario offers, test cash timing, run paired simulations, import holdings or practice on historical price bars. [Workspace guide and model limits](docs/WORKSPACE.md).
 
 **A transaction sync should survive a retry.** MyFinance pairs a Next.js dashboard with a Go service that imports transactions into PostgreSQL. It runs with simulated accounts or Plaid Sandbox. No real money moves. The goals branch adds savings goals, user-scoped contribution history, and exact-cent deadline forecasts.
 
-[Run locally](#run-locally-with-docker-compose) · [Architecture](docs/ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [7 Go integration tests](services/sync/internal/syncer/store_integration_test.go) · [Savings goals & planning](docs/GOAL_PLANNING.md)
+[Run locally](#run-locally-with-docker-compose) · [Architecture](docs/ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [Go integration tests](services/sync/internal/syncer/store_integration_test.go) · [Savings goals & planning](docs/GOAL_PLANNING.md)
 
 ## Try the same import twice
 
@@ -119,7 +119,7 @@ Run `npm run db:migrate` against the configured database. SQL migrations are ord
 
 Transactions use PostgreSQL numeric values and decimal strings in JSON; expenses are negative and income positive. Plaid's positive-expense convention is inverted during synchronization. CAD and USD are supported; totals and budgets never mix currencies. Pending and removed transactions are excluded from summaries/budgets, as are transfers from cash-flow summaries.
 
-A sync holds a per-Item PostgreSQL advisory lock, fetches all pages, restarts from the saved cursor after pagination mutation, then commits transaction changes and the new cursor in the same transaction. Unique provider transaction IDs make replays safe. Database failures roll everything back. A duplicate manual idempotency key returns 409; repeated CSV external IDs skip identical rows and reject conflicting content.
+A sync claims an expiring PostgreSQL lease, fetches pages outside the transaction, restarts from the saved cursor after pagination mutation, then checks ownership and the fence before publishing transaction changes, a receipt and the new cursor atomically. Unique provider transaction IDs make replays safe. Database failures roll everything back. A duplicate manual idempotency key returns 409; repeated CSV external IDs skip identical rows and reject conflicting content.
 
 ## CSV contract
 
@@ -204,6 +204,6 @@ Read [API walkthrough](docs/API_WALKTHROUGH.md) for routes and full requests. Th
 - **Database startup/migration failure:** use an empty v2 database; ensure PostgreSQL is reachable. Changing POSTGRES_PASSWORD does not reset a password in an existing volume.
 - **CSV import fails:** check required headers, external IDs, date/amount format, size and account ownership.
 - **Playwright browser download unavailable:** install Chromium through a trusted supported path and optionally set PLAYWRIGHT_CHROMIUM_EXECUTABLE to it. CI uses Playwright's normal browser installation.
-- Balances are provider metadata, not a ledger-derived or real-time available balance. No FX conversion, payments, investments, webhook worker, password recovery or automatic legacy-data migration is implemented. Link errors requiring re-authentication currently require disconnect/reconnect. [Security limits](docs/SECURITY.md) and [verification](docs/VERIFICATION.md) are explicit.
+- Balances are provider metadata, not a ledger-derived or real-time available balance. No FX conversion, payments, live investment execution, webhook worker, password recovery or automatic legacy-data migration is implemented. Link errors requiring re-authentication currently require disconnect/reconnect. [Security limits](docs/SECURITY.md) and [verification](docs/VERIFICATION.md) are explicit.
 
 The planning changes are a review branch; no public deployment or merge is part of this change.

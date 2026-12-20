@@ -1,3 +1,4 @@
+import { practice } from "../apps/web/src/lib/market";
 import { it, expect } from "vitest";
 import {
   alternatives,
@@ -5,6 +6,7 @@ import {
   minimumSalary,
   ontario,
   simulate,
+  recovery,
 } from "../apps/web/src/lib/planning";
 import {
   bars,
@@ -147,4 +149,40 @@ it("rejects malformed feeds and untrusted news links", () => {
   expect(
     readPress(item.replace("bankofcanada.ca", "example.org")),
   ).toHaveLength(0);
+});
+it("does not reveal a future fill, consumes rejected orders and marks contract units", () => {
+  const data = bars("2026-01-01,2,2\n2026-01-02,3,4\n2026-01-03,6,5");
+  const buy = { units: 1, side: "Buy" as const, note: "test" };
+  expect(practice(data, [], 1000, 1, 0, 100).visible).toHaveLength(1);
+  const rejected = practice(data, [buy], 100, 1, 0, 100);
+  expect(rejected.remaining).toBe(1);
+  expect(rejected.units).toBe(0);
+  expect(rejected.audit[0].status).toBe("Insufficient cash");
+  const close = practice(
+    data,
+    [buy, { ...buy, side: "Sell" }],
+    1000,
+    1,
+    0,
+    100,
+  );
+  expect(close.units).toBe(0);
+  expect(close.profit).toBe(298);
+});
+it("finds the smallest whole-dollar recovery with a binding payment", () => {
+  const p = {
+    start: 0,
+    monthly: 10,
+    due: [30, 0, 0],
+    annual: 0,
+    sigma: 0.16,
+    crash: 0,
+    at: 1,
+    gap: 0,
+    rent: 1,
+    seed: 2,
+    extra: 0,
+  };
+  expect(recovery(p, 0)).toBe(21);
+  expect(recovery(p, 90)).toBe(31);
 });

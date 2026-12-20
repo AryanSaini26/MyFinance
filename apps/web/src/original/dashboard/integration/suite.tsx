@@ -4,6 +4,7 @@ import Wealth, { sample } from "./wealth";
 import { Portfolio, Lab, Options } from "./lab";
 import { Calendar, Offers, Risk } from "./decisions";
 import Monitor from "./monitor";
+import Desk from "./practice";
 import { api } from "@/lib/client-api";
 import { alternatives, minimumSalary } from "@/lib/planning";
 import { savePlan, snapshot, type Revision } from "@/lib/revisions";
@@ -22,6 +23,7 @@ const tabs = [
   "Options",
   "Rate watch",
   "History",
+  "Paper desk",
 ];
 type Props = {
   currency: WealthInput["currency"];
@@ -193,6 +195,12 @@ export default function Suite({
       const facts =
         offline ?? (await api<GoalInput[]>("goals?currency=" + currency));
       setGoals(facts);
+      if (offline)
+        change(
+          offline
+            .map((g) => [g.name, g.target, g.saved, g.due_month].join(","))
+            .join("\n"),
+        );
       freeze(null);
       notify("");
     } catch (e) {
@@ -300,9 +308,9 @@ export default function Suite({
         </span>
       </div>
       <nav aria-label="Planning tools">
-        {tabs.map((s, i) => (
-          <button key={s} aria-pressed={tab === i} onClick={() => go(i)}>
-            {s}
+        {[0, 1, 2, 3, 4, 5, 6, 10, 7, 8, 9].map((i) => (
+          <button key={tabs[i]} aria-pressed={tab === i} onClick={() => go(i)}>
+            {tabs[i]}
           </button>
         ))}
       </nav>
@@ -490,6 +498,11 @@ export default function Suite({
           <Monitor offline={!!offline} />
         </div>
       )}
+      {seen.includes(10) && (
+        <div hidden={tab !== 10}>
+          <Desk />
+        </div>
+      )}
       {tab === 9 && (
         <>
           <h2>Scenario history</h2>
@@ -533,6 +546,13 @@ export default function Suite({
                   <button
                     onClick={() => {
                       setGoals(x.payload.goals);
+                      change(
+                        x.payload.goals
+                          .map((g) =>
+                            [g.name, g.target, g.saved, g.due_month].join(","),
+                          )
+                          .join("\n"),
+                      );
                       freeze(x.revision);
                       rename(x.payload.name);
                       apply(x.payload.plan);

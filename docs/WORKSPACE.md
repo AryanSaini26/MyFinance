@@ -1,0 +1,35 @@
+# MyFinance workspace
+
+Run the Docker setup in the root README with mock mode. Apply database migrations before restarting the app or sync worker. The workspace opens under **Goals → Wealth planner**. Select the reporting currency first. Switching currencies or leaving the planner discards unsaved work.
+
+## A first walkthrough
+
+1. Add a goal on the Savings goals tab and record an allocation. Start the planner, set a target and pin the current budget. Add a moving cost in the first month and check which constraint is binding.
+2. Click **Save plan**. Change the allocation, reopen the planner and compare the saved version to the draft under **History**. Reopen a copy to freeze the earlier goal values. Refresh goals to use the current amounts.
+3. Try **Job offers** in CAD. Apply a recurring budget, then check **Break-even** and **Stress test**. A one-time moving expense is separate from a recurring budget. Use the cash calendar to inspect actual payment dates.
+4. Load a portfolio statement, check cost and reconciled units, then explicitly apply its value to the planning balance. Remove any earmarked assets first.
+5. In the strategy lab, compare a rule to buy-and-hold. On the paper desk, make a decision before revealing the next open. Download the journal. All practice funds are separate.
+
+## What is stored
+
+Authenticated GET, POST and PATCH requests to /api/goals/versions operate within one user and currency. A user row lock serializes version appends. An identical request UUID and payload returns the first result, while stale parents and conflicting UUIDs return HTTP 409. The response includes the recorded time, revision, model output, schema, assumptions and the goal snapshot supplied by the client. These are user scenarios, never authenticated ledger evidence. An archive flag changes visibility only. The account history uses pages of 20. Exports contain private financial information.
+
+The standalone build saves to browser local storage if available. The repository browser preview uses session storage. Both are for sample data. Other panels hold temporary state. Export results before leaving. Files are processed in the browser. Refreshing official data sends no portfolio, income or account inputs. There is no background alert subscription or model provider.
+
+## Model boundaries
+
+* [Base model](WEALTH_PLAN.md). The minimum is a cent-based deterministic calculation. Break-even scans complete years and searches for the maximum replacement cost in the selected month. Scenario attribution changes goals first, then assumptions. A policy or solver upgrade needs separate version handling.
+* Cash calendar covers ninety days in UTC with fixed day intervals and outgoing payments first. It models a single account. It does not infer payment dates, identify transfers or verify that an opening balance is current.
+* The [2026 CRA payroll formulas](https://www.canada.ca/en/revenue-agency/services/forms-publications/payroll/payroll-deductions-t4127-payroll-deductions-formulas/t4127-jan-122nd-edition-effective-january-1-2026/t4127-jan-payroll-deductions-formulas-computer-programs.html) and [Ontario tables](https://www.canada.ca/en/revenue-agency/services/forms-publications/payroll/t4032-payroll-deductions-tables-previous-years/t4032on-jan-2026/t4032on-january-general-information.html) inform an annual approximation with basic credits, employee CPP/CPP2 and EI, surtax, reduction and health premium. Assumes one Ontario job with no dependants. Other credits including LIFT and tuition are excluded. The job comparison holds these rules fixed even when the plan begins later. No per-pay withholding, equity compensation, benefits valuation, cross-border modeling, contribution-room verification or tax filing. Check actual amounts with CRA. No independent tax review has been performed.
+* Stress uses floating-point lognormal monthly factors. Return assumptions are annual expected net growth and annual log volatility. No tail calibration or temporal dependence. Paths share a seed per path ID across the two cases. Up to four browser workers process 100-path batches with cancellation and a serial fallback. A backward reserve pass funds each deadline. An opening funding requirement renders the balances conditional. Recovery finds the smallest extra whole dollars per month at fixed return, capped at 100,000. Stress runs are in memory.
+* Portfolio rows use date,symbol,action,units,price,fee without a header. Use positive integer units and a single currency. SELL allocates proportional cost rounded to cents. MARK must reconcile current units. A SPLIT uses an integer multiplier. Cash is excluded. This is accounting book value without tax adjustments or time-weighted return.
+* Strategy input is ascending date,open,close with optional header. Use split-consistent prices from an authorized source. No live broker, advice, short stock, dividends, spreads beyond specified slippage, volume model, corporate actions or final liquidation. The synthetic example includes calendar days. The benchmark waits for the same warm-up as the strategy. Paper desk consumes a bar even on rejection. For option practice, supply a single pre-expiry premium series. The desk can sell existing units only. The expiry calculator models both sides separately, without assignment, collateral or margin.
+* Rate watch uses [Bank of Canada Valet](https://www.bankofcanada.ca/valet/docs/) and [public releases](https://www.bankofcanada.ca/rss-feeds/). A refresh uses a process-wide cache, fixed hosts, no redirects, a timeout and a size cap. Failure leaves an explicit unavailable state. Offers are user-entered. There is no live retail offer scraper.
+
+## Sync recovery
+
+Migration 003 adds per-item intent, fence, expiry, failure count and retry time. A claim consumes intent and grants two minutes. The provider request budget is 90 seconds. The worker stages pages in memory, then rechecks the owner, item status, token, starting cursor, fence and lease under row locks. Publication records, ledger writes and cursor advancement commit together. A worker that dies loses its uncommitted pages. The next worker starts from the durable cursor. A new request during an active lease coalesces into one follow-up. Recovery polls every 15 seconds, with exponential delays and five attempts before manual retry. This is a polling worker for existing sync requests. External webhooks and durable page-level checkpoints are outside this release.
+
+## Verification
+
+Use the repository test commands in the README with a disposable database. The workspace unit fixtures cover income boundaries, daily ordering, whole-dollar recovery, worker partition invariance, invalid sources, no-lookahead fills, splits, overselling, options and contract replay. The PostgreSQL suite exercises request-key conflicts, concurrent version creation, tenant separation, archive visibility and a forced lease takeover with a single database connection. Browser tests exercise the offer-to-plan flow, replay, stress, a paper trade and narrow layouts. Public feeds are parsed with fixtures. Live endpoint availability must be checked on the target network.

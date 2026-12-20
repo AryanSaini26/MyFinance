@@ -87,15 +87,22 @@ test("saves a version and moves between planning, stress and trade tools", async
   await expect(page.getByText(/Saved v1/)).toBeVisible();
   await button("Job offers").click();
   await button("Use Offer A recurring budget").click();
-  await expect(page.getByLabel("Spending / month")).toHaveValue("3590.00");
+  await expect(
+    page.getByLabel("Spending / month", { exact: true }),
+  ).toHaveValue("3590.00");
   await button("History").click();
   await button("Compare to draft").click();
   await expect(page.getByText("Monthly change")).toBeVisible();
   await button("Reopen copy").click();
-  await expect(page.getByLabel("Spending / month")).toHaveValue("3500");
+  await expect(
+    page.getByLabel("Spending / month", { exact: true }),
+  ).toHaveValue("3500");
   await button("Stress test").click();
   await button("Run simulation").click();
   await expect(page.getByText("Terminal outcomes")).toBeVisible();
+  await button("Paper desk").click();
+  await button("Buy next open").click();
+  await expect(page.getByText("Filled", { exact: true }).first()).toBeVisible();
   await button("Strategy lab").click();
   await expect(page.getByText("Execution journal")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 850 });

@@ -5,6 +5,7 @@ import {
   ontario,
   minimumSalary,
   simulate,
+  recovery,
   type RiskInput,
 } from "@/lib/planning";
 import type { WealthInput, WealthResult } from "@/lib/wealth-plan";
@@ -487,6 +488,7 @@ export function Risk({ p, r }: Model) {
     extra: v.extra,
     seed: v.seed,
   };
+  const saving = recovery(input, Number(r.target));
   const run = async () => {
     const controller = new AbortController();
     start(controller);
@@ -537,8 +539,27 @@ export function Risk({ p, r }: Model) {
           >
             {job ? "Cancel run" : "Run simulation"}
           </button>
+          {saving !== null && (
+            <button
+              disabled={!!job}
+              onClick={() => {
+                finish(null);
+                set({ ...v, extra: saving });
+              }}
+            >
+              Try {fmt(saving)}/mo recovery
+            </button>
+          )}
           {job && <progress max={2000} value={progress} />}
         </div>
+        <p>
+          {saving === null
+            ? "Recovery needs more than $100,000 extra per month."
+            : "At a fixed return, " +
+              fmt(saving) +
+              " extra per month covers the shock and deadlines without opening cash."}{" "}
+          Run the simulation to see the effect of volatility.
+        </p>
         <p>
           Monthly independent lognormal returns with the plan’s annual expected
           net growth. The shock case pauses positive savings at the start,
@@ -549,6 +570,26 @@ export function Risk({ p, r }: Model) {
       {out && (
         <div className="mx-panel">
           <h3>Terminal outcomes</h3>
+          <p>
+            Distribution of terminal balances, from the lowest 5% to the highest
+            5%. The chart compares ranks across paths.
+          </p>
+          <Plot
+            labels={Array.from(
+              { length: 19 },
+              (_, i) => (i + 1) * 5 + "th percentile",
+            )}
+            series={["Base", "Shock"].map((name, i) => {
+              const values = out.paths.map((x) => x[i]).sort((a, b) => a - b);
+              return {
+                name,
+                values: Array.from(
+                  { length: 19 },
+                  (_, j) => values[(j + 1) * 100],
+                ),
+              };
+            })}
+          />
           <Grid
             head={[
               "Path",

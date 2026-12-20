@@ -27,7 +27,9 @@ The browser sees public Link tokens, Item UUIDs, account metadata and its own fi
 | auth_attempts | Persistent per-normalized-email hash bucket. Atomic upsert counts requests in a 15-minute window; attempts beyond 10 return 429. |
 | categories | Fixed shared category IDs. User overrides reference valid IDs. |
 | plaid_items | One unique provider Item ID, owner, encrypted access token, institution label, lifecycle status. Active Items require a stored token. |
-| sync_state | One-to-one Item FK; opaque cursor, last committed sync time and safe error code. |
+| sync_state | Item cursor, lease, fencing token, follow-up intent and retry metadata. |
+| sync_publications | One publication receipt per Item and fence. |
+| wealth_versions | User and currency scoped versions, UUID retry key, JSON inputs and results. |
 | accounts | Owner; nullable Item/provider-account IDs for manual accounts; unique `(item_id, plaid_account_id)`. Currency and provider metadata. |
 | transactions | Account, owner and optional Item/provider ID. Numeric amount, date, source, pending flag, tombstone, prediction and override. Unique `(item_id, plaid_transaction_id)` and `(user_id, import_key)`. |
 | budgets | Positive numeric target by owner, category, first-of-month date and currency; that tuple is unique. |
@@ -49,15 +51,15 @@ Amounts are `numeric(18,2)` and returned as decimal strings. Application-entered
 | Plaid connection | Item + initial account metadata + empty sync state | Exchange/metadata fetched first; compensate with Item removal if persistence fails. Compensation is best effort. |
 | CSV import | Every new row, duplicate-content checks, and entire-file conflict outcome | No |
 | Manual entry | Ownership/category checks + insert | No |
-| Go sync | Item lock, persisted cursor read, fetch pages, all account/transaction changes + cursor and last_synced_at | Yes; deliberately simple, bounded to 90 seconds by request context. |
-| Disconnect intent | Take same Item advisory lock, mark disconnecting | No |
+| Go sync | Conditional lease claim, then a separate fenced transaction for accounts, transactions, publication and cursor | No |
+| Disconnect intent | Take Item advisory lock, mark disconnecting | No |
 | Disconnect completion | Mark disconnected, erase token, deactivate accounts | Provider revocation happens between the two DB transactions. |
 
 A successful Plaid response does not imply a successful commit. Go returns success only after `tx.Commit()` succeeds. If connection loss makes the commit outcome uncertain, the caller gets an error and retries: a committed cursor prevents re-fetching old pages, while provider uniqueness protects a replay. This is at-least-once processing with idempotent storage, not an exactly-once network protocol.
 
 ## Synchronization algorithm
 
-`internal/syncer/store.go` starts a transaction, takes `pg_try_advisory_xact_lock(hashtextextended(item_id,0))`, and verifies an active owned Item with row locks on Item/sync state. A competing sync returns ErrBusy/HTTP 409. Locks release on COMMIT, ROLLBACK or connection termination. Hash collisions would serialize unrelated Items, not corrupt data.
+`internal/syncer/store.go` records a request before claiming an expiring lease. A competing trigger can receive HTTP 409 while its intent remains queued. The publisher locks and checks active ownership, token, cursor, lease and fence after collecting all pages. [Recovery and workspace details](WORKSPACE.md).
 
 `plaid.go:Collect` temporarily retains the original committed cursor, fetches pages using each next_cursor and accumulates changes. On `TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION`, the entire attempt is discarded and fetch restarts at the original cursor. There are at most three complete attempts; transient failures retry the same cursor at most four times per page with 100/200/400 ms pauses. Context cancellation interrupts pauses. HTTP 429, server errors, transport errors and PRODUCT_NOT_READY qualify; permanent failures return immediately. Cycle detection, a 100-page bound and an 8 MiB per-response bound prevent unbounded pagination.
 
@@ -67,7 +69,7 @@ An empty valid response can still advance a cursor. A final response may legitim
 
 ## Disconnect and cross-system consistency
 
-Disconnect first records `disconnecting` while holding the same lock used by sync. It releases the transaction, revokes the token at Plaid, then clears the local token and marks accounts inactive. A provider failure leaves the Item disconnecting so the user can retry; new syncs reject it. A process crash after remote revocation but before local completion is an unresolved distributed boundary: reconciling a provider's already-invalid token may require operational investigation. The implementation does not falsely promise atomicity between Plaid and PostgreSQL. Historical records are retained.
+Disconnect first records `disconnecting` under a row update that serializes with sync publication. It releases the transaction, revokes the token at Plaid, then clears the local token and marks accounts inactive. A provider failure leaves the Item disconnecting so the user can retry; new syncs reject it. A process crash after remote revocation but before local completion is an unresolved distributed boundary: reconciling a provider's already-invalid token may require operational investigation. The implementation does not falsely promise atomicity between Plaid and PostgreSQL. Historical records are retained.
 
 Likewise, exchange and local persistence cannot be one distributed ACID transaction. On failure, removal is attempted but not guaranteed if the provider/network also fails. A durable outbox/token-revocation retry queue is an explicit future improvement, not implemented infrastructure.
 

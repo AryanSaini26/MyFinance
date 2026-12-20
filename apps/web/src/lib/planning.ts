@@ -234,3 +234,23 @@ export function simulate(p: RiskInput, offset: number, count: number) {
   }
   return { paths, baseReserve: base.reserve, stressReserve: stress.reserve };
 }
+
+// Additional whole dollars per month under the selected shock but with
+// volatility removed. This must cover all deadlines without opening cash.
+export function recovery(input: RiskInput, target: number) {
+  function meets(extra: number) {
+    const attempt = simulate({ ...input, sigma: 0, extra }, 0, 1);
+    return (
+      attempt.stressReserve < 0.005 && attempt.paths[0][1] + 0.005 >= target
+    );
+  }
+  let low = 0,
+    high = 100000;
+  if (!meets(high)) return null;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (meets(mid)) high = mid;
+    else low = mid + 1;
+  }
+  return low;
+}

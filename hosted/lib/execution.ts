@@ -18,8 +18,32 @@ export type Ticket = {
   cancel?: boolean;
 };
 const valid = (x: number) => Number.isFinite(x) && x >= 0.01 && x <= 1e7;
-const cents = (x: number) => Math.round(x * 100);
-const quote = (x: number) => Math.max(1, cents(x));
+// Preserve entered decimal prices through the basis-point adjustment. A
+// $10 buy with 5 bps costs $10.005, which must round to $10.01, not $10.
+function fraction(value: number) {
+  const [digits, exponent = "0"] = String(value).split("e");
+  const [whole, part = ""] = digits.split(".");
+  const scale = part.length - Number(exponent);
+  const n = BigInt(whole + part);
+  return scale >= 0
+    ? [n, 10n ** BigInt(scale)]
+    : [n * 10n ** BigInt(-scale), 1n];
+}
+
+function halfUp(n: bigint, d: bigint) {
+  return Number((2n * n + d) / (2n * d));
+}
+
+function cents(value: number, bps = 0) {
+  const [n, d] = fraction(value);
+  if (bps === 0) return halfUp(n * 100n, d);
+  const [rate, units] = fraction(bps);
+  return halfUp(n * (10000n * units + rate), d * 100n * units);
+}
+
+export function quoteCents(value: number, bps = 0) {
+  return Math.max(1, cents(value, bps));
+}
 type Exit = { price: number; reason: string };
 
 export function hasRange(b: Bar) {
@@ -41,7 +65,7 @@ function match(
   bps: number,
 ): Exit | null {
   const limit = kind === "Limit";
-  const execution = (p: number) => quote(p * (1 + (buy ? bps : -bps) / 10000));
+  const execution = (p: number) => quoteCents(p, buy ? bps : -bps);
   if (kind === "Market")
     return { price: execution(bar.open), reason: "Market at open" };
   // No range is invented for open/close-only files. A limited fill can
@@ -52,7 +76,7 @@ function match(
   if (!atOpen && !hit(above ? bar.high! : bar.low!)) return null;
   const raw = execution(atOpen ? bar.open : level);
   return {
-    price: limit ? (buy ? Math.min : Math.max)(raw, quote(level)) : raw,
+    price: limit ? (buy ? Math.min : Math.max)(raw, quoteCents(level)) : raw,
     reason: kind + (atOpen ? " at open" : " touched"),
   };
 }
@@ -111,7 +135,7 @@ export function practice(
     const prior = data[start + index],
       bar = data[start + index + 1];
     if (!index) {
-      const entry = quote(bar.open * (1 + bps / 10000)) * multiplier;
+      const entry = quoteCents(bar.open, bps) * multiplier;
       held = Math.max(
         0,
         Math.min(
@@ -205,7 +229,7 @@ export function practice(
           basis += notional + cents(fee);
         } else {
           const allocated =
-            qty === units ? basis : Math.round(basis * (qty / units));
+            qty === units ? basis : halfUp(BigInt(basis) * BigInt(qty), BigInt(units));
           basis -= allocated;
           realized += notional - cents(fee) - allocated;
           units -= qty;
@@ -216,7 +240,7 @@ export function practice(
         active = null;
       }
     }
-    const mark = quote(bar.close) * multiplier;
+    const mark = quoteCents(bar.close) * multiplier;
     const equity = cash + units * mark;
     peak = Math.max(peak, equity);
     drawdown = Math.max(drawdown, 1 - equity / peak);
@@ -238,7 +262,7 @@ export function practice(
     };
   });
   const current = visible[visible.length - 1];
-  const marked = units * quote(current.close) * multiplier;
+  const marked = units * quoteCents(current.close) * multiplier;
   return {
     visible,
     current,
@@ -251,7 +275,7 @@ export function practice(
     unrealized: (marked - basis) / 100,
     fees: fees / 100,
     drawdown,
-    hold: (reserve + held * quote(current.close) * multiplier) / 100,
+    hold: (reserve + held * quoteCents(current.close) * multiplier) / 100,
     active: active as Bracket | null,
     remaining: data.length - visible.length,
   };

@@ -571,3 +571,65 @@ assert.equal(line20[20], 11.5);
 assert.deepEqual(ema20(dataset).slice(0, 40), ema20(dataset.slice(0, 40)));
 assert.equal(ema20(Array(50).fill({ close: 8 })).at(-1), 8);
 console.log("Revealed price checks and EMA warmup, weighting and prefix invariance passed");
+
+// Compare integer arithmetic with the public replay path, including half cents.
+for (let tick = 1; tick <= 30000; tick++) {
+  const p = tick / 100;
+  const expected = Math.floor((tick * 10005 + 5000) / 10000) / 100;
+  const result = session([buy], sample(p, p, p, p), sample(), sample(), 5);
+  assert.equal(result.audit[0].price, expected);
+}
+const ten = sample(10, 10, 10, 10);
+assert.equal(outcome([buy], ten, ten, ten, 5).price, 10.01);
+assert.equal(outcome([buy, sell], ten, ten, ten, 5).price, 10);
+assert.equal(outcome([buy], ten, ten, ten, 4.999).price, 10);
+assert.equal(outcome([buy], ten, ten, ten, 5.001).price, 10.01);
+assert.equal(outcome([buy], sample(1.005, 2, 1, 1)).price, 1.01);
+assert.equal(practice(limited, [buy], 1000, 1.005, 0, 1).fees, 1.01);
+console.log("30,000 buy prices and fractional price, fee and slippage boundaries passed");
+
+// Every whole-dollar opening and enclosing daily range in [$95, $105].
+// Test both contract sizes with enough cash for a second purchase.
+{
+  const base={open:100,close:100,high:100,low:100,day:"2025-01-01"};
+  const ticket=(side, extra={})=>({side,note:"",units:10,...extra});
+  const enter=ticket("Buy");
+  let tests=0, filled=0, expired=0, both=0;
+  for(let open=95;open<=105;++open)
+  for(let low=95;low<=open;++low)
+  for(let high=open;high<=105;++high)
+  for(const close of new Set([low,open,high]))
+  for(const multiplier of [1,100]){
+   const bar={open,high,low,close,day:"2025-01-04"};
+   const data=[base,{...base,day:"2025-01-02"},{...base,day:"2025-01-03"},bar];
+   const starting=250000;
+   const checks=[
+    [ticket("Buy"),open],
+    [ticket("Sell"),open],
+    [ticket("Buy",{kind:"Limit",trigger:98}),low<=98?Math.min(98,open):null],
+    [ticket("Buy",{kind:"Stop",trigger:104}),high>=104?Math.max(104,open):null],
+    [ticket("Sell",{kind:"Limit",trigger:104}),high>=104?Math.max(104,open):null],
+    [ticket("Sell",{kind:"Stop",trigger:98}),low<=98?Math.min(98,open):null],
+    [ticket("Wait",{protect:{stop:98,target:104}}),
+     open>=104||open<=98?open:low<=98?98:high>=104?104:null]
+   ];
+   for(const [order,price] of checks){
+     const x=practice(data,[enter,order],starting,1,0,multiplier);
+     const last=x.audit.at(-1);
+     const signed=price===null?0:order.side==="Buy"?10:-10;
+     const cash=starting-100*10*multiplier-1-(price===null?0:price*signed*multiplier+1);
+     assert.equal(last.price,price);
+     assert.equal(x.units,10+signed);
+     assert.equal(x.cash,cash);
+     assert.equal(x.equity,cash+(10+signed)*close*multiplier);
+     assert.equal(x.profit,x.realized+x.unrealized);
+     if(price===null)expired++;else filled++;
+     if(order.protect&&open>98&&open<104&&low<=98&&high>=104){
+        assert.equal(last.reason,"Both touched · stop first"); both++;
+     }
+     tests++;
+   }
+  }
+  assert.deepEqual([tests, filled, expired, both], [10164, 7610, 2554, 240]);
+  console.log("10,164 synthetic order scenarios passed, including 240 ambiguous exits");
+}

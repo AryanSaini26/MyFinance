@@ -327,7 +327,7 @@ export default function Desk({
             <p>
               One exit cancels the other. The opening price has priority. If
               both levels trade within the same bar and the sequence is unknown,
-              the stop wins. Prices round to cents. The fee applies once per
+              the stop wins. Prices round to cents, with half cents rounded up. The fee applies once per
               fill. No partial fills, queue, spread or liquidity model.
             </p>
           </details>

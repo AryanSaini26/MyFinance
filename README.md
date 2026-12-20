@@ -22,6 +22,8 @@ Toggle **EMA 20** on the candlestick chart to compare the latest close with a sl
 
 The [synthetic replay](hosted/scripts/test-market.mjs) checks 4,970 decisions across 5,000 bars. It reconstructs cash and positions from 4,745 fills, checks limit prices and accounting identities, and rejects invalid visible prices without looking ahead. This measures internal consistency, not market execution quality.
 
+**Rounding regression.** A $10 buy with 5 basis points of slippage costs $10.005 before rounding. Binary floating point previously gave $10.00. Exact decimal arithmetic now yields $10.01, including in the buy-and-hold comparison. Tests compare 30,000 one-cent increments to an integer oracle. A separate 10,164-case sweep covers market, limit, stop and paired exits at two contract sizes, including 240 ambiguous exits.
+
 [Order execution](hosted/lib/execution.ts) · [Candlestick chart](hosted/finance/candle-tape.tsx) · [Replay tests](hosted/scripts/test-market.mjs)
 
 ## What if the worker exits after committing?

@@ -1,6 +1,6 @@
 import { date } from "./validation";
 import { cents, decimal } from "./goal-plan";
-import { hasRange, type Bar } from "./execution";
+import { hasRange, quoteCents, type Bar } from "./execution";
 export { practice, type Bar, type Ticket } from "./execution";
 const round = (n: number) => Math.round(n * 100) / 100;
 export function fixture(): Bar[] {
@@ -107,7 +107,7 @@ export function replay(
   data.forEach((bar, i) => {
     // Use the prior close only. No trade can access the current close at the open.
     const side = signal ? 1 : -1;
-    const price = Math.max(0.01, round(bar.open * (1 + (side * bps) / 10000)));
+    const price = quoteCents(bar.open, side * bps) / 100;
     const qty =
       signal && !shares
         ? Math.max(0, Math.floor((cash - fee) / price))

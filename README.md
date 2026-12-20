@@ -1,18 +1,31 @@
-# MyFinance — Wealth workspace
+# MyFinance
 
-Open **Goals → Wealth planner** to solve for monthly and annual take-home income. Use **Pin baseline** to compare deadlines, costs, investment returns and inflation. The planner includes active goals in the selected currency by default. All figures are hypothetical. Save a plan to replay its goals later. Compare Ontario offers, test cash timing, run paired simulations, import holdings or practice on historical price bars. [Workspace guide and model limits](docs/WORKSPACE.md).
+**What monthly take-home pay will cover each deadline and still fund a long-term goal?** MyFinance uses transaction history, a dated cash calendar and a savings model to answer that question. A plan can balance for the month and still miss rent before payday.
 
-**A transaction sync should survive a retry.** MyFinance pairs a Next.js dashboard with a Go service that imports transactions into PostgreSQL. It runs with simulated accounts or Plaid Sandbox. No real money moves. The goals branch adds savings goals, user-scoped contribution history, and exact-cent deadline forecasts.
+[Run with Docker](#run-locally-with-docker-compose) · [Workspace walkthrough](docs/WORKSPACE.md) · [Sync tests](services/sync/internal/syncer/store_integration_test.go) · [Architecture](docs/ARCHITECTURE.md) · [CI run](https://github.com/AryanSaini26/MyFinance/actions/runs/50582461940)
 
-[Run locally](#run-locally-with-docker-compose) · [Architecture](docs/ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [Go integration tests](services/sync/internal/syncer/store_integration_test.go) · [Savings goals & planning](docs/GOAL_PLANNING.md)
+## Try two failure cases
+
+| Try it with sample data | What to look for |
+| --- | --- |
+| Connect a mock institution in **Profile**, sync twice and review **Transactions**. | Repeating the import leaves the transaction count unchanged. A pending charge can settle under a new provider ID while keeping the user's category. |
+| Open **Goals → Wealth planner**, pin the baseline and move rent ahead of payday in **Cash calendar**. | The calendar identifies a cash shortfall even when monthly income covers expenses. Save a version and compare the revised plan in **History**. |
+
+## How the backend recovers
+
+1. The Go worker claims a time-limited lease and reads the last committed cursor. It fetches pages outside the database transaction.
+2. If the provider changes history mid-pagination, the worker discards the partial batch and restarts at the committed cursor.
+3. PostgreSQL checks ownership, the lease and the worker's fencing token before publishing the ledger changes and cursor in one transaction. An expired worker cannot overwrite its replacement.
+
+The [Go integration suite](services/sync/internal/syncer/store_integration_test.go) exercises rollback during cursor writes, concurrent sync attempts, cross-page settlement and expired workers. [Recovery details](docs/WORKSPACE.md#sync-recovery) cover retries and the limits of in-memory page staging.
+
+## What runs here
+
+The workspace branch includes the Next.js UI, TypeScript planning models, Go sync worker and PostgreSQL schema. Mock mode works without provider credentials. Plaid Sandbox uses test accounts. A separate private hosted edition uses a different backend and includes browser-based Alpaca paper data. Running this branch does not deploy that edition. No brokerage orders are placed.
 
 ## Explore without connecting an account
 
 After installing dependencies, run `node scripts/build-offline.cjs` from the repository root and open `MyFinance_Workspace.html`. Use the synthetic sample to try Overview, add a dated expense to Cash calendar, save a plan and compare it from History. Browser data can be cleared by the browser. Use fictional inputs. For account reconciliation, sandbox holdings, rate refresh and database checkpoints use the full app.
-
-## Try the same import twice
-
-Connect a simulated account, run **Sync**, then repeat it. The balance and transaction count should stay the same. The integration tests also exercise rollback after a failed cursor write, modified and removed transactions, and concurrent requests.
 
 | Component | Responsibility |
 | --- | --- |
@@ -34,7 +47,7 @@ This branch modernizes the original Express and CSV application. The legacy serv
 Requirements: Node.js 24 (to generate local configuration), Docker Engine/Desktop with Compose v2. No paid services or Plaid credentials are required in mock mode.
 
 ```bash
-git clone --branch feature/wealth-planner https://github.com/AryanSaini26/MyFinance.git
+git clone --branch feature/wealth-workspace https://github.com/AryanSaini26/MyFinance.git
 cd MyFinance
 npm run env:init
 docker compose up --build
@@ -210,4 +223,4 @@ Read [API walkthrough](docs/API_WALKTHROUGH.md) for routes and full requests. Th
 - **Playwright browser download unavailable:** install Chromium through a trusted supported path and optionally set PLAYWRIGHT_CHROMIUM_EXECUTABLE to it. CI uses Playwright's normal browser installation.
 - Balances are provider metadata, not a ledger-derived or real-time available balance. No FX conversion, payments, live investment execution, webhook worker, password recovery or automatic legacy-data migration is implemented. Link errors requiring re-authentication currently require disconnect/reconnect. [Security limits](docs/SECURITY.md) and [verification](docs/VERIFICATION.md) are explicit.
 
-The planning changes are a review branch; no public deployment or merge is part of this change.
+This workspace is under review in [PR #4](https://github.com/AryanSaini26/MyFinance/pull/4).

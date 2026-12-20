@@ -95,6 +95,7 @@ test("offline studio works with all network requests blocked", async ({
   await page.setViewportSize({ width: 360, height: 850 });
   for (const label of [
     "Overview",
+    "Spending",
     "Plan",
     "Job offers",
     "Balance sheet",
@@ -120,5 +121,71 @@ test("offline studio works with all network requests blocked", async ({
         quality: 85,
       });
   }
+  expect(errors).toEqual([]);
+});
+
+test("links spending to a draft, reviews recurring charges and restores a saved export", async ({
+  page,
+}, info) => {
+  const file = info.outputPath("flow.html");
+  execFileSync(process.execPath, ["scripts/build-offline.cjs", file]);
+  await page.route(/^https?:/, (route) => route.abort());
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 980 });
+  await page.goto(pathToFileURL(file).href);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Spending").click();
+  await expect(page.getByText(/7 pending or transfer/)).toBeVisible();
+  await button("Weekly").click();
+  await button("Monthly").click();
+  await page.getByText("Import or edit transactions", { exact: true }).click();
+  await page.getByLabel("Statement CSV").fill("bad");
+  await expect(page.getByText(/Use the header shown/)).toBeVisible();
+  await button("Load fictional rows").click();
+  await page.getByText("Import or edit transactions", { exact: true }).click();
+  mkdirSync("test-results/studio", { recursive: true });
+  await page.screenshot({
+    path: "test-results/studio/spending.jpg",
+    quality: 85,
+  });
+  await button("Use 3 months in Plan").click();
+  await expect(
+    page.getByLabel("Spending / month", { exact: true }),
+  ).toHaveValue("2455.67");
+  await button("Cash calendar").click();
+  await page.getByText("Review recurring payments", { exact: true }).click();
+  await button("Find recurring bills").click();
+  await expect(button("Review draft")).toHaveCount(2);
+  await button("Review draft").first().click();
+  await expect(page.getByLabel("Description", { exact: true })).not.toHaveValue(
+    "",
+  );
+  await button("Rate watch").click();
+  await page.getByLabel("Locked days", { exact: true }).fill("400");
+  await expect(page.getByText(/Funds would still be locked/)).toBeVisible();
+  await button("Pin offer").click();
+  await page.getByLabel("Deposit", { exact: true }).fill("200000");
+  await expect(page.getByText(/Threshold reached/)).toBeVisible();
+  await button("Save plan").click();
+  await expect(page.getByText(/Saved v1/)).toBeVisible();
+  await button("History").click();
+  const out = page.waitForEvent("download");
+  await button("Export").click();
+  const saved = info.outputPath("copy.json");
+  await (await out).saveAs(saved);
+  await page.getByText("Restore an exported scenario", { exact: true }).click();
+  await page
+    .getByLabel("Import scenario", { exact: true })
+    .setInputFiles(saved);
+  await expect(page.getByText(/Opened an imported draft/)).toBeVisible();
+  await button("History").click();
+  await page.getByText("Local data controls", { exact: true }).click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await button("Delete local history").click();
+  await expect(
+    page.getByText("No saved scenarios yet.", { exact: true }),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });

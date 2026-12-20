@@ -18,7 +18,16 @@ export default function Monitor({ offline }: { offline: boolean }) {
     fee: 5,
     bonus: 0,
     tax: 30,
+    lock: 0,
+    need: 365,
+    threshold: 100,
   });
+  const [eligible, verify] = useState(false),
+    [date, when] = useState(""),
+    [expiry, ends] = useState(""),
+    [base, pin] = useState<{ v: typeof v; net: number; stamp: string } | null>(
+      null,
+    );
   const [feed, show] = useState<Feed | null>(null),
     [message, status] = useState(""),
     [loading, busy] = useState(false);
@@ -74,6 +83,75 @@ export default function Monitor({ offline }: { offline: boolean }) {
           {field("fee", "Extra fee / mo", 1000)}
           {field("bonus", "Eligible net bonus", 100000)}
           {field("tax", "Interest tax %")}
+          {field("lock", "Locked days", 3650, 1)}
+          {field("need", "Need funds in days", 3650, 1)}
+          <label>
+            Deposit date
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => when(e.target.value)}
+            />
+          </label>
+          <label>
+            Enrollment deadline
+            <input
+              type="date"
+              value={expiry}
+              onChange={(e) => ends(e.target.value)}
+            />
+          </label>
+        </div>
+        <label>
+          <input
+            type="checkbox"
+            checked={eligible}
+            onChange={(e) => verify(e.target.checked)}
+          />{" "}
+          I verified eligibility and the bonus conditions
+        </label>
+        <p role="status">
+          {!eligible
+            ? "Illustration only · eligibility unconfirmed. "
+            : !date || !expiry
+              ? "Enter dates to check enrollment. "
+              : date > expiry
+                ? "Enrollment window missed. "
+                : "Within entered enrollment window. "}
+          {v.lock > v.need ? "Funds would still be locked when needed. " : ""}
+          {date &&
+            "Promo ends approximately " +
+              new Date(Date.parse(date + "T00:00:00Z") + 86400000 * v.days)
+                .toISOString()
+                .slice(0, 10) +
+              "."}
+        </p>
+        <div className="mx-row">
+          {field("threshold", "Change alert ($)", 1e7)}
+          <button
+            onClick={() => pin({ net, v, stamp: new Date().toLocaleString() })}
+          >
+            Pin offer
+          </button>
+        </div>
+        {base && (
+          <div>
+            <p>
+              Compared with {base.stamp} · {fmt(base.net)} annual difference at{" "}
+              {base.v.promo}% for {base.v.days} days.{" "}
+              {Math.abs(net - base.net) >= v.threshold && net !== base.net
+                ? "Threshold reached. "
+                : ""}
+              Change {fmt(net - base.net)}.
+            </p>
+            <button onClick={() => pin(null)}>Remove comparison</button>
+          </div>
+        )}
+        <div>
+          <p>
+            In-app comparison only. The hypothetical return assumes all
+            conditions are met, even when a warning applies.
+          </p>
         </div>
         <Metrics
           rows={[

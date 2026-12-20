@@ -10,6 +10,10 @@ Run the Docker setup in the root README with mock mode. Apply database migration
 4. Load a portfolio statement, check cost and reconciled units, then explicitly apply its value to the planning balance. Remove any earmarked assets first.
 5. In the strategy lab, compare a rule to buy-and-hold. On the paper desk, make a decision before revealing the next open. Download the journal. All practice funds are separate.
 
+## Statement review
+
+Spending is a local worksheet in either edition. Replace the fictional rows with a single-currency CSV using the shown header. Retain stable IDs per account. A different row with the same ID in one account stops the import. Use negative debits, the category Transfer for both sides of a move and a status of posted or pending. Positive rows other than transfers count as income. Review refunds and incomplete months before applying. A split such as Food:30|Home:20 must account for an entire $50 debit. Weekly groups start Monday. Limits use exact category spelling. Unused budget rolls across consecutive months with activity. Applying copies an average of up to six active months and enables bill review from up to 100 recent rows. Save scenario versions and worksheet exports separately. Rate watch compares entered terms and a session-only pinned offer. Alerts run on edits only.
+
 ## What is stored
 
 Authenticated GET, POST and PATCH requests to /api/goals/versions operate within one user and currency. A user row lock serializes version appends. An identical request UUID and payload returns the first result, while stale parents and conflicting UUIDs return HTTP 409. The response includes the recorded time, revision, model output, schema, assumptions and the goal snapshot supplied by the client. These are user scenarios, never authenticated ledger evidence. An archive flag changes visibility only. The account history uses pages of 20. Exports contain private financial information.

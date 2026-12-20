@@ -30,6 +30,7 @@ const art = [
   "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   "M3 6h18v14H3zM3 10h18M16 16h2",
   "M3 4h18v5H3zM3 15h18v5H3zM7 6h1M7 17h1",
+  "M4 19V9h3v10zM10 19V4h3v15zM16 19V12h3v7z",
 ];
 export function SymbolIcon({ i }: { i: number }) {
   return (
@@ -286,7 +287,7 @@ export function Debts({ p }: { p: WealthInput }) {
     monthly: 420,
     extra: 100,
     foreign: 0,
-    rate: 1.35,
+    rate: p.currency === "CAD" ? 1.35 : 0.74,
   });
   const field = (k: keyof typeof v, title: string, max = 1e9) => (
     <Field
@@ -296,6 +297,7 @@ export function Debts({ p }: { p: WealthInput }) {
       max={max}
     />
   );
+  const [asOf, stamp] = useState("");
   const a = payoffMonths(v.debt, v.apr, v.monthly),
     b = payoffMonths(v.debt, v.apr, v.monthly + v.extra);
   const max = Math.max(a?.months ?? 0, b?.months ?? 0);
@@ -324,12 +326,26 @@ export function Debts({ p }: { p: WealthInput }) {
             "Other cash · " + (p.currency === "CAD" ? "USD" : "CAD"),
           )}
           {field("rate", "Manual FX into " + p.currency, 100)}
+          <label>
+            Exchange rate date
+            <input
+              type="date"
+              value={asOf}
+              onChange={(e) => stamp(e.target.value)}
+            />
+          </label>
           {field("debt", "Loan balance")}
           {field("apr", "Fixed APR %", 100)}
           {field("monthly", "Monthly payment")}
           {field("extra", "Extra / month")}
         </div>
         <p>
+          {v.foreign > 0 &&
+            "Converted amount " +
+              fmt(v.foreign * v.rate) +
+              " · " +
+              (asOf || "Undated rate") +
+              ". "}
           FX is a scenario rate. Loan interest accrues monthly before the
           payment, with cent rounding. Include repayments once in plan expenses.
         </p>

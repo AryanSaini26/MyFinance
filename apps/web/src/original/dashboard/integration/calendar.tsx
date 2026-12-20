@@ -14,10 +14,12 @@ export default function Calendar({
   v,
   goals,
   set,
+  localRows,
   currency,
 }: {
   v: Timeline;
   goals: GoalInput[];
+  localRows?: Parameters<typeof recurring>[0];
   currency?: string;
   set: (p: Timeline) => void;
 }) {
@@ -53,9 +55,11 @@ export default function Calendar({
   const [feedback, message] = useState("");
   const review = async () => {
     try {
-      const rows = await api<Parameters<typeof recurring>[0]>(
-        "transactions?currency=" + currency + "&limit=100",
-      );
+      const rows =
+        localRows?.slice(0, 100) ??
+        (await api<Parameters<typeof recurring>[0]>(
+          "transactions?currency=" + currency + "&limit=100",
+        ));
       const items = recurring(rows, v.start).filter(
         (x) =>
           !v.events.some(
@@ -150,13 +154,13 @@ export default function Calendar({
           )}
         </details>
       )}
-      {currency && (
+      {(currency || localRows) && (
         <details>
           <summary>Review recurring payments</summary>
           <p>
-            Looks for three matching posted debits in the most recent 100
-            entries. Review the next date and choose the right scenario account
-            before adding.
+            {localRows ? "Local statement. " : "Connected accounts. "}Looks for
+            three matching posted debits in the most recent 100 entries. Review
+            the next date and choose the right scenario account before adding.
           </p>
           <button onClick={review}>Find recurring bills</button>
           <p>{feedback}</p>

@@ -3,6 +3,8 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import Wealth, { sample } from "./wealth";
 import { Portfolio, Lab, Options } from "./lab";
 import { Dashboard, Debts, DataHealth, SymbolIcon } from "./cockpit";
+import Spending from "./spending";
+import type { statement } from "@/lib/statement";
 import Calendar from "./calendar";
 import {
   calendarDiff,
@@ -36,6 +38,7 @@ const tabs = [
   "Overview",
   "Balance sheet",
   "Data health",
+  "Spending",
 ];
 type Props = {
   currency: WealthInput["currency"];
@@ -244,8 +247,10 @@ export default function Suite({
   currency,
   start,
   offline,
-  observed = [],
+  observed: bankMonths = [],
 }: Props) {
+  const [worksheet, link] = useState<ReturnType<typeof statement> | null>(null);
+  const observed = worksheet?.observations ?? bankMonths;
   const [calendar, setCalendar] = useState<Timeline>(() => example(start));
   const [base, branch] = useState<number>();
   const [tab, open] = useState(offline ? 11 : 0),
@@ -422,7 +427,7 @@ export default function Suite({
         <nav aria-label="Planning tools">
           {(
             [
-              ["Planning", [11, 0, 1, 2, 3, 4]],
+              ["Planning", [11, 14, 0, 1, 2, 3, 4]],
               ["Investing", [12, 5, 6, 10, 7]],
               ["Records", offline ? [8, 9] : [8, 9, 13]],
             ] as [string, number[]][]
@@ -448,6 +453,7 @@ export default function Suite({
             >
               {[
                 11,
+                14,
                 0,
                 1,
                 2,
@@ -514,6 +520,35 @@ export default function Suite({
               <Debts p={plan} />
             </div>
           )}
+          {seen.includes(14) && (
+            <div hidden={tab !== 14}>
+              <Spending
+                currency={currency}
+                clear={() => link(null)}
+                apply={(report) => {
+                  const mean = (k: "income" | "expenses") => {
+                    const n = BigInt(report.observations.length);
+                    return decimal(
+                      (report.observations.reduce(
+                        (a, x) => a + cents(x[k]),
+                        0n,
+                      ) +
+                        n / 2n) /
+                        n,
+                    );
+                  };
+                  link(report);
+                  apply({
+                    takeHome: mean("income"),
+                    expenses: mean("expenses"),
+                  });
+                  notify(
+                    "Statement averages applied. Review partial months before saving.",
+                  );
+                }}
+              />
+            </div>
+          )}
           {tab === 13 && !offline && <DataHealth currency={currency} />}
           {notice && (
             <div role="status" className="mx-row">
@@ -538,6 +573,14 @@ export default function Suite({
               <p>
                 Calendar starts in {calendar.start.slice(0, 7)}. Verify its
                 opening dates independently.
+              </p>
+            )}
+            {worksheet && (
+              <p>
+                Using a local statement snapshot.{" "}
+                <button onClick={() => link(null)}>
+                  Unlink statement and keep current inputs
+                </button>
               </p>
             )}
             {actuals.length > 0 && (
@@ -656,6 +699,7 @@ export default function Suite({
           {seen.includes(2) && (
             <div hidden={tab !== 2}>
               <Calendar
+                localRows={worksheet?.rows}
                 goals={goals ?? []}
                 currency={offline ? undefined : currency}
                 key={epoch + "-" + (base ?? 0)}
@@ -714,6 +758,98 @@ export default function Suite({
           {tab === 9 && (
             <>
               <h2>Scenario history</h2>
+              <details>
+                <summary>Restore an exported scenario</summary>
+                <p>
+                  Open an exported JSON as a new draft. Results are recalculated
+                  for {currency}. Original transactions and archived versions
+                  stay separate.
+                </p>
+                <label>
+                  Import scenario
+                  <input
+                    type="file"
+                    accept=".json"
+                    onChange={async (e) => {
+                      const target = e.currentTarget,
+                        file = target.files?.[0];
+                      if (!file) return;
+                      target.value = "";
+                      try {
+                        if (file.size > 500000) throw Error();
+                        const z = savePlan.parse(
+                          JSON.parse(await file.text()).payload,
+                        );
+                        if (
+                          z.plan.currency !== currency ||
+                          (!z.calendar && z.plan.start > "9997-12")
+                        )
+                          throw Error();
+                        setGoals(z.goals);
+                        setCalendar(z.calendar ?? example(z.plan.start));
+                        rename(z.name);
+                        branch(undefined);
+                        freeze(z.parent + 1);
+                        change(
+                          z.goals
+                            .map((g) =>
+                              [g.name, g.target, g.saved, g.due_month].join(
+                                ",",
+                              ),
+                            )
+                            .join("\n"),
+                        );
+                        link(null);
+                        compare(null);
+                        apply(z.plan);
+                        notify(
+                          "Opened an imported draft with frozen goals. Save to keep a copy.",
+                        );
+                      } catch {
+                        notify(
+                          "Could not restore. Choose an exported " +
+                            currency +
+                            " scenario JSON.",
+                        );
+                      }
+                    }}
+                  />
+                </label>
+              </details>
+              {offline && rows.length > 0 && (
+                <details>
+                  <summary>Local data controls</summary>
+                  <p>
+                    Clears scenario versions for this currency and file in this
+                    browser. Downloaded exports remain separate.
+                  </p>
+                  <button
+                    onClick={() => {
+                      if (
+                        confirm(
+                          "Delete all saved " +
+                            currency +
+                            " scenarios for this workspace?",
+                        )
+                      ) {
+                        try {
+                          localStorage.removeItem(key);
+                          list([]);
+                          branch(undefined);
+                          compare(null);
+                          notify(
+                            "Saved history cleared. Reload to discard the current draft.",
+                          );
+                        } catch {
+                          notify("Storage unavailable.");
+                        }
+                      }
+                    }}
+                  >
+                    Delete local history
+                  </button>
+                </details>
+              )}
               <p>
                 Save plan records assumptions, goals, calendar, posted monthly
                 totals and results{" "}
@@ -764,6 +900,7 @@ export default function Suite({
                     <div className="mx-row">
                       <button
                         onClick={() => {
+                          link(null);
                           setGoals(x.payload.goals);
                           setCalendar(
                             x.payload.calendar ?? example(x.payload.plan.start),

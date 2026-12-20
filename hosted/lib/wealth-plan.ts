@@ -30,7 +30,7 @@ export type WealthResult = ReturnType<typeof solveWealth>;
 // Floor the monthly growth factor to 12 decimal places using integer roots.
 // Balances use cents, rounded half up after each monthly growth step.
 const scale = 1_000_000_000_000n;
-function factor(bps: number) {
+export function factor(bps: number) {
   const power = ((10000n + BigInt(bps)) * scale ** 12n) / 10000n;
   let l = 0n,
     h = 2n * scale;

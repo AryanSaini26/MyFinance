@@ -7,6 +7,7 @@ export const timing = z
   .strictObject({
     start: date.refine((x) => x.slice(0, 4) < "9998"),
     days: z.union([z.literal(30), z.literal(90), z.literal(365)]),
+    closures: z.array(date).max(100).optional(),
     funding: z
       .array(
         z.strictObject({
@@ -36,6 +37,7 @@ export const timing = z
           to: z.number().int().nonnegative().nullable(),
           amount: money.refine((v) => Number(v) !== 0),
           date,
+          earlyPay: z.boolean().optional(),
           delay: z.number().int().min(0).max(30),
           every: z.enum(["Once", "Weekly", "Biweekly", "Monthly", "Yearly"]),
         }),
@@ -47,6 +49,7 @@ export const timing = z
       (v.funding ?? []).every((x) => x.source < v.accounts.length) &&
       v.events.every(
         (x) =>
+          (!x.earlyPay || (x.to === null && Number(x.amount) > 0)) &&
           x.from < v.accounts.length &&
           (x.to === null ||
             (x.to < v.accounts.length &&
@@ -124,6 +127,17 @@ function occurs(s: string, first: string, every: string) {
     Number(s.slice(8)) === Math.min(d.getUTCDate(), Number(first.slice(8)))
   );
 }
+export const shiftDay = (d: string, n: number) =>
+  new Date(Date.parse(d) + 86400000 * n).toISOString().slice(0, 10);
+export function payDay(d: string, closures: string[] = []) {
+  const closed = new Set(closures);
+  for (let i = 0; i < 32; i++) {
+    const day = shiftDay(d, -i),
+      weekday = new Date(day).getUTCDay();
+    if (weekday !== 0 && weekday !== 6 && !closed.has(day)) return day;
+  }
+  throw Error("No business day within the preceding month.");
+}
 export function timeline(input: Timeline) {
   const p = timing.parse(input);
   if (p.accounts.some((x) => x.asOf !== p.start))
@@ -143,6 +157,22 @@ export function timeline(input: Timeline) {
     gap: string;
   }[] = [];
   const daily: { day: string; balances: string[]; total: string }[] = [];
+  // Expand nominal dates beyond the horizon, as a Sunday payday can land
+  // on the final Friday in the window. Never move the recurrence anchor.
+  const shifted = new Map<string, Timeline["events"]>();
+  for (const e of p.events) {
+    if (!e.earlyPay) continue;
+    for (let i = 0; i < p.days + 31; i++) {
+      const nominal = iso(stamp(p.start) + i * dayMS);
+      if (!occurs(nominal, e.date, e.every)) continue;
+      const actual = payDay(nominal, p.closures);
+      if (actual < p.start || actual >= iso(stamp(p.start) + p.days * dayMS))
+        continue;
+      const list = shifted.get(actual) ?? [];
+      list.push(e);
+      shifted.set(actual, list);
+    }
+  }
   let inTransit = 0n;
   for (let i = 0; i < p.days; i++) {
     const now = stamp(p.start) + dayMS * i,
@@ -153,7 +183,15 @@ export function timeline(input: Timeline) {
       index: number;
       transfer: boolean;
     }[] = [];
+    for (const e of shifted.get(day) ?? [])
+      ops.push({
+        name: e.name,
+        index: e.from,
+        amount: cents(e.amount),
+        transfer: false,
+      });
     for (const e of p.events) {
+      if (e.earlyPay) continue;
       if (occurs(day, e.date, e.every))
         ops.push({
           name: e.name,
@@ -356,11 +394,12 @@ export function calendarDiff(a: Timeline, b: Timeline) {
           " buffer · " +
           x.asOf,
       ),
+      ...(v.closures ?? []).map((d) => "Payroll closure · " + d),
       ...v.events.map((x) =>
         [
           x.name,
           x.date,
-          x.every,
+          x.every + (x.earlyPay ? " · preceding business day" : ""),
           x.amount,
           label(x.from) +
             (x.to === null ? "" : " → " + label(x.to) + " +" + x.delay + "d"),

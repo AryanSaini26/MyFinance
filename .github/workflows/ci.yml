@@ -94,6 +94,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Check linked bank files and plan persistence in Chromium
         run: node verification/watch.cjs
+      - name: Exercise the isolated household in Chromium
+        run: node verification/demo.cjs
       - run: npm run test:e2e
       - name: Keep synthetic studio screenshots for visual checks
         if: always()

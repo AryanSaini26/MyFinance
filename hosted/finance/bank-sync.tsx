@@ -48,6 +48,7 @@ import {
   type LiveBudget,
 } from "@/lib/live-budget";
 export type Flow = {
+  book: Book;
   base: FollowPlan["base"];
   budget: LiveBudget | null;
   error: string;
@@ -125,11 +126,11 @@ export default function BankSync({
       : undefined;
   useEffect(() => {
     onFlow(
-      follow && result
-        ? { base: follow.base, ...result, demo: !!sample }
+      follow && result && book
+        ? { book, base: follow.base, ...result, demo: !!sample }
         : null,
     );
-  }, [follow, result, sample, onFlow]);
+  }, [follow, result, sample, onFlow, book]);
   const pairs = useMemo(() => (book ? suggestions(book) : []), [book]);
   const accounts = Array.from(new Set(rows.map((x) => x.account))).sort();
   const preview = useMemo(

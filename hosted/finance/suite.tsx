@@ -540,6 +540,9 @@ export default function Suite({
           MyFinance <i>/</i> Wealth studio
         </span>
         <div className="mx-row shortcuts">
+          <a className="demo-entry" href="/demo">
+            Fictional demo
+          </a>
           <Jump tabs={tabs} go={go} offline={!!offline} />
           <button onClick={() => go(9)}>Saved plans</button>
         </div>
@@ -954,6 +957,7 @@ export default function Suite({
           {seen.includes(2) && (
             <div hidden={tab !== 2}>
               <Calendar
+                ledger={following?.book}
                 localRows={worksheet?.rows}
                 goals={goals ?? []}
                 currency={offline ? undefined : currency}

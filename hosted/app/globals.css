@@ -418,3 +418,10 @@ body .mx :focus-visible {
 .mx .bridge p {
   margin: 0.7rem 0;
 }
+.mx .demo-entry {
+  color: var(--mx-mint);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-size: 0.95rem;
+  padding: 6px;
+}

@@ -1,15 +1,23 @@
 "use client";
 import { useState, useMemo } from "react";
 import { api } from "@/lib/client-api";
-import { recurring, timeline, type Timeline } from "@/lib/timeline";
+import type { GoalInput } from "@/lib/goal-plan";
+import {
+  allocations,
+  recurring,
+  timeline,
+  type Timeline,
+} from "@/lib/timeline";
 import { attempt, Grid, Metrics, Plot, download, fmt } from "./instruments";
 type Event = Timeline["events"][number];
 export default function Calendar({
   v,
+  goals,
   set,
   currency,
 }: {
   v: Timeline;
+  goals: GoalInput[];
   currency?: string;
   set: (p: Timeline) => void;
 }) {
@@ -77,6 +85,71 @@ export default function Calendar({
         Same-day debits go first. Transfers in transit are unavailable. Amounts
         already in flight on day one need an explicit incoming entry.
       </p>
+      {a && goals.length > 0 && (
+        <details>
+          <summary>Goal funding · assign cash by priority</summary>
+          <p>
+            Choose where each goal could draw from. Only the lowest cash balance
+            above each buffer over {v.days} days is available. Higher priorities
+            go first, then earlier deadlines. Exclude money already recorded as
+            saved or invested from these accounts. This preview leaves your
+            balances and the long-term target unchanged.
+          </p>
+          {allocations(v, goals).map(
+            ({ goal: g, source, priority, reserved, left }) => {
+              const updateRule = (n: number, i: number) =>
+                patch({
+                  funding: [
+                    ...(v.funding ?? []).filter(
+                      (x) => x.id !== g.id && goals.some((y) => y.id === x.id),
+                    ),
+                    { id: g.id, priority: n, source: i },
+                  ],
+                });
+              return (
+                <div className="mx-panel" key={g.id}>
+                  <div className="mx-title">
+                    <h3>{g.name}</h3>
+                    <small>Due {g.due_month}</small>
+                  </div>
+                  <div className="mx-fields">
+                    <label>
+                      Priority
+                      <select
+                        aria-label={g.name + " priority"}
+                        value={priority}
+                        onChange={(e) => updateRule(+e.target.value, source)}
+                      >
+                        <option value={1}>High</option>
+                        <option value={2}>Standard</option>
+                        <option value={3}>Low</option>
+                      </select>
+                    </label>
+                    <label>
+                      Funding account
+                      <select
+                        aria-label={g.name + " funding account"}
+                        value={source}
+                        onChange={(e) => updateRule(priority, +e.target.value)}
+                      >
+                        <option value={-1}>Unassigned</option>
+                        {v.accounts.map((x, i) => (
+                          <option value={i} key={i}>
+                            {x.name} #{i + 1}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <p>
+                    {fmt(reserved)} available · {fmt(left)} still needed
+                  </p>
+                </div>
+              );
+            },
+          )}
+        </details>
+      )}
       {currency && (
         <details>
           <summary>Review recurring payments</summary>
@@ -180,7 +253,10 @@ export default function Calendar({
               !v.events.some((x) => x.from === i || x.to === i) && (
                 <button
                   onClick={() => {
-                    patch({ accounts: v.accounts.slice(0, -1) });
+                    patch({
+                      accounts: v.accounts.slice(0, -1),
+                      funding: v.funding?.filter((x) => x.source !== i),
+                    });
                     reset();
                   }}
                 >

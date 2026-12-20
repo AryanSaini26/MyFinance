@@ -739,3 +739,21 @@
     padding: 10px;
   }
 }
+@container (min-width:300px) and (max-width:460px) {
+  .mx .mx-hero + .mx-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .mx .mx-hero + .mx-metrics > div {
+    padding: 10px;
+  }
+  .mx .mx-hero + .mx-metrics small {
+    display: block;
+    font-size: 12px;
+    line-height: 1.4;
+    min-height: 2.8em;
+  }
+  .mx .mx-hero + .mx-metrics strong {
+    overflow-wrap: anywhere;
+  }
+}

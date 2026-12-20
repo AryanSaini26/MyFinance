@@ -7,6 +7,16 @@ export const timing = z
   .strictObject({
     start: date.refine((x) => x.slice(0, 4) < "9998"),
     days: z.union([z.literal(30), z.literal(90), z.literal(365)]),
+    funding: z
+      .array(
+        z.strictObject({
+          id: z.string().min(1).max(64),
+          source: z.number().int().min(-1).max(5),
+          priority: z.number().int().min(1).max(3),
+        }),
+      )
+      .max(100)
+      .optional(),
     accounts: z
       .array(
         z.strictObject({
@@ -32,15 +42,17 @@ export const timing = z
       )
       .max(100),
   })
-  .refine((v) =>
-    v.events.every(
-      (x) =>
-        x.from < v.accounts.length &&
-        (x.to === null ||
-          (x.to < v.accounts.length &&
-            x.to !== x.from &&
-            Number(x.amount) < 0)),
-    ),
+  .refine(
+    (v) =>
+      (v.funding ?? []).every((x) => x.source < v.accounts.length) &&
+      v.events.every(
+        (x) =>
+          x.from < v.accounts.length &&
+          (x.to === null ||
+            (x.to < v.accounts.length &&
+              x.to !== x.from &&
+              Number(x.amount) < 0)),
+      ),
   );
 export const facts = z
   .array(
@@ -289,4 +301,79 @@ export function recurring(rows: Posted[], start: string) {
       },
     ];
   });
+}
+
+// Hypothetical earmarks only. A dollar of headroom can appear in one row at most.
+export function allocations(
+  p: Timeline,
+  goals: import("./goal-plan").GoalInput[],
+) {
+  const room = timeline(p).accounts.map((a) => cents(a.free));
+  return goals
+    .map((g) => ({ g, rule: p.funding?.find((x) => x.id === g.id) }))
+    .sort(
+      (a, b) =>
+        (a.rule?.priority ?? 2) - (b.rule?.priority ?? 2) ||
+        a.g.due_month.localeCompare(b.g.due_month) ||
+        a.g.id.localeCompare(b.g.id),
+    )
+    .map(({ g, rule }) => {
+      const i = rule?.source ?? -1;
+      const available = room[i] ?? 0n;
+      const needed = cents(g.target) - cents(g.saved);
+      const reserved =
+        available <= 0n || needed <= 0n
+          ? 0n
+          : available < needed
+            ? available
+            : needed;
+      if (i >= 0) room[i] -= reserved;
+      return {
+        goal: g,
+        source: i,
+        priority: rule?.priority ?? 2,
+        reserved: decimal(reserved),
+        left: decimal(needed > 0n ? needed - reserved : 0n),
+      };
+    });
+}
+export function calendarDiff(a: Timeline, b: Timeline) {
+  const lines = (v: Timeline) => {
+    const label = (i: number) =>
+      (v.accounts[i]?.name ?? "Unknown") + " #" + (i + 1);
+    return [
+      v.start + " · " + v.days + " days",
+      ...v.accounts.map(
+        (x, i) =>
+          label(i) +
+          " · " +
+          x.balance +
+          " opening · " +
+          x.buffer +
+          " buffer · " +
+          x.asOf,
+      ),
+      ...v.events.map((x) =>
+        [
+          x.name,
+          x.date,
+          x.every,
+          x.amount,
+          label(x.from) +
+            (x.to === null ? "" : " → " + label(x.to) + " +" + x.delay + "d"),
+        ].join(" · "),
+      ),
+    ];
+  };
+  const difference = (one: string[], other: string[]) =>
+    one.filter((x) => {
+      const i = other.indexOf(x);
+      if (i < 0) return true;
+      other.splice(i, 1);
+      return false;
+    });
+  return [
+    ...difference(lines(a), lines(b)).map((x) => ["Saved only", x]),
+    ...difference(lines(b), lines(a)).map((x) => ["Draft only", x]),
+  ];
 }

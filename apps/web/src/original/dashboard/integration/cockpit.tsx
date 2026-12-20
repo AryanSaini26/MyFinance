@@ -67,6 +67,12 @@ export function Dashboard({
     gap = Number(r.gap);
   const funded = Number(p.invested) / Number(r.target),
     gross = p.currency === "CAD" ? minimumSalary(Number(r.annual)) : null;
+  const fundingLabel =
+    funded > 9.99
+      ? "999%+"
+      : funded > 0 && funded < 0.001
+        ? "<0.1%"
+        : pct(funded);
   const [choice, choose] = useState(0);
   const paths = [
     { name: "Required", values: r.path.map(Number) },
@@ -113,7 +119,7 @@ export function Dashboard({
           <svg
             viewBox="0 0 124 124"
             role="img"
-            aria-label={"Starting balance divided by target " + pct(funded)}
+            aria-label={"Starting balance divided by target " + fundingLabel}
           >
             <circle
               cx="62"
@@ -132,7 +138,7 @@ export function Dashboard({
               stroke="#7ff4c6"
               pathLength="100"
               strokeDasharray={100 * Math.min(funded, 1) + " 100"}
-              strokeLinecap="round"
+              strokeLinecap={funded === 0 ? "butt" : "round"}
               strokeWidth="8"
             />
             <text
@@ -143,7 +149,7 @@ export function Dashboard({
               fontSize="17"
               fontWeight="650"
             >
-              {funded > 9.99 ? "999%+" : pct(funded)}
+              {fundingLabel}
             </text>
             <text x="62" y="78" fill="#abc4d3" fontSize="9" textAnchor="middle">
               funded

@@ -4,7 +4,13 @@ import Wealth, { sample } from "./wealth";
 import { Portfolio, Lab, Options } from "./lab";
 import { Dashboard, Debts, DataHealth, SymbolIcon } from "./cockpit";
 import Calendar from "./calendar";
-import { timeline, example, timing, type Timeline } from "@/lib/timeline";
+import {
+  calendarDiff,
+  timeline,
+  example,
+  timing,
+  type Timeline,
+} from "@/lib/timeline";
 import { Offers, Risk } from "./decisions";
 import Monitor from "./monitor";
 import Desk from "./practice";
@@ -77,7 +83,13 @@ function Comparison({
   const before = row.payload.plan,
     original = cents(row.result.takeHome),
     refreshed = cents(solveWealth(before, goals).takeHome),
-    after = cents(solveWealth(p, goals).takeHome);
+    after = cents(solveWealth(p, goals).takeHome),
+    editsFirst = cents(solveWealth(p, row.payload.goals).takeHome),
+    interaction = after - refreshed - editsFirst + original;
+  const calendarChanges =
+    row.payload.calendar && next.ok
+      ? calendarDiff(row.payload.calendar, calendar)
+      : [];
   const changed = (Object.keys(p) as (keyof WealthInput)[]).filter(
     (k) => before[k] !== p[k],
   );
@@ -93,6 +105,31 @@ function Comparison({
           ["Monthly change", fmt(decimal(after - original))],
         ]}
       />
+      {interaction !== 0n && (
+        <p>
+          Changing the plan first would assign{" "}
+          {fmt(decimal(editsFirst - original))}/mo to edits and{" "}
+          {fmt(decimal(after - editsFirst))}/mo to goals. The order changes the
+          attribution by{" "}
+          {fmt(decimal(interaction < 0n ? -interaction : interaction))}/mo. The
+          total stays the same.
+        </p>
+      )}
+      {calendarChanges.length > 0 && (
+        <details>
+          <summary>
+            Cash schedule changes · {calendarChanges.length} entries
+          </summary>
+          <Grid
+            head={["Version", "Schedule or opening balance"]}
+            rows={calendarChanges}
+          />
+          <p>
+            Edited entries appear once on each side. Amounts are in {p.currency}
+            .
+          </p>
+        </details>
+      )}
       {prev.ok && prev.data && next.ok && (
         <p>
           Opening cash gap changed from {fmt(prev.data.needed)} to{" "}
@@ -249,6 +286,16 @@ export default function Suite({
     try {
       const facts =
         offline ?? (await api<GoalInput[]>("goals?currency=" + currency));
+      setCalendar((old) =>
+        old.funding
+          ? {
+              ...old,
+              funding: old.funding.filter((r) =>
+                facts.some((g) => g.id === r.id && !offline),
+              ),
+            }
+          : old,
+      );
       setGoals(facts);
       if (offline)
         change(
@@ -462,7 +509,11 @@ export default function Suite({
               go={go}
             />
           )}
-          {tab === 12 && <Debts p={plan} />}
+          {seen.includes(12) && (
+            <div hidden={tab !== 12}>
+              <Debts p={plan} />
+            </div>
+          )}
           {tab === 13 && !offline && <DataHealth currency={currency} />}
           {notice && (
             <div role="status" className="mx-row">
@@ -580,6 +631,7 @@ export default function Suite({
                     );
                     if (!parsed.ok)
                       return notify("Check goal names, amounts and months.");
+                    setCalendar((old) => ({ ...old, funding: undefined }));
                     setGoals(parsed.data);
                     freeze(null);
                     notify("Updated scenario goals");
@@ -604,6 +656,7 @@ export default function Suite({
           {seen.includes(2) && (
             <div hidden={tab !== 2}>
               <Calendar
+                goals={goals ?? []}
                 currency={offline ? undefined : currency}
                 key={epoch + "-" + (base ?? 0)}
                 v={calendar}

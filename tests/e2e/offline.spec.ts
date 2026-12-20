@@ -30,6 +30,10 @@ test("offline studio works with all network requests blocked", async ({
   await expect(
     page.getByText("Course fees", { exact: true }).first(),
   ).toBeVisible();
+  const funding = page.getByText(/Goal funding · assign cash/);
+  await funding.click();
+  await page.getByLabel("Travel funding account").selectOption("1");
+  await page.getByLabel("Travel priority").selectOption("1");
   await button("Save plan").click();
   await expect(page.getByText(/Saved v1/)).toBeVisible();
   await page.reload();
@@ -40,6 +44,9 @@ test("offline studio works with all network requests blocked", async ({
   await expect(
     page.getByText("Course fees", { exact: true }).first(),
   ).toBeVisible();
+  await funding.click();
+  await expect(page.getByLabel("Travel funding account")).toHaveValue("1");
+  await expect(page.getByLabel("Travel priority")).toHaveValue("1");
   await button("Portfolio").click();
   await page.getByLabel("Holdings CSV").fill("2027-01-01,X,BUY,2,50,0");
   await expect(page.getByText(/Add a final MARK/)).toBeVisible();

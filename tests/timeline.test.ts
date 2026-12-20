@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import {
   example,
+  allocations,
+  calendarDiff,
   timeline,
   payoffMonths,
   recurring,
@@ -115,4 +117,39 @@ it("suggests only repeated posted debits and does not repeat the most recent cha
   const p = example("2027-01");
   p.accounts[0].buffer = "";
   expect(timing.safeParse(p).success).toBe(false);
+});
+it("orders competing goals without double-counting cash and preserves duplicate rows in comparisons", () => {
+  const p = example("2027-01");
+  p.events = [];
+  p.accounts[0].balance = "1000";
+  const goals = ["a", "b"].map((id) => ({
+    id,
+    name: id,
+    saved: "0",
+    target: "400",
+    due_month: "2027-07",
+  }));
+  p.funding = [
+    { id: "a", source: 0, priority: 2 },
+    { id: "b", source: 0, priority: 1 },
+  ];
+  const rows = allocations(p, goals);
+  expect(rows.map((x) => [x.goal.id, x.reserved, x.left])).toEqual([
+    ["b", "400.00", "0.00"],
+    ["a", "100.00", "300.00"],
+  ]);
+  const charge = example(p.start.slice(0, 7)).events[0];
+  expect(
+    calendarDiff(
+      { ...p, events: [charge] },
+      { ...p, events: [charge, charge] },
+    ),
+  ).toHaveLength(1);
+  expect(
+    timing.safeParse({
+      ...p,
+      accounts: p.accounts.slice(0, 1),
+      funding: [{ id: "b", source: 1, priority: 1 }],
+    }).success,
+  ).toBe(false);
 });

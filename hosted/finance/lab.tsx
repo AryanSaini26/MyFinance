@@ -215,6 +215,7 @@ export function Portfolio({ apply }: { apply: (v: string) => void }) {
 export function Lab({ initial }: { initial?: import("./markets").Replay }) {
   const [mode, choose] = useState<Strategy>("Trend"),
     [csv, load] = useState(initial?.text ?? ""),
+    [view, setView] = useState<"values" | "declines" | "exposure">("values"),
     [journal, note] = useState("");
   const [v, set] = useState({
     fast: 12,
@@ -308,7 +309,7 @@ export function Lab({ initial }: { initial?: import("./markets").Replay }) {
           {x ? (
             <>
               <div className="mx-row">
-                <h3>Account equity</h3>
+                <h3>Strategy vs. buy &amp; hold</h3>
                 <small>
                   {x.data.length} bars · {x.a.trades.length} fills
                 </small>
@@ -321,13 +322,48 @@ export function Lab({ initial }: { initial?: import("./markets").Replay }) {
                   ["Fees + slippage", fmt(x.a.costs)],
                 ]}
               />
+              <div
+                className="mx-choice"
+                role="group"
+                aria-label="Compare performance"
+              >
+                {(["values", "declines", "exposure"] as const).map((k) => (
+                  <button
+                    key={k}
+                    aria-pressed={view === k}
+                    onClick={() => setView(k)}
+                  >
+                    {
+                      {
+                        values: "Equity",
+                        declines: "Drawdown",
+                        exposure: "Exposure",
+                      }[k]
+                    }
+                  </button>
+                ))}
+              </div>
               <Plot
+                key={view}
+                format={view === "values" ? fmt : pct}
                 series={[
-                  { name: mode, values: x.a.values },
-                  { name: "Buy & hold", values: x.b.values },
+                  { name: mode, values: x.a[view] },
+                  { name: "Buy & hold", values: x.b[view] },
                 ]}
                 labels={x.data.map((b) => b.day)}
               />
+              {view === "declines" && (
+                <p>
+                  Each line tracks the drop from its own highest closing value,
+                  including opening cash. Zero means a peak.
+                </p>
+              )}
+              {view === "exposure" && (
+                <p>
+                  Share value as a percentage of equity at each close. Time
+                  invested counts closes with shares after the warm-up.
+                </p>
+              )}
               <p>
                 Signals use the close. Orders fill at the next open with
                 identical fees, slippage and warm-up for both strategies. Whole
@@ -341,6 +377,31 @@ export function Lab({ initial }: { initial?: import("./markets").Replay }) {
       </div>
       {x && (
         <div className="mx-panel">
+          <h3>Worst decline and recovery</h3>
+          <Grid
+            head={[
+              "Rule",
+              "Invested time",
+              "Peak",
+              "Low",
+              "Drawdown",
+              "Recovered",
+              "Bars since peak*",
+            ]}
+            rows={[x.a, x.b].map((r, i) => [
+              i === 0 ? mode : "Buy & hold",
+              pct(r.investedFraction),
+              r.worst?.peak ?? "—",
+              r.worst?.trough ?? "—",
+              pct(-r.drawdown),
+              r.worst ? (r.worst.recovery ?? "Still below peak") : "No decline",
+              String(r.worst?.barsSincePeak ?? 0),
+            ])}
+          />
+          <p>
+            * From the peak to its first recovery or the last bar if
+            unrecovered. Invested time excludes the first {v.slow} bars.
+          </p>
           <h3>Execution journal</h3>
           <p>
             {x.a.shares} shares still open · {fmt(x.a.cash)} cash ·{" "}
@@ -388,7 +449,7 @@ export function Lab({ initial }: { initial?: import("./markets").Replay }) {
           <button
             onClick={() =>
               download("backtest.json", {
-                model: "next-open-v1",
+                model: "next-open-v2",
                 source: csv ? "import" : "synthetic",
                 mode,
                 ...v,

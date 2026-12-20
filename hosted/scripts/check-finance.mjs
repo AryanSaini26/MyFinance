@@ -192,3 +192,59 @@ for (const change of [100, 71000, 300000]) {
 console.log(
   "Monthly history reconciliation, added months and residuals passed",
 );
+
+buildSync({
+  entryPoints: ["lib/market.ts"],
+  bundle: true,
+  platform: "node",
+  outfile: "work/risk-report.cjs",
+});
+{
+  const { replay, fixture } = createRequire(import.meta.url)(
+    "../work/risk-report.cjs",
+  );
+  const hold = (closes, cash = 100) =>
+    replay(
+      closes.map((close, i) => ({ day: "D" + i, open: 100, close })),
+      "Hold",
+      1,
+      2,
+      cash,
+      0,
+      0,
+    );
+  const a = hold([100, 100, 80, 70, 100, 125, 110]);
+  assert.deepEqual(a.worst, {
+    peak: "D1",
+    trough: "D3",
+    recovery: "D4",
+    barsSincePeak: 3,
+  });
+  assert.equal(a.investedFraction, 1);
+  assert.deepEqual(a.exposure, [0, 0, 1, 1, 1, 1, 1]);
+  assert.equal(a.declines[3], -a.drawdown);
+  assert.deepEqual(hold([100, 100, 80, 100, 140, 70]).worst, {
+    peak: "D4",
+    trough: "D5",
+    recovery: null,
+    barsSincePeak: 1,
+  });
+  assert.equal(hold([100, 100, 120, 130]).worst, null);
+  assert.equal(hold([100, 100, 90], 50).investedFraction, 0);
+  const data = fixture();
+  for (const s of ["Trend", "Momentum", "Reversal", "Hold"]) {
+    const run = (bars) => replay(bars, s, 12, 36, 10000, 1, 5);
+    const short = run(data.slice(0, 150)),
+      full = run(data);
+    for (const k of ["values", "exposure", "declines"])
+      assert.deepEqual(short[k], full[k].slice(0, 150));
+    assert.deepEqual(
+      short.trades,
+      full.trades.filter((t) => t.day <= data[149].day),
+    );
+    assert.equal(Math.min(...full.declines), -full.drawdown);
+  }
+  console.log(
+    "Risk paths, recovery dates, uninvested cash and prefix invariance passed",
+  );
+}

@@ -7,13 +7,13 @@ This is a correctness test with timing output. It exercises the normal Go servic
 Use an empty, disposable PostgreSQL 16 database with the migrations already applied. The integration harness truncates users and related tables. **Never point TEST_DATABASE_URL at a development or production database containing data you want to keep.** The [development guide](DEVELOPMENT.md#tests-and-ci) covers setup. From the repository root, with the disposable URL exported, run
 
 ```bash
-cd services/sync
-MYFINANCE_SCALE=1 go test -count=1 -v -run '^TestSyncReplayWorkload$' ./internal/syncer
+python3 verification/test_replay_report.py
+MYFINANCE_SCALE=1 python3 verification/replay_report.py /tmp/replay.json
 ```
 
 ## Test design
 
-Each user owns one bank connection. IDs deliberately collide across users. Input amounts are distinct by user and position. Each run uses a four-connection pool. It processes 20 jobs in each phase, first in a serial run, then in a separate four-worker run with a fresh fixture.
+Each user owns one bank connection. IDs deliberately collide across users. Input amounts are distinct by user and position. Each run uses a four-connection pool. It processes 20 jobs in each phase, once with one worker and once with four workers on fresh fixtures. Across five pairs, the first configuration alternates between one and four workers.
 
 | Phase | Provider input | Published records | Expected journal size |
 | --- | --- | ---: | ---: |
@@ -27,4 +27,4 @@ The verifier reads the database after each phase and checks ownership, account, 
 
 - `samples_us` reports all 20 service durations in item order. p50 and p95 use nearest ranks 10 and 19. One sample runs from the call to Sync through its return, excluding queue time before a worker picks it up.
 - `records_per_sec` divides input records by wall time for the phase. Replay counts redelivered records even when no new state is created. User setup and the verification scan are outside the timer.
-- The per-phase samples use one shared CI runner. The two runs are ordered and may see different caches. These are synthetic observations with no service-level guarantee. Use repeated controlled trials before making a speedup claim. No timing threshold gates a merge.
+- The per-phase samples use one shared CI runner. The [report generator](../verification/replay_report.py) checks the phase order, input counts, sample size, nearest ranks, reconciliation result and throughput arithmetic before publishing. The job summary shows medians across five trials, including the median of five per-trial p95s. The `postgres-replay` artifact retains the raw 600 item durations, phase metrics and commit for 30 days. Compare the two load medians within the same run. Shared runner noise and cache effects remain. This is a synthetic workload with no timing threshold or service-level guarantee.

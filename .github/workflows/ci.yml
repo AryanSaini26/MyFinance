@@ -77,10 +77,18 @@ jobs:
       - run: go test -race -count=1 -v ./... && go vet ./... && test -z "$(gofmt -l .)"
         working-directory: services/sync
       - name: Check 10000 PostgreSQL rows and replay corrections
-        working-directory: services/sync
         env:
           MYFINANCE_SCALE: "1"
-        run: go test -count=1 -v -run '^TestSyncReplayWorkload$' ./internal/syncer
+        run: |
+          python3 verification/test_replay_report.py
+          python3 verification/replay_report.py "$RUNNER_TEMP/replay.json"
+      - name: Save per-item timings and paired medians
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-replay
+          path: ${{ runner.temp }}/replay.json
+          retention-days: 30
+          if-no-files-found: error
       - name: Compare Go HTTP batches with the browser model
         run: |
           (cd services/sync && go build -o "$RUNNER_TEMP/worker" ./cmd/sync)

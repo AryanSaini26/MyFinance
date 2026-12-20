@@ -134,7 +134,11 @@ func TestSyncReplayWorkload(t *testing.T) {
 	if os.Getenv("TEST_DATABASE_URL") == "" {
 		t.Fatal("missing TEST_DATABASE_URL")
 	}
-	for _, workers := range []int{1, 4} {
+	order := []int{1, 4}
+	if os.Getenv("MYFINANCE_FOUR_FIRST") == "1" {
+		order = []int{4, 1}
+	}
+	for _, workers := range order {
 		t.Run(fmt.Sprintf("workers-%d", workers), func(t *testing.T) {
 			db := integrationDB(t)
 			db.SetMaxOpenConns(4)

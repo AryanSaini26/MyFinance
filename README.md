@@ -4,22 +4,23 @@
 
 MyFinance turns a transaction history into a dated cash-flow plan. It answers two questions. How much take-home pay funds every goal? Will the money be in the right account when rent is due?
 
-[View the dashboard](https://aryansaini.aryansaini2626.chatgpt.site/work/myfinance/#finance-view) · [PostgreSQL benchmark](docs/REPLAY.md) · [Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
+[View the dashboard](https://aryansaini.dev/work/myfinance/#finance-view) · [PostgreSQL benchmark](docs/REPLAY.md) · [Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
 
-[![Fictional household overview showing upcoming bills and savings goals](docs/assets/overview.jpg)](https://aryansaini.aryansaini2626.chatgpt.site/work/myfinance/#finance-view)
+[![Fictional household overview showing upcoming bills and savings goals](docs/assets/overview.jpg)](https://aryansaini.dev/work/myfinance/#finance-view)
 
 [Spending](docs/assets/spending.jpg) · [Scenario lab](docs/assets/lab.jpg) · [Mobile view](docs/assets/mobile.jpg)
 
 ## When more workers help
 
-**Across two CI runs**, four workers delivered **2.45× to 2.59×** the median bulk import throughput of one. Four workers won the first skewed workload, while two narrowly won the repeat. Eight workers had more retries and slower p95 completion than either. The data supports a range of useful concurrency levels for this synthetic workload.
+Four workers delivered **2.45× the bulk throughput** of one at the median across three recorded CI runs. Each run used five paired trials of 10,000 synthetic transactions. Individual syncs took longer at p95 in all three runs. In a separate skewed workload, **11,520 requests across 36 bursts reconciled to 5,760 unique events**. [Inspect the three runs](https://aryansaini.dev/assets/sync-benchmarks.json).
 
 | Recorded run | 1 worker | 4 workers | Batch speedup | Per-sync p95, 1 → 4 |
 |---|---:|---:|---:|---:|
 | [First](docs/contention.json) | 1,489.3/s | 3,861.0/s | 2.59× | 342 → 574 ms |
 | [Repeat on main](docs/contention-repeat.json) | 2,357.5/s | 5,785.8/s | 2.45× | 219 → 355 ms |
+| [Third run](https://github.com/AryanSaini26/MyFinance/actions/runs/50662204667/job/156327296974) | 2,541.4/s | 5,804.9/s | 2.28× | 231 → 373 ms |
 
-The [repeat](https://github.com/AryanSaini26/MyFinance/actions/runs/50661222943/job/156324232012) measured 1,802 / 1,346 / 1,366 / 1,419 ms p95 completion for 1 / 2 / 4 / 8 workers under skew. It also reconciled all 3,840 requests without error. We keep these two fixed runs for comparison. Later CI executions check correctness independently.
+The [repeat](https://github.com/AryanSaini26/MyFinance/actions/runs/50661222943/job/156324232012) measured 1,802 / 1,346 / 1,366 / 1,419 ms p95 completion for 1 / 2 / 4 / 8 workers under skew. It also reconciled all 3,840 requests without error. We keep these three fixed runs for comparison. Later CI executions check correctness independently.
 
 ### First run in detail
 

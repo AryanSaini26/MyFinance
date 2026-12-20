@@ -1,5 +1,11 @@
 "use client";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import {
+  rolling,
+  todayCanada,
+  type MonthFact,
+  type LiveBudget,
+} from "@/lib/live-budget";
 import Wealth, { sample } from "./wealth";
 import { Portfolio, Lab, Options } from "./lab";
 import { Dashboard, Debts, DataHealth, SymbolIcon } from "./cockpit";
@@ -250,7 +256,60 @@ export default function Suite({
   observed: bankMonths = [],
 }: Props) {
   const [worksheet, link] = useState<ReturnType<typeof statement> | null>(null);
-  const observed = worksheet?.observations ?? bankMonths;
+  const [follow, watch] = useState(false);
+  const [partial, include] = useState(false);
+  const [updated, mark] = useState("");
+  const [budget, publish] = useState<LiveBudget | null>(null);
+  const live = follow ? budget : null;
+  const observed = live?.observations ?? worksheet?.observations ?? bankMonths;
+  useEffect(() => {
+    if (!follow || offline) return;
+    const controller = new AbortController();
+    let busy = false;
+    async function sync() {
+      if (document.hidden || busy) return;
+      busy = true;
+      try {
+        const asOf = todayCanada();
+        const rows = await api<{ months: MonthFact[] }>(
+          "analytics?month=" +
+            asOf.slice(0, 7) +
+            "&currency=" +
+            currency +
+            "&postedThrough=" +
+            asOf,
+          "GET",
+          undefined,
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        const result = rolling(rows.months, { months: 3, partial }, asOf);
+        publish(result);
+        mark(
+          result
+            ? "Updated " + new Date().toLocaleTimeString()
+            : "No eligible posted activity. Showing your manual assumptions.",
+        );
+      } catch {
+        if (!controller.signal.aborted) {
+          publish(null);
+          mark(
+            "Could not refresh. Showing manual assumptions. Retrying in a minute.",
+          );
+        }
+      } finally {
+        busy = false;
+      }
+    }
+    void sync();
+    const timer = setInterval(sync, 60000);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [currency, follow, partial, offline]);
   const [calendar, setCalendar] = useState<Timeline>(() => example(start));
   const [base, branch] = useState<number>();
   const [tab, open] = useState(offline ? 11 : 0),
@@ -264,8 +323,15 @@ export default function Suite({
         top.scrollIntoView({ block: "start" });
     });
   };
-  const [plan, edit] = useState(() => sample(currency, start)),
+  const [manual, edit] = useState(() => sample(currency, start)),
     [epoch, reset] = useState(0);
+  const plan = useMemo(
+    () =>
+      live
+        ? { ...manual, takeHome: live.takeHome, expenses: live.expenses }
+        : manual,
+    [manual, live],
+  );
   const [goals, setGoals] = useState<GoalInput[] | null>(offline ?? null),
     [frozen, freeze] = useState<number | null>(null);
   const [rows, list] = useState<Revision[]>([]),
@@ -347,7 +413,8 @@ export default function Suite({
     [plan, goals, valid],
   );
   const apply = (p: Partial<WealthInput>) => {
-    edit((old) => ({ ...old, ...p }));
+    watch(false);
+    edit({ ...plan, ...p });
     reset((k) => k + 1);
     go(0);
   };
@@ -505,6 +572,61 @@ export default function Suite({
             <p role="alert">
               Fix dates and amounts in Cash calendar before saving.
             </p>
+          )}
+          {!offline && (tab === 0 || tab === 11) && (
+            <div className="mx-panel">
+              <div className="mx-row">
+                <div>
+                  <strong>Plan from transactions</strong>
+                  <p>
+                    Average posted income and spending across active months in a
+                    three-month window. Transfers and pending charges are
+                    excluded. Refreshes every minute while visible in this
+                    session. Editing the plan stops updates.
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    watch(!follow);
+                    publish(null);
+                    mark("Checking posted transactions…");
+                  }}
+                >
+                  {follow ? "Return to manual plan" : "Follow bank activity"}
+                </button>
+              </div>
+              {follow && (
+                <>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={partial}
+                      onChange={(e) => {
+                        publish(null);
+                        mark("Refreshing…");
+                        include(e.target.checked);
+                      }}
+                    />{" "}
+                    Include this partial month
+                  </label>
+                  <p role="status">
+                    {updated}
+                    {live &&
+                      " · " +
+                        live.start +
+                        " to " +
+                        live.stop +
+                        " · " +
+                        fmt(live.takeHome) +
+                        " in · " +
+                        fmt(live.expenses) +
+                        " out · " +
+                        fmt(live.net) +
+                        " left per month"}
+                  </p>
+                </>
+              )}
+            </div>
           )}
           {tab === 11 && r && goals && (
             <Dashboard
@@ -686,9 +808,16 @@ export default function Suite({
             )}
             {goals && (
               <Wealth
-                key={epoch}
+                key={
+                  epoch +
+                  "-" +
+                  (live ? live.takeHome + "-" + live.expenses : "manual")
+                }
                 initial={plan}
-                changed={edit}
+                changed={(next) => {
+                  watch(false);
+                  edit(next);
+                }}
                 currency={currency}
                 start={start}
                 calculate={calculate}

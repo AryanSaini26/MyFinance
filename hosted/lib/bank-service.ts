@@ -1,3 +1,4 @@
+import { followPlan, type FollowPlan } from "./ledger-plan";
 import { z } from "zod/v4";
 import {
   period,
@@ -19,6 +20,8 @@ type Setup = {
   BANK_DATA_KEY?: string;
 };
 type State = {
+  auto?: boolean;
+  follow?: FollowPlan;
   book: Book;
   cursor?: string;
   stage?: Feed & { next: string; pages: number };
@@ -28,6 +31,9 @@ type State = {
   updated?: string;
 };
 export type BankView = {
+  scope: string;
+  auto?: boolean;
+  follow?: FollowPlan;
   book: Book;
   version: number;
   configured: string;
@@ -40,6 +46,9 @@ export type BankView = {
 };
 const input = z.strictObject({
   op: z.enum([
+    "follow",
+    "pause",
+    "auto",
     "check",
     "import",
     "pair",
@@ -52,9 +61,12 @@ const input = z.strictObject({
     "cancel",
     "clear",
   ]),
+  scope: z.string().length(64).optional(),
   version: z.number().int().min(0),
   id: z.string().max(60).optional(),
   value: z.string().max(100).optional(),
+  follow: followPlan.optional(),
+  auto: z.boolean().optional(),
   check: period.optional(),
   items: z.array(entry).min(1).max(5000).optional(),
 });
@@ -198,11 +210,24 @@ export async function bankService(
       .first<{ version: number; data: string }>();
     let state: State = row ? JSON.parse(row.data) : { book: blank() };
     let version = row?.version ?? 0;
+    const scope = Array.from(
+      new Uint8Array(
+        await crypto.subtle.digest(
+          "SHA-256",
+          bytes("MyFinance bank ledger / " + owner),
+        ),
+      ),
+    )
+      .map((x) => x.toString(16).padStart(2, "0"))
+      .join("");
     const view = (message?: string, url?: string) =>
       safe({
+        scope,
         version,
         configured,
         book: state.book,
+        auto: !!state.auto,
+        follow: state.follow,
         connected: !!state.access,
         linking: !!state.link,
         pages: state.stage?.pages ?? 0,
@@ -216,7 +241,10 @@ export async function bankService(
     const raw = await req.text();
     if (raw.length > 1450000) return err("Use a smaller import.", 413);
     const body = input.parse(JSON.parse(raw));
-    if (body.version !== version)
+    if (
+      (body.scope !== undefined && body.scope !== scope) ||
+      body.version !== version
+    )
       return err("Bank data changed. Reload before continuing.", 409);
     const save = async (next: State) => {
       const json = JSON.stringify(next);
@@ -242,6 +270,38 @@ export async function bankService(
       version++;
     };
     const { op } = body;
+    if (op === "follow" && body.follow) {
+      if (!state.book.rows.length) return err("Import transactions first.");
+      await save({
+        ...state,
+        follow: body.follow,
+        book: log(state.book, "Plan linked to posted cash flow"),
+      });
+      return view("Plan linked. Your saved versions remain unchanged.");
+    }
+    if (op === "pause") {
+      await save({
+        ...state,
+        follow: undefined,
+        book: log(state.book, "Automatic plan updates stopped"),
+      });
+      return view("Automatic plan updates stopped.");
+    }
+    if (op === "auto" && state.access && typeof body.auto === "boolean") {
+      await save({
+        ...state,
+        auto: body.auto,
+        book: log(
+          state.book,
+          body.auto ? "Automatic sync enabled" : "Automatic sync paused",
+        ),
+      });
+      return view(
+        body.auto
+          ? "Checking every 15 minutes while MyFinance is open."
+          : "Automatic bank checks paused.",
+      );
+    }
     if (op === "check" && body.check) {
       let next: Book;
       try {
@@ -356,6 +416,15 @@ export async function bankService(
       return view("Connection revoked. Saved entries remain until cleared.");
     }
     if (op !== "sync") return err("Invalid operation.");
+    if (body.auto) {
+      if (!state.auto) return err("Automatic checks are off.", 409);
+      if (
+        !state.stage &&
+        state.updated &&
+        Date.now() - Date.parse(state.updated) < 15 * 60 * 1000
+      )
+        return view("Already up to date.");
+    }
     let resets = 0;
     for (let i = 0; i < 4; i++) {
       const stage = state.stage ?? {

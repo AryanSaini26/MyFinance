@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db } from "../db";
 import { ApiError } from "../errors";
 
-import { calendarMonth, category, currency, money } from "../validation";
+import { date, calendarMonth, category, currency, money } from "../validation";
 
 import { json, ok, validCategory } from "./shared";
 export async function reporting(req: Request, path: string[], user: string) {
@@ -16,6 +16,9 @@ export async function reporting(req: Request, path: string[], user: string) {
     const selectedCurrency = currency.parse(
       url.searchParams.get("currency") ?? "CAD",
     );
+    const through = date
+      .nullable()
+      .parse(url.searchParams.get("postedThrough"));
     const months = await db().query(
       `WITH months AS (SELECT generate_series($2::date-interval '5 months',$2::date,interval '1 month')::date AS month)
        SELECT to_char(m.month,'YYYY-MM') AS month,
@@ -24,9 +27,9 @@ export async function reporting(req: Request, path: string[], user: string) {
        count(t.id)::int AS count FROM months m LEFT JOIN transactions t
        ON t.user_id=$1 AND t.currency=$3 AND t.removed_at IS NULL AND NOT t.pending
        AND t.transfer_pair IS NULL AND COALESCE(t.category_override_id,t.predicted_category_id)<>'transfer'
-       AND t.date>=m.month AND t.date<m.month+interval '1 month'
+       AND ($4::date IS NULL OR t.date<=$4::date) AND t.date>=m.month AND t.date<m.month+interval '1 month'
        GROUP BY m.month ORDER BY m.month`,
-      [user, month + "-01", selectedCurrency],
+      [user, month + "-01", selectedCurrency, through],
     );
     const total = await db().query(
       "SELECT count(*)::int AS n FROM transactions WHERE user_id=$1 AND currency=$2 AND removed_at IS NULL",

@@ -184,3 +184,11 @@ Read [API walkthrough](API_WALKTHROUGH.md) for routes and full requests. Then fo
 - **CSV import fails:** check required headers, external IDs, date/amount format, size and account ownership.
 - **Playwright browser download unavailable:** install Chromium through a trusted supported path and optionally set PLAYWRIGHT_CHROMIUM_EXECUTABLE to it. CI uses Playwright's normal browser installation.
 - Balances are provider metadata, not a ledger-derived or real-time available balance. No FX conversion, payments, live investment execution, webhook worker, password recovery or automatic legacy-data migration is implemented. Link errors requiring re-authentication currently require disconnect/reconnect. [Security limits](SECURITY.md) and [verification](VERIFICATION.md) are explicit.
+
+## Scheduled imports and plan refresh
+
+Set `SYNC_POLL_MINUTES=60` in the private `.env`, then run `docker compose up -d --build sync`. Values from 15 through 1440 enable the scheduler. Zero or an unset variable disables it. Change the setting and recreate the service to stop new scheduled requests. Existing requests can finish. The scheduler covers all active mock or Sandbox connections in this installation. No browser needs to be open for the Go service to ingest data.
+
+Once a minute the scheduler can enqueue up to 100 due items. It skips queued, leased, failed and delayed items. The recovery loop claims work one item at a time. A second instance skips locked rows and respects the same fencing rules. An interval is a minimum delay after the previous successful publication, not a freshness guarantee. See [the concurrency test](../services/sync/internal/syncer/poll_test.go).
+
+**Follow bank activity** reads the selected currency's posted totals every minute while the planner is visible. It excludes pending, removed, paired and transfer-category rows. It uses the average across active months in the three-month window, excluding this month by default. All other credits, including refunds, are treated as income. This is a session setting. Save explicitly to record an immutable version. The separate [hosted workspace](../hosted/README.md) stores a private plan link and supports CAD file watching.

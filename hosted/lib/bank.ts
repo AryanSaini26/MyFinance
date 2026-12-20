@@ -318,7 +318,7 @@ export function suggestions(b: Book) {
   const byValue = new Map<string, Row[]>(),
     matches: [Row, Row][] = [];
   for (const r of b.rows)
-    if (!r.pending && !r.paired) {
+    if (!r.pending && !r.paired && !r.custom) {
       const signed = cents(r.amount);
       for (const v of byValue.get(String(-signed)) ?? []) {
         if (pairable(v, r)) matches.push([v, r]);

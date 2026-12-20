@@ -1,32 +1,71 @@
 # MyFinance
 
-A personal finance workspace that connects a retry-safe transaction ledger with cash-flow forecasting. Use it to find the minimum monthly take-home pay for a savings target, then check whether the money arrives before each bill is due.
+[![Build and tests](https://github.com/AryanSaini26/MyFinance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AryanSaini26/MyFinance/actions/workflows/ci.yml)
 
-**[Open the current workspace](https://github.com/AryanSaini26/MyFinance/tree/feature/wealth-workspace)** · [Setup and tests](https://github.com/AryanSaini26/MyFinance/blob/feature/wealth-workspace/README.md) · [Backend design](https://github.com/AryanSaini26/MyFinance/blob/feature/wealth-workspace/docs/WORKSPACE.md#sync-recovery) · [Pull request #4](https://github.com/AryanSaini26/MyFinance/pull/4)
+MyFinance turns a transaction history into a dated cash-flow plan. It answers two questions. How much take-home pay funds every goal? Will the money be in the right account when rent is due?
 
-The current implementation is on `feature/wealth-workspace` while the changes are under review. The default branch preserves the original Express and CSV application.
+[Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
 
-## Run a local demo
+## Run locally with Docker Compose
 
-With Node.js 24 and Docker Compose v2 installed, start the full stack in mock mode. No bank account or API keys are required.
+Install Node.js 24 and Docker Compose v2. The default demo uses simulated bank data and needs no provider credentials.
 
 ```bash
-git clone --branch feature/wealth-workspace https://github.com/AryanSaini26/MyFinance.git
+git clone https://github.com/AryanSaini26/MyFinance.git
 cd MyFinance
 npm run env:init
 docker compose up --build
 ```
 
-Open [localhost:3000](http://localhost:3000), sign up and connect a simulated institution in **Profile**. Run **Sync** twice. You should see the same two imported transactions. Then open **Goals → Wealth planner**, pin a baseline and try moving rent ahead of payday in **Cash calendar**.
+Open [localhost:3000](http://localhost:3000), create a local account and try these cases.
 
-## Engineering guide
+1. **Replay an import.** In **Profile**, connect a simulated institution and sync twice. Check that **Transactions** still has two imported rows. Change a category and sync again to see whether your edit survives.
+2. **Move rent before payday.** In **Goals → Wealth planner**, pin the budget and change a due date in **Cash calendar**. A positive monthly surplus can still leave a shortfall on rent day. Save a version and compare it in **History**.
 
-| Question | Implementation |
+For a browser-only demo, run `npm ci` and `node scripts/build-offline.cjs`, then open `MyFinance_Workspace.html`. See [development, configuration and troubleshooting](docs/DEVELOPMENT.md).
+
+## What happens when a sync fails?
+
+The Go worker claims a time-limited lease in PostgreSQL, reads the committed cursor and fetches provider pages outside the database transaction. Before publishing, it locks the relevant rows and rechecks the owner, starting cursor, lease and fencing token. Ledger changes and the cursor commit together.
+
+| Failure | Required behavior | Evidence |
+| --- | --- | --- |
+| Provider changes history mid-pagination | Discard the partial batch and restart from the original cursor | [Go pagination tests](services/sync/internal/syncer/store_integration_test.go) |
+| A delayed worker returns after takeover | Reject its stale write | [Lease takeover test](services/sync/internal/syncer/store_integration_test.go) |
+| Saving a new cursor fails | Roll back the transaction changes as well | [PostgreSQL rollback test](services/sync/internal/syncer/store_integration_test.go) |
+| A pending charge posts under a new ID | Retain transaction identity and manual categorization | [Settlement and correction tests](hosted/scripts/test-bank.mjs) |
+| The hosted sync worker dies after a page write | Hide partial data, resume from a durable checkpoint and publish one settled entry | [Process-kill test](hosted/scripts/test-sync-crash.mjs) |
+
+The Go service restarts uncommitted batches from the last published cursor. The hosted Worker persists a staged page between requests. Each runtime has its own storage, authentication and deployment lifecycle.
+
+### Verify 10,000 transactions against PostgreSQL
+
+The [replay workload](services/sync/internal/syncer/replay_scale_test.go) imports 500 rows for each of 20 synthetic users. It then sends 1,000 corrections, 500 removals and 500 unchanged records, followed by identical redelivery. The test compares every row and verifies that the audit event count stays at 11,500. It runs once with one worker and once with four. [Reproduce the run and interpret the timings](docs/REPLAY.md).
+
+## Repository map
+
+| Path | Purpose |
 | --- | --- |
-| What if a worker dies while importing a bank feed? | The [Go sync service](https://github.com/AryanSaini26/MyFinance/tree/feature/wealth-workspace/services/sync) retries from a committed cursor. PostgreSQL commits transaction changes and cursor advancement together. |
-| What if a delayed worker returns after another takes over? | A lease and fencing token prevent stale writes. [Integration tests](https://github.com/AryanSaini26/MyFinance/blob/feature/wealth-workspace/services/sync/internal/syncer/store_integration_test.go) cover takeover, rollback, pagination changes and pending-to-posted identity. |
-| Why did required income change? | The [Next.js workspace](https://github.com/AryanSaini26/MyFinance/blob/feature/wealth-workspace/docs/WORKSPACE.md) compares saved assumptions, goals and cash timing. [Goal calculations](https://github.com/AryanSaini26/MyFinance/blob/feature/wealth-workspace/docs/GOAL_PLANNING.md) use cent-level amounts. |
+| [apps/web](apps/web) | Next.js, TypeScript, account access, budgets and the wealth planner |
+| [services/sync](services/sync) | Go ingestion, bounded retries, worker recovery and risk simulations |
+| [database/migrations](database/migrations) | PostgreSQL constraints, ownership, version history and transaction state |
+| [hosted](hosted) | Worker and D1 edition with the forecast preview, CAD bank files, statement reconciliation, IEX data and indicative options |
+| [verification](verification) | Offline fixtures and an independent Python Decimal model |
+| [docs](docs) | [Architecture](docs/ARCHITECTURE.md), [engineering decisions](docs/ENGINEERING_DECISIONS.md), [security](docs/SECURITY.md) and [release checks](docs/RELEASE.md) |
 
-[Verification run](https://github.com/AryanSaini26/MyFinance/actions/runs/50582461940) · [CI configuration](https://github.com/AryanSaini26/MyFinance/blob/feature/wealth-workspace/.github/workflows/ci.yml) · [Earlier v2 implementation](https://github.com/AryanSaini26/MyFinance/tree/feature/myfinance-v2)
+## Reproduce the evidence
 
-The repository supports simulated accounts and Plaid Sandbox. The private hosted edition is maintained separately. Use fictional data for demos. Forecasts are estimates and simulated trades move no money.
+```bash
+npm ci
+npm test
+node scripts/build-offline.cjs verification/MyFinance_Workspace.html
+node verification/verify.cjs
+python3 verification/oracle.py
+npm run test:docker
+```
+
+The fixed-seed Decimal check compares 500 plans against the TypeScript solver. The [risk comparison](scripts/check-risk.cjs) checks the Go HTTP result against the browser model. The [hosted benchmark](hosted/scripts/bench-recovery.mjs) checks 20,000 paired simulation paths before reporting timings. The [workflow](.github/workflows/ci.yml) also exercises PostgreSQL migrations, integration tests, Go race detection, browser flows and container builds.
+
+## Scope
+
+Use fictional data for local demos. The Go stack supports mock institutions and Plaid Sandbox. The hosted edition supports CAD file imports and has an optional, separately configured on-demand Plaid adapter. The hosted deployment is private. A GitHub merge does not publish it or share its data. Paper market tools simulate outcomes and submit no brokerage orders. Estimates depend on the selected assumptions and available data.

@@ -1,0 +1,239 @@
+package syncer
+
+import (
+	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"math/big"
+	"regexp"
+	"time"
+)
+
+var ErrBusy = errors.New("item is already syncing")
+var ErrNotFound = errors.New("active item not found")
+
+type Service struct {
+	DB       *sql.DB
+	Provider Provider
+	Key      []byte
+	Pause    SleepFunc
+}
+type Result struct {
+	Added    int `json:"added"`
+	Modified int `json:"modified"`
+	Removed  int `json:"removed"`
+	Pages    int `json:"pages"`
+}
+
+func ParseKey(value string) ([]byte, error) {
+	key, err := hex.DecodeString(value)
+	if err != nil || len(key) != 32 {
+		return nil, errors.New("TOKEN_ENCRYPTION_KEY must be 32 bytes in hex")
+	}
+	return key, nil
+}
+func Decrypt(key []byte, value string) (string, error) {
+	data, err := base64.StdEncoding.DecodeString(value)
+	if err != nil || len(data) < 28 {
+		return "", errors.New("invalid encrypted token")
+	}
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return "", err
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", err
+	}
+	plain, err := gcm.Open(nil, data[:12], data[12:], nil)
+	if err != nil {
+		return "", errors.New("token decryption failed")
+	}
+	return string(plain), nil
+}
+
+var amountPattern = regexp.MustCompile(`^-?\d+(?:\.\d{1,2})?$`)
+
+// Decimal strings avoid float rounding between JSON and PostgreSQL numeric.
+func Amount(value string, invert bool) (string, error) {
+	if !amountPattern.MatchString(value) {
+		return "", errors.New("invalid two-decimal amount")
+	}
+	r, ok := new(big.Rat).SetString(value)
+	if !ok {
+		return "", errors.New("invalid amount")
+	}
+	if invert {
+		r.Neg(r)
+	}
+	return r.FloatString(2), nil
+}
+func (s *Service) Sync(ctx context.Context, item, user string) (Result, error) {
+	// Persist intent first. A second trigger during a fetch becomes one follow-up.
+	r, err := s.DB.ExecContext(ctx, `UPDATE sync_state s SET requested=true,retry_at=now(),failures=0
+ FROM plaid_items i WHERE s.item_id=i.id AND i.id=$1 AND i.user_id=$2 AND i.status='active'`, item, user)
+	if err != nil {
+		return Result{}, err
+	}
+	if n, err := r.RowsAffected(); err != nil {
+		return Result{}, err
+	} else if n == 0 {
+		return Result{}, ErrNotFound
+	}
+	return s.claim(ctx, item, user)
+}
+
+// RecoverOne can be called from multiple instances. Only the successful
+// conditional update below grants ownership, even with a stale candidate.
+func (s *Service) RecoverOne(ctx context.Context) error {
+	var item, user string
+	err := s.DB.QueryRowContext(ctx, `SELECT i.id,i.user_id FROM sync_state s JOIN plaid_items i ON s.item_id=i.id WHERE i.status='active' AND (requested OR lease_until IS NOT NULL) AND (lease_until IS NULL OR lease_until<=now()) AND retry_at<=now() AND failures<5 ORDER BY retry_at,i.id LIMIT 1`).Scan(&item, &user)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = s.claim(ctx, item, user)
+	return err
+}
+
+func (s *Service) claim(ctx context.Context, item, user string) (Result, error) {
+	var encrypted, start string
+	var fence int64
+	err := s.DB.QueryRowContext(ctx, `UPDATE sync_state s SET requested=false,lease_until=now()+interval '2 minutes',fence=fence+1
+FROM plaid_items i WHERE s.item_id=i.id AND i.id=$1 AND i.user_id=$2 AND i.status='active'
+AND (requested OR lease_until IS NOT NULL) AND (lease_until IS NULL OR lease_until<=now()) AND retry_at<=now() AND failures<5
+RETURNING i.access_token_encrypted,s.cursor,s.fence`, item, user).Scan(&encrypted, &start, &fence)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Result{}, ErrBusy
+	}
+	if err != nil {
+		return Result{}, err
+	}
+	result, err := s.fetchAndPublish(ctx, item, user, encrypted, start, fence)
+	if err != nil {
+		reportCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_, _ = s.DB.ExecContext(reportCtx, `UPDATE sync_state SET lease_until=NULL,last_error='SYNC_FAILED',requested=true,failures=failures+1,retry_at=now()+interval '15 seconds' * power(2,least(failures,4)) WHERE item_id=$1 AND fence=$2 AND lease_until IS NOT NULL`, item, fence)
+	}
+	return result, err
+}
+
+func (s *Service) fetchAndPublish(ctx context.Context, item, user, encrypted, start string, fence int64) (Result, error) {
+	token, err := Decrypt(s.Key, encrypted)
+	if err != nil {
+		return Result{}, err
+	}
+	pages, cursor, err := Collect(ctx, s.Provider, token, start, s.Pause)
+	if err != nil {
+		return Result{}, err
+	}
+	// Stage complete pages in memory. No DB connection is held over network I/O.
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Result{}, err
+	}
+	defer tx.Rollback()
+	var valid bool
+	err = tx.QueryRowContext(ctx, `SELECT true FROM plaid_items i JOIN sync_state s ON s.item_id=i.id WHERE i.id=$1 AND i.user_id=$2 AND i.status='active' AND i.access_token_encrypted=$3 AND s.cursor=$4 AND s.fence=$5 AND lease_until>clock_timestamp() FOR UPDATE OF i,s`, item, user, encrypted, start, fence).Scan(&valid)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Result{}, ErrBusy
+	}
+	if err != nil {
+		return Result{}, err
+	}
+	result := Result{Pages: len(pages)}
+	type link struct{ pending, posted string }
+	var links []link
+	for _, page := range pages {
+		for _, a := range page.Accounts {
+			if a.Balances.Currency != "CAD" && a.Balances.Currency != "USD" {
+				return Result{}, errors.New("unsupported account currency")
+			}
+			var balance any
+			if a.Balances.Current != nil {
+				balance, err = Amount(string(*a.Balances.Current), false)
+				if err != nil {
+					return Result{}, err
+				}
+			}
+			if a.ID == "" || a.Name == "" {
+				return Result{}, errors.New("invalid account")
+			}
+			_, err = tx.ExecContext(ctx, `INSERT INTO accounts(user_id,item_id,plaid_account_id,name,mask,type,currency,current_balance) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(item_id,plaid_account_id) DO UPDATE SET name=EXCLUDED.name,mask=EXCLUDED.mask,type=EXCLUDED.type,currency=EXCLUDED.currency,current_balance=EXCLUDED.current_balance`, user, item, a.ID, a.Name, a.Mask, a.Type, a.Balances.Currency, balance)
+			if err != nil {
+				return Result{}, err
+			}
+		}
+		changes := append(append([]Transaction{}, page.Added...), page.Modified...)
+		for _, t := range changes {
+			if t.PendingID != "" && !t.Pending && t.PendingID != t.ID {
+				links = append(links, link{t.PendingID, t.ID})
+			}
+			amount, e := Amount(string(t.Amount), true)
+			if e != nil {
+				return Result{}, e
+			}
+			if t.ID == "" || t.AccountID == "" || t.Description == "" {
+				return Result{}, errors.New("invalid transaction")
+			}
+			if _, e = time.Parse("2006-01-02", t.Date); e != nil {
+				return Result{}, errors.New("invalid date")
+			}
+			if t.Currency != "CAD" && t.Currency != "USD" {
+				return Result{}, errors.New("unsupported currency")
+			}
+			r, e := tx.ExecContext(ctx, `INSERT INTO transactions(user_id,account_id,item_id,plaid_transaction_id,source,description,amount,currency,date,pending,predicted_category_id)
+    SELECT $1,a.id,$2,$3,'plaid',$4,$5,$6,$7,$8,$9 FROM accounts a WHERE a.item_id=$2 AND a.user_id=$1 AND a.plaid_account_id=$10 AND a.currency=$6
+    ON CONFLICT(item_id,plaid_transaction_id) DO UPDATE SET account_id=EXCLUDED.account_id,description=EXCLUDED.description,amount=EXCLUDED.amount,currency=EXCLUDED.currency,date=EXCLUDED.date,pending=EXCLUDED.pending,predicted_category_id=EXCLUDED.predicted_category_id,removed_at=NULL,updated_at=now()`, user, item, t.ID, t.Description, amount, t.Currency, t.Date, t.Pending, Predict(t.Description), t.AccountID)
+			if e != nil {
+				return Result{}, e
+			}
+			n, e := r.RowsAffected()
+			if e != nil || n != 1 {
+				return Result{}, errors.New("transaction account missing or currency mismatch")
+			}
+		}
+		for _, r := range page.Removed {
+			if r.ID == "" {
+				return Result{}, errors.New("invalid removed transaction")
+			}
+			_, err = tx.ExecContext(ctx, `UPDATE transactions SET removed_at=now(),updated_at=now() WHERE item_id=$1 AND user_id=$2 AND plaid_transaction_id=$3`, item, user, r.ID)
+			if err != nil {
+				return Result{}, err
+			}
+		}
+		result.Added += len(page.Added)
+		result.Modified += len(page.Modified)
+		result.Removed += len(page.Removed)
+	}
+	// A pending removal and its settlement may arrive on different pages.
+	// Resolve explicit provider references after staging the entire batch.
+	for _, l := range links {
+		_, err = tx.ExecContext(ctx, `UPDATE transactions posted SET canonical_id=old.canonical_id,
+ category_override_id=COALESCE(posted.category_override_id,old.category_override_id)
+ FROM transactions old WHERE posted.user_id=$1 AND posted.item_id=$2 AND posted.plaid_transaction_id=$3
+ AND old.user_id=$1 AND old.item_id=$2 AND old.plaid_transaction_id=$4 AND old.pending
+ AND old.account_id=posted.account_id AND old.currency=posted.currency
+ AND NOT posted.pending AND posted.removed_at IS NULL AND posted.canonical_id<>old.canonical_id`, user, item, l.posted, l.pending)
+		if err != nil {
+			return Result{}, err
+		}
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE sync_state SET cursor=$1,last_synced_at=now(),last_error=NULL,lease_until=NULL,failures=0 WHERE item_id=$2`, cursor, item)
+	if err != nil {
+		return Result{}, err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO sync_publications(item_id,fence,pages,added,modified,removed) VALUES($1,$2,$3,$4,$5,$6)`, item, fence, result.Pages, result.Added, result.Modified, result.Removed); err != nil {
+		return Result{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return Result{}, err
+	}
+	return result, nil
+}

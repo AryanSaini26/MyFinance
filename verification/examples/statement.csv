@@ -1,0 +1,23 @@
+id,date,account,description,amount,category,status
+p10,2026-10-01,Everyday,Payroll,5800,Income,posted
+r10,2026-10-03,Everyday,Apartment,-1800,Housing,posted
+n10,2026-10-12,Everyday,Streambox,-18,Subscriptions,posted
+g10,2026-10-15,Everyday,Fresh Market,-485,Groceries,posted
+d10,2026-10-24,Everyday,Cafe,-55,Dining,posted
+t10,2026-10-26,Everyday,Move to savings,-500,Transfer,posted
+s10,2026-10-26,Savings,From everyday,500,Transfer,posted
+p11,2026-11-01,Everyday,Payroll,5800,Income,posted
+r11,2026-11-03,Everyday,Apartment,-1800,Housing,posted
+n11,2026-11-12,Everyday,Streambox,-18,Subscriptions,posted
+g11,2026-11-15,Everyday,Fresh Market,-550,Groceries,posted
+d11,2026-11-24,Everyday,Cafe,-72,Dining,posted
+t11,2026-11-26,Everyday,Move to savings,-500,Transfer,posted
+s11,2026-11-26,Savings,From everyday,500,Transfer,posted
+p12,2026-12-01,Everyday,Payroll,5800,Income,posted
+r12,2026-12-03,Everyday,Apartment,-1800,Housing,posted
+n12,2026-12-12,Everyday,Streambox,-18,Subscriptions,posted
+g12,2026-12-15,Everyday,Fresh Market,-631,Groceries,posted
+d12,2026-12-24,Everyday,Cafe,-120,Dining,posted
+t12,2026-12-26,Everyday,Move to savings,-500,Transfer,posted
+s12,2026-12-26,Savings,From everyday,500,Transfer,posted
+a12,2026-12-30,Everyday,Online store,-120,Shopping,pending

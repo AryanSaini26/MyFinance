@@ -1,0 +1,488 @@
+"use client";
+import { FxReplay } from "./cloud";
+import { useState } from "react";
+import {
+  bars,
+  fixture,
+  replay,
+  payoff,
+  settlement,
+  holdings,
+  type Strategy,
+} from "@/lib/market";
+import {
+  attempt,
+  download,
+  Field,
+  FileInput,
+  fmt,
+  pct,
+  Grid,
+  Metrics,
+  Plot,
+} from "./instruments";
+const sampleBook = [
+  "2026-01-01,NORTH,BUY,20,100,5",
+  "2026-02-03,NORTH,DIV,20,1",
+  "2026-03-20,NORTH,SPLIT,2,0",
+  "2026-04-02,NORTH,SELL,10,65,3",
+  "2026-05-02,MAPLE,BUY,25,90,2",
+  "2026-12-01,NORTH,MARK,30,71",
+  "2026-12-01,MAPLE,MARK,25,83",
+].join("\n");
+export function Portfolio({ apply }: { apply: (v: string) => void }) {
+  const [csv, set] = useState(sampleBook),
+    result = attempt(() => holdings(csv));
+  const rows = result.ok ? result.data : [];
+  const total = (k: "value" | "basis" | "gain" | "income" | "realized") =>
+    rows.reduce((s, x) => s + Number(x[k]), 0);
+  return (
+    <>
+      <h2>Portfolio ledger</h2>
+      <p>
+        {csv === sampleBook ? "Fictional holdings" : "Manual statement"} ·
+        Fractional shares · One currency · Average book cost
+      </p>
+      {result.ok ? (
+        <>
+          <Metrics
+            rows={[
+              ["Market value", fmt(total("value"))],
+              ["Open gain", fmt(total("gain"))],
+              ["Realized", fmt(total("realized"))],
+              ["Dividends", fmt(total("income"))],
+            ]}
+          />
+          <div className="mx-panel">
+            <h3>Allocation</h3>
+            <div className="mx-bar">
+              {rows.map((x, i) => (
+                <i
+                  key={x.symbol}
+                  style={{
+                    width: pct(Number(x.value) / (total("value") || 1)),
+                    background: "hsl(" + ((160 + i * 71) % 360) + " 62% 67%)",
+                  }}
+                />
+              ))}
+            </div>
+            <Grid
+              head={[
+                "Asset",
+                "Weight",
+                "Units",
+                "Cost",
+                "Value",
+                "Open P&L",
+                "Realized",
+                "Income",
+              ]}
+              rows={rows.map((x) => [
+                x.symbol,
+                pct(Number(x.value) / (total("value") || 1)),
+                x.units,
+                fmt(x.basis),
+                fmt(x.value),
+                fmt(x.gain),
+                fmt(x.realized),
+                fmt(x.income),
+              ])}
+            />
+            <div className="mx-row">
+              <button
+                className="mx-go"
+                disabled={total("value") > 999999999999}
+                onClick={() => apply(total("value").toFixed(2))}
+              >
+                Use value as starting investments
+              </button>
+              <button onClick={() => download("positions.json", rows)}>
+                Export holdings
+              </button>
+            </div>
+            <p>
+              Replaces the planning balance. Exclude earmarked assets. Cash, FX
+              and tax adjustments are excluded.
+            </p>
+          </div>
+        </>
+      ) : (
+        <p role="alert">{result.message}</p>
+      )}
+      <div className="mx-panel">
+        <h3>Statement import</h3>
+        <p>
+          One row per event, in date order, without a header. Use date, ticker,
+          BUY / SELL / DIV / SPLIT / MARK, units, price per share and optional
+          fee. Use up to six decimal places for shares. For splits use a whole
+          multiplier and zero price. MARK must match final units.
+        </p>
+        <textarea
+          aria-label="Holdings CSV"
+          value={csv}
+          onChange={(e) => set(e.target.value)}
+          rows={8}
+        />
+        <FileInput set={set} />
+        <button onClick={() => set(sampleBook)}>Restore example</button>
+      </div>
+    </>
+  );
+}
+export function Lab({ initial }: { initial?: import("./markets").Replay }) {
+  const [mode, choose] = useState<Strategy>("Trend"),
+    [csv, load] = useState(initial?.text ?? ""),
+    [journal, note] = useState("");
+  const [v, set] = useState({
+    fast: 12,
+    slow: 36,
+    capital: 10000,
+    fee: 1,
+    bps: 5,
+  });
+  const field = (k: keyof typeof v, label: string, max: number, step = 1) => (
+    <Field
+      label={label}
+      value={v[k]}
+      set={(n) => set({ ...v, [k]: n })}
+      max={max}
+      step={step}
+    />
+  );
+  const result = attempt(() => {
+    const data = csv ? bars(csv) : fixture();
+    const run = (s: Strategy) =>
+      replay(
+        data,
+        s,
+        mode === "Trend" ? v.fast : 1,
+        v.slow,
+        v.capital,
+        v.fee,
+        v.bps,
+      );
+    return { data, a: run(mode), b: run("Hold") };
+  });
+  const x = result.ok ? result.data : null;
+  return (
+    <>
+      <h2>Strategy lab</h2>
+      <FxReplay apply={load} />
+      <p>
+        Practice account ·{" "}
+        {csv
+          ? csv === initial?.text
+            ? initial.title
+            : "Imported bars · Check source and adjustments"
+          : "Synthetic series · 360 bars"}{" "}
+        · Long only
+      </p>
+      <div className="mx-split">
+        <aside className="mx-panel">
+          <h3>Trading rule</h3>
+          <div className="mx-choice">
+            {(["Trend", "Reversal", "Momentum"] as const).map((s) => (
+              <button
+                key={s}
+                aria-pressed={mode === s}
+                onClick={() => choose(s)}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+          <p>
+            {mode === "Trend"
+              ? "Hold while the fast moving average exceeds the slow average."
+              : mode === "Reversal"
+                ? "Hold while price is below the slow moving average."
+                : "Hold while price exceeds the first close in the slow window."}
+          </p>
+          <div className="mx-fields">
+            {mode === "Trend" && field("fast", "Fast bars", 1000)}
+            {field("slow", "Slow bars", 2000)}
+            {field("capital", "Cash", 10000000)}
+            {field("fee", "Fee per fill", 1000, 0.01)}
+            {field("bps", "Slippage (bps)", 1000)}
+          </div>
+          <details>
+            <summary>Import prices</summary>
+            <p>
+              Ascending date,open,close. Up to 5,000 rows, consistent currency
+              and split adjustments. All rows stay in this tab.
+            </p>
+            <FileInput set={load} />
+            <textarea
+              aria-label="Price bars"
+              rows={4}
+              value={csv}
+              onChange={(e) => load(e.target.value)}
+            />
+            <button onClick={() => load("")}>Use synthetic prices</button>
+          </details>
+        </aside>
+        <div className="mx-panel">
+          {x ? (
+            <>
+              <div className="mx-row">
+                <h3>Account equity</h3>
+                <small>
+                  {x.data.length} bars · {x.a.trades.length} fills
+                </small>
+              </div>
+              <Metrics
+                rows={[
+                  ["Return", pct(x.a.profit / v.capital)],
+                  ["Buy & hold", pct(x.b.profit / v.capital)],
+                  ["Drawdown", pct(-x.a.drawdown)],
+                  ["Fees + slippage", fmt(x.a.costs)],
+                ]}
+              />
+              <Plot
+                series={[
+                  { name: mode, values: x.a.values },
+                  { name: "Buy & hold", values: x.b.values },
+                ]}
+                labels={x.data.map((b) => b.day)}
+              />
+              <p>
+                Signals use the close. Orders fill at the next open with
+                identical fees, slippage and warm-up for both strategies. Whole
+                shares, no borrowing, dividends or final liquidation.
+              </p>
+            </>
+          ) : (
+            <p role="alert">{!result.ok && result.message}</p>
+          )}
+        </div>
+      </div>
+      {x && (
+        <div className="mx-panel">
+          <h3>Execution journal</h3>
+          <p>
+            {x.a.shares} shares still open · {fmt(x.a.cash)} cash ·{" "}
+            {fmt(x.a.profit - x.b.profit)} versus benchmark
+          </p>
+          <Grid
+            head={[
+              "Signal close",
+              "Next open",
+              "Order",
+              "Shares",
+              "Fill",
+              "Cash left",
+            ]}
+            rows={x.a.trades.map((t) => [
+              t.signal,
+              t.day,
+              t.side,
+              t.qty,
+              fmt(t.price),
+              fmt(t.cash),
+            ])}
+          />
+          {!x.a.trades.length && <p>No executable signal in this window.</p>}
+          <details>
+            <summary>Daily account values</summary>
+            <Grid
+              head={["Date", "Open", "Close", mode, "Hold"]}
+              rows={x.data.map((b, i) => [
+                b.day,
+                fmt(b.open),
+                fmt(b.close),
+                fmt(x.a.values[i]),
+                fmt(x.b.values[i]),
+              ])}
+            />
+          </details>
+          <textarea
+            aria-label="Research note"
+            placeholder="What would invalidate this strategy?"
+            rows={2}
+            value={journal}
+            onChange={(e) => note(e.target.value)}
+          />
+          <button
+            onClick={() =>
+              download("backtest.json", {
+                model: "next-open-v1",
+                source: csv ? "import" : "synthetic",
+                mode,
+                ...v,
+                journal,
+                ...x,
+              })
+            }
+          >
+            Export run and journal
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+export function Options({ initial }: { initial?: import("./markets").Ticket }) {
+  const [call, type] = useState(initial ? initial.c.side === "call" : true),
+    [long, side] = useState(initial?.long ?? true);
+  const [v, set] = useState({
+    strike: initial?.c.strike ?? 100,
+    premium: (initial?.long ? initial.c.ask : initial?.c.bid) ?? 4,
+    end: initial?.c.underlying ?? 112,
+    contracts: initial?.qty ?? 1,
+    fee: initial?.fee ?? 1,
+  });
+  const field = (k: keyof typeof v, label: string) => (
+    <Field
+      label={label}
+      value={v[k]}
+      set={(n) => set({ ...v, [k]: n })}
+      min={k === "contracts" ? 1 : 0}
+      max={k === "contracts" ? 1000 : 100000}
+      step={k === "contracts" ? 1 : 0.01}
+    />
+  );
+  const calc = (price: number) =>
+    payoff(call, long, v.strike, v.premium, price, v.contracts, v.fee);
+  const prices = Array.from(
+    { length: 61 },
+    (_, i) => (Math.max(1, v.strike * 1.6, v.end * 1.2) * i) / 60,
+  );
+  const cost = v.premium + ((long ? 1 : -1) * v.fee) / (100 * v.contracts);
+  const [funds, cash] = useState(10000),
+    [shares, own] = useState(0);
+  const delivery = settlement(
+    call,
+    long,
+    v.strike,
+    v.end,
+    v.contracts,
+    funds,
+    shares,
+  );
+  const be = v.strike + (call ? 1 : -1) * cost;
+  return (
+    <>
+      <h2>Options at expiry</h2>
+      {initial && (
+        <p>
+          Started from {initial.c.code} · {initial.c.at.slice(0, 10)} · USD{" "}
+          {initial.long ? "ask" : "bid"} · Editable assumptions. Switching sides
+          keeps the entered premium.
+        </p>
+      )}
+      <p>
+        Hypothetical payoff · 100 shares per contract · No orders or margin
+        account
+      </p>
+      <div className="mx-split">
+        <div className="mx-panel">
+          <div className="mx-choice">
+            <button aria-pressed={long} onClick={() => side(true)}>
+              Buy
+            </button>
+            <button aria-pressed={!long} onClick={() => side(false)}>
+              Write
+            </button>
+            <button aria-pressed={call} onClick={() => type(true)}>
+              Call
+            </button>
+            <button aria-pressed={!call} onClick={() => type(false)}>
+              Put
+            </button>
+          </div>
+          <div className="mx-fields">
+            {field("strike", "Strike")}
+            {field("premium", "Premium / share")}
+            {field("end", "Final price")}
+            {field("contracts", "Contracts")}
+            {field("fee", "Total fees")}
+          </div>
+          <p>
+            The option P&L excludes stock gains, early assignment, time value
+            and liquidity. Writing uncovered calls can produce unlimited losses.
+          </p>
+          <h3>
+            {long
+              ? "Exercise check"
+              : call
+                ? "Covered call check"
+                : "Cash-secured put check"}
+          </h3>
+          <div className="mx-fields">
+            {call === long ? (
+              <Field
+                label="Cash after fees and premium"
+                value={funds}
+                set={cash}
+                min={0}
+                max={1000000000}
+              />
+            ) : (
+              <Field
+                label="Available shares"
+                value={shares}
+                set={own}
+                min={0}
+                step={1}
+                max={100000}
+              />
+            )}
+          </div>
+          <p>
+            {delivery.stock ? delivery.stock + " shares" : fmt(delivery.cash)}{" "}
+            required for physical delivery.{" "}
+            {delivery.required
+              ? delivery.required + " shares short."
+              : delivery.shortfall
+                ? fmt(delivery.shortfall) + " short."
+                : "Fully covered in this example."}
+          </p>
+          <p>
+            <b>
+              {!delivery.active
+                ? "Expires unexercised"
+                : long
+                  ? "Assumed exercise"
+                  : "Assumed assignment"}
+            </b>{" "}
+            · {delivery.units > 0 ? "+" : ""}
+            {delivery.units} shares · {fmt(delivery.amount)} cash.
+          </p>
+          <small>
+            Illustration assumes physical settlement only when strictly in the
+            money, even if you lack the funds or shares. Actual outcomes depend
+            on instructions and broker rules.
+          </small>
+        </div>
+        <div className="mx-panel">
+          <Metrics
+            rows={[
+              ["Expiry P&L", fmt(calc(v.end))],
+              ["Break-even", be < 0 || cost < 0 ? "None" : fmt(be)],
+              [
+                "Worst P&L",
+                !long && call
+                  ? "Unbounded"
+                  : fmt(Math.min(calc(0), calc(v.strike))),
+              ],
+            ]}
+          />
+          <Plot
+            labels={prices.map((x) => "Spot " + fmt(x))}
+            series={[
+              { name: "P&L", values: prices.map(calc) },
+              { name: "Zero", values: prices.map(() => 0) },
+            ]}
+          />
+          <details>
+            <summary>Payoff table</summary>
+            <Grid
+              head={["Final price", "Profit or loss"]}
+              rows={prices.map((x) => [fmt(x), fmt(calc(x))])}
+            />
+          </details>
+        </div>
+      </div>
+    </>
+  );
+}

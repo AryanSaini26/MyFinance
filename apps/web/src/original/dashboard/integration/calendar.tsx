@@ -1,0 +1,560 @@
+"use client";
+import { useState, useMemo } from "react";
+import { api } from "@/lib/client-api";
+import type { GoalInput } from "@/lib/goal-plan";
+import {
+  allocations,
+  recurring,
+  timeline,
+  type Timeline,
+} from "@/lib/timeline";
+import { attempt, Grid, Metrics, Plot, download, fmt } from "./instruments";
+type Event = Timeline["events"][number];
+export default function Calendar({
+  v,
+  goals,
+  set,
+  localRows,
+  currency,
+}: {
+  v: Timeline;
+  goals: GoalInput[];
+  localRows?: Parameters<typeof recurring>[0];
+  currency?: string;
+  set: (p: Timeline) => void;
+}) {
+  const [selected, select] = useState(0),
+    [draft, change] = useState<Event>({
+      name: "",
+      date: v.start,
+      amount: "",
+      from: 0,
+      to: null,
+      delay: 0,
+      every: "Once",
+    }),
+    [editing, edit] = useState<number | null>(null);
+  const patch = (p: Partial<Timeline>) => set({ ...v, ...p });
+  const result = useMemo(() => attempt(() => timeline(v)), [v]);
+  const a = result.ok ? result.data : null;
+  const at = Math.min(selected, v.accounts.length - 1);
+  const update = (p: Partial<Event>) => change({ ...draft, ...p });
+  const reset = () => {
+    edit(null);
+    change({
+      name: "",
+      amount: "",
+      date: v.start,
+      every: "Once",
+      from: 0,
+      to: null,
+      delay: 0,
+    });
+  };
+  const [matches, suggest] = useState<ReturnType<typeof recurring>>([]);
+  const [feedback, message] = useState("");
+  const review = async () => {
+    try {
+      const rows =
+        localRows?.slice(0, 100) ??
+        (await api<Parameters<typeof recurring>[0]>(
+          "transactions?currency=" + currency + "&limit=100",
+        ));
+      const items = recurring(rows, v.start).filter(
+        (x) =>
+          !v.events.some(
+            (y) =>
+              y.name.toLowerCase() === x.name.toLowerCase() &&
+              Number(x.amount) === Number(y.amount) &&
+              x.every === y.every,
+          ),
+      );
+      suggest(items);
+      message(
+        items.length +
+          " new candidates across " +
+          rows.length +
+          " recent entries.",
+      );
+    } catch {
+      message("Cannot load posted entries. Try again later.");
+    }
+  };
+  const [error, fail] = useState("");
+  return (
+    <>
+      <h2>Cash calendar</h2>
+      <p>
+        Opening balances are scenarios. Confirm each as of the start date.
+        Same-day debits go first. Transfers in transit are unavailable. Amounts
+        already in flight on day one need an explicit incoming entry.
+      </p>
+      {a && goals.length > 0 && (
+        <details>
+          <summary>Goal funding · assign cash by priority</summary>
+          <p>
+            Choose where each goal could draw from. Only the lowest cash balance
+            above each buffer over {v.days} days is available. Higher priorities
+            go first, then earlier deadlines. Exclude money already recorded as
+            saved or invested from these accounts. This preview leaves your
+            balances and the long-term target unchanged.
+          </p>
+          {allocations(v, goals).map(
+            ({ goal: g, source, priority, reserved, left }) => {
+              const updateRule = (n: number, i: number) =>
+                patch({
+                  funding: [
+                    ...(v.funding ?? []).filter(
+                      (x) => x.id !== g.id && goals.some((y) => y.id === x.id),
+                    ),
+                    { id: g.id, priority: n, source: i },
+                  ],
+                });
+              return (
+                <div className="mx-panel" key={g.id}>
+                  <div className="mx-title">
+                    <h3>{g.name}</h3>
+                    <small>Due {g.due_month}</small>
+                  </div>
+                  <div className="mx-fields">
+                    <label>
+                      Priority
+                      <select
+                        aria-label={g.name + " priority"}
+                        value={priority}
+                        onChange={(e) => updateRule(+e.target.value, source)}
+                      >
+                        <option value={1}>High</option>
+                        <option value={2}>Standard</option>
+                        <option value={3}>Low</option>
+                      </select>
+                    </label>
+                    <label>
+                      Funding account
+                      <select
+                        aria-label={g.name + " funding account"}
+                        value={source}
+                        onChange={(e) => updateRule(priority, +e.target.value)}
+                      >
+                        <option value={-1}>Unassigned</option>
+                        {v.accounts.map((x, i) => (
+                          <option value={i} key={i}>
+                            {x.name} #{i + 1}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <p>
+                    {fmt(reserved)} available · {fmt(left)} still needed
+                  </p>
+                </div>
+              );
+            },
+          )}
+        </details>
+      )}
+      {(currency || localRows) && (
+        <details>
+          <summary>Review recurring payments</summary>
+          <p>
+            {localRows ? "Local statement. " : "Connected accounts. "}Looks for
+            three matching posted debits in the most recent 100 entries. Review
+            the next date and choose the right scenario account before adding.
+          </p>
+          <button onClick={review}>Find recurring bills</button>
+          <p>{feedback}</p>
+          {matches.map((x) => (
+            <div key={x.id} className="mx-row">
+              <span>
+                {x.name} · {fmt(x.amount)} {x.every} · last posted {x.last}
+              </span>
+              <button
+                onClick={() => {
+                  change({
+                    name: x.name,
+                    from: 0,
+                    to: null,
+                    date: x.date,
+                    every: x.every,
+                    amount: x.amount,
+                    delay: 0,
+                  });
+                  edit(null);
+                  suggest(matches.filter((y) => y.id !== x.id));
+                  message("Review the draft in Schedule below.");
+                }}
+              >
+                Review draft
+              </button>
+              <button
+                onClick={() => suggest(matches.filter((y) => y.id !== x.id))}
+              >
+                Ignore
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
+      <div className="mx-panel">
+        <div className="mx-row">
+          <label>
+            First day
+            <input
+              type="date"
+              value={v.start}
+              onChange={(e) => patch({ start: e.target.value })}
+            />
+          </label>
+          {[30, 90, 365].map((n) => (
+            <button
+              key={n}
+              aria-pressed={v.days === n}
+              onClick={() => patch({ days: n as Timeline["days"] })}
+            >
+              {n} days
+            </button>
+          ))}
+          <button
+            disabled={v.accounts.length >= 6}
+            onClick={() =>
+              patch({
+                accounts: [
+                  ...v.accounts,
+                  {
+                    name: "Account " + (v.accounts.length + 1),
+                    balance: "0",
+                    buffer: "0",
+                    asOf: v.start,
+                  },
+                ],
+              })
+            }
+          >
+            + Account
+          </button>
+        </div>
+        {v.accounts.map((x, i) => (
+          <div key={i} className="mx-fields">
+            {(["name", "balance", "buffer", "asOf"] as const).map((k, j) => (
+              <label key={k}>
+                {["Account", "Opening cash", "Reserve", "Balance date"][j]}
+                <input
+                  type={k === "asOf" ? "date" : "text"}
+                  value={x[k]}
+                  onChange={(e) =>
+                    patch({
+                      accounts: v.accounts.map((y, m) =>
+                        m === i ? { ...y, [k]: e.target.value } : y,
+                      ),
+                    })
+                  }
+                />
+              </label>
+            ))}
+            {i > 0 &&
+              i === v.accounts.length - 1 &&
+              !v.events.some((x) => x.from === i || x.to === i) && (
+                <button
+                  onClick={() => {
+                    patch({
+                      accounts: v.accounts.slice(0, -1),
+                      funding: v.funding?.filter((x) => x.source !== i),
+                    });
+                    reset();
+                  }}
+                >
+                  Remove account
+                </button>
+              )}
+          </div>
+        ))}
+        {v.accounts.some((x) => x.asOf !== v.start) && (
+          <button
+            onClick={() =>
+              patch({
+                accounts: v.accounts.map((x) => ({ ...x, asOf: v.start })),
+              })
+            }
+          >
+            I verified these opening balances
+          </button>
+        )}
+      </div>
+      {a ? (
+        <>
+          <Metrics
+            rows={[
+              ["First reserve breach", a.first ?? "None"],
+              ["Additional opening cash", fmt(a.needed)],
+              ["Closing cash", fmt(a.daily.at(-1)!.total)],
+              ["In transit at end", fmt(a.inTransit)],
+            ]}
+          />
+          <div className="mx-panel">
+            <div className="mx-choice">
+              {v.accounts.map((x, i) => (
+                <button
+                  key={i}
+                  aria-pressed={at === i}
+                  onClick={() => select(i)}
+                >
+                  {x.name}
+                </button>
+              ))}
+            </div>
+            <Plot
+              labels={a.daily.map((x) => x.day)}
+              series={[
+                {
+                  name: "Day close",
+                  values: a.daily.map((x) => Number(x.balances[at])),
+                },
+                {
+                  name: "Reserve",
+                  values: a.daily.map(() => Number(v.accounts[at].buffer)),
+                },
+              ]}
+            />
+            <p>
+              The line shows daily closes. The lowest balance includes intraday
+              debits before pay arrives.
+            </p>
+            <Grid
+              head={[
+                "Account",
+                "Lowest",
+                "Above reserve",
+                "First breach",
+                "Closing",
+              ]}
+              rows={a.accounts.map((x) => [
+                x.name,
+                fmt(x.low),
+                fmt(x.free),
+                x.first || "—",
+                fmt(x.closing),
+              ])}
+            />
+            <details>
+              <summary>Daily balances</summary>
+              <Grid
+                head={[
+                  "Date",
+                  ...v.accounts.map((x, i) => x.name + " #" + (i + 1)),
+                ]}
+                rows={a.daily.map((x) => [x.day, ...x.balances.map(fmt)])}
+              />
+            </details>
+          </div>
+        </>
+      ) : (
+        <p role="alert">
+          {!result.ok &&
+            (result.message.startsWith("Confirm")
+              ? result.message
+              : "Check all dates, names and amounts.")}
+        </p>
+      )}
+      <div className="mx-panel">
+        <h3>Schedule</h3>
+        <Grid
+          head={[
+            "First date",
+            "Description",
+            "Account",
+            "Amount",
+            "Repeat",
+            "Actions",
+          ]}
+          rows={v.events.map((x, i) => [
+            x.date,
+            x.name,
+            v.accounts[x.from].name +
+              (x.to !== null
+                ? " → " + v.accounts[x.to].name + " +" + x.delay + "d"
+                : ""),
+            fmt(x.amount),
+            x.every,
+            <div className="mx-row" key={i}>
+              <button
+                onClick={() => {
+                  change(x);
+                  edit(i);
+                }}
+              >
+                Edit
+              </button>
+              <button
+                onClick={() => {
+                  patch({ events: v.events.filter((_, j) => i !== j) });
+                  reset();
+                }}
+              >
+                Remove
+              </button>
+            </div>,
+          ])}
+        />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const item = {
+              ...draft,
+              amount:
+                draft.to !== null
+                  ? "-" + draft.amount.replace(/^-/, "")
+                  : draft.amount,
+            };
+            const next = {
+              ...v,
+              events:
+                editing === null
+                  ? [...v.events, item]
+                  : v.events.map((x, i) => (editing === i ? item : x)),
+            };
+            const check = attempt(() => timeline(next));
+            if (!check.ok)
+              return fail(
+                "Check balances, date and signed amount. Transfers need two different accounts.",
+              );
+            set(next);
+            fail("");
+            reset();
+          }}
+        >
+          <div className="mx-fields">
+            <label>
+              Description
+              <input
+                required
+                maxLength={60}
+                placeholder="Tuition"
+                value={draft.name}
+                onChange={(e) => update({ name: e.target.value })}
+              />
+            </label>
+            <label>
+              First occurrence
+              <input
+                required
+                type="date"
+                value={draft.date}
+                onChange={(e) => update({ date: e.target.value })}
+              />
+            </label>
+            <label>
+              Signed amount
+              <input
+                required
+                placeholder="-250"
+                value={draft.amount}
+                onChange={(e) => update({ amount: e.target.value })}
+              />
+            </label>
+            <label>
+              Source account
+              <select
+                value={draft.from}
+                onChange={(e) => update({ from: Number(e.target.value) })}
+              >
+                {v.accounts.map((x, i) => (
+                  <option key={i} value={i}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Type or destination
+              <select
+                value={draft.to ?? ""}
+                onChange={(e) =>
+                  update({
+                    to: e.target.value === "" ? null : Number(e.target.value),
+                  })
+                }
+              >
+                <option value="">Payment or income</option>
+                {v.accounts.map((x, i) => (
+                  <option key={i} value={i}>
+                    Transfer to {x.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {draft.to !== null && (
+              <label>
+                Settlement days
+                <input
+                  type="number"
+                  min={0}
+                  max={30}
+                  value={draft.delay}
+                  onChange={(e) => update({ delay: Number(e.target.value) })}
+                />
+              </label>
+            )}
+            <label>
+              Repeat
+              <select
+                value={draft.every}
+                onChange={(e) =>
+                  update({ every: e.target.value as Event["every"] })
+                }
+              >
+                {["Once", "Weekly", "Biweekly", "Monthly", "Yearly"].map(
+                  (x) => (
+                    <option key={x}>{x}</option>
+                  ),
+                )}
+              </select>
+            </label>
+          </div>
+          <p>
+            Use negative amounts for bills and positive amounts for income.
+            Transfers always debit the source. Month-end payments clamp to the
+            last day of shorter months.
+          </p>
+          <button className="mx-go">
+            {editing === null ? "Add event" : "Update event"}
+          </button>
+          {editing !== null && (
+            <button type="button" onClick={reset}>
+              Cancel
+            </button>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </form>
+      </div>
+      {a && (
+        <details>
+          <summary>Payment order · {a.logs.length} entries</summary>
+          <Grid
+            head={[
+              "Day",
+              "Event",
+              "Account",
+              "Change",
+              "Balance",
+              "Above reserve",
+            ]}
+            rows={a.logs.map((x) => [
+              x.day,
+              x.name,
+              x.account,
+              fmt(x.change),
+              fmt(x.balance),
+              fmt(x.gap),
+            ])}
+          />
+          <button
+            onClick={() => download("daily-cash.json", { inputs: v, ...a })}
+          >
+            Export calendar
+          </button>
+        </details>
+      )}
+    </>
+  );
+}

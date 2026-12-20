@@ -24,19 +24,24 @@ Open [localhost:3000](http://localhost:3000), create a local account and try the
 
 For a browser-only demo, run `npm ci` and `node scripts/build-offline.cjs`, then open `MyFinance_Workspace.html`. See [development, configuration and troubleshooting](docs/DEVELOPMENT.md).
 
+## Keep a plan current
+
+- **Docker Compose**. To queue due mock or Sandbox connections in the background, set `SYNC_POLL_MINUTES=60` in your ignored `.env` and recreate the sync service. In the wealth planner, select **Follow bank activity** to refresh the current draft every minute while visible. Include the partial month to see current mock data.
+- **Hosted workspace**. Open **Bank sync → Try example → Match transfer → Link plan**. Select **Sync example** to see a pending charge settle, a duplicate disappear and a rent correction change the forecast. The example runs in memory. A private CAD ledger can keep its plan linked across refreshes. See [automatic imports and limits](hosted/README.md).
+
 ## What happens when a sync fails?
 
 The Go worker claims a time-limited lease in PostgreSQL, reads the committed cursor and fetches provider pages outside the database transaction. Before publishing, it locks the relevant rows and rechecks the owner, starting cursor, lease and fencing token. Ledger changes and the cursor commit together.
 
-| Failure | Required behavior | Evidence |
-| --- | --- | --- |
-| Provider changes history mid-pagination | Discard the partial batch and restart from the original cursor | [Go pagination tests](services/sync/internal/syncer/store_integration_test.go) |
-| A delayed worker returns after takeover | Reject its stale write | [Lease takeover test](services/sync/internal/syncer/store_integration_test.go) |
-| Saving a new cursor fails | Roll back the transaction changes as well | [PostgreSQL rollback test](services/sync/internal/syncer/store_integration_test.go) |
-| A pending charge posts under a new ID | Retain transaction identity and manual categorization | [Settlement and correction tests](hosted/scripts/test-bank.mjs) |
-| The hosted sync worker dies after a page write | Hide partial data, resume from a durable checkpoint and publish one settled entry | [Process-kill test](hosted/scripts/test-sync-crash.mjs) |
+| Failure                                        | Required behavior                                                                 | Evidence                                                                            |
+| ---------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Provider changes history mid-pagination        | Discard the partial batch and restart from the original cursor                    | [Go pagination tests](services/sync/internal/syncer/store_integration_test.go)      |
+| A delayed worker returns after takeover        | Reject its stale write                                                            | [Lease takeover test](services/sync/internal/syncer/store_integration_test.go)      |
+| Saving a new cursor fails                      | Roll back the transaction changes as well                                         | [PostgreSQL rollback test](services/sync/internal/syncer/store_integration_test.go) |
+| A pending charge posts under a new ID          | Retain transaction identity and manual categorization                             | [Settlement and correction tests](hosted/scripts/test-bank.mjs)                     |
+| The hosted sync worker dies after a page write | Hide partial data, resume from a durable checkpoint and publish one settled entry | [Process-kill test](hosted/scripts/test-sync-crash.mjs)                             |
 
-The Go service restarts uncommitted batches from the last published cursor. The hosted Worker persists a staged page between requests. Each runtime has its own storage, authentication and deployment lifecycle.
+The Go service encrypts nonterminal pages and resumes them after worker loss. Stale, invalid or mutated batches restart from the last published cursor. See the [worker process recovery test](services/sync/internal/syncer/checkpoint_test.go). The hosted Worker persists a staged page between requests. Each runtime has its own storage, authentication and deployment lifecycle.
 
 ### Verify 10,000 transactions against PostgreSQL
 
@@ -44,14 +49,14 @@ The [replay workload](services/sync/internal/syncer/replay_scale_test.go) import
 
 ## Repository map
 
-| Path | Purpose |
-| --- | --- |
-| [apps/web](apps/web) | Next.js, TypeScript, account access, budgets and the wealth planner |
-| [services/sync](services/sync) | Go ingestion, bounded retries, worker recovery and risk simulations |
-| [database/migrations](database/migrations) | PostgreSQL constraints, ownership, version history and transaction state |
-| [hosted](hosted) | Worker and D1 edition with the forecast preview, CAD bank files, statement reconciliation, IEX data and indicative options |
-| [verification](verification) | Offline fixtures and an independent Python Decimal model |
-| [docs](docs) | [Architecture](docs/ARCHITECTURE.md), [engineering decisions](docs/ENGINEERING_DECISIONS.md), [security](docs/SECURITY.md) and [release checks](docs/RELEASE.md) |
+| Path                                       | Purpose                                                                                                                                                          |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [apps/web](apps/web)                       | Next.js, TypeScript, account access, budgets and the wealth planner                                                                                              |
+| [services/sync](services/sync)             | Go ingestion, bounded retries, worker recovery and risk simulations                                                                                              |
+| [database/migrations](database/migrations) | PostgreSQL constraints, ownership, version history and transaction state                                                                                         |
+| [hosted](hosted)                           | Worker and D1 edition with the forecast preview, CAD bank files, statement reconciliation, IEX data and indicative options                                       |
+| [verification](verification)               | Offline fixtures and an independent Python Decimal model                                                                                                         |
+| [docs](docs)                               | [Architecture](docs/ARCHITECTURE.md), [engineering decisions](docs/ENGINEERING_DECISIONS.md), [security](docs/SECURITY.md) and [release checks](docs/RELEASE.md) |
 
 ## Reproduce the evidence
 
@@ -68,4 +73,4 @@ The fixed-seed Decimal check compares 500 plans against the TypeScript solver. T
 
 ## Scope
 
-Use fictional data for local demos. The Go stack supports mock institutions and Plaid Sandbox. The hosted edition supports CAD file imports and has an optional, separately configured on-demand Plaid adapter. The hosted deployment is private. A GitHub merge does not publish it or share its data. Paper market tools simulate outcomes and submit no brokerage orders. Estimates depend on the selected assumptions and available data.
+Use fictional data for local demos. The Go stack supports mock institutions and Plaid Sandbox. The hosted edition supports CAD file imports and has an optional, separately configured Plaid adapter with visible-tab checks. The hosted deployment is private. A GitHub merge does not publish it or share its data. Paper market tools simulate outcomes and submit no brokerage orders. Estimates depend on the selected assumptions and available data.

@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"regexp"
+	"strconv"
 	"syscall"
 	"time"
 )
@@ -47,16 +48,33 @@ func main() {
 		log.Fatal("PLAID_MODE must be mock or sandbox")
 	}
 	service := &syncer.Service{DB: database, Provider: provider, Key: key}
+	pollMinutes := 0
+	if raw := os.Getenv("SYNC_POLL_MINUTES"); raw != "" && raw != "0" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 15 || n > 1440 {
+			log.Fatal("SYNC_POLL_MINUTES must be 0 or 15 to 1440")
+		}
+		pollMinutes = n
+	}
 	worker, stopWorker := context.WithCancel(context.Background())
 	defer stopWorker()
 	go func() {
 		ticker := time.NewTicker(15 * time.Second)
 		defer ticker.Stop()
+		var nextPoll time.Time
 		for {
 			select {
 			case <-worker.Done():
 				return
 			case <-ticker.C:
+				if pollMinutes > 0 && time.Now().After(nextPoll) {
+					ctx, cancel := context.WithTimeout(worker, 5*time.Second)
+					if _, err := service.ScheduleDue(ctx, time.Duration(pollMinutes)*time.Minute); err != nil {
+						log.Print("automatic sync scheduling failed")
+					}
+					cancel()
+					nextPoll = time.Now().Add(time.Minute)
+				}
 				ctx, cancel := context.WithTimeout(worker, 90*time.Second)
 				if err := service.RecoverOne(ctx); err != nil && !errors.Is(err, syncer.ErrBusy) {
 					log.Print("sync recovery failed")

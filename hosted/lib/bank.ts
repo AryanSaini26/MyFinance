@@ -26,6 +26,7 @@ export type Row = Entry & {
   uid: string;
   alias?: string;
   custom?: string;
+  excluded?: boolean;
   paired?: string;
 };
 export const period = z.strictObject({
@@ -132,6 +133,7 @@ export function reconcile(book: Book, batch: Feed) {
       uid,
       alias: v.prior ?? original?.alias,
       custom: original?.custom,
+      excluded: original?.excluded,
       paired: original?.paired,
     };
     if (!original) stats.new++;
@@ -209,12 +211,20 @@ export function reconcile(book: Book, batch: Feed) {
 export function adjust(
   b: Book,
   id: string,
-  op: "pair" | "unpair" | "category",
+  op: "pair" | "unpair" | "category" | "exclude" | "include",
   value: string,
 ) {
   const rows = b.rows.map((r) => ({ ...r })),
     a = rows.find((r) => r.uid === id);
   if (!a) throw Error("Row missing. Reload before editing.");
+  if (op === "exclude" || op === "include") {
+    a.excluded = op === "exclude" || undefined;
+    return log(
+      { ...b, rows },
+      (a.excluded ? "Excluded from forecast · " : "Restored to forecast · ") +
+        a.memo,
+    );
+  }
   if (op === "category") {
     if (
       value.length > 60 ||
@@ -318,7 +328,7 @@ export function suggestions(b: Book) {
   const byValue = new Map<string, Row[]>(),
     matches: [Row, Row][] = [];
   for (const r of b.rows)
-    if (!r.pending && !r.paired) {
+    if (!r.pending && !r.paired && !r.custom) {
       const signed = cents(r.amount);
       for (const v of byValue.get(String(-signed)) ?? []) {
         if (pairable(v, r)) matches.push([v, r]);

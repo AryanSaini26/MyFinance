@@ -1,5 +1,6 @@
 "use client";
 import { useState, useMemo, useRef, useEffect } from "react";
+import { cents, decimal } from "@/lib/goal-plan";
 import { api } from "@/lib/client-api";
 import {
   blank,
@@ -39,7 +40,29 @@ const demoFeed = () => ({
   ),
   removed: ["f"],
 });
-type Action = { id?: string; value?: string; items?: Entry[]; check?: Period };
+import { deriveBudget, type FollowPlan } from "@/lib/ledger-plan";
+import {
+  defaultWindow,
+  todayCanada,
+  type BudgetWindow,
+  type LiveBudget,
+} from "@/lib/live-budget";
+export type Flow = {
+  base: FollowPlan["base"];
+  budget: LiveBudget | null;
+  error: string;
+  demo: boolean;
+};
+const accountList = (items: Entry[]) =>
+  JSON.stringify([...new Set(items.map((e) => e.account))].sort());
+type Action = {
+  follow?: FollowPlan;
+  auto?: boolean;
+  id?: string;
+  value?: string;
+  items?: Entry[];
+  check?: Period;
+};
 type Picker = Window & {
   showOpenFilePicker?: () => Promise<FileSystemFileHandle[]>;
 };
@@ -47,7 +70,17 @@ const empty = { account: "", from: "", to: "", opening: "", closing: "" };
 function inspect(b: Book, p: Period) {
   return balance(b.rows, p.account, p.opening, p.closing, p.from, p.to);
 }
-export default function BankSync({ send }: { send: (text: string) => void }) {
+export default function BankSync({
+  send,
+  base,
+  onFlow,
+  openPlan,
+}: {
+  base?: FollowPlan["base"];
+  onFlow: (v: Flow | null) => void;
+  openPlan: () => void;
+  send: (text: string) => void;
+}) {
   const [saved, set] = useState<BankView>(),
     [sample, show] = useState<Book>(),
     [busy, lock] = useState(true),
@@ -68,6 +101,35 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
 
   const book = sample ?? saved?.book,
     rows = book?.rows ?? [];
+  const [demoFollow, demoLink] = useState<FollowPlan>();
+  const [opts, configure] = useState<BudgetWindow>(defaultWindow);
+  const [date, tick] = useState(() => todayCanada());
+  const [approved, approve] = useState<string>();
+  const [watch, monitor] = useState(false);
+  const [stamp, mark] = useState("");
+  const retry = useRef({ next: 0, count: 0 });
+  const follow = sample ? demoFollow : saved?.follow;
+  const policy = follow ?? opts;
+  const result = useMemo(
+    () =>
+      book ? deriveBudget(book, policy, sample ? "2027-01-01" : date) : null,
+    [book, policy, sample, date],
+  );
+  const budget = result?.budget;
+  const anchor = follow?.base.plan ?? base?.plan;
+  const difference =
+    anchor && budget
+      ? decimal(
+          cents(budget.net) - cents(anchor.takeHome) + cents(anchor.expenses),
+        )
+      : undefined;
+  useEffect(() => {
+    onFlow(
+      follow && result
+        ? { base: follow.base, ...result, demo: !!sample }
+        : null,
+    );
+  }, [follow, result, sample, onFlow]);
   const pairs = useMemo(() => (book ? suggestions(book) : []), [book]);
   const accounts = Array.from(new Set(rows.map((x) => x.account))).sort();
   const preview = useMemo(
@@ -101,6 +163,9 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
   );
   function reset() {
     stage(undefined);
+    approve(undefined);
+    monitor(false);
+    mark("");
     hold(undefined);
     change(empty);
     find("");
@@ -131,6 +196,8 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
   }, []);
   function example() {
     reset();
+    demoLink(undefined);
+    configure(defaultWindow);
     if (sample) {
       show(undefined);
       return;
@@ -156,14 +223,23 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
     lock(true);
     try {
       if (sample) {
-        if (op === "sync") {
+        if (op === "follow" || op === "pause") {
+          demoLink(body.follow);
+          say("Example only · private plan unchanged.");
+        } else if (op === "sync") {
           const r = reconcile(sample, demoFeed());
           show(r.book);
           say(r.summary);
         } else if (op === "check" && body.check) {
           show(checkPeriod(sample, body.check));
           say("Example statement checked.");
-        } else if (op === "pair" || op === "unpair" || op === "category") {
+        } else if (
+          op === "pair" ||
+          op === "unpair" ||
+          op === "category" ||
+          op === "exclude" ||
+          op === "include"
+        ) {
           show(adjust(sample, body.id!, op, body.value ?? ""));
           say("Example updated.");
         }
@@ -173,11 +249,15 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
       const v = await api<BankView>("bank", "POST", {
         op,
         version: saved.version,
+        scope: saved.scope,
         ...body,
       });
       set(v);
       if (op === "import" && draft) change(draft);
-      stage(undefined);
+      if (op === "import" && body.items) {
+        stage(undefined);
+        if (file) approve(accountList(body.items));
+      }
       if (op === "clear") reset();
       say(v.message ?? "");
     } catch (e) {
@@ -195,6 +275,9 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
     say("");
     lock(true);
     try {
+      monitor(false);
+      approve(undefined);
+      mark("");
       let h = file;
       if (choose) {
         [h] = await (window as Picker).showOpenFilePicker!();
@@ -229,6 +312,100 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
       lock(false);
     }
   }
+  useEffect(() => {
+    if (!saved || busy || batch || sample) return;
+    const snapshot = saved;
+    let cancelled = false,
+      running = false;
+    const shouldStop = () =>
+      cancelled || document.visibilityState !== "visible";
+    async function check() {
+      if (shouldStop() || running) return;
+      tick(todayCanada());
+      if (Date.now() < retry.current.next) return;
+      const bank = snapshot.connected && snapshot.auto;
+      const watching = !!(watch && file && approved);
+      if (!bank && !watching && !snapshot.follow) return;
+      running = true;
+      try {
+        const fresh = await api<BankView>("bank");
+        if (shouldStop()) return;
+        if (fresh.scope !== snapshot.scope)
+          throw Error("Account changed. Reload this page.");
+        if (fresh.version !== snapshot.version) {
+          set(fresh);
+          if (watching) {
+            monitor(false);
+            say("Ledger changed elsewhere. Review before resuming file sync.");
+          }
+          return;
+        }
+        let body: (Action & { op: string }) | undefined;
+        if (
+          bank &&
+          (fresh.pages ||
+            !fresh.updated ||
+            Date.now() - Date.parse(fresh.updated) >= 900000)
+        )
+          body = { op: "sync", auto: true };
+        if (watching && file) {
+          const f = await file.getFile();
+          if (f.size > 1500000) throw Error("File is over 1.5 MB.");
+          const entries = parseBankFile(await f.text(), nickname);
+          if (accountList(entries) !== approved)
+            throw Error("The accounts in this file changed.");
+          const delta = reconcile(fresh.book, { items: entries, removed: [] });
+          if (delta.changed) body = { op: "import", items: entries };
+        }
+        if (shouldStop()) return;
+        if (body) {
+          const next = await api<BankView>("bank", "POST", {
+            ...body,
+            scope: fresh.scope,
+            version: fresh.version,
+          });
+          if (cancelled) return;
+          set(next);
+          say(next.message ?? "Ledger updated.");
+        }
+        retry.current = { count: 0, next: 0 };
+        mark(new Date().toLocaleTimeString());
+      } catch {
+        if (cancelled) return;
+        if (watching) {
+          monitor(false);
+          approve(undefined);
+          say(
+            "File checks stopped. Recheck the file, accounts and access before resuming.",
+          );
+        } else {
+          const count = Math.min(5, retry.current.count + 1);
+          retry.current = { count, next: Date.now() + 30000 * 2 ** count };
+          say(
+            "Automatic check failed. Will retry in " +
+              2 ** (count - 1) +
+              " min. You can also reload the ledger.",
+          );
+        }
+      } finally {
+        running = false;
+      }
+    }
+    const timer = setInterval(check, 30000);
+    document.addEventListener("visibilitychange", check);
+    if (
+      snapshot.auto &&
+      (!snapshot.updated ||
+        snapshot.pages ||
+        Date.now() - Date.parse(snapshot.updated) >= 900000)
+    )
+      void check();
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [saved, busy, batch, sample, watch, file, approved, nickname]);
   function pass() {
     try {
       const text = asSheet(book!);
@@ -298,6 +475,9 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
                       onChange={(e) => {
                         name(e.target.value);
                         stage(undefined);
+                        approve(undefined);
+                        monitor(false);
+                        mark("");
                         hold(undefined);
                       }}
                     />
@@ -335,6 +515,9 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
                         say("Select one file at a time.");
                         return;
                       }
+                      approve(undefined);
+                      monitor(false);
+                      mark("");
                       hold(undefined);
                       void read(e.dataTransfer.files[0]);
                     }}
@@ -366,6 +549,9 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       if (f) {
+                        approve(undefined);
+                        monitor(false);
+                        mark("");
                         hold(undefined);
                         void read(f);
                       }
@@ -384,7 +570,23 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
                       Recheck linked file
                     </button>
                   )}
-                  <small>Read-only · link lasts until refresh</small>
+                  {file && approved && !batch && (
+                    <button
+                      disabled={busy}
+                      aria-pressed={watch}
+                      onClick={() => {
+                        retry.current = { next: 0, count: 0 };
+                        monitor(!watch);
+                      }}
+                    >
+                      {watch ? "Stop watching file" : "Watch linked file"}
+                    </button>
+                  )}
+                  <small>
+                    {watch
+                      ? "Watching every 30 seconds while visible. Changes to reviewed accounts save automatically."
+                      : "Read-only · link lasts until refresh. Review and save once to enable automatic imports."}
+                  </small>
                 </div>
               )}
               <details>
@@ -425,11 +627,13 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
                     </div>
                     <div className="mx-choice">
                       <button
-                        disabled={busy || !preview.data.changed}
+                        disabled={busy || (!preview.data.changed && !file)}
                         className="mx-go"
                         onClick={() => act("import", { items: batch })}
                       >
-                        Save &amp; reconcile
+                        {preview.data.changed
+                          ? "Save & reconcile"
+                          : "Approve unchanged file"}
                       </button>
                       <button disabled={busy} onClick={() => stage(undefined)}>
                         Discard preview
@@ -460,6 +664,22 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
                       ? "Continue sync · " + saved.pages + " pages staged"
                       : "Sync bank"}
                   </button>
+                  <button
+                    disabled={busy}
+                    aria-pressed={!!saved.auto}
+                    onClick={() => {
+                      retry.current = { count: 0, next: 0 };
+                      void act("auto", { auto: !saved.auto });
+                    }}
+                  >
+                    {saved.auto
+                      ? "Pause bank checks"
+                      : "Check every 15 minutes"}
+                  </button>
+                  <small>
+                    Checks run while this app is visible. Your bank determines
+                    when new entries arrive.
+                  </small>
                   <button
                     disabled={busy}
                     onClick={() =>
@@ -499,7 +719,8 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
                 <>
                   <p>
                     One Canadian institution · CAD accounts only · 90 days
-                    requested. Authorize on Plaid, then refresh on demand.
+                    requested. Authorize on Plaid, then sync manually or enable
+                    timed checks.
                   </p>
                   <button disabled={busy} onClick={() => act("start")}>
                     Begin Plaid link
@@ -508,6 +729,164 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
               )}
             </>
           )}
+        </div>
+      )}
+      {!sample && stamp && <small>Last automatic check · {stamp}</small>}
+      {(rows.length > 0 || follow) && (
+        <div className="mx-panel bank-flow">
+          <div className="mx-row">
+            <div>
+              <small>
+                {follow
+                  ? budget
+                    ? "Following posted activity"
+                    : "Plan on hold"
+                  : "Monthly averages · CAD"}
+                {sample ? " · Example · January 2027" : ""}
+              </small>
+              <h3>Plan from transactions</h3>
+            </div>
+            {!follow && (
+              <div className="mx-choice">
+                <label>
+                  Look back{" "}
+                  <select
+                    aria-label="Look back"
+                    value={opts.months}
+                    onChange={(e) =>
+                      configure({
+                        ...opts,
+                        months: Number(
+                          e.target.value,
+                        ) as BudgetWindow["months"],
+                      })
+                    }
+                  >
+                    {[1, 3, 6].map((n) => (
+                      <option key={n} value={n}>
+                        {n} month{n > 1 ? "s" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={opts.partial}
+                    onChange={(e) =>
+                      configure({ ...opts, partial: e.target.checked })
+                    }
+                  />{" "}
+                  Include this month
+                </label>
+              </div>
+            )}
+          </div>
+          {budget ? (
+            <>
+              <Metrics
+                rows={[
+                  ["Monthly inflow", fmt(budget.takeHome)],
+                  ["Monthly spending", fmt(budget.expenses)],
+                  ["Available for goals", fmt(budget.net)],
+                ]}
+              />
+              <p>
+                {budget.start} – {budget.stop} · {budget.observations.length}{" "}
+                active month(s).{" "}
+                {budget.partial ? "Includes a partial month. " : ""}Excludes
+                pending entries and matched transfers. All included credits
+                count as income. In the ledger, use Skip in plan for refunds,
+                loans or exceptional items. Statement balances stay unchanged.
+              </p>
+              {anchor && difference && (
+                <p>
+                  <strong>{fmt(difference)} per month</strong> compared with the{" "}
+                  {follow ? "original linked" : "current"} budget. Income
+                  changed by{" "}
+                  {fmt(
+                    decimal(cents(budget.takeHome) - cents(anchor.takeHome)),
+                  )}{" "}
+                  and spending by{" "}
+                  {fmt(
+                    decimal(cents(budget.expenses) - cents(anchor.expenses)),
+                  )}
+                  .
+                </p>
+              )}
+              <details>
+                <summary>Review monthly totals and sources</summary>
+                {budget.observations.map((m) => (
+                  <details key={m.month}>
+                    <summary>
+                      {m.month} · {m.count} posted · {fmt(m.income)} in ·{" "}
+                      {fmt(m.expenses)} out
+                    </summary>
+                    <Grid
+                      head={[
+                        "Date",
+                        "Account",
+                        "Description",
+                        "CAD",
+                        "Treatment",
+                      ]}
+                      rows={rows
+                        .filter((r) => r.day.slice(0, 7) === m.month)
+                        .map((r) => [
+                          r.day,
+                          r.account,
+                          r.memo,
+                          fmt(r.amount),
+                          r.pending
+                            ? "Pending"
+                            : r.paired
+                              ? "Transfer"
+                              : r.excluded
+                                ? "Skipped"
+                                : r.day > (sample ? "2027-01-01" : date)
+                                  ? "Future"
+                                  : Number(r.amount) > 0
+                                    ? "Inflow"
+                                    : "Spending",
+                        ])}
+                    />
+                  </details>
+                ))}
+              </details>
+            </>
+          ) : (
+            <p role="status">{result?.error}</p>
+          )}
+          <p>
+            Link your current scenario to recalculate income, spending and the
+            forecast whenever posted totals change. Saved versions stay intact.
+            Manual edits pause the link for this session.
+          </p>
+          <div className="mx-choice">
+            {follow ? (
+              <>
+                <button className="mx-go" onClick={openPlan}>
+                  View plan
+                </button>
+                <button disabled={busy} onClick={() => act("pause")}>
+                  Unlink plan
+                </button>
+              </>
+            ) : (
+              <button
+                className="mx-go"
+                disabled={busy || !base || !budget || !!batch}
+                onClick={() =>
+                  base && act("follow", { follow: { ...opts, base } })
+                }
+              >
+                Link plan
+              </button>
+            )}
+            {!follow && !base && (
+              <small>Complete a valid CAD plan first.</small>
+            )}
+          </div>
         </div>
       )}
       {!sample &&
@@ -672,7 +1051,9 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
               <h3>Possible transfers</h3>
               <p>
                 Confirm the same money moved between your accounts. Both entries
-                stay in balances and drop out of income and spending.
+                stay in balances and drop out of income and spending. For
+                unrelated entries, set a manual category on one row to dismiss
+                the suggestion.
               </p>
               {pairs.map(([x, y]) => {
                 const [a, b] = Number(x.amount) < 0 ? [x, y] : [y, x];
@@ -733,7 +1114,14 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
               </label>
             </div>
             <Grid
-              head={["Date", "Description", "Account", "CAD", "Category"]}
+              head={[
+                "Date",
+                "Description",
+                "Account",
+                "CAD",
+                "Category",
+                "Forecast",
+              ]}
               rows={selected.slice(start, start + 10).map((r) => [
                 r.day,
                 <>
@@ -766,6 +1154,20 @@ export default function BankSync({ send }: { send: (text: string) => void }) {
                     }}
                   >
                     {categoryFor(r) || "Categorize"}
+                  </button>
+                ),
+                r.paired ? (
+                  "Transfer"
+                ) : r.pending ? (
+                  "Pending"
+                ) : (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      act(r.excluded ? "include" : "exclude", { id: r.uid })
+                    }
+                  >
+                    {r.excluded ? "Include in plan" : "Skip in plan"}
                   </button>
                 ),
               ])}

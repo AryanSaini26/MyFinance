@@ -7,7 +7,7 @@ fs.mkdirSync("work", { recursive: true });
 buildSync({
   stdin: {
     contents:
-      'export * from "./lib/bank-service";export * from "./lib/bank";export * from "./lib/paper-session";export * from "./lib/backend";export * from "./lib/statement";export * from "./lib/sources";',
+      'export * from "./lib/bank-service";export * from "./lib/ledger-plan";export * from "./lib/live-budget";export * from "./lib/bank";export * from "./lib/paper-session";export * from "./lib/backend";export * from "./lib/statement";export * from "./lib/sources";',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -15,6 +15,9 @@ buildSync({
   outfile: "work/bank.cjs",
 });
 const {
+  rolling,
+  todayCanada,
+  deriveBudget,
   route,
   bankService,
   parseBankFile,
@@ -166,10 +169,94 @@ assert.equal(v.book.rows.find((x) => x.uid === prior).custom, "Lunch");
 assert.equal(calc().difference, "0.00");
 await action("check", { check: p });
 assert.equal(v.book.checks.length, 1);
+const policy = { months: 3, partial: false };
+const asOf = "2027-01-08";
+assert.match(deriveBudget(v.book, policy, asOf).error, /transfers/);
+assert.equal(todayCanada(new Date("2027-01-01T03:10:00Z")), "2026-12-31");
 const [[x, y]] = suggestions(v.book);
+assert.equal(suggestions(adjust(v.book, x.uid, "category", "Rent")).length, 0);
 await action("pair", { id: x.uid, value: y.uid });
 assert.equal(suggestions(v.book).length, 0);
 assert.equal(calc().expected, "3190.00");
+const base = {
+  name: "My scenario",
+  plan: {
+    currency: "CAD",
+    start: "2026-12",
+    target: "1000000",
+    invested: "25000",
+    takeHome: "6000",
+    expenses: "3500",
+    years: 18,
+    returnBps: 500,
+    inflationBps: 0,
+    cost: "0",
+    costMonth: 12,
+    includeGoals: true,
+  },
+  goals: [],
+};
+const follow = { base, ...policy };
+await endpoint(
+  { op: "follow", version: v.version, follow, scope: "a".repeat(64) },
+  409,
+);
+await endpoint(
+  { op: "follow", version: v.version, follow: { ...follow, months: 7 } },
+  400,
+);
+await action("follow", { follow });
+assert.deepEqual((await endpoint()).follow, follow);
+assert.equal((await endpoint(undefined, 200, "two")).follow, undefined);
+const current = deriveBudget(v.book, policy, asOf).budget;
+assert.equal(current.takeHome, "3800.00");
+assert.equal(current.net, "2490.00");
+assert.equal(current.observations[0].count, 3);
+assert.equal(deriveBudget(v.book, policy, "2026-12-25").budget, null);
+const preSettlement = reconcile(blank(), {
+  items: [a, b, e],
+  removed: [],
+}).book;
+assert.equal(
+  deriveBudget(preSettlement, { months: 1, partial: true }, "2026-12-01").budget
+    .net,
+  "3800.00",
+);
+assert.equal(deriveBudget(preSettlement, policy, asOf).budget.net, "2550.00");
+const after = reconcile(preSettlement, {
+  items: [g, { ...b, amount: "-1300" }],
+  removed: [],
+}).book;
+assert.equal(deriveBudget(after, policy, asOf).budget.net, "2440.00");
+const extra = { month: "2026-10", count: 1, expenses: "10.01", income: "1" };
+const mean = rolling(
+  [
+    extra,
+    { ...extra, month: "2026-09" },
+    { ...extra, month: "2026-11", count: 0 },
+    ...current.observations,
+  ],
+  policy,
+  asOf,
+);
+assert.equal(mean.expenses, "660.01");
+assert.equal(mean.observations.length, 2);
+assert.equal(
+  rolling([{ ...extra, income: "9999999999999" }], policy, asOf),
+  null,
+);
+await action("pause");
+assert.equal((await endpoint()).follow, undefined);
+await action("exclude", { id: prior });
+assert.equal(calc().difference, "0.00");
+assert.equal(deriveBudget(v.book, policy, asOf).budget.expenses, "1250.00");
+const replay = reconcile(v.book, {
+  items: [{ ...g, amount: "-59.99" }],
+  removed: [],
+});
+assert.equal(replay.book.rows.find((r) => r.uid === prior).excluded, true);
+await action("include", { id: prior });
+assert.equal(deriveBudget(v.book, policy, asOf).budget.net, "2490.00");
 const report = statement(asSheet(v.book), "", "");
 assert.equal(Number(report.observations[0].expenses), 1310);
 assert.equal(Number(report.observations[0].income), 3800);
@@ -182,6 +269,7 @@ assert.equal(
   false,
 );
 assert.equal(calc().difference, "-0.01");
+assert.match(deriveBudget(v.book, policy, asOf).error, /balances/);
 assert.throws(() => checkPeriod(v.book, p));
 await action("clear");
 assert.equal(v.book.rows.length, 0);
@@ -277,7 +365,15 @@ await endpoint({ op: "sync", version: v.version }, 503);
 v = await endpoint();
 assert.equal(v.pages, 1);
 assert.equal(v.book.rows.length, 0);
-await action("sync");
+await endpoint({ op: "sync", auto: true, version: v.version }, 409);
+await action("auto", { auto: true });
+assert.equal((await endpoint()).auto, true);
+await action("sync", { auto: true });
+const committed = v.version;
+await action("sync", { auto: true });
+assert.equal(v.version, committed);
+await action("auto", { auto: false });
+assert.equal((await endpoint()).auto, false);
 assert.equal(v.pages, 0);
 assert.deepEqual(cursors, [undefined, "first", "first", undefined, "restart"]);
 assert.equal(v.book.rows[0].amount, "-22.01");

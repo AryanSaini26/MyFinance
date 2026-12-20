@@ -184,3 +184,21 @@ Read [API walkthrough](API_WALKTHROUGH.md) for routes and full requests. Then fo
 - **CSV import fails:** check required headers, external IDs, date/amount format, size and account ownership.
 - **Playwright browser download unavailable:** install Chromium through a trusted supported path and optionally set PLAYWRIGHT_CHROMIUM_EXECUTABLE to it. CI uses Playwright's normal browser installation.
 - Balances are provider metadata, not a ledger-derived or real-time available balance. No FX conversion, payments, live investment execution, webhook worker, password recovery or automatic legacy-data migration is implemented. Link errors requiring re-authentication currently require disconnect/reconnect. [Security limits](SECURITY.md) and [verification](VERIFICATION.md) are explicit.
+
+## Scheduled imports and plan refresh
+
+Set `SYNC_POLL_MINUTES=60` in the private `.env`, then run `docker compose up -d --build sync`. Values from 15 through 1440 enable the scheduler. Zero or an unset variable disables it. Change the setting and recreate the service to stop new scheduled requests. Existing requests can finish. The scheduler covers all active mock or Sandbox connections in this installation. No browser needs to be open for the Go service to ingest data.
+
+Once a minute the scheduler can enqueue up to 100 due items. It skips queued, leased, failed and delayed items. The recovery loop claims work one item at a time. A second instance skips locked rows and respects the same fencing rules. An interval is a minimum delay after the previous successful publication, not a freshness guarantee. See [the concurrency test](../services/sync/internal/syncer/poll_test.go).
+
+**Follow bank activity** reads the selected currency's posted totals every minute while the planner is visible. It excludes pending, removed, paired and transfer-category rows. It uses the average across active months in the three-month window, excluding this month by default. All other credits, including refunds, are treated as income. This is a session setting. Save explicitly to record an immutable version. The separate [hosted workspace](../hosted/README.md) stores a private plan link and supports CAD file watching.
+
+## Recovery after a worker exits
+
+Apply migration 005 before upgrading the worker. A nonterminal provider page is encrypted and saved under the active lease. A replacement worker replays authenticated pages through the same pagination logic and requests only the missing tail. The terminal page, ledger changes, publication record, cursor and checkpoint cleanup commit together. No provider request runs inside the publication transaction.
+
+A connection change or disconnect clears the stage. A missing, unreadable, mutated or hour-old stage is discarded on recovery and restarts from the published cursor. If an item exhausts retries its encrypted stage can remain until the next attempt, disconnect or deletion. The staging mechanism reduces repeated fetches but still buffers one complete batch in memory. Use a disposable test database for the process-exit drill. The test terminates a child after page one and simulates lease expiry without waiting two minutes.
+
+## Browser test for linked plans
+
+After installing the root dependencies and Playwright Chromium, run `node verification/watch.cjs`. This bundles the hosted React bank view and bank API against synthetic SQLite storage. Chromium uses a simulated read-only file handle. The test verifies isolation of example data, refresh persistence, reapproval of an unchanged file, an automatic update on return to the tab, a stop on unexpected accounts and removal of the plan link. Native operating system file permissions and provider authorization require separate verification.

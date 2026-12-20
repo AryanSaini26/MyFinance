@@ -6,7 +6,7 @@ import Wealth, { sample } from "./wealth";
 import { Portfolio, Lab, Options } from "./lab";
 import { Dashboard, Debts, DataHealth, SymbolIcon } from "./cockpit";
 import { Storage } from "./cloud";
-import BankSync from "./bank-sync";
+import BankSync, { type Flow } from "./bank-sync";
 import Spending from "./spending";
 import type { statement } from "@/lib/statement";
 import Calendar from "./calendar";
@@ -271,8 +271,21 @@ export default function Suite({
   const [synced, inject] = useState<{ text: string; version: number }>();
   const [worksheet, link] = useState<ReturnType<typeof statement> | null>(null);
   const [savedTotals, retain] = useState<Revision["payload"]["observations"]>();
-  const observed = worksheet?.observations ?? savedTotals ?? bankMonths;
-  const [calendar, setCalendar] = useState<Timeline>(() => example(start));
+  const [flow, setFlow] = useState<Flow | null>(null);
+  const [detached, pause] = useState(false);
+  const receive = useCallback((v: Flow | null) => {
+    setFlow(v);
+    if (!v) pause(false);
+  }, []);
+  const following = flow && !detached && currency === "CAD" ? flow : null;
+  const actual = following?.budget;
+  const observed = following
+    ? (actual?.observations ?? [])
+    : (worksheet?.observations ?? savedTotals ?? bankMonths);
+  const [manualCalendar, setCalendar] = useState<Timeline>(() =>
+    example(start),
+  );
+  const calendar = following?.base.calendar ?? manualCalendar;
   const [base, branch] = useState<number>();
   const [tab, open] = useState(11),
     [seen, visit] = useState<number[]>([0]);
@@ -308,16 +321,42 @@ export default function Suite({
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
-  const [plan, edit] = useState(() => sample(currency, start)),
+  const [manual, edit] = useState(() => sample(currency, start)),
     [epoch, reset] = useState(0);
-  const [goals, setGoals] = useState<GoalInput[] | null>(offline ?? null),
+  const [manualGoals, setGoals] = useState<GoalInput[] | null>(offline ?? null),
     [frozen, freeze] = useState<number | null>(null);
   const [rows, list] = useState<Revision[]>([]),
-    [name, rename] = useState("My plan"),
+    [manualName, rename] = useState("My plan"),
     [notice, notify] = useState(""),
     [busy, lock] = useState(false),
     [selected, compare] = useState<Revision | null>(null),
     [archived, filter] = useState(false);
+  const plan = useMemo(
+    () =>
+      following
+        ? {
+            ...following.base.plan,
+            ...(actual
+              ? { takeHome: actual.takeHome, expenses: actual.expenses }
+              : {}),
+          }
+        : manual,
+    [following, actual, manual],
+  );
+  const goals = following?.base.goals ?? manualGoals;
+  const name = following?.base.name ?? manualName;
+  const detach = () => {
+    if (!following) return;
+    edit(plan);
+    setGoals(goals);
+    setCalendar(calendar);
+    rename(name);
+    pause(true);
+    freeze(null);
+    branch(undefined);
+    link(null);
+    retain(actual?.observations);
+  };
   const [loading, load] = useState(false);
   const key = storage + currency,
     version = rows[0]?.revision ?? 0;
@@ -397,7 +436,17 @@ export default function Suite({
     [plan, goals, valid],
   );
   const apply = (p: Partial<WealthInput>) => {
-    edit((old) => ({ ...old, ...p }));
+    if (following) {
+      if (!("years" in p)) {
+        setGoals(goals);
+        setCalendar(calendar);
+        rename(name);
+        freeze(null);
+        branch(undefined);
+      }
+      pause(true);
+    }
+    edit({ ...plan, ...p });
     reset((k) => k + 1);
     go(0);
   };
@@ -413,7 +462,7 @@ export default function Suite({
         goals,
         calendar,
         observations: observed,
-        basedOn: base,
+        basedOn: following ? undefined : base,
       };
       const body = JSON.stringify(input);
       if (request.current.body !== body)
@@ -566,11 +615,16 @@ export default function Suite({
                 aria-label="Scenario name"
                 maxLength={60}
                 value={name}
-                onChange={(e) => rename(e.target.value)}
+                onChange={(e) => {
+                  detach();
+                  rename(e.target.value);
+                }}
               />
               <button
                 disabled={
                   !valid ||
+                  !!following?.demo ||
+                  !!following?.error ||
                   !name.trim() ||
                   busy ||
                   loading ||
@@ -643,6 +697,44 @@ export default function Suite({
               </small>
             </div>
           )}
+          {flow && currency === "CAD" && tab !== 16 && (
+            <div className="mx-panel bank-flow" role="status">
+              <div className="mx-row">
+                <div>
+                  <small>
+                    {flow.demo ? "Example · " : ""}
+                    {detached
+                      ? "Manual draft · bank updates paused for this session"
+                      : actual
+                        ? "Following posted activity"
+                        : "Bank updates on hold"}
+                  </small>
+                  {following && (
+                    <p>
+                      {actual
+                        ? fmt(actual.takeHome) +
+                          " in · " +
+                          fmt(actual.expenses) +
+                          " out · " +
+                          fmt(actual.net) +
+                          " left per month"
+                        : flow.error + " Showing the original assumptions."}
+                    </p>
+                  )}
+                </div>
+                <div className="mx-choice">
+                  <button onClick={() => go(16)}>Review ledger</button>
+                  {detached ? (
+                    <button onClick={() => pause(false)}>
+                      Resume linked plan
+                    </button>
+                  ) : (
+                    <button onClick={detach}>Edit a copy</button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
           {tab === 11 && !r && goals && (
             <p role="alert">
               Review the plan amounts and dates to see a forecast.{" "}
@@ -652,14 +744,18 @@ export default function Suite({
           {tab === 11 && r && goals && (
             <Dashboard
               source={
-                frozen !== null
-                  ? "Saved goals · v" + frozen
-                  : worksheet
-                    ? "Statement applied"
-                    : JSON.stringify(plan) ===
-                        JSON.stringify(sample(currency, start))
-                      ? "Example budget"
-                      : "Draft budget"
+                following
+                  ? actual
+                    ? "Bank activity"
+                    : "Linked assumptions"
+                  : frozen !== null
+                    ? "Saved goals · v" + frozen
+                    : worksheet
+                      ? "Statement applied"
+                      : JSON.stringify(plan) ===
+                          JSON.stringify(sample(currency, start))
+                        ? "Example budget"
+                        : "Draft budget"
               }
               adjustIncome={(takeHome) => apply({ takeHome })}
               p={plan}
@@ -674,9 +770,20 @@ export default function Suite({
               <Debts p={plan} />
             </div>
           )}
-          {seen.includes(16) && (
+          {(!offline || seen.includes(16)) && (
             <div hidden={tab !== 16}>
               <BankSync
+                base={
+                  valid &&
+                  goals &&
+                  currency === "CAD" &&
+                  name.trim() &&
+                  timing.safeParse(calendar).success
+                    ? { plan, goals, name, calendar }
+                    : undefined
+                }
+                onFlow={receive}
+                openPlan={() => go(11)}
                 send={(csv) => {
                   if (currency !== "CAD") {
                     alert("Switch to CAD before reviewing your bank ledger.");
@@ -744,7 +851,13 @@ export default function Suite({
                   ? "Replaying stored goal amounts."
                   : "Waiting for goal data."}
               </p>
-              <button disabled={loading} onClick={refresh}>
+              <button
+                disabled={loading}
+                onClick={() => {
+                  detach();
+                  void refresh();
+                }}
+              >
                 {offline ? "Reset goals" : "Refresh goals"}
               </button>
             </div>
@@ -808,6 +921,7 @@ export default function Suite({
                 data={goals}
                 start={plan.start}
                 save={(updated) => {
+                  detach();
                   setCalendar((old) => ({
                     ...old,
                     funding: old.funding?.filter((f) =>
@@ -822,9 +936,14 @@ export default function Suite({
             )}
             {goals && (
               <Wealth
-                key={epoch}
+                key={
+                  epoch + "-" + (following ? JSON.stringify(plan) : "manual")
+                }
                 initial={plan}
-                changed={edit}
+                changed={(p) => {
+                  detach();
+                  edit(p);
+                }}
                 currency={currency}
                 start={start}
                 calculate={calculate}
@@ -840,7 +959,10 @@ export default function Suite({
                 currency={offline ? undefined : currency}
                 key={epoch + "-" + (base ?? 0)}
                 v={calendar}
-                set={setCalendar}
+                set={(v) => {
+                  detach();
+                  setCalendar(v);
+                }}
               />
             </div>
           )}

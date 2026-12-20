@@ -129,11 +129,16 @@ func (s *Service) fetchAndPublish(ctx context.Context, item, user, encrypted, st
 	if err != nil {
 		return Result{}, err
 	}
-	pages, cursor, err := Collect(ctx, s.Provider, token, start, s.Pause)
+	batch, err := s.resumePages(ctx, item, user, encrypted, start, fence)
 	if err != nil {
 		return Result{}, err
 	}
-	// Stage complete pages in memory. No DB connection is held over network I/O.
+	pages, cursor, err := Collect(ctx, batch, token, start, s.Pause)
+	if err != nil {
+		return Result{}, err
+	}
+	// The last page is fetched again on a crash. Publication and checkpoint
+	// cleanup share the same transaction. Never hold locks over network I/O.
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return Result{}, err
@@ -146,6 +151,11 @@ func (s *Service) fetchAndPublish(ctx context.Context, item, user, encrypted, st
 	}
 	if err != nil {
 		return Result{}, err
+	}
+	if len(pages) > 1 {
+		if _, err = tx.ExecContext(ctx, `DELETE FROM sync_checkpoints WHERE item_id=$1`, item); err != nil {
+			return Result{}, err
+		}
 	}
 	result := Result{Pages: len(pages)}
 	type link struct{ pending, posted string }

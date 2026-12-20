@@ -1,3 +1,4 @@
+import { simulation } from "./simulation";
 import { rates } from "./rates";
 import { versions } from "./versions";
 import { solveWealth, wealthInput } from "../wealth-plan";
@@ -26,6 +27,7 @@ async function listGoals(user: string, selected: string): Promise<Goal[]> {
 
 export async function goals(req: Request, path: string[], user: string) {
   const route = path.join("/");
+  if (route === "goals/risk") return simulation(req, user);
   if (route === "goals/rates" && req.method === "GET") return rates();
   if (route === "goals/versions") return versions(req, user);
   if (route === "goals" && req.method === "GET") {

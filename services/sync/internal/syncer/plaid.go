@@ -31,6 +31,7 @@ type Account struct {
 	} `json:"balances"`
 }
 type Transaction struct {
+	PendingID   string      `json:"pending_transaction_id"`
 	ID          string      `json:"transaction_id"`
 	AccountID   string      `json:"account_id"`
 	Description string      `json:"name"`

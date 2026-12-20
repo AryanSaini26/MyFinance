@@ -1,0 +1,13 @@
+Local synthetic benchmark. Two runs per worker count, three iterations per run. 2,000 paired paths, 360 months. No database, network, serialization or warm-up controls. Shared host.
+go version go1.26.6 linux/amd64
+cd services/sync && go test -bench=. -benchmem -benchtime=3x -count=2 ./internal/risk
+goos: linux
+goarch: amd64
+pkg: myfinance/sync/internal/risk
+cpu: AMD EPYC 9V74 80-Core Processor
+BenchmarkPaths/1workers-9         	       3	  32406246 ns/op	   43432 B/op	       7 allocs/op
+BenchmarkPaths/1workers-9         	       3	  32414245 ns/op	   43592 B/op	       7 allocs/op
+BenchmarkPaths/4workers-9         	       3	  11185607 ns/op	   45461 B/op	      15 allocs/op
+BenchmarkPaths/4workers-9         	       3	  11412487 ns/op	   44981 B/op	      14 allocs/op
+PASS
+ok  	myfinance/sync/internal/risk	0.484s

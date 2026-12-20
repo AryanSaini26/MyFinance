@@ -26,6 +26,7 @@ export default function Transactions() {
   const w = useWorkspace(),
     [file, setFile] = useState<File | null>(null),
     [key, setKey] = useState(() => crypto.randomUUID());
+  const [pair, link] = useState<string>("");
   const manual = w.accounts.filter((a) => !a.item_id && a.active);
   return (
     <Grid
@@ -40,6 +41,17 @@ export default function Transactions() {
               Transactions
             </Text>
           </Flex>
+          {pair && (
+            <Flex px="25px" gap="12px" align="center" wrap="wrap">
+              <Text>
+                Select the opposite entry in another account. Linked entries are
+                excluded from cash flow.
+              </Text>
+              <Button size="sm" onClick={() => link("")}>
+                Cancel match
+              </Button>
+            </Flex>
+          )}
           <Flex px="25px" gap="12px" mb="20px" wrap="wrap" className="filters">
             <FormControl flex="1">
               <FormLabel>Account</FormLabel>
@@ -104,6 +116,44 @@ export default function Transactions() {
                         ? " · manual category"
                         : " · predicted"}
                     </Text>
+                    {t.transfer_pair !== undefined &&
+                      !t.pending &&
+                      (t.transfer_pair ? (
+                        <Button
+                          size="xs"
+                          onClick={() =>
+                            w.action(async () => {
+                              await api(
+                                "transactions/pairs/" + t.transfer_pair,
+                                "DELETE",
+                              );
+                            }, "Transfer unlinked")
+                          }
+                        >
+                          Undo transfer
+                        </Button>
+                      ) : (
+                        <Button
+                          size="xs"
+                          isDisabled={w.busy || t.id === pair}
+                          onClick={() => {
+                            if (!pair) return link(t.id);
+                            void w.action(async () => {
+                              await api("transactions/pairs", "POST", {
+                                first: pair,
+                                second: t.id,
+                              });
+                              link("");
+                            }, "Transfer linked");
+                          }}
+                        >
+                          {!pair
+                            ? "Match transfer"
+                            : t.id === pair
+                              ? "Selected"
+                              : "Link opposite entry"}
+                        </Button>
+                      ))}
                   </Td>
                   <Td borderColor="transparent" color="white" fontSize="sm">
                     {t.description.split(/\s+/)[0]}

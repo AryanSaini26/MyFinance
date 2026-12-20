@@ -64,6 +64,7 @@ export async function linkToken(userId: string) {
       user: { client_user_id: userId },
       client_name: "MyFinance Sandbox",
       products: [Products.Transactions],
+      optional_products: [Products.Investments],
       country_codes: [CountryCode.Ca, CountryCode.Us],
       language: "en",
     }),
@@ -115,4 +116,52 @@ export async function removeItem(accessToken: string) {
     await requestPlaid(() =>
       client().itemRemove({ access_token: accessToken }),
     );
+}
+
+export async function investmentSnapshot(accessToken: string) {
+  if (mockMode())
+    return {
+      source: "Simulated holdings",
+      positions: [
+        {
+          symbol: "NORTH",
+          units: 5,
+          price: 110,
+          value: 550,
+          currency: "CAD",
+          basis: 500,
+          asOf: "2026-12-01",
+        },
+        {
+          symbol: "MAPLE",
+          units: 2,
+          price: 75,
+          value: 150,
+          currency: "CAD",
+          basis: null,
+          asOf: "2026-12-01",
+        },
+      ],
+    };
+  const response = await requestPlaid(() =>
+    client().investmentsHoldingsGet({ access_token: accessToken }),
+  );
+  const data = response.data;
+  return {
+    source: "Plaid Sandbox",
+    positions: data.holdings.map((h) => {
+      const security = data.securities.find(
+        (s) => s.security_id === h.security_id,
+      );
+      return {
+        symbol: security?.ticker_symbol ?? security?.name ?? "Unidentified",
+        units: h.quantity,
+        price: h.institution_price,
+        value: h.institution_value,
+        currency: h.iso_currency_code,
+        basis: h.cost_basis,
+        asOf: h.institution_price_as_of ?? null,
+      };
+    }),
+  };
 }

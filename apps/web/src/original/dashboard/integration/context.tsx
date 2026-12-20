@@ -20,6 +20,7 @@ export type Account = {
 };
 export type Category = { id: string; name: string };
 export type Entry = {
+  transfer_pair?: string | null;
   id: string;
   account_id: string;
   description: string;

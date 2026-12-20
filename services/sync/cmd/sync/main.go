@@ -8,6 +8,7 @@ import (
 	"errors"
 	_ "github.com/lib/pq"
 	"log"
+	"myfinance/sync/internal/risk"
 	"myfinance/sync/internal/syncer"
 	"net/http"
 	"os"
@@ -74,6 +75,34 @@ func main() {
 			return
 		}
 		w.Write([]byte("ok"))
+	})
+	slots := make(chan struct{}, 2)
+	mux.HandleFunc("POST /risk", func(w http.ResponseWriter, r *http.Request) {
+		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+secret)) != 1 {
+			http.Error(w, "unauthorized", 401)
+			return
+		}
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		default:
+			http.Error(w, "busy", 429)
+			return
+		}
+		var b risk.Batch
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32768))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&b) != nil {
+			http.Error(w, "bad batch", 400)
+			return
+		}
+		result, err := risk.Run(r.Context(), b, 4)
+		if err != nil {
+			http.Error(w, "invalid batch", 400)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(result)
 	})
 	mux.HandleFunc("POST /sync", func(w http.ResponseWriter, r *http.Request) {
 		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+secret)) != 1 {

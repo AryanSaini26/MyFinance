@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { cents } from "../goal-plan";
 import { z } from "zod";
 import { db, transaction } from "../db";
 import { ApiError, assertFound } from "../errors";
@@ -11,6 +13,68 @@ export async function transactions(req: Request, path: string[], user: string) {
   const method = req.method,
     route = path.join("/"),
     url = new URL(req.url);
+  if (route === "transactions/pairs" && method === "POST") {
+    const { first, second } = z
+      .strictObject({ first: uuid, second: uuid })
+      .parse(await json(req));
+    return transaction(async (c) => {
+      const pair = (
+        await c.query(
+          "SELECT id,amount::text,account_id,currency,transfer_pair FROM transactions WHERE id=ANY($1::uuid[]) AND user_id=$2 AND NOT pending AND removed_at IS NULL ORDER BY id FOR UPDATE",
+          [[first, second], user],
+        )
+      ).rows;
+      if (pair.length !== 2)
+        throw new ApiError(404, "NOT_FOUND", "Select two settled entries");
+      const [a, b] = pair;
+      if (a.transfer_pair && a.transfer_pair === b.transfer_pair)
+        return ok({ id: a.transfer_pair });
+      if (
+        a.transfer_pair ||
+        b.transfer_pair ||
+        a.currency !== b.currency ||
+        a.account_id === b.account_id ||
+        cents(a.amount) === 0n ||
+        cents(a.amount) + cents(b.amount) !== 0n
+      )
+        throw new ApiError(
+          409,
+          "NOT_MATCHED",
+          "Use equal and opposite entries in different accounts",
+        );
+      const id = randomUUID();
+      await c.query(
+        "UPDATE transactions SET transfer_pair=$1,updated_at=now() WHERE user_id=$2 AND id=ANY($3::uuid[])",
+        [id, user, [first, second]],
+      );
+      return ok({ id }, 201);
+    });
+  }
+  if (
+    path.length === 3 &&
+    path[0] === "transactions" &&
+    path[1] === "pairs" &&
+    method === "DELETE"
+  ) {
+    const result = await db().query(
+      "UPDATE transactions SET transfer_pair=NULL,updated_at=now() WHERE user_id=$1 AND transfer_pair=$2",
+      [user, uuid.parse(path[2])],
+    );
+    if (!result.rowCount)
+      throw new ApiError(404, "NOT_FOUND", "Transfer missing");
+    return ok({ ok: true });
+  }
+  if (route === "ledger/changes" && method === "GET") {
+    const code = currency.parse(url.searchParams.get("currency"));
+    return ok(
+      (
+        await db().query(
+          `SELECT l.sequence,l.state,l.transaction_id,l.old_amount,l.amount,l.recorded_at,t.description,t.canonical_id FROM ledger_changes l JOIN transactions t ON t.id=l.transaction_id AND t.user_id=l.user_id WHERE l.user_id=$1 AND l.currency=$2 ORDER BY sequence DESC LIMIT 50`,
+          [user, code],
+        )
+      ).rows,
+    );
+  }
   if (route === "transactions" && method === "GET") {
     const filter = z
       .object({
@@ -32,7 +96,7 @@ export async function transactions(req: Request, path: string[], user: string) {
       [filter.currency, "t.currency"],
       [
         filter.categoryId,
-        "COALESCE(t.category_override_id,t.predicted_category_id)",
+        "CASE WHEN t.transfer_pair IS NOT NULL THEN 'transfer' ELSE COALESCE(t.category_override_id,t.predicted_category_id) END",
       ],
       [filter.from, "t.date >="],
       [filter.to, "t.date <="],
@@ -55,7 +119,7 @@ export async function transactions(req: Request, path: string[], user: string) {
     return ok(
       (
         await db().query(
-          `SELECT t.id,t.account_id,t.description,t.amount,t.currency,to_char(t.date,'YYYY-MM-DD') AS date,t.pending,t.source,t.predicted_category_id,t.category_override_id,COALESCE(t.category_override_id,t.predicted_category_id) AS category_id FROM transactions t WHERE ${conditions.join(" AND ")} ORDER BY t.date DESC,t.id DESC LIMIT $${values.length - 1} OFFSET $${values.length}`,
+          `SELECT t.id,t.transfer_pair,t.canonical_id,t.account_id,t.description,t.amount,t.currency,to_char(t.date,'YYYY-MM-DD') AS date,t.pending,t.source,t.predicted_category_id,t.category_override_id,CASE WHEN t.transfer_pair IS NOT NULL THEN 'transfer' ELSE COALESCE(t.category_override_id,t.predicted_category_id) END AS category_id FROM transactions t WHERE ${conditions.join(" AND ")} ORDER BY t.date DESC,t.id DESC LIMIT $${values.length - 1} OFFSET $${values.length}`,
           values,
         )
       ).rows,

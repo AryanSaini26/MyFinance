@@ -306,3 +306,41 @@ func TestExpiredWorkerCannotPublish(t *testing.T) {
 		t.Fatal("publication count")
 	}
 }
+
+func TestCrossPageSettlementKeepsIdentity(t *testing.T) {
+	db := integrationDB(t)
+	user, item, key := fixture(t, db)
+	hold := txEntry("hold", "15")
+	hold.Pending = true
+	charge := txEntry("settled", "18")
+	charge.PendingID = hold.ID
+	p := &fake{fn: func(string, int) (Page, error) {
+		return Page{Accounts: []Account{account()}, Added: []Transaction{hold}, NextCursor: "auth"}, nil
+	}}
+	s := Service{DB: db, Key: key, Provider: p}
+	if _, e := s.Sync(context.Background(), item, user); e != nil {
+		t.Fatal(e)
+	}
+	var identity string
+	if e := db.QueryRow("UPDATE transactions SET category_override_id='shopping' WHERE plaid_transaction_id='hold' RETURNING canonical_id").Scan(&identity); e != nil {
+		t.Fatal(e)
+	}
+	p.fn = func(c string, _ int) (Page, error) {
+		if c == "second" {
+			return Page{Removed: []Removed{{ID: hold.ID}}, NextCursor: "done"}, nil
+		}
+		return Page{Added: []Transaction{charge}, NextCursor: "second", HasMore: true}, nil
+	}
+	for i := 0; i < 2; i++ {
+		if _, e := s.Sync(context.Background(), item, user); e != nil {
+			t.Fatal(e)
+		}
+	}
+	var n int
+	if e := db.QueryRow("SELECT count(*) FROM transactions WHERE canonical_id=$1 AND amount=-18 AND category_override_id='shopping' AND removed_at IS NULL AND NOT pending", identity).Scan(&n); e != nil || n != 1 {
+		t.Fatal("settlement lost correction")
+	}
+	if e := db.QueryRow("SELECT count(*) FROM ledger_changes WHERE state='Matched pending'").Scan(&n); e != nil || n != 1 {
+		t.Fatal("duplicate settlement journal entry")
+	}
+}

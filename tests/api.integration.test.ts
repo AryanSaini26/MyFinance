@@ -616,3 +616,121 @@ it("serializes simultaneous plan saves, isolates archives and replays the record
   expect(rows[1].archived).toBe(true);
   expect(rows[1].payload).toEqual(body);
 });
+
+it("links transfers once, protects both owners and invalidates on correction", async () => {
+  const other = (
+    await (
+      await request("accounts", "POST", {
+        name: "Second account",
+        currency: "CAD",
+      })
+    ).json()
+  ).id;
+  const add = async (accountId: string, amount: string) =>
+    (
+      await (
+        await request("transactions", "POST", {
+          accountId,
+          amount,
+          description: "entry",
+          date: "2027-01-02",
+          categoryId: "other",
+        })
+      ).json()
+    ).id;
+  const first = await add(accountA, "-500"),
+    second = await add(other, "500");
+  const path = "transactions/pairs",
+    match = { first, second };
+  expect((await request(path, "POST", match, cookieB)).status).toBe(404);
+  const a = await request(path, "POST", match);
+  expect(a.status).toBe(201);
+  const { id } = await a.json();
+  expect(
+    (
+      await (
+        await request(path, "POST", { first: second, second: first })
+      ).json()
+    ).id,
+  ).toBe(id);
+  const summary = async () =>
+    (await (await request("summary?month=2027-01")).json()).totals;
+  expect(await summary()).toEqual([]);
+  expect(
+    (await request(path + "/" + id, "DELETE", undefined, cookieB)).status,
+  ).toBe(404);
+  expect((await request(path + "/" + id, "DELETE")).status).toBe(200);
+  expect((await summary())[0].expenses).toBe("500.00");
+  await request(path, "POST", match);
+  await db().query("UPDATE transactions SET amount=450 WHERE id=$1", [second]);
+  expect((await summary())[0].income).toBe("450.00");
+  expect((await request(path, "POST", match)).status).toBe(409);
+  const changes = "ledger/changes?currency=CAD";
+  expect(
+    await (await request(changes, "GET", undefined, cookieB)).json(),
+  ).toEqual([]);
+  expect((await (await request(changes)).json()).length).toBeGreaterThan(4);
+});
+it("isolates sandbox holdings and keeps missing basis unknown", async () => {
+  const { id } = await (
+    await request("plaid/exchange", "POST", { publicToken: "mock-public" })
+  ).json();
+  const url = "items/" + id + "/holdings";
+  expect((await request(url, "GET", undefined, cookieB)).status).toBe(404);
+  const data = await (await request(url)).json();
+  expect(data.positions[1].basis).toBeNull();
+  expect(JSON.stringify(data)).not.toContain("mock-access");
+  await request("items/" + id, "DELETE");
+  expect((await request(url)).status).toBe(404);
+});
+it("resumes persisted paths, isolates users, invalidates changed assumptions and supports erasure", async () => {
+  const url = "goals/risk";
+  const p = {
+    start: 100,
+    monthly: 10,
+    due: [10, 0],
+    annual: 0.05,
+    sigma: 0.16,
+    crash: 0.1,
+    at: 1,
+    gap: 0,
+    rent: 0,
+    seed: 42,
+    extra: 0,
+  };
+  const original = globalThis.fetch;
+  const secret = process.env.SYNC_SERVICE_SECRET;
+  process.env.SYNC_SERVICE_SECRET = "a".repeat(36);
+  let offset = 0;
+  globalThis.fetch = async (_, opts) => {
+    offset = JSON.parse(String(opts?.body)).offset;
+    return Response.json({
+      paths: Array.from({ length: 250 }, (_, i) => [offset + i, 200]),
+      baseReserve: 0,
+      stressReserve: 0,
+    });
+  };
+  try {
+    expect((await request(url, "POST", { ...p, due: [] })).status).toBe(400);
+    expect((await (await request(url, "POST", p)).json()).paths).toHaveLength(
+      250,
+    );
+    expect((await (await request(url, "POST", p)).json()).paths[250]).toEqual([
+      250, 200,
+    ]);
+    expect(
+      (await (await request(url, "POST", p, cookieB)).json()).resumed,
+    ).toBe(0);
+    expect(
+      (await (await request(url, "POST", { ...p, seed: 22 })).json()).resumed,
+    ).toBe(0);
+    expect((await request(url, "DELETE")).status).toBe(200);
+    expect(
+      (await (await request(url, "POST", p, cookieB)).json()).resumed,
+    ).toBe(250);
+  } finally {
+    globalThis.fetch = original;
+    if (secret === undefined) delete process.env.SYNC_SERVICE_SECRET;
+    else process.env.SYNC_SERVICE_SECRET = secret;
+  }
+});

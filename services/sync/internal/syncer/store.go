@@ -148,6 +148,8 @@ func (s *Service) fetchAndPublish(ctx context.Context, item, user, encrypted, st
 		return Result{}, err
 	}
 	result := Result{Pages: len(pages)}
+	type link struct{ pending, posted string }
+	var links []link
 	for _, page := range pages {
 		for _, a := range page.Accounts {
 			if a.Balances.Currency != "CAD" && a.Balances.Currency != "USD" {
@@ -170,6 +172,9 @@ func (s *Service) fetchAndPublish(ctx context.Context, item, user, encrypted, st
 		}
 		changes := append(append([]Transaction{}, page.Added...), page.Modified...)
 		for _, t := range changes {
+			if t.PendingID != "" && !t.Pending && t.PendingID != t.ID {
+				links = append(links, link{t.PendingID, t.ID})
+			}
 			amount, e := Amount(string(t.Amount), true)
 			if e != nil {
 				return Result{}, e
@@ -206,6 +211,19 @@ func (s *Service) fetchAndPublish(ctx context.Context, item, user, encrypted, st
 		result.Added += len(page.Added)
 		result.Modified += len(page.Modified)
 		result.Removed += len(page.Removed)
+	}
+	// A pending removal and its settlement may arrive on different pages.
+	// Resolve explicit provider references after staging the entire batch.
+	for _, l := range links {
+		_, err = tx.ExecContext(ctx, `UPDATE transactions posted SET canonical_id=old.canonical_id,
+ category_override_id=COALESCE(posted.category_override_id,old.category_override_id)
+ FROM transactions old WHERE posted.user_id=$1 AND posted.item_id=$2 AND posted.plaid_transaction_id=$3
+ AND old.user_id=$1 AND old.item_id=$2 AND old.plaid_transaction_id=$4 AND old.pending
+ AND old.account_id=posted.account_id AND old.currency=posted.currency
+ AND NOT posted.pending AND posted.removed_at IS NULL AND posted.canonical_id<>old.canonical_id`, user, item, l.posted, l.pending)
+		if err != nil {
+			return Result{}, err
+		}
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE sync_state SET cursor=$1,last_synced_at=now(),last_error=NULL,lease_until=NULL,failures=0 WHERE item_id=$2`, cursor, item)
 	if err != nil {

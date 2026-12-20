@@ -2,7 +2,13 @@ import { z } from "zod";
 import { db, transaction } from "../db";
 import { ApiError, assertFound } from "../errors";
 
-import { bankAccounts, exchange, linkToken, removeItem } from "../plaid";
+import {
+  investmentSnapshot,
+  bankAccounts,
+  exchange,
+  linkToken,
+  removeItem,
+} from "../plaid";
 import { decryptToken, encryptToken } from "../security";
 import { currency, uuid } from "../validation";
 
@@ -10,11 +16,39 @@ import { json, ok } from "./shared";
 export async function connections(req: Request, path: string[], user: string) {
   const method = req.method,
     route = path.join("/");
+  if (
+    path.length === 3 &&
+    path[0] === "items" &&
+    path[2] === "holdings" &&
+    method === "GET"
+  ) {
+    const id = uuid.parse(path[1]);
+    const row = assertFound(
+      (
+        await db().query(
+          "SELECT access_token_encrypted FROM plaid_items WHERE id=$1 AND user_id=$2 AND status='active'",
+          [id, user],
+        )
+      ).rows[0],
+    );
+    const snapshot = await investmentSnapshot(
+      decryptToken(row.access_token_encrypted),
+    );
+    assertFound(
+      (
+        await db().query(
+          "SELECT id FROM plaid_items WHERE id=$1 AND user_id=$2 AND status='active' AND access_token_encrypted=$3",
+          [id, user, row.access_token_encrypted],
+        )
+      ).rows[0],
+    );
+    return ok(snapshot);
+  }
   if (route === "items" && method === "GET")
     return ok(
       (
         await db().query(
-          `SELECT i.id,i.institution_name,i.status,s.cursor<>'' AS has_cursor,s.last_synced_at,s.last_error FROM plaid_items i JOIN sync_state s ON s.item_id=i.id WHERE i.user_id=$1 ORDER BY i.created_at`,
+          `SELECT i.id,i.institution_name,i.status,s.cursor<>'' AS has_cursor,s.last_synced_at,s.last_error,s.failures,s.requested,s.lease_until,s.retry_at,(SELECT COUNT(*)::int FROM sync_publications p WHERE p.item_id=i.id) AS publications FROM plaid_items i JOIN sync_state s ON s.item_id=i.id WHERE i.user_id=$1 ORDER BY i.created_at`,
           [user],
         )
       ).rows,

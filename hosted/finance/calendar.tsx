@@ -9,6 +9,9 @@ import {
   type Timeline,
 } from "@/lib/timeline";
 import { attempt, Grid, Metrics, Plot, download, fmt } from "./instruments";
+import { openingAudit, reconcileCalendar } from "@/lib/close";
+import { todayCanada } from "@/lib/live-budget";
+import type { Book } from "@/lib/bank";
 type Event = Timeline["events"][number];
 export default function Calendar({
   v,
@@ -16,7 +19,9 @@ export default function Calendar({
   set,
   localRows,
   currency,
+  ledger,
 }: {
+  ledger?: Book;
   v: Timeline;
   goals: GoalInput[];
   localRows?: Parameters<typeof recurring>[0];
@@ -89,6 +94,41 @@ export default function Calendar({
         Same-day debits go first. Transfers in transit are unavailable. Amounts
         already in flight on day one need an explicit incoming entry.
       </p>
+      {ledger && a && (
+        <details>
+          <summary>Compare scheduled payments with linked activity</summary>
+          <p>
+            Account names must match. Opening balances use an adjacent
+            reconciled statement. Only unambiguous exact matches are marked as
+            paid. Similar names, different amounts or posting dates within three
+            days require review. Your ledger and schedule are unchanged.
+          </p>
+          <Grid
+            head={["Account", "Opening balance check"]}
+            rows={openingAudit(v, ledger).map((x) => [x.name, x.state])}
+          />
+          <Grid
+            head={[
+              "Due",
+              "Account",
+              "Payment",
+              "Planned",
+              "Posted",
+              "Difference",
+              "Status",
+            ]}
+            rows={reconcileCalendar(v, ledger, todayCanada()).map((x) => [
+              x.event.day,
+              x.event.account,
+              x.event.name,
+              fmt(x.event.change),
+              x.row?.day ?? "—",
+              x.difference === null ? "—" : fmt(x.difference),
+              x.status,
+            ])}
+          />
+        </details>
+      )}
       {a && goals.length > 0 && (
         <details>
           <summary>Goal funding · assign cash by priority</summary>

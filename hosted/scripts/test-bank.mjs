@@ -1,3 +1,4 @@
+import "./test-household.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { buildSync } from "esbuild";
 import fs from "node:fs";

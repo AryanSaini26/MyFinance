@@ -6,6 +6,12 @@ MyFinance turns a transaction history into a dated cash-flow plan. It answers tw
 
 [Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
 
+## Try a fictional household
+
+In the [hosted workspace](hosted), open **Fictional demo** or visit `/demo`. Play six bank updates across 90 days. Watch a card hold settle, a statement correction release the forecast and a duplicate delivery leave the totals unchanged. Use **Plan & stress** to combine a pay gap, moving costs and market losses. **Portfolio** separates deposits from gains. The scenario stays in memory and uses no bank or market credentials.
+
+[Replay model](hosted/lib/household.ts) · [Reconciliation rules](hosted/lib/close.ts) · [Regression tests](hosted/scripts/test-household.mjs) · [Browser checks](verification/demo.cjs)
+
 ## Run locally with Docker Compose
 
 Install Node.js 24 and Docker Compose v2. The default demo uses simulated bank data and needs no provider credentials.

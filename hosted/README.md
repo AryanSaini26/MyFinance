@@ -2,6 +2,12 @@
 
 This directory contains the application deployed as a private Site. It has its own lockfile, Worker entrypoint and D1 schema. The source includes the interactive forecast, CAD statement reconciliation, Alpaca paper market data and browser-only practice ledger. It never places broker orders.
 
+## Explore without linking a bank
+
+Open **Fictional demo** at `/demo`. The sample follows Jordan through three monthly closes in CAD. A mismatch holds the rolling budget at the last balanced month. The last update replays the corrected batch. Check for 42 rows, $36,064 in net worth and $2,254.67 in average monthly surplus. Reset goes back to January. Refresh restores the corrected March view. Only **Export scenario** writes a file.
+
+The stress test assumes fixed income and spending, end-of-month saving and a hypothetical return. It searches for the minimum extra take-home pay, to the cent, that covers the dated goals and terminal target. Tax figures are illustrative 2026 Ontario estimates. Investment returns assume external flows at period end. The real calendar also compares scheduled events with posted rows for a followed ledger. Only unique matches with the same account, date, name and amount are confirmed automatically.
+
 ## Run locally
 
 From this directory with Node 24 and npm, run the following commands. The first build produces the local Worker configuration. Use a fresh local database for the initial schema.

@@ -6,9 +6,24 @@ MyFinance turns a transaction history into a dated cash-flow plan. It answers tw
 
 [View the dashboard](https://aryansaini.aryansaini2626.chatgpt.site/work/myfinance/#finance-view) · [PostgreSQL benchmark](docs/REPLAY.md) · [Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
 
-[![Import throughput rose 2.66× at the cost of higher p95 sync latency](docs/assets/myfinance-results.svg)](https://aryansaini.aryansaini2626.chatgpt.site/work/myfinance/#finance-view)
+[![Fictional household overview showing upcoming bills and savings goals](docs/assets/overview.jpg)](https://aryansaini.aryansaini2626.chatgpt.site/work/myfinance/#finance-view)
 
-In a [PostgreSQL 16 benchmark](https://github.com/AryanSaini26/MyFinance/actions/runs/50652140694/job/156295882739), increasing concurrency from one to four workers cut the median time to import 10,000 synthetic transactions from **5.75 s to 2.17 s**. The median per-trial p95 for a 500-record sync rose from **294 ms to 486 ms**, excluding queue time. [Reproduce the five paired trials and correction replay](docs/REPLAY.md).
+[Spending](docs/assets/spending.jpg) · [Scenario lab](docs/assets/lab.jpg) · [Mobile view](docs/assets/mobile.jpg)
+
+## When more workers help
+
+A [PostgreSQL 16 run](https://github.com/AryanSaini26/MyFinance/actions/runs/50659580784/job/156319128250) compared one and four workers with four database connections. Five paired trials each imported 10,000 synthetic transactions. Median throughput rose **2.59×**, from 1,489 to 3,861 records/s. Batch duration fell from 6.71 s to 2.59 s, but the median p95 for an individual 500-record sync rose from 342 to 574 ms before counting queue time.
+
+A separate test sent half the requests to one slow bank connection. Every burst repeated the original transaction IDs. All **3,840 requests** reconciled to **1,920 unique events**, including after 7,421 busy retries. Four workers had the lowest median p95 for end-to-end completion. Eight spent more time retrying.
+
+| Workers | Queue p95 | Completion p95 | Busy retries per burst |
+|---:|---:|---:|---:|
+| 1 | 2,549 ms | 2,554 ms | 0 |
+| 2 | 1,781 ms | 1,792 ms | 175 |
+| 4 | 1,721 ms | 1,731 ms | 629 |
+| 8 | 1,872 ms | 1,912 ms | 1,719 |
+
+Medians of three synthetic bursts of 320 requests per setting, Go race detector enabled. [Raw results](docs/contention.json) · [Reproduction and limitations](docs/REPLAY.md) · [Lease and retry tests](services/sync/internal/syncer/contention_test.go)
 
 ## Try a fictional household
 

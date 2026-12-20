@@ -1,0 +1,682 @@
+{
+  "run": 50659580784,
+  "job": 156319128250,
+  "recovery_after_forced_expiry_us": 10991,
+  "stale_rejections": 1,
+  "bursts": [
+    {
+      "workers": 1,
+      "processes": 1,
+      "jobs": 320,
+      "retries": 0,
+      "queue_p95_ms": 2956.453,
+      "completion_p95_ms": 2961.881,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 2,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 172,
+      "queue_p95_ms": 1891.757,
+      "completion_p95_ms": 1901.877,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 654,
+      "queue_p95_ms": 1788.759,
+      "completion_p95_ms": 1820.734,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 8,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 1721,
+      "queue_p95_ms": 1862.837,
+      "completion_p95_ms": 1911.775,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 8,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 1719,
+      "queue_p95_ms": 1922.155,
+      "completion_p95_ms": 1968.942,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 626,
+      "queue_p95_ms": 1720.535,
+      "completion_p95_ms": 1731.094,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 2,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 175,
+      "queue_p95_ms": 1749.273,
+      "completion_p95_ms": 1759.945,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "processes": 1,
+      "jobs": 320,
+      "retries": 0,
+      "queue_p95_ms": 2548.823,
+      "completion_p95_ms": 2554.06,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 2,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 177,
+      "queue_p95_ms": 1781.439,
+      "completion_p95_ms": 1792.441,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 8,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 1548,
+      "queue_p95_ms": 1872.36,
+      "completion_p95_ms": 1897.039,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "processes": 1,
+      "jobs": 320,
+      "retries": 0,
+      "queue_p95_ms": 2463.338,
+      "completion_p95_ms": 2468.726,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 629,
+      "queue_p95_ms": 1719.401,
+      "completion_p95_ms": 1729.938,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    }
+  ],
+  "docker_bursts": [
+    {
+      "workers": 1,
+      "processes": 1,
+      "jobs": 320,
+      "retries": 0,
+      "queue_p95_ms": 1869.593,
+      "completion_p95_ms": 1872.89,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 2,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 172,
+      "queue_p95_ms": 1436.614,
+      "completion_p95_ms": 1445.795,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 666,
+      "queue_p95_ms": 1445.634,
+      "completion_p95_ms": 1455.381,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 8,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 1708,
+      "queue_p95_ms": 1453.093,
+      "completion_p95_ms": 1488.116,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 8,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 1634,
+      "queue_p95_ms": 1447.248,
+      "completion_p95_ms": 1499.766,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 653,
+      "queue_p95_ms": 1426.299,
+      "completion_p95_ms": 1445.136,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 2,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 204,
+      "queue_p95_ms": 1492.024,
+      "completion_p95_ms": 1502.71,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "processes": 1,
+      "jobs": 320,
+      "retries": 0,
+      "queue_p95_ms": 1901.877,
+      "completion_p95_ms": 1905.312,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 2,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 171,
+      "queue_p95_ms": 1434.232,
+      "completion_p95_ms": 1444.36,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 8,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 1642,
+      "queue_p95_ms": 1446.922,
+      "completion_p95_ms": 1482.341,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "processes": 1,
+      "jobs": 320,
+      "retries": 0,
+      "queue_p95_ms": 1876.376,
+      "completion_p95_ms": 1879.695,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "processes": 2,
+      "jobs": 320,
+      "retries": 628,
+      "queue_p95_ms": 1461.697,
+      "completion_p95_ms": 1474.128,
+      "rows": 160,
+      "events": 160,
+      "mismatches": 0
+    }
+  ],
+  "replay": [
+    {
+      "workers": 1,
+      "phase": "load",
+      "records": 10000,
+      "elapsed_ms": 6714.46,
+      "records_per_sec": 1489.3,
+      "p50_us": 329000,
+      "p95_us": 340818,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "phase": "correct",
+      "records": 2000,
+      "elapsed_ms": 1250.71,
+      "records_per_sec": 1599.1,
+      "p50_us": 62436,
+      "p95_us": 64289,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "phase": "replay",
+      "records": 2000,
+      "elapsed_ms": 1183.39,
+      "records_per_sec": 1690.1,
+      "p50_us": 59184,
+      "p95_us": 60890,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "load",
+      "records": 10000,
+      "elapsed_ms": 2652.0,
+      "records_per_sec": 3770.7,
+      "p50_us": 490668,
+      "p95_us": 627697,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "correct",
+      "records": 2000,
+      "elapsed_ms": 473.88,
+      "records_per_sec": 4220.4,
+      "p50_us": 92980,
+      "p95_us": 97056,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "replay",
+      "records": 2000,
+      "elapsed_ms": 463.71,
+      "records_per_sec": 4313.0,
+      "p50_us": 87980,
+      "p95_us": 113054,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "load",
+      "records": 10000,
+      "elapsed_ms": 2590.01,
+      "records_per_sec": 3861.0,
+      "p50_us": 507672,
+      "p95_us": 555586,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "correct",
+      "records": 2000,
+      "elapsed_ms": 475.93,
+      "records_per_sec": 4202.3,
+      "p50_us": 95337,
+      "p95_us": 98016,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "replay",
+      "records": 2000,
+      "elapsed_ms": 454.12,
+      "records_per_sec": 4404.2,
+      "p50_us": 88384,
+      "p95_us": 98131,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "phase": "load",
+      "records": 10000,
+      "elapsed_ms": 6709.84,
+      "records_per_sec": 1490.3,
+      "p50_us": 330211,
+      "p95_us": 342483,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "phase": "correct",
+      "records": 2000,
+      "elapsed_ms": 1265.95,
+      "records_per_sec": 1579.8,
+      "p50_us": 63213,
+      "p95_us": 64160,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "phase": "replay",
+      "records": 2000,
+      "elapsed_ms": 1192.82,
+      "records_per_sec": 1676.7,
+      "p50_us": 59571,
+      "p95_us": 61098,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "phase": "load",
+      "records": 10000,
+      "elapsed_ms": 6767.32,
+      "records_per_sec": 1477.7,
+      "p50_us": 332602,
+      "p95_us": 360653,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "phase": "correct",
+      "records": 2000,
+      "elapsed_ms": 1247.9,
+      "records_per_sec": 1602.7,
+      "p50_us": 61944,
+      "p95_us": 66415,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "phase": "replay",
+      "records": 2000,
+      "elapsed_ms": 1165.11,
+      "records_per_sec": 1716.6,
+      "p50_us": 58154,
+      "p95_us": 60856,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "load",
+      "records": 10000,
+      "elapsed_ms": 2603.2,
+      "records_per_sec": 3841.4,
+      "p50_us": 515402,
+      "p95_us": 574046,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "correct",
+      "records": 2000,
+      "elapsed_ms": 473.04,
+      "records_per_sec": 4227.9,
+      "p50_us": 94484,
+      "p95_us": 96464,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "replay",
+      "records": 2000,
+      "elapsed_ms": 437.6,
+      "records_per_sec": 4570.4,
+      "p50_us": 87024,
+      "p95_us": 92594,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "load",
+      "records": 10000,
+      "elapsed_ms": 2563.54,
+      "records_per_sec": 3900.9,
+      "p50_us": 490972,
+      "p95_us": 621343,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "correct",
+      "records": 2000,
+      "elapsed_ms": 472.11,
+      "records_per_sec": 4236.3,
+      "p50_us": 94038,
+      "p95_us": 96501,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "replay",
+      "records": 2000,
+      "elapsed_ms": 461.24,
+      "records_per_sec": 4336.1,
+      "p50_us": 89537,
+      "p95_us": 105201,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "phase": "load",
+      "records": 10000,
+      "elapsed_ms": 6718.4,
+      "records_per_sec": 1488.4,
+      "p50_us": 330130,
+      "p95_us": 347368,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "phase": "correct",
+      "records": 2000,
+      "elapsed_ms": 1270.4,
+      "records_per_sec": 1574.3,
+      "p50_us": 63188,
+      "p95_us": 65514,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "phase": "replay",
+      "records": 2000,
+      "elapsed_ms": 1215.53,
+      "records_per_sec": 1645.4,
+      "p50_us": 59834,
+      "p95_us": 63376,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "phase": "load",
+      "records": 10000,
+      "elapsed_ms": 6636.04,
+      "records_per_sec": 1506.9,
+      "p50_us": 326744,
+      "p95_us": 335349,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "phase": "correct",
+      "records": 2000,
+      "elapsed_ms": 1232.72,
+      "records_per_sec": 1622.4,
+      "p50_us": 61755,
+      "p95_us": 63104,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 1,
+      "phase": "replay",
+      "records": 2000,
+      "elapsed_ms": 1278.46,
+      "records_per_sec": 1564.4,
+      "p50_us": 59505,
+      "p95_us": 67434,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "load",
+      "records": 10000,
+      "elapsed_ms": 2482.85,
+      "records_per_sec": 4027.6,
+      "p50_us": 489272,
+      "p95_us": 514307,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "correct",
+      "records": 2000,
+      "elapsed_ms": 481.15,
+      "records_per_sec": 4156.7,
+      "p50_us": 95533,
+      "p95_us": 100610,
+      "pool_waits": 0,
+      "mismatches": 0
+    },
+    {
+      "workers": 4,
+      "phase": "replay",
+      "records": 2000,
+      "elapsed_ms": 520.71,
+      "records_per_sec": 3840.9,
+      "p50_us": 86547,
+      "p95_us": 174559,
+      "pool_waits": 0,
+      "mismatches": 0
+    }
+  ],
+  "burst_medians": [
+    {
+      "workers": 1,
+      "queue_p95_ms": 2548.823,
+      "completion_p95_ms": 2554.06,
+      "retries": 0
+    },
+    {
+      "workers": 2,
+      "queue_p95_ms": 1781.439,
+      "completion_p95_ms": 1792.441,
+      "retries": 175
+    },
+    {
+      "workers": 4,
+      "queue_p95_ms": 1720.535,
+      "completion_p95_ms": 1731.094,
+      "retries": 629
+    },
+    {
+      "workers": 8,
+      "queue_p95_ms": 1872.36,
+      "completion_p95_ms": 1911.775,
+      "retries": 1719
+    }
+  ],
+  "replay_medians": [
+    {
+      "workers": 1,
+      "phase": "load",
+      "elapsed_ms": 6714.46,
+      "p50_us": 330130,
+      "p95_us": 342483,
+      "records_per_sec": 1489.3
+    },
+    {
+      "workers": 1,
+      "phase": "correct",
+      "elapsed_ms": 1250.71,
+      "p50_us": 62436,
+      "p95_us": 64289,
+      "records_per_sec": 1599.1
+    },
+    {
+      "workers": 1,
+      "phase": "replay",
+      "elapsed_ms": 1192.82,
+      "p50_us": 59505,
+      "p95_us": 61098,
+      "records_per_sec": 1676.7
+    },
+    {
+      "workers": 4,
+      "phase": "load",
+      "elapsed_ms": 2590.01,
+      "p50_us": 490972,
+      "p95_us": 574046,
+      "records_per_sec": 3861.0
+    },
+    {
+      "workers": 4,
+      "phase": "correct",
+      "elapsed_ms": 473.88,
+      "p50_us": 94484,
+      "p95_us": 97056,
+      "records_per_sec": 4220.4
+    },
+    {
+      "workers": 4,
+      "phase": "replay",
+      "elapsed_ms": 461.24,
+      "p50_us": 87980,
+      "p95_us": 105201,
+      "records_per_sec": 4336.1
+    }
+  ]
+}

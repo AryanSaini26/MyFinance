@@ -11,11 +11,16 @@ import "./wealth.css";
 type Props = {
   currency: WealthInput["currency"];
   start: string;
+  initial?: WealthInput;
+  changed?: (input: WealthInput) => void;
   calculate?: (input: WealthInput) => Promise<WealthResult>;
 };
 const requestPlan = (plan: WealthInput) =>
   api<WealthResult>("goals/wealth", "POST", plan);
-function sample(currency: Props["currency"], start: string): WealthInput {
+export function sample(
+  currency: Props["currency"],
+  start: string,
+): WealthInput {
   return {
     currency,
     start,
@@ -158,9 +163,11 @@ function Chart({ r }: { r: WealthResult }) {
 export default function Wealth({
   currency,
   start,
+  initial,
+  changed,
   calculate = requestPlan,
 }: Props) {
-  const [input, setInput] = useState(() => sample(currency, start));
+  const [input, setInput] = useState(() => initial ?? sample(currency, start));
   const [result, setResult] = useState<WealthResult | null>(null);
   const [pinned, pin] = useState<{
     input: WealthInput;
@@ -168,11 +175,13 @@ export default function Wealth({
   } | null>(null);
   const [error, fail] = useState("");
   const [retry, setRetry] = useState(0);
-  const [inflation, showInflation] = useState(false);
+  const [inflation, showInflation] = useState(!!initial?.inflationBps);
   const update = (v: Partial<WealthInput>) => {
     setResult(null);
     fail("");
-    setInput((old) => ({ ...old, ...v }));
+    const next = { ...input, ...v };
+    setInput(next);
+    changed?.(next);
   };
   useEffect(() => {
     let active = true;

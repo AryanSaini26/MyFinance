@@ -1,5 +1,5 @@
 "use client";
-import Wealth from "./wealth";
+import Suite from "./suite";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -104,7 +104,8 @@ export default function Goals() {
         </button>
       </div>
       {planning ? (
-        <Wealth
+        <Suite
+          observed={w.analytics.months}
           key={w.currency}
           start={nextMonth()}
           currency={w.currency === "USD" ? "USD" : "CAD"}

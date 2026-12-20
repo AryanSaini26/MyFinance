@@ -1,23 +1,32 @@
 # MyFinance
 
-**How do you sync a bank feed twice without counting transactions twice?** MyFinance is a personal budgeting project that explores transaction ingestion, categorization and recovery after an interrupted sync.
+A personal finance workspace that connects a retry-safe transaction ledger with cash-flow forecasting. Use it to find the minimum monthly take-home pay for a savings target, then check whether the money arrives before each bill is due.
 
-## [Explore MyFinance v2](https://github.com/AryanSaini26/MyFinance/tree/feature/myfinance-v2)
+**[Open the current workspace](https://github.com/AryanSaini26/MyFinance/tree/feature/wealth-workspace)** · [Setup and tests](https://github.com/AryanSaini26/MyFinance/blob/feature/wealth-workspace/README.md) · [Backend design](https://github.com/AryanSaini26/MyFinance/blob/feature/wealth-workspace/docs/WORKSPACE.md#sync-recovery) · [Pull request #4](https://github.com/AryanSaini26/MyFinance/pull/4)
 
-The current implementation lives on the **`feature/myfinance-v2`** branch. Start there for setup instructions and the full application. It uses a local simulator or Plaid Sandbox with sample data.
+The current implementation is on `feature/wealth-workspace` while the changes are under review. The default branch preserves the original Express and CSV application.
 
-| Layer | What to inspect |
+## Run a local demo
+
+With Node.js 24 and Docker Compose v2 installed, start the full stack in mock mode. No bank account or API keys are required.
+
+```bash
+git clone --branch feature/wealth-workspace https://github.com/AryanSaini26/MyFinance.git
+cd MyFinance
+npm run env:init
+docker compose up --build
+```
+
+Open [localhost:3000](http://localhost:3000), sign up and connect a simulated institution in **Profile**. Run **Sync** twice. You should see the same two imported transactions. Then open **Goals → Wealth planner**, pin a baseline and try moving rent ahead of payday in **Cash calendar**.
+
+## Engineering guide
+
+| Question | Implementation |
 | --- | --- |
-| Next.js and TypeScript | [Dashboard and API](https://github.com/AryanSaini26/MyFinance/tree/feature/myfinance-v2/apps/web) for browsing transactions, reviewing categories and tracking budgets |
-| Go and PostgreSQL | [Sync service](https://github.com/AryanSaini26/MyFinance/tree/feature/myfinance-v2/services/sync) for paginated updates, retries and atomic cursor writes |
-| Verification | [7 integration tests](https://github.com/AryanSaini26/MyFinance/blob/feature/myfinance-v2/services/sync/internal/syncer/store_integration_test.go) covering replay, rollback, concurrent requests and transaction changes |
+| What if a worker dies while importing a bank feed? | The [Go sync service](https://github.com/AryanSaini26/MyFinance/tree/feature/wealth-workspace/services/sync) retries from a committed cursor. PostgreSQL commits transaction changes and cursor advancement together. |
+| What if a delayed worker returns after another takes over? | A lease and fencing token prevent stale writes. [Integration tests](https://github.com/AryanSaini26/MyFinance/blob/feature/wealth-workspace/services/sync/internal/syncer/store_integration_test.go) cover takeover, rollback, pagination changes and pending-to-posted identity. |
+| Why did required income change? | The [Next.js workspace](https://github.com/AryanSaini26/MyFinance/blob/feature/wealth-workspace/docs/WORKSPACE.md) compares saved assumptions, goals and cash timing. [Goal calculations](https://github.com/AryanSaini26/MyFinance/blob/feature/wealth-workspace/docs/GOAL_PLANNING.md) use cent-level amounts. |
 
-### A failure worth testing
+[Verification run](https://github.com/AryanSaini26/MyFinance/actions/runs/50582461940) · [CI configuration](https://github.com/AryanSaini26/MyFinance/blob/feature/wealth-workspace/.github/workflows/ci.yml) · [Earlier v2 implementation](https://github.com/AryanSaini26/MyFinance/tree/feature/myfinance-v2)
 
-If a page of transactions is written but saving the cursor fails, the next sync could process that page again. The integration suite checks that the failed write rolls back and that replaying a sync keeps the ledger consistent.
-
-[Architecture](https://github.com/AryanSaini26/MyFinance/blob/feature/myfinance-v2/docs/ARCHITECTURE.md) · [Verification record](https://github.com/AryanSaini26/MyFinance/blob/feature/myfinance-v2/docs/VERIFICATION.md) · [Engineering decisions](https://github.com/AryanSaini26/MyFinance/blob/feature/myfinance-v2/docs/ENGINEERING_DECISIONS.md)
-
-## Original version
-
-This branch preserves the earlier Express and CSV implementation for historical context. Use the v2 branch above for the current setup. No real bank credentials or live funds are needed.
+The repository supports simulated accounts and Plaid Sandbox. The private hosted edition is maintained separately. Use fictional data for demos. Forecasts are estimates and simulated trades move no money.

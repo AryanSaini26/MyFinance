@@ -1,4 +1,6 @@
-# MyFinance — v3 planning preview
+# MyFinance — Wealth planner
+
+Open **Goals → Wealth planner** to solve for monthly and annual take-home income. Use **Pin baseline** to compare deadlines, costs, investment returns and inflation. The planner includes active goals in the selected currency by default. All figures are hypothetical. Inputs reset when leaving the view. [Model, limitations and roadmap](docs/WEALTH_PLAN.md).
 
 **A transaction sync should survive a retry.** MyFinance pairs a Next.js dashboard with a Go service that imports transactions into PostgreSQL. It runs with simulated accounts or Plaid Sandbox. No real money moves. The goals branch adds savings goals, user-scoped contribution history, and exact-cent deadline forecasts.
 
@@ -28,7 +30,7 @@ This branch modernizes the original Express and CSV application. The legacy serv
 Requirements: Node.js 24 (to generate local configuration), Docker Engine/Desktop with Compose v2. No paid services or Plaid credentials are required in mock mode.
 
 ```bash
-git clone --branch feature/myfinance-v3-goals https://github.com/AryanSaini26/MyFinance.git
+git clone --branch feature/wealth-planner https://github.com/AryanSaini26/MyFinance.git
 cd MyFinance
 npm run env:init
 docker compose up --build
@@ -205,4 +207,3 @@ Read [API walkthrough](docs/API_WALKTHROUGH.md) for routes and full requests. Th
 - Balances are provider metadata, not a ledger-derived or real-time available balance. No FX conversion, payments, investments, webhook worker, password recovery or automatic legacy-data migration is implemented. Link errors requiring re-authentication currently require disconnect/reconnect. [Security limits](docs/SECURITY.md) and [verification](docs/VERIFICATION.md) are explicit.
 
 The planning changes are a review branch; no public deployment or merge is part of this change.
-

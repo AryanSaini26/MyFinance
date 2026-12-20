@@ -1,3 +1,4 @@
+import { solveWealth, wealthInput } from "../wealth-plan";
 import { z } from "zod";
 import { db, transaction } from "../db";
 import { ApiError } from "../errors";
@@ -70,6 +71,15 @@ export async function goals(req: Request, path: string[], user: string) {
         201,
       );
     });
+  }
+  if (route === "goals/wealth" && req.method === "POST") {
+    const plan = wealthInput.parse(await json(req));
+    return ok(
+      solveWealth(
+        plan,
+        plan.includeGoals ? await listGoals(user, plan.currency) : [],
+      ),
+    );
   }
   if (route === "goals/forecast" && req.method === "POST") {
     const input = z

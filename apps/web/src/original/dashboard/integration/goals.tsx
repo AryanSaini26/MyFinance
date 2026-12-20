@@ -1,4 +1,5 @@
 "use client";
+import Wealth from "./wealth";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -83,7 +84,36 @@ function Contribution({
 }
 export default function Goals() {
   const w = useWorkspace();
-  return <GoalWorkspace key={w.currency} currency={w.currency} />;
+  const [planning, show] = useState(false);
+  return (
+    <>
+      <div className="wp-switch">
+        <button
+          type="button"
+          aria-pressed={!planning}
+          onClick={() => show(false)}
+        >
+          Savings goals
+        </button>
+        <button
+          type="button"
+          aria-pressed={planning}
+          onClick={() => show(true)}
+        >
+          Wealth planner
+        </button>
+      </div>
+      {planning ? (
+        <Wealth
+          key={w.currency}
+          start={nextMonth()}
+          currency={w.currency === "USD" ? "USD" : "CAD"}
+        />
+      ) : (
+        <GoalWorkspace key={w.currency} currency={w.currency} />
+      )}
+    </>
+  );
 }
 function GoalWorkspace({ currency }: { currency: string }) {
   const [goals, setGoals] = useState<Goal[]>([]);

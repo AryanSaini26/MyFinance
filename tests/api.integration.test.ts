@@ -532,3 +532,39 @@ it("serializes concurrent competing contributions to prevent overfunding", async
     "4.00",
   );
 });
+it("solves wealth requirements using only active goals owned by the user in the requested currency", async () => {
+  const body = {
+    currency: "CAD",
+    start: "2027-01",
+    years: 1,
+    target: "12",
+    invested: "0",
+    takeHome: "400",
+    expenses: "300",
+    cost: "0",
+    costMonth: 1,
+    returnBps: 0,
+    inflationBps: 0,
+    includeGoals: true,
+  };
+  const created = await request("goals", "POST", {
+    name: "Trip",
+    currency: "CAD",
+    target: "800",
+    dueMonth: "2027-02",
+  });
+  const { id } = await created.json();
+  const solve = async (overrides = {}, cookie = cookieA) =>
+    (
+      await request("goals/wealth", "POST", { ...body, ...overrides }, cookie)
+    ).json();
+  expect((await solve()).required).toBe("400.00");
+  expect((await solve({}, cookieB)).required).toBe("1.00");
+  expect((await solve({ currency: "USD" })).required).toBe("1.00");
+  expect(
+    (await request("goals/wealth", "POST", { ...body, years: 60 })).status,
+  ).toBe(400);
+  expect((await request("goals/wealth", "POST", body, "")).status).toBe(401);
+  await request("goals/" + id, "DELETE");
+  expect((await solve()).required).toBe("1.00");
+});

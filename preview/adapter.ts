@@ -1,3 +1,4 @@
+import { solveWealth, wealthInput } from "../apps/web/src/lib/wealth-plan";
 // Browser-only demonstration adapter. Never imported by the Next.js application.
 import {
   cents as exactCents,
@@ -312,6 +313,10 @@ function run(url: URL, method: string, body: any): unknown {
     };
     demoGoals.push(g);
     return { id: g.id };
+  }
+  if (path === "goals/wealth" && method === "POST") {
+    const plan = wealthInput.parse(body);
+    return solveWealth(plan, activeGoals(plan.currency));
   }
   if (path === "goals/forecast" && method === "POST") {
     const code = currency.parse(body.currency);

@@ -1,4 +1,5 @@
 "use client";
+import { ema20 } from "@/lib/chart-study";
 import { useState } from "react";
 import type { practice } from "@/lib/execution";
 import { fmt } from "./instruments";
@@ -20,6 +21,7 @@ export function CandleTape({
   market?: boolean;
 }) {
   const [period, setPeriod] = useState(60);
+  const [trend, showTrend] = useState(false);
   const [average, toggle] = useState(true);
   const [cursor, point] = useState<string>();
   const { visible, audit, active } = session;
@@ -42,6 +44,10 @@ export function CandleTape({
     means.forEach((m) => {
       if (m !== null) prices.push(m);
     });
+  const trendValues = trend ? ema20(visible).slice(-n) : [];
+  for (const v of trendValues) {
+    if (v !== null) prices.push(v);
+  }
   const top = Math.max(...prices);
   const bottom = Math.min(...prices);
   const spread = Math.max(0.02, top - bottom);
@@ -53,6 +59,14 @@ export function CandleTape({
   const line = means
     .flatMap((v, i) => (v === null ? [] : [x(i) + "," + y(v)]))
     .join(" ");
+  const trendLine = trendValues
+    .flatMap((v, i) => (v === null ? [] : [x(i) + "," + y(v)]))
+    .join(" ");
+  const index = visible.length - n + current;
+  const previous = visible[index - 1]?.close;
+  const change = previous ? (focus.close / previous - 1) * 100 : null;
+  const delta = change === null ? "" : (change > 0 ? "+" : "") + change.toFixed(2) + "%";
+  const trendValue = trendValues[current];
   const alt =
     focus.day +
     " · Open " +
@@ -62,7 +76,10 @@ export function CandleTape({
     " · Low " +
     fmt(focus.low!) +
     " · Close " +
-    fmt(focus.close);
+    fmt(focus.close) +
+    (delta ? " · Change " + delta : "") +
+    (average && means[current] !== null ? " · SMA 10 " + fmt(means[current]) : "") +
+    (trendValue != null ? " · EMA 20 " + fmt(trendValue) : "");
   return (
     <>
       <div className="mx-row" role="group" aria-label="Chart window">
@@ -78,6 +95,9 @@ export function CandleTape({
           ))}
         <button aria-pressed={average} onClick={() => toggle(!average)}>
           SMA 10
+        </button>
+        <button aria-pressed={trend} onClick={() => showTrend(!trend)}>
+          EMA 20
         </button>
       </div>
       <div
@@ -99,6 +119,12 @@ export function CandleTape({
           <span style={{ color: focus.close >= focus.open ? up : down }}>
             C {fmt(focus.close)}
           </span>
+          {delta && <span>{delta} vs prior close</span>}
+          {trend && (
+            <span style={{ color: "#9ebcff" }}>
+              EMA 20 {trendValue == null ? "· needs 20 closes" : fmt(trendValue)}
+            </span>
+          )}
           {focus.volume != null && (
             <span>Vol {focus.volume.toLocaleString("en-US")}</span>
           )}
@@ -214,6 +240,15 @@ export function CandleTape({
               </g>
             );
           })}
+          {trendLine && (
+            <polyline
+              fill="none"
+              points={trendLine}
+              stroke="#9ebcff"
+              strokeWidth={2}
+              strokeDasharray="6 3"
+            />
+          )}
           {average && line && (
             <polyline
               fill="none"

@@ -546,3 +546,28 @@ assert.equal(drill.realized, -102);
 assert.equal(drill.equity, 9898);
 assert.equal(drill.audit.at(-1).reason, "Stop at open");
 assert.equal(drill.active, null);
+
+// Replay callers may supply bars directly, bypassing the CSV reader.
+for (const bad of [
+  { open: NaN }, { close: Infinity }, { open: 0 }, { low: undefined },
+  { high: 95 }, { low: -1 }, { close: "100" },
+]) {
+  const broken = { ...sample(), ...bad };
+  assert.throws(() => session([buy], broken), /Invalid revealed candle/);
+  assert.deepEqual(session([buy], sample(), broken), session([buy]));
+}
+buildSync({
+  entryPoints: ["lib/chart-study.ts"],
+  platform: "node",
+  bundle: true,
+  outfile: "work/study.cjs",
+});
+const { ema20 } = req("../work/study.cjs");
+const initialBars = Array.from({ length: 20 }, (_, i) => ({ close: i + 1 }));
+const line20 = ema20([...initialBars, { close: 21 }]);
+assert.deepEqual(line20.slice(0, 19), Array(19).fill(null));
+assert.equal(line20[19], 10.5);
+assert.equal(line20[20], 11.5);
+assert.deepEqual(ema20(dataset).slice(0, 40), ema20(dataset.slice(0, 40)));
+assert.equal(ema20(Array(50).fill({ close: 8 })).at(-1), 8);
+console.log("Revealed price checks and EMA warmup, weighting and prefix invariance passed");

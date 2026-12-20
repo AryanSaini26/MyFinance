@@ -17,7 +17,7 @@ export type Ticket = {
   protect?: Bracket;
   cancel?: boolean;
 };
-const valid = (x: number) => x >= 0.01 && x <= 1e7;
+const valid = (x: number) => Number.isFinite(x) && x >= 0.01 && x <= 1e7;
 const cents = (x: number) => Math.round(x * 100);
 const quote = (x: number) => Math.max(1, cents(x));
 type Exit = { price: number; reason: string };
@@ -87,6 +87,14 @@ export function practice(
     orders.length >= data.length - start
   )
     throw Error("Invalid replay settings");
+  // Validate only the revealed prefix. Even an invalid future candle must
+  // not influence an earlier decision, chart, or buy-and-hold comparison.
+  const visible = data.slice(0, start + orders.length + 1);
+  for (const bar of visible) {
+    const ranged = bar.high !== undefined || bar.low !== undefined;
+    if (!valid(bar.open) || !valid(bar.close) || (ranged && !hasRange(bar)))
+      throw Error("Invalid revealed candle");
+  }
   let cash = cents(initial),
     units = 0,
     fees = 0,
@@ -229,7 +237,6 @@ export function practice(
       realized: realized / 100,
     };
   });
-  const visible = data.slice(0, start + orders.length + 1);
   const current = visible[visible.length - 1];
   const marked = units * quote(current.close) * multiplier;
   return {

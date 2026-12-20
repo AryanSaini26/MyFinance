@@ -18,6 +18,10 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 The [paper trading desk](hosted/README.md#replay-an-opening-gap-without-an-account) replays candles one session at a time. Buy ten shares at $100, set a $98 stop and a $104 target, then step through a fictional $90 opening gap. The stop fills at the open even though the price later reaches $108. The loss is $102 including two $1 fees. No brokerage orders are sent.
 
+Toggle **EMA 20** on the candlestick chart to compare the latest close with a slower trend. The dashed line starts at the average of the first 20 closes and uses only prices revealed through the selected day. Switching chart windows preserves the earlier history. Use the arrow keys to check a bar and its change from the prior close. [Calculation and warmup](hosted/lib/chart-study.ts).
+
+The [synthetic replay](hosted/scripts/test-market.mjs) checks 4,970 decisions across 5,000 bars. It reconstructs cash and positions from 4,745 fills, checks limit prices and accounting identities, and rejects invalid visible prices without looking ahead. This measures internal consistency, not market execution quality.
+
 [Order execution](hosted/lib/execution.ts) · [Candlestick chart](hosted/finance/candle-tape.tsx) · [Replay tests](hosted/scripts/test-market.mjs)
 
 ## What if the worker exits after committing?

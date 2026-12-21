@@ -54,4 +54,3 @@ jobs:
         run: |
           uv run --frozen python tools/change_scope.py "$BASE" HEAD --repo ../project | tee scope.json
           cat scope.json >> "$GITHUB_STEP_SUMMARY"
-

@@ -163,3 +163,9 @@ The fixed-seed Decimal check compares 500 plans against the TypeScript solver. T
 ## Scope
 
 Use fictional data for local demos. The Go stack supports mock institutions and Plaid Sandbox. The hosted edition supports CAD file imports and has an optional, separately configured Plaid adapter with visible-tab checks. The hosted deployment is private. A GitHub merge does not publish it or share its data. Paper market tools simulate outcomes and submit no brokerage orders. Estimates depend on the selected assumptions and available data.
+
+### Sustained sync checks
+
+The [replay workflow](.github/workflows/steady.yml) posts a summary of 7,200 synthetic deliveries into a disposable PostgreSQL instance. Every ID appears twice. It requires 3,600 transaction rows, 3,600 economic events, no outstanding leases or claimed connections and p95 under the one-second arrival interval. The fast run compresses idle time. The optional wall mode schedules one delivery per second for two hours. It records twelve heap, goroutine and pool samples. A finite replay cannot establish indefinite uptime or bounded memory under all conditions.
+
+For operational review, compare [fixed-load latency, throughput and retry charts](https://aryansaini.dev/work/myfinance/#results) to the per-run job summaries. A 409 means a sync is deferred or already owned. Retry after the server's interval and check whether the pending request drains. A sustained increase in slow claims or failures calls for inspecting provider availability and pool waits. Avoid replaying customer data in CI. Restore drills compare every public table in a fresh temporary database and preserve the source.

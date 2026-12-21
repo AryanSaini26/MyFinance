@@ -62,6 +62,12 @@ REQUIRE_INTEGRATION_TESTS=1 go test -race -count=1 -v ./internal/syncer -run '^T
 
 The additional load run measured **1,973.8 → 4,560.4 records/s (2.31×)** on five paired 10,000-row trials. Median item p95 increased from 289 to 483 ms. [Compare individual trials](https://aryansaini.dev/work/myfinance/?case=trial-3#results). The original three runs below are unchanged.
 
+## What happens when a provider fails for only some customers?
+
+In a [PostgreSQL 16 recovery drill](https://github.com/AryanSaini26/MyFinance/actions/runs/50707816363), two workers served 100 synthetic bank connections. A fixture provider failed twice for 25 connections. The other 75 synced on the first attempt. Recreating the workers preserved the scheduled retries across both the 15-second and 30-second delays. After **45.36 seconds**, all 100 transactions belonged to the correct users, with 100 ledger changes and no pending leases. The run used the Go race detector.
+
+[Read the failure test](services/sync/internal/syncer/outage_test.go) · [Repeat the drill](.github/workflows/outage.yml) · [Follow the separate two-hour replay](https://github.com/AryanSaini26/MyFinance/actions/runs/50705152906). The replay schedules one sync per second on a single fixture account. Only the workflow's wall mode measures elapsed endurance. Both experiments use synthetic provider data.
+
 ## When more workers help
 
 Four workers delivered **2.45× the bulk throughput** of one at the median across three recorded CI runs. Each run used five paired trials of 10,000 synthetic transactions. Individual syncs took longer at p95 in all three runs. In a separate skewed workload, **11,520 requests across 36 bursts reconciled to 5,760 unique events**. [Inspect the three runs](https://aryansaini.dev/assets/sync-benchmarks.json).

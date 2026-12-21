@@ -74,16 +74,31 @@ func Amount(value string, invert bool) (string, error) {
 	return r.FloatString(2), nil
 }
 func (s *Service) Sync(ctx context.Context, item, user string) (Result, error) {
-	// Persist intent first. A second trigger during a fetch becomes one follow-up.
-	r, err := s.DB.ExecContext(ctx, `UPDATE sync_state s SET requested=true,retry_at=now(),failures=0
- FROM plaid_items i WHERE s.item_id=i.id AND i.id=$1 AND i.user_id=$2 AND i.status='active'`, item, user)
+	// Serialize with claims before deciding whether the pending bit is enough.
+	// A trigger after a worker takes the bit must queue one new follow-up.
+	// Explicit Sync still overrides provider backoff. Recovery never does.
+	const request = `WITH locked AS (
+ SELECT s.item_id,s.requested,s.retry_at,s.failures,s.lease_until
+ FROM sync_state s JOIN plaid_items i ON i.id=s.item_id
+ WHERE i.id=$1 AND i.user_id=$2 AND i.status='active'
+ FOR NO KEY UPDATE OF s
+ ), queued AS (
+ UPDATE sync_state s SET requested=true,retry_at=now(),failures=0
+ FROM locked l WHERE s.item_id=l.item_id
+ AND (NOT l.requested OR l.failures>0 OR l.retry_at>now())
+ RETURNING s.item_id
+ )
+ SELECT coalesce(l.lease_until>now(),false) FROM locked l`
+	var occupied bool
+	err := s.DB.QueryRowContext(ctx, request, item, user).Scan(&occupied)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Result{}, ErrNotFound
+	}
 	if err != nil {
 		return Result{}, err
 	}
-	if n, err := r.RowsAffected(); err != nil {
-		return Result{}, err
-	} else if n == 0 {
-		return Result{}, ErrNotFound
+	if occupied {
+		return Result{}, ErrBusy
 	}
 	return s.claim(ctx, item, user)
 }

@@ -18,7 +18,7 @@ I sent **50,000 public Chicago vendor payments through the Go sync service twice
 
 **1,000,000 synthetic transactions across 2,000 bank connections** reached PostgreSQL in **149.18 seconds** using four Go workers. I checked ownership and amounts for every row and reconstructed the posted totals from ledger events. A separate recovery drill replayed PostgreSQL WAL to the point before a bad write.
 
-On a skewed workload, two fixed callers finished at **1.92 s p99** versus **3.37 s** with 16 callers and adaptive admission. The controller limits concurrent claims, but repeated submissions still write to the queue.
+On a skewed workload, two fixed callers finished at **1.92 s p99** versus **3.37 s** with 16 callers and adaptive admission. That run predates [coalescing](services/sync/internal/syncer/coalesce_test.go). The worker now preserves the queue position of an already pending request and bypasses claim admission during a live lease. Row locks still cost database work.
 
 [Benchmark and recovery notes](docs/operations.md) · [Measured CI run](https://github.com/AryanSaini26/MyFinance/actions/runs/50830382556) · [Grafana dashboard](observability/sync.json)
 

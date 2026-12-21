@@ -16,11 +16,15 @@ I sent **50,000 public Chicago vendor payments through the Go sync service twice
 
 ## What happens under load?
 
-**1,000,000 synthetic transactions across 2,000 bank connections** reached PostgreSQL in **149.18 seconds** using four Go workers. I checked ownership and amounts for every row and reconstructed the posted totals from ledger events. A separate recovery drill replayed PostgreSQL WAL to the point before a bad write.
+Four Go workers published **1,000,000 synthetic transactions across 2,000 connections in 93.896 seconds** in a [PostgreSQL run](https://github.com/AryanSaini26/MyFinance/actions/runs/50891654941/job/157089183135). Validation ran after the timer stopped. I checked every owner and amount and reconstructed posted totals from the ledger. This measures a controlled import on a CI runner.
 
-On a skewed workload, two fixed callers finished at **1.92 s p99** versus **3.37 s** with 16 callers and adaptive admission. That run predates [coalescing](services/sync/internal/syncer/coalesce_test.go). The worker now preserves the queue position of an already pending request and bypasses claim admission during a live lease. Row locks still cost database work.
+**[Try 64 simultaneous retries](https://aryansaini.dev/demo/myfinance/#reliability)** · With a lease active and a follow-up already pending, 64 extra submissions left the pending row version unchanged. Two recovery polls produced exactly one follow-up publication. The [test](services/sync/internal/syncer/coalesce_test.go) checks the pending flag and the owner boundary. [See the regression run](https://github.com/AryanSaini26/MyFinance/actions/runs/50891654792/job/157089180908).
 
-[Benchmark and recovery notes](docs/operations.md) · [Measured CI run](https://github.com/AryanSaini26/MyFinance/actions/runs/50830382556) · [Grafana dashboard](observability/sync.json)
+Each retry still takes a row lock. When half of 320 requests targeted one slow connection, two fixed callers had the lowest median p99 at **1.59 s** versus **2.15 s** for 16 adaptive callers. Each setting ran three times with four database connections. [All 18 measurements](https://github.com/AryanSaini26/MyFinance/actions/runs/50891654941/job/157089182474) · [Compare the six settings](https://aryansaini.dev/work/myfinance/#measurements).
+
+A [separate replay](https://github.com/AryanSaini26/MyFinance/actions/runs/50893468971) completed 7,200 syncs in 33.41 seconds, with 3,600 unique events, zero errors and no queued work left. The paced two-hour test below uses a different schedule.
+
+[Earlier benchmark and recovery notes](docs/operations.md) · [Grafana dashboard](observability/sync.json)
 
 ## Replay historical prices with no account
 

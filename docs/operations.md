@@ -17,7 +17,13 @@ Each row is the median of three 320-request bursts. Half of requests hit a slow 
 | 16 | 1682 | 2708 | 2793 | 3092 | 113 |
 | 16 with adaptive admission | 1696 | 3044 | 3373 | 4317 | 94 |
 
-Use two callers for this skewed fixture. Adaptive admission protects the claim path but every immediate client retry still writes durable intent. A limit on claims alone cannot absorb repeated submissions. Each run checks ownership and duplicate delivery and enforces a 12-second p99 budget. The bulk test exercises a different access pattern.
+Use two callers for this skewed fixture. In this baseline, every immediate client retry rewrote durable intent. A limit on claims alone cannot absorb repeated submissions. Each run checks ownership and duplicate delivery and enforces a 12-second p99 budget. The bulk test exercises a different access pattern.
+
+## Repeated submissions during a lease
+
+An owner-scoped row lock orders each trigger against claims. The first trigger during a live lease sets a pending bit. Repeated triggers leave that bit and its original queue time in place, then return busy before admission. A due request without a live lease can still be claimed. An explicit sync keeps its existing ability to restart failed work, while background recovery respects backoff.
+
+Run `go test -race -count=1 -v ./internal/syncer -run TestCoalesce` from `services/sync` with TEST_DATABASE_URL pointing to a **disposable migrated test database**. The fixture truncates test tables. Check the row version across 64 concurrent submissions, ownership, a single follow-up publication and retry after a failure. A row lock can still generate WAL. This tests row churn and correctness. Remeasure latency before comparing against the historical latency numbers above.
 
 ## Failure and recovery
 

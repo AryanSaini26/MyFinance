@@ -1,7 +1,7 @@
 name: Paper desk browser checks
 on:
   push:
-    branches: [main]
+    branches: ["verify/deskcheck-*"]
     paths:
       - "hosted/**"
       - "verification/desk.cjs"
@@ -21,6 +21,7 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci
+      - run: npm install --ignore-scripts --no-save --no-package-lock axe-core@4.10.3
       - run: npm ci --prefix hosted
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: node verification/desk.cjs

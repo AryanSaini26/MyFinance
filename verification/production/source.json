@@ -1,0 +1,9 @@
+{
+  "source": "https://data.cityofchicago.org/resource/s4vu-giwb.csv?%24select=check_date%2Camount&%24where=check_date+like+%27%25%2F%25%2F%25%27+and+amount+is+not+null&%24order=check_date+DESC%2Camount+DESC&%24limit=50000",
+  "sha256": "f39a7ac81a88427731af46b3375936b446010f210383759fd8a7d6770857ebb8",
+  "rows": 50000,
+  "first": "2022-11-02",
+  "last": "2026-12-18",
+  "days": 191,
+  "net_cents": 565513297067
+}

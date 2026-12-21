@@ -1,4 +1,4 @@
-name: Sustained PostgreSQL replay
+name: Two-hour PostgreSQL wall-clock soak
 on:
   workflow_dispatch:
     inputs:
@@ -8,7 +8,7 @@ on:
         options: [fast, wall]
         default: fast
   push:
-    branches: [main]
+    branches: [verify/soak-4a286c1]
     paths:
       - ".github/workflows/steady.yml"
       - "services/sync/internal/syncer/**"
@@ -51,7 +51,7 @@ jobs:
       - run: npm run db:migrate
       - name: Measure 7200 syncs and compare the ledger
         env:
-          MF_STEADY: ${{ inputs.pace || 'fast' }}
+          MF_STEADY: ${{ inputs.pace || 'wall' }}
         working-directory: services/sync
         run: |
           set -eo pipefail

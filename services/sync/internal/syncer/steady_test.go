@@ -50,7 +50,13 @@ func TestSteadyReplay(t *testing.T) {
 			if mem.HeapAlloc > peak {
 				peak = mem.HeapAlloc
 			}
-			t.Logf("sample completed=%d heap=%d goroutines=%d pool=%d", i+1, mem.HeapAlloc, runtime.NumGoroutine(), db.Stats().InUse)
+			t.Logf("sample completed=%d elapsed_s=%.2f heap=%d goroutines=%d pool=%d", i+1, time.Since(start).Seconds(), mem.HeapAlloc, runtime.NumGoroutine(), db.Stats().InUse)
+		}
+	}
+	if mode == "wall" {
+		time.Sleep(time.Until(start.Add(2 * time.Hour)))
+		if time.Since(start) < 2*time.Hour {
+			t.Fatal("Wall-clock replay ended early")
 		}
 	}
 	var total, events, pending, correct int

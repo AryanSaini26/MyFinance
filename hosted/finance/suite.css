@@ -1058,3 +1058,10 @@
     font-size: 15px;
   }
 }
+
+/* Browser defaults can be too dark against the paper desk's navy fields. */
+.mx input::placeholder,
+.mx textarea::placeholder {
+  color: var(--mx-dim);
+  opacity: 1;
+}

@@ -49,6 +49,29 @@ async function run(engine) {
         .getByText(/Partial fill ·/)
         .first()
         .waitFor();
+      const contrast = await page.getByLabel("Trade thesis").evaluate((field) => {
+        const label = getComputedStyle(field, "::placeholder");
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        const luminance = () =>
+          [...ctx.getImageData(0, 0, 1, 1).data]
+            .slice(0, 3)
+            .reduce((sum, channel, i) => {
+              const v = channel / 255;
+              const linear = v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+              return sum + linear * [0.2126, 0.7152, 0.0722][i];
+            }, 0);
+        ctx.fillStyle = getComputedStyle(field).backgroundColor;
+        ctx.fillRect(0, 0, 1, 1);
+        const bg = luminance();
+        ctx.fillStyle = label.color;
+        ctx.globalAlpha = Number(label.opacity);
+        ctx.fillRect(0, 0, 1, 1);
+        const fg = luminance();
+        return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+      });
+      console.log(engine.name(), width, "trade thesis contrast", contrast);
+      assert.ok(contrast >= 4.5);
       assert.deepEqual(errors, []);
       console.log(
         engine.name(),

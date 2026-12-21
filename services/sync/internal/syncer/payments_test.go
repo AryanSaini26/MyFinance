@@ -85,6 +85,16 @@ func TestChicagoReplay(t *testing.T) {
 		if err := db.QueryRow("SELECT count(*) FROM ledger_changes").Scan(&events); err != nil || events != len(records) {
 			t.Fatal("ledger events", events, err)
 		}
+		// Counts alone could hide a missing effect paired with a duplicate.
+		var covered, publications int
+		err := db.QueryRow(`SELECT count(DISTINCT e.transaction_id),
+          (SELECT count(*) FROM sync_publications WHERE item_id=$1)
+          FROM ledger_changes e JOIN transactions t ON e.transaction_id=t.id
+          WHERE t.item_id=$1 AND e.user_id=t.user_id AND e.amount=t.amount
+          AND e.currency=t.currency AND e.state NOT IN ('Removed','Pending')`, owner.item).Scan(&covered, &publications)
+		if err != nil || covered != len(records) || publications != batches {
+			t.Fatalf("effect coverage=%d publications=%d expected=%d/%d err=%v", covered, publications, len(records), batches, err)
+		}
 		rows, err := db.Query(`SELECT plaid_transaction_id,to_char(date,'YYYY-MM-DD'),(-amount)::text,currency,user_id,item_id FROM transactions ORDER BY plaid_transaction_id::int`)
 		if err != nil {
 			t.Fatal(err)

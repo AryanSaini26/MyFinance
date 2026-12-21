@@ -60,6 +60,11 @@ func main() {
 	}
 	worker, stopWorker := context.WithCancel(context.Background())
 	defer stopWorker()
+	recoveryDone := make(chan struct{})
+	go func() {
+		defer close(recoveryDone)
+		service.RunRecovery(worker, endpoint, func(error) { log.Print("sync recovery failed") })
+	}()
 	go func() {
 		ticker := time.NewTicker(15 * time.Second)
 		defer ticker.Stop()
@@ -77,14 +82,6 @@ func main() {
 					cancel()
 					nextPoll = time.Now().Add(time.Minute)
 				}
-				ctx, cancel := context.WithTimeout(worker, 90*time.Second)
-				ctx, finish := syncer.Trace(ctx, endpoint)
-				err := service.RecoverOne(ctx)
-				finish(err)
-				if err != nil && !errors.Is(err, syncer.ErrBusy) {
-					log.Print("sync recovery failed")
-				}
-				cancel()
 			}
 		}
 	}()
@@ -191,4 +188,9 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	srv.Shutdown(ctx)
+	select {
+	case <-recoveryDone:
+	case <-ctx.Done():
+		log.Print("recovery shutdown deadline exceeded")
+	}
 }

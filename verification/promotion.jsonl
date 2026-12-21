@@ -1,0 +1,6 @@
+{"trial": 0, "commit": "local", "acknowledged": 101, "missing_acknowledged": 1, "blocked": 0, "seconds_to_new_write": 0.366}
+{"trial": 0, "commit": "remote_apply", "acknowledged": 100, "missing_acknowledged": 0, "blocked": 1, "seconds_to_new_write": 0.437}
+{"trial": 1, "commit": "remote_apply", "acknowledged": 100, "missing_acknowledged": 0, "blocked": 1, "seconds_to_new_write": 0.326}
+{"trial": 1, "commit": "local", "acknowledged": 101, "missing_acknowledged": 1, "blocked": 0, "seconds_to_new_write": 0.321}
+{"trial": 2, "commit": "local", "acknowledged": 101, "missing_acknowledged": 1, "blocked": 0, "seconds_to_new_write": 0.345}
+{"trial": 2, "commit": "remote_apply", "acknowledged": 100, "missing_acknowledged": 0, "blocked": 1, "seconds_to_new_write": 0.324}

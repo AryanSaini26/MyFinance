@@ -57,14 +57,18 @@ jobs:
           MF_MILLION: disposable
           MF_RECOVERY_DRILL: wall
           MF_MIXED: short
+          MF_TAKEOVER: wall
         run: |
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
           cd services/sync
+          if [[ "$SUITE" == disaster ]]; then
+            bash ../../verification/reconnect.sh
+          fi
           case "$SUITE" in
             policy) tests='TestContendedSync' ;;
             million) tests='TestMillion' ;;
             disaster) tests='TestFairRecovery' ;;
-            failures) tests='TestPartialProviderOutage|TestMixedRecovery|TestLostAcknowledgement|TestRecoverySkipsLockedHead' ;;
+            failures) tests='TestPartialProviderOutage|TestMixedRecovery|TestProcessTakeover|TestLostAcknowledgement|TestRecoverySkipsLockedHead' ;;
           esac
           go test -count=1 -timeout 20m -v -run "^($tests)$" ./internal/syncer | tee "$RUNNER_TEMP/measure.txt"
           cd ../..

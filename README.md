@@ -8,6 +8,14 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 [View the dashboard](https://aryansaini.dev/work/myfinance/#finance-view) · [PostgreSQL benchmark](docs/REPLAY.md) · [Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
 
+## What happens under load?
+
+**1,000,000 synthetic transactions across 2,000 bank connections** reached PostgreSQL in **149.18 seconds** using four Go workers. I checked ownership and amounts for every row and reconstructed the posted totals from ledger events. A separate recovery drill replayed PostgreSQL WAL to the point before a bad write.
+
+On a skewed workload, two fixed callers finished at **1.92 s p99** versus **3.37 s** with 16 callers and adaptive admission. The controller limits concurrent claims, but repeated submissions still write to the queue.
+
+[Benchmark and recovery notes](docs/operations.md) · [Measured CI run](https://github.com/AryanSaini26/MyFinance/actions/runs/50830382556) · [Grafana dashboard](observability/sync.json)
+
 ## Replay historical prices with no account
 
 [Try your own daily price file](https://aryansaini.dev/work/myfinance/#price-file) · [Public check](https://github.com/AryanSaini26/MyFinance/actions/workflows/field-check.yml) · [Report a mismatch or independent run](https://github.com/AryanSaini26/MyFinance/issues/new?template=reproduction.md)

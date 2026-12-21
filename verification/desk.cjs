@@ -28,6 +28,7 @@ async function run(engine) {
       );
       await page.addStyleTag({ path: root + "/finance/suite.css" });
       await page.addScriptTag({ content: outputFiles[0].text });
+      await page.addScriptTag({path:require.resolve("axe-core/axe.min.js")});
       const button = (name) => page.getByRole("button", { name, exact: true });
       await button("Try gap drill").click();
       await button("Buy next open").press("Enter");
@@ -50,6 +51,13 @@ async function run(engine) {
         .first()
         .waitFor();
       assert.deepEqual(errors, []);
+      const metrics = await page.evaluate(async () => {
+        const result = await window.axe.run(document.querySelector("#desk"),{runOnly:{type:"tag",values:["wcag2a","wcag2aa","wcag21a","wcag21aa"]}});
+        return {failures:result.violations.map(v=>[v.id,v.impact,v.nodes.map(n=>n.target).slice(0,2)]),incomplete:result.incomplete.length,passes:result.passes.length,overflow:document.documentElement.scrollWidth-innerWidth};
+      });
+      console.log("AXE",engine.name(),width,JSON.stringify(metrics));
+      assert.equal(metrics.overflow,0);
+      assert.equal(metrics.failures.filter(v=>v[1]==="critical").length,0);
       console.log(
         engine.name(),
         width,

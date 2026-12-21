@@ -100,6 +100,7 @@ func (s *Service) claim(ctx context.Context, item, user string) (Result, error) 
 }
 
 func (s *Service) runClaim(ctx context.Context, recovery bool, item, user string) (out Result, outcome error) {
+	defer startSpan(ctx, "sync.claim")(&outcome)
 	idle := false
 	if s.Pressure != nil {
 		if !s.Pressure.enter() {
@@ -121,9 +122,13 @@ func (s *Service) runClaim(ctx context.Context, recovery bool, item, user string
 	const fields = ` RETURNING i.id,i.user_id,i.access_token_encrypted,s.cursor,s.fence`
 	var row *sql.Row
 	if recovery {
-		row = s.DB.QueryRowContext(ctx, `WITH candidate AS (
- SELECT s.item_id FROM sync_state s JOIN plaid_items i ON s.item_id=i.id WHERE `+due+`
- ORDER BY s.retry_at,i.id LIMIT 1 FOR UPDATE OF s SKIP LOCKED
+		row = s.DB.QueryRowContext(ctx, `WITH served AS (
+ SELECT i.user_id,max(s.last_synced_at) AS last_served
+ FROM sync_state s JOIN plaid_items i ON s.item_id=i.id
+ GROUP BY i.user_id
+ ), candidate AS (
+ SELECT s.item_id FROM sync_state s JOIN plaid_items i ON s.item_id=i.id JOIN served t ON t.user_id=i.user_id WHERE `+due+`
+ ORDER BY t.last_served NULLS FIRST,s.retry_at,i.id LIMIT 1 FOR UPDATE OF s SKIP LOCKED
  ) `+take+`s.item_id=(SELECT item_id FROM candidate)`+fields)
 	} else {
 		row = s.DB.QueryRowContext(ctx, take+`i.id=$1 AND i.user_id=$2 AND `+due+fields, item, user)
@@ -150,7 +155,7 @@ func (s *Service) runClaim(ctx context.Context, recovery bool, item, user string
 	return result, err
 }
 
-func (s *Service) fetchAndPublish(ctx context.Context, item, user, encrypted, start string, fence int64) (Result, error) {
+func (s *Service) fetchAndPublish(ctx context.Context, item, user, encrypted, start string, fence int64) (published Result, publishErr error) {
 	token, err := Decrypt(s.Key, encrypted)
 	if err != nil {
 		return Result{}, err
@@ -159,10 +164,13 @@ func (s *Service) fetchAndPublish(ctx context.Context, item, user, encrypted, st
 	if err != nil {
 		return Result{}, err
 	}
+	endProvider := startSpan(ctx, "sync.provider")
 	pages, cursor, err := Collect(ctx, batch, token, start, s.Pause)
+	endProvider(&err)
 	if err != nil {
 		return Result{}, err
 	}
+	defer startSpan(ctx, "sync.publish")(&publishErr)
 	// The last page is fetched again on a crash. Publication and checkpoint
 	// cleanup share the same transaction. Never hold locks over network I/O.
 	tx, err := s.DB.BeginTx(ctx, nil)

@@ -92,6 +92,10 @@ func runBurstChild(t *testing.T, dir string, conf burstConfig) {
 		q <- i
 	}
 	close(q)
+	var pressure *Pressure
+	if os.Getenv("MF_POLICY") == "adaptive" {
+		pressure = NewPressure()
+	}
 	results := make([]burstJob, burstSize/conf.Processes)
 	var wg sync.WaitGroup
 	start := time.Now()
@@ -102,7 +106,7 @@ func runBurstChild(t *testing.T, dir string, conf burstConfig) {
 			for i := range q {
 				owner := burstOwner(i)
 				it := conf.Items[owner]
-				s := Service{DB: db, Key: []byte(strings.Repeat("a", 32)), Provider: burstProvider{i, owner == 0}}
+				s := Service{Pressure: pressure, DB: db, Key: []byte(strings.Repeat("a", 32)), Provider: burstProvider{i, owner == 0}}
 				j := burstJob{Number: i, Queue: time.Since(start).Microseconds()}
 				for {
 					_, err := s.Sync(ctx, it.Item, it.User)
@@ -142,8 +146,18 @@ func TestContendedSync(t *testing.T) {
 	if os.Getenv("TEST_DATABASE_URL") == "" {
 		t.Skip("requires a migrated disposable database")
 	}
-	for _, workers := range []int{1, 2, 4, 8, 8, 4, 2, 1, 2, 8, 1, 4} {
+	schedule := []int{1, 2, 4, 8, 8, 4, 2, 1, 2, 8, 1, 4}
+	if os.Getenv("MF_COMPARE") == "1" {
+		schedule = []int{1, 2, 4, 8, 16, 0, 0, 16, 8, 4, 2, 1, 4, 0, 2, 16, 1, 8}
+	}
+	for _, workers := range schedule {
 		t.Run(fmt.Sprint(workers), func(t *testing.T) {
+			policy := "fixed"
+			if workers == 0 {
+				policy = "adaptive"
+				workers = 16
+			}
+			t.Setenv("MF_POLICY", policy)
 			db := integrationDB(t)
 			items := make([]burstItem, 8)
 			key := []byte(strings.Repeat("a", 32))
@@ -238,6 +252,11 @@ func TestContendedSync(t *testing.T) {
 					t.Fatalf("lost or misassigned record %d: %v", i, err)
 				}
 			}
+			p95(totals)
+			if totals[316] > 12000000 {
+				t.Fatal("p99 completion exceeded the 12s burst budget")
+			}
+			t.Logf("POLICY name=%s workers=%d retries=%d p50_us=%d p95_us=%d p99_us=%d jobs_s=%.2f", policy, workers, retries, totals[159], totals[303], totals[316], 320e6/float64(totals[319]))
 			t.Logf("BURST workers=%d processes=%d jobs=%d retries=%d queue_p95_ms=%.3f completion_p95_ms=%.3f rows=%d events=%d mismatches=0", workers, processes, len(totals), retries, p95(waits), p95(totals), count, events)
 		})
 	}

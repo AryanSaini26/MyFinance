@@ -1,0 +1,117 @@
+{
+  "run": 50736060370,
+  "baseline": "15971cedb2960e8d69a74dc1ce840a7f6c8834fa",
+  "candidate": "f542ad00ec6ad981d80505c0122ae0252cd622ab",
+  "before": [
+    {
+      "phase": "load",
+      "workers": 1,
+      "records_per_sec": 2045.1,
+      "elapsed_ms": 4889.65,
+      "p50_us": 236112,
+      "p95_us": 284491,
+      "pool_waits": 0
+    },
+    {
+      "phase": "load",
+      "workers": 4,
+      "records_per_sec": 4602.2,
+      "elapsed_ms": 2172.88,
+      "p50_us": 420444,
+      "p95_us": 488978,
+      "pool_waits": 0
+    },
+    {
+      "phase": "correct",
+      "workers": 1,
+      "records_per_sec": 2154.2,
+      "elapsed_ms": 928.42,
+      "p50_us": 44823,
+      "p95_us": 53063,
+      "pool_waits": 0
+    },
+    {
+      "phase": "correct",
+      "workers": 4,
+      "records_per_sec": 5240.7,
+      "elapsed_ms": 381.63,
+      "p50_us": 75054,
+      "p95_us": 80460,
+      "pool_waits": 0
+    },
+    {
+      "phase": "replay",
+      "workers": 1,
+      "records_per_sec": 2313,
+      "elapsed_ms": 864.67,
+      "p50_us": 42452,
+      "p95_us": 44029,
+      "pool_waits": 0
+    },
+    {
+      "phase": "replay",
+      "workers": 4,
+      "records_per_sec": 5534.9,
+      "elapsed_ms": 361.34,
+      "p50_us": 70867,
+      "p95_us": 73856,
+      "pool_waits": 0
+    }
+  ],
+  "prepared": [
+    {
+      "phase": "load",
+      "workers": 1,
+      "records_per_sec": 3503.4,
+      "elapsed_ms": 2854.36,
+      "p50_us": 134056,
+      "p95_us": 167349,
+      "pool_waits": 0
+    },
+    {
+      "phase": "load",
+      "workers": 4,
+      "records_per_sec": 7432.3,
+      "elapsed_ms": 1345.48,
+      "p50_us": 252491,
+      "p95_us": 339866,
+      "pool_waits": 0
+    },
+    {
+      "phase": "correct",
+      "workers": 1,
+      "records_per_sec": 2897.5,
+      "elapsed_ms": 690.25,
+      "p50_us": 30365,
+      "p95_us": 39104,
+      "pool_waits": 0
+    },
+    {
+      "phase": "correct",
+      "workers": 4,
+      "records_per_sec": 7589.2,
+      "elapsed_ms": 263.53,
+      "p50_us": 51235,
+      "p95_us": 58757,
+      "pool_waits": 0
+    },
+    {
+      "phase": "replay",
+      "workers": 1,
+      "records_per_sec": 3414.3,
+      "elapsed_ms": 585.77,
+      "p50_us": 28335,
+      "p95_us": 34986,
+      "pool_waits": 0
+    },
+    {
+      "phase": "replay",
+      "workers": 4,
+      "records_per_sec": 8349.5,
+      "elapsed_ms": 239.54,
+      "p50_us": 47214,
+      "p95_us": 53311,
+      "pool_waits": 0
+    }
+  ]
+}

@@ -168,7 +168,25 @@ func (s *Service) fetchAndPublish(ctx context.Context, item, user, encrypted, st
 	result := Result{Pages: len(pages)}
 	type link struct{ pending, posted string }
 	var links []link
+	// Keep the single-row path cheap. A prepared statement is scoped to
+	// this transaction and reused across pages without reordering writes.
+	const upsert = `INSERT INTO transactions(user_id,account_id,item_id,plaid_transaction_id,source,description,amount,currency,date,pending,predicted_category_id)
+    SELECT $1,a.id,$2,$3,'plaid',$4,$5,$6,$7,$8,$9 FROM accounts a WHERE a.item_id=$2 AND a.user_id=$1 AND a.plaid_account_id=$10 AND a.currency=$6
+    ON CONFLICT(item_id,plaid_transaction_id) DO UPDATE SET account_id=EXCLUDED.account_id,description=EXCLUDED.description,amount=EXCLUDED.amount,currency=EXCLUDED.currency,date=EXCLUDED.date,pending=EXCLUDED.pending,predicted_category_id=EXCLUDED.predicted_category_id,removed_at=NULL,updated_at=now()`
+	var prepared *sql.Stmt
+	writeChange := func(values ...any) (sql.Result, error) {
+		if prepared != nil {
+			return prepared.ExecContext(ctx, values...)
+		}
+		return tx.ExecContext(ctx, upsert, values...)
+	}
 	for _, page := range pages {
+		if prepared == nil && len(page.Added)+len(page.Modified) >= 8 {
+			prepared, err = tx.PrepareContext(ctx, upsert)
+			if err != nil {
+				return Result{}, err
+			}
+		}
 		for _, a := range page.Accounts {
 			if a.Balances.Currency != "CAD" && a.Balances.Currency != "USD" {
 				return Result{}, errors.New("unsupported account currency")
@@ -206,9 +224,7 @@ func (s *Service) fetchAndPublish(ctx context.Context, item, user, encrypted, st
 			if t.Currency != "CAD" && t.Currency != "USD" {
 				return Result{}, errors.New("unsupported currency")
 			}
-			r, e := tx.ExecContext(ctx, `INSERT INTO transactions(user_id,account_id,item_id,plaid_transaction_id,source,description,amount,currency,date,pending,predicted_category_id)
-    SELECT $1,a.id,$2,$3,'plaid',$4,$5,$6,$7,$8,$9 FROM accounts a WHERE a.item_id=$2 AND a.user_id=$1 AND a.plaid_account_id=$10 AND a.currency=$6
-    ON CONFLICT(item_id,plaid_transaction_id) DO UPDATE SET account_id=EXCLUDED.account_id,description=EXCLUDED.description,amount=EXCLUDED.amount,currency=EXCLUDED.currency,date=EXCLUDED.date,pending=EXCLUDED.pending,predicted_category_id=EXCLUDED.predicted_category_id,removed_at=NULL,updated_at=now()`, user, item, t.ID, t.Description, amount, t.Currency, t.Date, t.Pending, Predict(t.Description), t.AccountID)
+			r, e := writeChange(user, item, t.ID, t.Description, amount, t.Currency, t.Date, t.Pending, Predict(t.Description), t.AccountID)
 			if e != nil {
 				return Result{}, e
 			}

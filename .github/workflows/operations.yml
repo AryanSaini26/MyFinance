@@ -1,0 +1,86 @@
+name: Recovery and scale gates
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "services/sync/**"
+      - "verification/**"
+      - ".github/workflows/operations.yml"
+permissions:
+  contents: read
+jobs:
+  exercise:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [policy, million, disaster, failures]
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    services:
+      postgres:
+        image: postgres:16-bookworm
+        env:
+          POSTGRES_USER: myfinance
+          POSTGRES_PASSWORD: ci_only
+          POSTGRES_DB: myfinance_test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd="pg_isready -U myfinance -d myfinance_test"
+          --health-interval=3s --health-timeout=3s --health-retries=20
+    env:
+      DATABASE_URL: postgres://myfinance:ci_only@127.0.0.1:5432/myfinance_test?sslmode=disable
+      TEST_DATABASE_URL: postgres://myfinance:ci_only@127.0.0.1:5432/myfinance_test?sslmode=disable
+      APP_ORIGIN: http://localhost:3000
+      COOKIE_SECURE: "false"
+      TOKEN_ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      SYNC_SERVICE_SECRET: ci-only-internal-service-secret-at-least-32
+      SYNC_SERVICE_URL: http://127.0.0.1:8080
+      PLAID_MODE: mock
+      PLAID_ENV: sandbox
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24", cache: npm }
+      - uses: actions/setup-go@v5
+        with:
+          { go-version: "1.26", cache-dependency-path: services/sync/go.sum }
+      - run: gofmt -d services/sync/internal/syncer/*.go services/sync/cmd/sync/main.go
+      - run: npm ci
+      - run: npm run db:migrate
+      - name: Exercise the disposable database
+        shell: bash
+        env:
+          SUITE: ${{ matrix.suite }}
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          MF_COMPARE: "1"
+          MF_MILLION: disposable
+          MF_RECOVERY_DRILL: wall
+          MF_MIXED: short
+        run: |
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          cd services/sync
+          case "$SUITE" in
+            policy) tests='TestContendedSync' ;;
+            million) tests='TestMillion' ;;
+            disaster) tests='TestFairRecovery' ;;
+            failures) tests='TestPartialProviderOutage|TestMixedRecovery|TestLostAcknowledgement|TestRecoverySkipsLockedHead' ;;
+          esac
+          go test -count=1 -timeout 20m -v -run "^($tests)$" ./internal/syncer | tee "$RUNNER_TEMP/measure.txt"
+          cd ../..
+          if [[ "$SUITE" == disaster ]]; then
+            docker restart "$PG_CONTAINER"
+            for i in $(seq 60); do
+              if pg_isready -d "$DATABASE_URL"; then break; fi
+              sleep 1
+            done
+            test "$(psql "$DATABASE_URL" -Atc "select count(*) from sync_state where requested")" = 19
+            docker exec "$PG_CONTAINER" pg_dump -U myfinance --no-owner --no-acl myfinance_test > "$RUNNER_TEMP/fixture.sql"
+            docker run --rm --network none --user postgres -v "$RUNNER_TEMP/fixture.sql:/fixture.sql:ro" -v "$PWD/verification:/checks:ro" -v "$PWD/verification/rebuild.sql:/rebuild.sql:ro" postgres:16-bookworm bash /checks/pitr.sh | tee -a "$RUNNER_TEMP/measure.txt"
+          fi
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f verification/rebuild.sql | tee -a "$RUNNER_TEMP/measure.txt"
+          grep -E 'POLICY |MILLION |PITR |REBUILT|MIXED |OUTAGE |ACK_LOSS' "$RUNNER_TEMP/measure.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: operations-${{ matrix.suite }}
+          path: ${{ runner.temp }}/measure.txt

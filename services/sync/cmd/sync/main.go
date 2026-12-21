@@ -47,6 +47,7 @@ func main() {
 	default:
 		log.Fatal("PLAID_MODE must be mock or sandbox")
 	}
+	endpoint := os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")
 	pressure := syncer.NewPressure()
 	service := &syncer.Service{Pressure: pressure, DB: database, Provider: provider, Key: key}
 	pollMinutes := 0
@@ -77,7 +78,10 @@ func main() {
 					nextPoll = time.Now().Add(time.Minute)
 				}
 				ctx, cancel := context.WithTimeout(worker, 90*time.Second)
-				if err := service.RecoverOne(ctx); err != nil && !errors.Is(err, syncer.ErrBusy) {
+				ctx, finish := syncer.Trace(ctx, endpoint)
+				err := service.RecoverOne(ctx)
+				finish(err)
+				if err != nil && !errors.Is(err, syncer.ErrBusy) {
 					log.Print("sync recovery failed")
 				}
 				cancel()
@@ -151,7 +155,9 @@ func main() {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 		defer cancel()
+		ctx, finish := syncer.Trace(ctx, endpoint)
 		result, err := service.Sync(ctx, input.Item, input.User)
+		finish(err)
 		if err != nil {
 			status := 502
 			if errors.Is(err, syncer.ErrBusy) {

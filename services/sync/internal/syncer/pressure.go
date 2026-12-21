@@ -71,3 +71,10 @@ func (p *Pressure) leave(elapsed time.Duration, err error) {
 		}
 	}
 }
+
+// Empty polls must not train the adaptive limit or count as completed syncs.
+func (p *Pressure) releaseIdle() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.counters.Active--
+}

@@ -88,36 +88,54 @@ func (s *Service) Sync(ctx context.Context, item, user string) (Result, error) {
 	return s.claim(ctx, item, user)
 }
 
-// RecoverOne can be called from multiple instances. Only the successful
-// conditional update below grants ownership, even with a stale candidate.
+// RecoverOne claims an unlocked item and advances its fence in one statement.
+// The row lock ends before provider I/O. A skipped request stays queued.
 func (s *Service) RecoverOne(ctx context.Context) error {
-	var item, user string
-	err := s.DB.QueryRowContext(ctx, `SELECT i.id,i.user_id FROM sync_state s JOIN plaid_items i ON s.item_id=i.id WHERE i.status='active' AND (requested OR lease_until IS NOT NULL) AND (lease_until IS NULL OR lease_until<=now()) AND retry_at<=now() AND failures<5 ORDER BY retry_at,i.id LIMIT 1`).Scan(&item, &user)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	_, err = s.claim(ctx, item, user)
+	_, err := s.runClaim(ctx, true, "", "")
 	return err
 }
 
-func (s *Service) claim(ctx context.Context, item, user string) (out Result, outcome error) {
+func (s *Service) claim(ctx context.Context, item, user string) (Result, error) {
+	return s.runClaim(ctx, false, item, user)
+}
+
+func (s *Service) runClaim(ctx context.Context, recovery bool, item, user string) (out Result, outcome error) {
+	idle := false
 	if s.Pressure != nil {
 		if !s.Pressure.enter() {
 			return Result{}, ErrBusy
 		}
 		started := time.Now()
-		defer func() { s.Pressure.leave(time.Since(started), outcome) }()
+		defer func() {
+			if idle {
+				s.Pressure.releaseIdle()
+				return
+			}
+			s.Pressure.leave(time.Since(started), outcome)
+		}()
+	}
+	const due = `i.status='active' AND (s.requested OR s.lease_until IS NOT NULL)
+ AND (s.lease_until IS NULL OR s.lease_until<=now()) AND s.retry_at<=now() AND s.failures<5`
+	const take = `UPDATE sync_state s SET requested=false,lease_until=now()+interval '2 minutes',fence=s.fence+1
+ FROM plaid_items i WHERE s.item_id=i.id AND `
+	const fields = ` RETURNING i.id,i.user_id,i.access_token_encrypted,s.cursor,s.fence`
+	var row *sql.Row
+	if recovery {
+		row = s.DB.QueryRowContext(ctx, `WITH candidate AS (
+ SELECT s.item_id FROM sync_state s JOIN plaid_items i ON s.item_id=i.id WHERE `+due+`
+ ORDER BY s.retry_at,i.id LIMIT 1 FOR UPDATE OF s SKIP LOCKED
+ ) `+take+`s.item_id=(SELECT item_id FROM candidate)`+fields)
+	} else {
+		row = s.DB.QueryRowContext(ctx, take+`i.id=$1 AND i.user_id=$2 AND `+due+fields, item, user)
 	}
 	var encrypted, start string
 	var fence int64
-	err := s.DB.QueryRowContext(ctx, `UPDATE sync_state s SET requested=false,lease_until=now()+interval '2 minutes',fence=fence+1
-FROM plaid_items i WHERE s.item_id=i.id AND i.id=$1 AND i.user_id=$2 AND i.status='active'
-AND (requested OR lease_until IS NOT NULL) AND (lease_until IS NULL OR lease_until<=now()) AND retry_at<=now() AND failures<5
-RETURNING i.access_token_encrypted,s.cursor,s.fence`, item, user).Scan(&encrypted, &start, &fence)
+	err := row.Scan(&item, &user, &encrypted, &start, &fence)
 	if errors.Is(err, sql.ErrNoRows) {
+		if recovery {
+			idle = true
+			return Result{}, nil
+		}
 		return Result{}, ErrBusy
 	}
 	if err != nil {

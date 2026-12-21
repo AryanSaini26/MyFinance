@@ -1,0 +1,71 @@
+name: Public payments and live Grafana
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "observability/**"
+      - "services/sync/internal/syncer/payments_test.go"
+      - "verification/production/**"
+      - ".github/workflows/live.yml"
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-bookworm
+        env:
+          POSTGRES_USER: myfinance
+          POSTGRES_PASSWORD: ci_only
+          POSTGRES_DB: myfinance_test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd="pg_isready -U myfinance -d myfinance_test"
+          --health-interval=3s --health-timeout=3s --health-retries=20
+    env:
+      DATABASE_URL: postgres://myfinance:ci_only@127.0.0.1:5432/myfinance_test?sslmode=disable
+      TEST_DATABASE_URL: postgres://myfinance:ci_only@127.0.0.1:5432/myfinance_test?sslmode=disable
+      APP_ORIGIN: http://localhost:3000
+      COOKIE_SECURE: "false"
+      TOKEN_ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      SYNC_SERVICE_SECRET: ci-only-internal-service-secret-at-least-32
+      SYNC_SERVICE_URL: http://127.0.0.1:8080
+      PLAID_MODE: mock
+      PLAID_ENV: sandbox
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24", cache: npm }
+      - uses: actions/setup-go@v5
+        with:
+          { go-version: "1.26", cache-dependency-path: services/sync/go.sum }
+      - run: npm ci
+      - run: gofmt services/sync/internal/syncer/payments_test.go
+      - run: npm run db:migrate
+      - run: npx playwright install --with-deps chromium
+      - run: python3 verification/production/payments.py
+      - name: Replay USD disbursements and inspect the live dashboard
+        shell: bash
+        run: |
+          export GF_SECURITY_ADMIN_PASSWORD="$(openssl rand -hex 20)"
+          echo "::add-mask::$GF_SECURITY_ADMIN_PASSWORD"
+          bash observability/live.sh
+          export MF_PAYMENTS="$PWD/payments.csv" MF_TEST_TEMPO=http://127.0.0.1:4318/v1/traces
+          export REQUIRE_INTEGRATION_TESTS=1
+          (cd services/sync && go test -count=1 -v -timeout 12m -run '^TestChicagoReplay$' ./internal/syncer) | tee replay.log
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f verification/rebuild.sql
+          node observability/check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-evidence
+          path: |
+            source.json
+            live.json
+            replay.log
+            grafana.png
+      - if: always()
+        run: docker rm -f grafana tempo || true

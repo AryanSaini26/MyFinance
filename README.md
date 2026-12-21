@@ -4,6 +4,8 @@
 
 MyFinance turns a transaction history into a dated cash-flow plan. See how much take-home pay your goals require, check that rent is covered and practice trades with virtual money.
 
+**[Try the paper trading simulator](https://aryansaini.dev/#try-myfinance)** · Predict where a $98 stop will fill when the market opens at $90. Compare the actual fill with the stop price using fictional data. No account required.
+
 [View the dashboard](https://aryansaini.dev/work/myfinance/#finance-view) · [PostgreSQL benchmark](docs/REPLAY.md) · [Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
 
 [![A second delivery of a six-dollar purchase leaves the balance unchanged](docs/assets/walkthrough.gif)](https://aryansaini.dev/work/myfinance/#demo)
@@ -62,11 +64,17 @@ REQUIRE_INTEGRATION_TESTS=1 go test -race -count=1 -v ./internal/syncer -run '^T
 
 The additional load run measured **1,973.8 → 4,560.4 records/s (2.31×)** on five paired 10,000-row trials. Median item p95 increased from 289 to 483 ms. [Compare individual trials](https://aryansaini.dev/work/myfinance/?case=trial-3#results). The original three runs below are unchanged.
 
+## Can a slow worker overwrite a newer result?
+
+I paused a provider call inside a separate Go process. A second worker could not take over before the two-minute lease expired. After expiry the second worker committed a $1.25 purchase. The first worker then tried to publish a stale $99 purchase. The database rejected the late writer. [The 121.22-second drill](https://github.com/AryanSaini26/MyFinance/actions/runs/50721082549) ended with one publication and one ledger change. [Run the two-process test](.github/workflows/takeover.yml) · [Inspect the assertions](services/sync/internal/syncer/takeover_test.go).
+
+In a separate [two-hour run](https://aryansaini.dev/assets/soak.txt) one fixture account received 7,200 syncs, one per second. Each of 3,600 IDs arrived twice. The result was 3,600 transactions and no duplicate ledger changes, errors or pending work. Service latency excluding the scheduling interval was 4.23 ms at p95 and 4.47 ms at p99.
+
 ## What happens when a provider fails for only some customers?
 
 In a [PostgreSQL 16 recovery drill](https://github.com/AryanSaini26/MyFinance/actions/runs/50707816363), two workers served 100 synthetic bank connections. A fixture provider failed twice for 25 connections. The other 75 synced on the first attempt. Recreating the workers preserved the scheduled retries across both the 15-second and 30-second delays. After **45.36 seconds**, all 100 transactions belonged to the correct users, with 100 ledger changes and no pending leases. The run used the Go race detector.
 
-[Read the failure test](services/sync/internal/syncer/outage_test.go) · [Repeat the drill](.github/workflows/outage.yml) · [Follow the separate two-hour replay](https://github.com/AryanSaini26/MyFinance/actions/runs/50705152906). The replay schedules one sync per second on a single fixture account. Only the workflow's wall mode measures elapsed endurance. Both experiments use synthetic provider data.
+[Read the failure test](services/sync/internal/syncer/outage_test.go) · [Repeat the drill](.github/workflows/outage.yml) · [Check the completed replay](https://github.com/AryanSaini26/MyFinance/actions/runs/50705152906). The replay schedules one sync per second on a single fixture account. Only the workflow's wall mode measures elapsed endurance. Both experiments use synthetic provider data.
 
 ## When more workers help
 

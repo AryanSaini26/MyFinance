@@ -8,6 +8,8 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 [View the dashboard](https://aryansaini.dev/work/myfinance/#finance-view) · [PostgreSQL benchmark](docs/REPLAY.md) · [Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
 
+**What if the oldest request is locked?** Recovery workers use a single PostgreSQL statement to skip locked rows and claim the next due item. The [queue test](services/sync/internal/syncer/recovery_queue_test.go) holds the first row open, checks that the second publishes, then releases the first. It also checks that 20 empty polls leave the concurrency limit unchanged. Under contention, work can finish out of order. A continuously locked item must wait for a later poll.
+
 **What changed in the sync worker?** Reusing a PostgreSQL statement across a batch raised four-worker throughput from **4,602 to 7,432 rows/s**. Per-item p95 fell from **489 to 340 ms**. [See the five paired trials, the slower single-worker throughput and the crash recovery drill](docs/paired-sync.md).
 
 [![A second delivery of a six-dollar purchase leaves the balance unchanged](docs/assets/walkthrough.gif)](https://aryansaini.dev/work/myfinance/#demo)

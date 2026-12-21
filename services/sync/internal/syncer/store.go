@@ -17,6 +17,7 @@ var ErrBusy = errors.New("item is already syncing")
 var ErrNotFound = errors.New("active item not found")
 
 type Service struct {
+	Pressure *Pressure
 	DB       *sql.DB
 	Provider Provider
 	Key      []byte
@@ -102,7 +103,14 @@ func (s *Service) RecoverOne(ctx context.Context) error {
 	return err
 }
 
-func (s *Service) claim(ctx context.Context, item, user string) (Result, error) {
+func (s *Service) claim(ctx context.Context, item, user string) (out Result, outcome error) {
+	if s.Pressure != nil {
+		if !s.Pressure.enter() {
+			return Result{}, ErrBusy
+		}
+		started := time.Now()
+		defer func() { s.Pressure.leave(time.Since(started), outcome) }()
+	}
 	var encrypted, start string
 	var fence int64
 	err := s.DB.QueryRowContext(ctx, `UPDATE sync_state s SET requested=false,lease_until=now()+interval '2 minutes',fence=fence+1

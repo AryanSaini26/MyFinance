@@ -47,7 +47,8 @@ func main() {
 	default:
 		log.Fatal("PLAID_MODE must be mock or sandbox")
 	}
-	service := &syncer.Service{DB: database, Provider: provider, Key: key}
+	pressure := syncer.NewPressure()
+	service := &syncer.Service{Pressure: pressure, DB: database, Provider: provider, Key: key}
 	pollMinutes := 0
 	if raw := os.Getenv("SYNC_POLL_MINUTES"); raw != "" && raw != "0" {
 		n, err := strconv.Atoi(raw)
@@ -93,6 +94,15 @@ func main() {
 			return
 		}
 		w.Write([]byte("ok"))
+	})
+	mux.HandleFunc("GET /sync/stats", func(w http.ResponseWriter, r *http.Request) {
+		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+secret)) != 1 {
+			http.Error(w, "unauthorized", 401)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(pressure.Stats())
 	})
 	slots := make(chan struct{}, 2)
 	mux.HandleFunc("POST /risk", func(w http.ResponseWriter, r *http.Request) {
@@ -145,6 +155,7 @@ func main() {
 		if err != nil {
 			status := 502
 			if errors.Is(err, syncer.ErrBusy) {
+				w.Header().Set("Retry-After", "15")
 				status = 409
 			}
 			if errors.Is(err, syncer.ErrNotFound) {

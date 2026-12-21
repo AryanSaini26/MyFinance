@@ -92,3 +92,6 @@ def run(target):
 
 if __name__ == "__main__":
     run(sys.argv[1])
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        from restore import drill
+        drill()

@@ -90,6 +90,9 @@ function closeOrder(bar: Bar, bracket: Bracket, bps: number) {
   return stop ?? target;
 }
 
+// Optional, deterministic friction model. The quantity cap is per bar.
+// A halt index counts session decisions starting at one. Zero disables it.
+export type Friction = { halfSpread: number; capacity: number; halt: number };
 export function practice(
   data: Bar[],
   orders: Ticket[],
@@ -97,7 +100,21 @@ export function practice(
   fee: number,
   bps: number,
   multiplier: 1 | 100,
+  friction: Friction = { halfSpread: 0, capacity: 0, halt: 0 },
 ) {
+  const { halfSpread, capacity, halt } = friction;
+  if (
+    !Number.isInteger(capacity) ||
+    capacity < 0 ||
+    capacity > 1e6 ||
+    !Number.isInteger(halt) ||
+    halt < 0 ||
+    halt > 5000 ||
+    !Number.isInteger(halfSpread) ||
+    halfSpread < 0 ||
+    halfSpread > 500
+  )
+    throw Error("Invalid spread, capacity or halt");
   const start = Math.min(29, Math.floor((data.length - 1) / 3));
   if (
     data.length < 3 ||
@@ -111,6 +128,7 @@ export function practice(
     orders.length >= data.length - start
   )
     throw Error("Invalid replay settings");
+  bps += halfSpread;
   // Validate only the revealed prefix. Even an invalid future candle must
   // not influence an earlier decision, chart, or buy-and-hold comparison.
   const visible = data.slice(0, start + orders.length + 1);
@@ -134,11 +152,13 @@ export function practice(
   const audit = orders.map((order, index) => {
     const prior = data[start + index],
       bar = data[start + index + 1];
-    if (!index) {
+    const halted = halt === index + 1;
+    if (index === (halt === 1 ? 1 : 0)) {
       const entry = quoteCents(bar.open, bps) * multiplier;
       held = Math.max(
         0,
         Math.min(
+          capacity || Math.floor(4_000_000 / multiplier),
           Math.floor(4_000_000 / multiplier),
           Math.floor((cash - cents(fee)) / entry),
         ),
@@ -186,7 +206,8 @@ export function practice(
       throw Error("Conditional orders need complete high and low data");
     const bracket = active;
     const action = bracket ? "Sell" : side;
-    const qty = bracket ? units : side === "Wait" ? 0 : quantity;
+    const requested = bracket ? units : side === "Wait" ? 0 : quantity;
+    let qty = requested;
     const fill = bracket
       ? closeOrder(bar, bracket, bps)
       : side === "Wait"
@@ -205,23 +226,31 @@ export function practice(
         ? "No trade"
         : kind + " not reached";
     let price: number | null = null;
-    if (fill) {
+    if (halted) {
+      reason = "Trading halted";
+      status = bracket
+        ? "Bracket working"
+        : side === "Wait"
+          ? "No order"
+          : "Expired";
+    } else if (fill) {
+      const oversold = action === "Sell" && requested > units;
+      qty = capacity ? Math.min(capacity, requested) : requested;
       const notional = qty * multiplier * fill.price;
       const next =
         cash + (action === "Buy" ? -notional : notional) - cents(fee);
-      status =
-        action === "Sell" && qty > units
-          ? "Insufficient units"
-          : next < 0
-            ? "Insufficient cash"
-            : // Bound both cost basis and future marks even at the largest allowed
-              // bar price. No future prices are inspected to decide affordability.
-              (action === "Buy" && (units + qty) * multiplier > 4_000_000) ||
-                next > 4e15 ||
-                !Number.isSafeInteger(notional) ||
-                !Number.isSafeInteger(next)
-              ? "Order too large"
-              : "Filled";
+      status = oversold
+        ? "Insufficient units"
+        : next < 0
+          ? "Insufficient cash"
+          : // Bound both cost basis and future marks even at the largest allowed
+            // bar price. No future prices are inspected to decide affordability.
+            (action === "Buy" && (units + qty) * multiplier > 4_000_000) ||
+              next > 4e15 ||
+              !Number.isSafeInteger(notional) ||
+              !Number.isSafeInteger(next)
+            ? "Order too large"
+            : "Filled";
       reason = fill.reason;
       if (status === "Filled") {
         if (action === "Buy") {
@@ -229,7 +258,9 @@ export function practice(
           basis += notional + cents(fee);
         } else {
           const allocated =
-            qty === units ? basis : halfUp(BigInt(basis) * BigInt(qty), BigInt(units));
+            qty === units
+              ? basis
+              : halfUp(BigInt(basis) * BigInt(qty), BigInt(units));
           basis -= allocated;
           realized += notional - cents(fee) - allocated;
           units -= qty;
@@ -237,7 +268,10 @@ export function practice(
         price = fill.price / 100;
         cash = next;
         fees += cents(fee);
-        active = null;
+        if (qty < requested) {
+          status = "Partial fill";
+          reason += bracket ? " · remainder protected" : " · remainder expired";
+        } else active = null;
       }
     }
     const mark = quoteCents(bar.close) * multiplier;
@@ -248,7 +282,8 @@ export function practice(
       signal: prior.day,
       day: bar.day,
       side: action,
-      qty,
+      requested,
+      qty: price === null ? requested : qty,
       price,
       status,
       reason,

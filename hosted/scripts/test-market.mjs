@@ -633,3 +633,35 @@ console.log("30,000 buy prices and fractional price, fee and slippage boundaries
   assert.deepEqual([tests, filled, expired, both], [10164, 7610, 2554, 240]);
   console.log("10,164 synthetic order scenarios passed, including 240 ambiguous exits");
 }
+
+// Exercise paper fills independently of any live data.
+{
+  const data=Array.from({length:7},(_,i)=>({day:String(i),open:100,close:100,low:95,high:105}));
+  const trade=(side,extra={})=>({side,units:10,note:"",...extra});
+  const sim=(orders,capacity=4,halt=0,halfSpread=0)=>practice(data,orders,10000,1,0,1,{capacity,halt,halfSpread});
+  const b=trade("Buy"), s=trade("Sell"), w=trade("Wait",{protect:{stop:98,target:104}});
+  assert.equal(sim([b]).units,4);
+  assert.equal(sim([b]).cash,9599);
+  assert.equal(sim([b,s]).audit[1].status,"Insufficient units");
+  assert.equal(sim([b],4,1).cash,10000);
+  assert.equal(sim([b],4,0,10).cash,9598.6);
+  assert.equal(sim([b,b,w]).active.stop,98);
+  assert.equal(sim([b,b,w,trade("Wait")]).units,0);
+  assert.equal(sim([b,b,w,trade("Wait")]).realized,-20);
+  assert.equal(sim([b,b,w],4,3).units,8);
+  assert.equal(sim([b,b,w],4,3).active.target,104);
+  assert.throws(()=>sim([b],-1));
+  let checked=0;
+  for(let cap=1;cap<=20;cap++)for(let halt=0;halt<=2;halt++)for(let spread=0;spread<=50;spread++){
+    const qty=Math.min(cap,10);
+    const x=sim([b,trade("Sell",{units:qty})],cap,halt,spread);
+    const bought=halt!==1;
+    const sold=bought && halt!==2;
+    const cash=1000000-(bought?qty*(10000+spread)+100:0)+(sold?qty*(10000-spread)-100:0);
+    assert.equal(x.cash,cash/100);
+    assert.equal(x.units,bought&&!sold?qty:0);
+    assert.equal(Math.round(x.profit*100),Math.round((x.realized+x.unrealized)*100));
+    checked++;
+  }
+  console.log("Market conditions:",checked,"round trips checked");
+}

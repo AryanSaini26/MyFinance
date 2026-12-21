@@ -1,0 +1,70 @@
+[
+  {
+    "chunks": {
+      "suite-CRFJZ75p.js": [
+        171528,
+        56673
+      ],
+      "rolldown-runtime-C60lm6uB.js": [
+        694,
+        423
+      ],
+      "framework-D_rUT4EX.js": [
+        190152,
+        58938
+      ],
+      "instruments-BMmsxKfj.js": [
+        84374,
+        26914
+      ],
+      "index-BAD5XIPj.js": [
+        193434,
+        55788
+      ]
+    },
+    "total": 640182,
+    "gzip": 198736
+  },
+  {
+    "chunks": {
+      "suite-DxDjKPWe.js": [
+        83248,
+        27245
+      ],
+      "rolldown-runtime-C60lm6uB.js": [
+        694,
+        423
+      ],
+      "framework-D_rUT4EX.js": [
+        190152,
+        58938
+      ],
+      "index-Yq4NE_OK.js": [
+        193669,
+        55882
+      ],
+      "client-api-B_wIZuGS.js": [
+        374,
+        293
+      ],
+      "goal-plan-3cMNN4PO.js": [
+        357,
+        275
+      ],
+      "planning-DB2GnCQI.js": [
+        32103,
+        13144
+      ],
+      "validation-CHgSumWZ.js": [
+        49286,
+        13294
+      ],
+      "cloud-DKXUPq5H.js": [
+        2944,
+        1480
+      ]
+    },
+    "total": 552827,
+    "gzip": 170974
+  }
+]

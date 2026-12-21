@@ -16,6 +16,12 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 ## What if a stock opens below your stop?
 
+[Try the gap drill in your browser](https://aryansaini.dev/work/myfinance/#compare-opens) · [Run the paper desk checks](verification/desk.cjs) · [Inspect the bundle comparison](verification/bundle.json)
+
+**Change the conditions.** In Paper desk, open Market conditions. Set the fill limit to 4 and buy 10 shares. Four fill and six expire. A paired exit keeps the remaining units protected. Try a trading halt or add a half-spread charged on both buys and sells. The test suite checks 3,060 combinations of capacity, halt timing and spread with a separate cash calculation. These are controlled assumptions, not a real order book.
+
+**Dashboard loading.** React defers eight secondary views until needed. In two local production builds, the suite and client runtime with their static JavaScript imports decreased from 198,736 to 170,974 gzip bytes (14%). The suite chunk alone fell from 56,673 to 27,245 compressed bytes. To compare builds run `python verification/bundle.py before/dist/client after/dist/client`. This measures emitted files, excluding lazy chunks, HTML, styles and network effects. It does not measure field load time.
+
 The [paper trading desk](hosted/README.md#replay-an-opening-gap-without-an-account) replays candles one session at a time. Buy ten shares at $100, set a $98 stop and a $104 target, then step through a fictional $90 opening gap. The stop fills at the open even though the price later reaches $108. The loss is $102 including two $1 fees. No brokerage orders are sent.
 
 Toggle **EMA 20** on the candlestick chart to compare the latest close with a slower trend. The dashed line starts at the average of the first 20 closes and uses only prices revealed through the selected day. Switching chart windows preserves the earlier history. Use the arrow keys to check a bar and its change from the prior close. [Calculation and warmup](hosted/lib/chart-study.ts).
@@ -25,6 +31,14 @@ The [synthetic replay](hosted/scripts/test-market.mjs) checks 4,970 decisions ac
 **Rounding regression.** A $10 buy with 5 basis points of slippage costs $10.005 before rounding. Binary floating point previously gave $10.00. Exact decimal arithmetic now yields $10.01, including in the buy-and-hold comparison. Tests compare 30,000 one-cent increments to an integer oracle. A separate 10,164-case sweep covers market, limit, stop and paired exits at two contract sizes, including 240 ambiguous exits.
 
 [Order execution](hosted/lib/execution.ts) · [Candlestick chart](hosted/finance/candle-tape.tsx) · [Replay tests](hosted/scripts/test-market.mjs)
+
+## How many concurrent syncs?
+
+Two workers had a median 186 busy retries versus 648 with four, with similar median p95 completion times (1.427 and 1.429 seconds). Each configuration had nine 320-request bursts across [three runs](https://aryansaini.dev/assets/sync-benchmarks.json). This earlier fixed-worker experiment motivated the controller. It does not measure the controller's own speedup.
+
+The [Go service](services/sync/internal/syncer/pressure.go) persists work before admission. It starts with two active claims per process, halves the limit on contention, failures or two-second claims and grows by one after 16 healthy completions up to four. Excess work stays requested for recovery. Bearer-authenticated GET /sync/stats returns process counters without account identifiers. Watch deferred claims, errors, slow completions, peak concurrency and active claims against the current limit. The pre-admission database write is outside the limit.
+
+[Recovery exercise](verification/restore.py) runs after the CI load test against the disposable PostgreSQL service. It restores a fresh temporary database and compares every public table row, then drops only its generated copy. This is separate from hosted D1 storage.
 
 ## What if the worker exits after committing?
 

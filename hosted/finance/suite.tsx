@@ -1,15 +1,23 @@
 "use client";
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import {
+  lazy,
+  Suspense,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  useMemo,
+} from "react";
 import { Goals, Jump } from "./shortcuts";
-import Markets, { type Ticket, type Replay } from "./markets";
+import type { Ticket, Replay } from "./markets";
 import Wealth, { sample } from "./wealth";
-import { Portfolio, Lab, Options } from "./lab";
+
 import { Dashboard, Debts, DataHealth, SymbolIcon } from "./cockpit";
 import { Storage } from "./cloud";
 import BankSync, { type Flow } from "./bank-sync";
-import Spending from "./spending";
+
 import type { statement } from "@/lib/statement";
-import Calendar from "./calendar";
+
 import {
   calendarDiff,
   timeline,
@@ -18,8 +26,7 @@ import {
   type Timeline,
 } from "@/lib/timeline";
 import { Offers, Risk } from "./decisions";
-import Monitor from "./monitor";
-import Desk from "./practice";
+
 import { api } from "@/lib/client-api";
 import { alternatives, minimumSalary } from "@/lib/planning";
 import {
@@ -33,6 +40,18 @@ import { cents, decimal, type GoalInput } from "@/lib/goal-plan";
 import { solveWealth, wealthInput, type WealthInput } from "@/lib/wealth-plan";
 import { Metrics, fmt, download, attempt, Grid } from "./instruments";
 import "./suite.css";
+const Options = lazy(async () => ({
+  default: (await import("./lab")).Options,
+}));
+const Lab = lazy(async () => ({ default: (await import("./lab")).Lab }));
+const Portfolio = lazy(async () => ({
+  default: (await import("./lab")).Portfolio,
+}));
+const Desk = lazy(() => import("./practice"));
+const Markets = lazy(() => import("./markets"));
+const Calendar = lazy(() => import("./calendar"));
+const Spending = lazy(() => import("./spending"));
+const Monitor = lazy(() => import("./monitor"));
 const tabs = [
   "Plan",
   "Break-even",
@@ -647,37 +666,39 @@ export default function Suite({
           )}
           {seen.includes(15) && (
             <div hidden={tab !== 15}>
-              <Markets
-                initial="AAPL"
-                active={tab === 15}
-                ticket={(t) => {
-                  restart((x) => ({ ...x, options: x.options + 1 }));
-                  setContract({ ...t });
-                  go(7);
-                }}
-                bars={(x, i) => {
-                  if (i === 10) {
-                    if (
-                      seen.includes(10) &&
-                      !confirm(
-                        "Start a fresh replay? This replaces the open paper journal.",
+              <Suspense fallback={<p role="status">Loading workspace…</p>}>
+                <Markets
+                  initial="AAPL"
+                  active={tab === 15}
+                  ticket={(t) => {
+                    restart((x) => ({ ...x, options: x.options + 1 }));
+                    setContract({ ...t });
+                    go(7);
+                  }}
+                  bars={(x, i) => {
+                    if (i === 10) {
+                      if (
+                        seen.includes(10) &&
+                        !confirm(
+                          "Start a fresh replay? This replaces the open paper journal.",
+                        )
                       )
-                    )
-                      return;
-                    restart((m) => ({ ...m, desk: m.desk + 1 }));
-                    setDeskBars(x);
-                  } else {
-                    if (
-                      seen.includes(6) &&
-                      !confirm("Start a fresh backtest with these prices?")
-                    )
-                      return;
-                    restart((m) => ({ ...m, lab: m.lab + 1 }));
-                    setMarketBars(x);
-                  }
-                  go(i);
-                }}
-              />
+                        return;
+                      restart((m) => ({ ...m, desk: m.desk + 1 }));
+                      setDeskBars(x);
+                    } else {
+                      if (
+                        seen.includes(6) &&
+                        !confirm("Start a fresh backtest with these prices?")
+                      )
+                        return;
+                      restart((m) => ({ ...m, lab: m.lab + 1 }));
+                      setMarketBars(x);
+                    }
+                    go(i);
+                  }}
+                />
+              </Suspense>
             </div>
           )}
           {tab === 11 && rows.length > 0 && (
@@ -810,34 +831,36 @@ export default function Suite({
           )}
           {seen.includes(14) && (
             <div hidden={tab !== 14}>
-              <Spending
-                key={synced?.version ?? 0}
-                initialText={synced?.text}
-                currency={currency}
-                clear={() => link(null)}
-                apply={(report) => {
-                  const mean = (k: "income" | "expenses") => {
-                    const n = BigInt(report.observations.length);
-                    return decimal(
-                      (report.observations.reduce(
-                        (a, x) => a + cents(x[k]),
-                        0n,
-                      ) +
-                        n / 2n) /
-                        n,
+              <Suspense fallback={<p role="status">Loading workspace…</p>}>
+                <Spending
+                  key={synced?.version ?? 0}
+                  initialText={synced?.text}
+                  currency={currency}
+                  clear={() => link(null)}
+                  apply={(report) => {
+                    const mean = (k: "income" | "expenses") => {
+                      const n = BigInt(report.observations.length);
+                      return decimal(
+                        (report.observations.reduce(
+                          (a, x) => a + cents(x[k]),
+                          0n,
+                        ) +
+                          n / 2n) /
+                          n,
+                      );
+                    };
+                    retain(undefined);
+                    link(report);
+                    apply({
+                      takeHome: mean("income"),
+                      expenses: mean("expenses"),
+                    });
+                    notify(
+                      "Statement averages applied. Review partial months before saving.",
                     );
-                  };
-                  retain(undefined);
-                  link(report);
-                  apply({
-                    takeHome: mean("income"),
-                    expenses: mean("expenses"),
-                  });
-                  notify(
-                    "Statement averages applied. Review partial months before saving.",
-                  );
-                }}
-              />
+                  }}
+                />
+              </Suspense>
             </div>
           )}
           {tab === 13 && !offline && <Storage />}
@@ -956,18 +979,20 @@ export default function Suite({
           {tab === 1 && r && <Limits p={plan} goals={goals!} />}
           {seen.includes(2) && (
             <div hidden={tab !== 2}>
-              <Calendar
-                ledger={following?.book}
-                localRows={worksheet?.rows}
-                goals={goals ?? []}
-                currency={offline ? undefined : currency}
-                key={epoch + "-" + (base ?? 0)}
-                v={calendar}
-                set={(v) => {
-                  detach();
-                  setCalendar(v);
-                }}
-              />
+              <Suspense fallback={<p role="status">Loading workspace…</p>}>
+                <Calendar
+                  ledger={following?.book}
+                  localRows={worksheet?.rows}
+                  goals={goals ?? []}
+                  currency={offline ? undefined : currency}
+                  key={epoch + "-" + (base ?? 0)}
+                  v={calendar}
+                  set={(v) => {
+                    detach();
+                    setCalendar(v);
+                  }}
+                />
+              </Suspense>
             </div>
           )}
           {seen.includes(3) && r && (
@@ -995,27 +1020,37 @@ export default function Suite({
           )}
           {seen.includes(5) && (
             <div hidden={tab !== 5}>
-              <Portfolio apply={(invested) => apply({ invested })} />
+              <Suspense fallback={<p role="status">Loading analysis…</p>}>
+                <Portfolio apply={(invested) => apply({ invested })} />
+              </Suspense>
             </div>
           )}
           {seen.includes(6) && (
             <div hidden={tab !== 6}>
-              <Lab key={restarts.lab} initial={marketBars} />
+              <Suspense fallback={<p role="status">Loading analysis…</p>}>
+                <Lab key={restarts.lab} initial={marketBars} />
+              </Suspense>
             </div>
           )}
           {seen.includes(7) && (
             <div hidden={tab !== 7}>
-              <Options key={restarts.options} initial={contract} />
+              <Suspense fallback={<p role="status">Loading analysis…</p>}>
+                <Options key={restarts.options} initial={contract} />
+              </Suspense>
             </div>
           )}
           {seen.includes(8) && (
             <div hidden={tab !== 8}>
-              <Monitor offline={!!offline} />
+              <Suspense fallback={<p role="status">Loading workspace…</p>}>
+                <Monitor offline={!!offline} />
+              </Suspense>
             </div>
           )}
           {seen.includes(10) && (
             <div hidden={tab !== 10}>
-              <Desk key={restarts.desk} initial={deskBars} />
+              <Suspense fallback={<p role="status">Loading workspace…</p>}>
+                <Desk key={restarts.desk} initial={deskBars} />
+              </Suspense>
             </div>
           )}
           {tab === 9 && (

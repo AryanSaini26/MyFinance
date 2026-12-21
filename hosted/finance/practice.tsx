@@ -39,6 +39,9 @@ export default function Desk({
     [level, setLevel] = useState<number>(),
     [stop, setStop] = useState<number>(),
     [target, setTarget] = useState<number>(),
+    [halfSpread, spread] = useState(0),
+    [capacity, cap] = useState(0),
+    [halt, pause] = useState(0),
     [page, setPage] = useState(0);
   const data = useMemo(
     () => attempt(() => (csv ? bars(csv) : fixture())),
@@ -47,9 +50,13 @@ export default function Desk({
   const x = useMemo(
     () =>
       data.ok
-        ? practice(data.data, orders, initial, fee, bps, contract ? 100 : 1)
+        ? practice(data.data, orders, initial, fee, bps, contract ? 100 : 1, {
+            halfSpread,
+            capacity,
+            halt,
+          })
         : null,
-    [data, orders, initial, fee, bps, contract],
+    [data, orders, initial, fee, bps, contract, halfSpread, capacity, halt],
   );
   const ohlc = useMemo(() => data.ok && data.data.every(hasRange), [data]);
   const last = x?.current.close ?? 1;
@@ -71,6 +78,9 @@ export default function Desk({
   };
   function resetInputs() {
     option(false);
+    spread(0);
+    cap(0);
+    pause(0);
     choose("Market");
     setStop(undefined);
     setTarget(undefined);
@@ -162,7 +172,42 @@ export default function Desk({
               before expiry. No assignment or automatic exercise.
             </p>
           </details>
-          {csv === gapExample && x && (
+          <details>
+            <summary>
+              Market conditions ·{" "}
+              {capacity || halt || halfSpread ? "custom" : "standard"}
+            </summary>
+            <fieldset disabled={orders.length > 0} className="mx-fields">
+              <Field
+                label="Half-spread (bps)"
+                value={halfSpread}
+                set={spread}
+                max={500}
+                step={1}
+              />
+              <Field
+                label="Fill limit per bar"
+                value={capacity}
+                set={cap}
+                max={1000000}
+                step={1}
+              />
+              <Field
+                label="Halt on decision #"
+                value={halt}
+                set={pause}
+                max={5000}
+                step={1}
+              />
+            </fieldset>
+            <p>
+              Zero turns each condition off. Try a fill limit of 4 and buy 10.
+              Single orders expire after one bar. A paired exit protects
+              remaining units. A halt prevents fills for one decision.
+              Historical closes still mark your holdings.
+            </p>
+          </details>
+          {csv === gapExample && x && !capacity && !halt && !halfSpread && (
             <p>
               {x.remaining === 3
                 ? "Buy 10 shares at the next open with the default settings."
@@ -327,8 +372,10 @@ export default function Desk({
             <p>
               One exit cancels the other. The opening price has priority. If
               both levels trade within the same bar and the sequence is unknown,
-              the stop wins. Prices round to cents, with half cents rounded up. The fee applies once per
-              fill. No partial fills, queue, spread or liquidity model.
+              the stop wins. Prices round to cents, with half cents rounded up.
+              The fee applies once per fill. Optional half-spread adds to
+              slippage on both sides. A per-bar limit simulates scarce
+              liquidity. Neither setting models exchange queue priority.
             </p>
           </details>
         </div>
@@ -401,9 +448,9 @@ export default function Desk({
                   />
                   <p>
                     The benchmark buys as many whole units as cash and position
-                    limits allow on the first tradable open. Both paths use the
-                    same fee and slippage. Open positions use closing marks with
-                    no exit fee.
+                    limits and the chosen fill cap allow on the first tradable
+                    open. Both paths use the same fee and slippage. Open
+                    positions use closing marks with no exit fee.
                   </p>
                 </details>
               )}
@@ -445,7 +492,8 @@ export default function Desk({
                           ? imported.title
                           : "import"
                         : "synthetic",
-                  policy: "daily-ohlc-stop-first-v1",
+                  policy: "daily-ohlc-stop-first-v2",
+                  friction: { halfSpread, capacity, halt },
                   contract,
                   initial,
                   fee,
@@ -514,7 +562,9 @@ export default function Desk({
                 t.signal,
                 t.day,
                 t.side,
-                t.qty,
+                t.status === "Partial fill"
+                  ? t.qty + " of " + t.requested
+                  : t.qty,
                 t.price === null ? "—" : fmt(t.price),
                 t.status,
                 t.reason,

@@ -6,7 +6,15 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 **[Retry a bank import after a lost reply](https://aryansaini.dev/demo/myfinance/?scenario=after&step=lost)** · The fictional ledger already has nine entries. Retry the same two purchases and check that the count stays at nine. [Try paper trading](https://aryansaini.dev/#try-myfinance).
 
-**4,602 → 7,432 rows/s** · Reusing prepared statements raised median import throughput 61.5% in five paired four-worker trials with 10,000 synthetic rows per load. Per-item p95 fell from 489 to 340 ms. [Paired study and single-worker tradeoff](docs/paired-sync.md)
+## What happens when imports overlap?
+
+| Test | Result | What it checks |
+| --- | --- | --- |
+| [Replay public payments](verification/production/README.md) | 50,000 records imported twice, 50,000 ledger events | Repeating the import produced no duplicates or mismatched rows. |
+| [Schedule by bank connection](verification/RECOVERY.md) | 5,110 contention retries with FIFO, **zero** with keyed dispatch | Across 12 paired single-process tests, 7,680 requests reconciled to 3,840 unique events. PostgreSQL still enforces correctness between processes. |
+| [Inspect all 24 runs](verification/arrivals.csv) | Queue delays varied with the share of traffic on the slow connection | Removing retries can still leave requests waiting. |
+
+**4,602 → 7,432 rows/s** · Reusing prepared statements raised median import throughput 61.5% in five paired four-worker trials with 10,000 synthetic rows per load. Per-item p95 fell from 489 to 340 ms. These are database benchmarks with simulated feeds. A separate local comparison measured a 28.1% throughput gain. [Paired study and single-worker tradeoff](docs/paired-sync.md)
 
 **[Explore recovery under load](https://aryansaini.dev/demo/myfinance/#experiment)** · A process exited with an active lease. The [recovery worker](services/sync/internal/syncer/recovery.go) picked it up automatically after 121.2 seconds. An exit after commit required zero additional writes. [Crash tests, 24 arrival trials and replica promotion](verification/RECOVERY.md)
 

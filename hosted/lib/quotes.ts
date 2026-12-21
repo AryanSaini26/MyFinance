@@ -264,7 +264,7 @@ async function read(
     clearTimeout(t);
   }
 }
-function dolt(table: "ohlcv" | "option_chain", ticker: string, where: string) {
+function dolt(table: "ohlcv" | "option_chain", ticker: string, where: string, budget?: number) {
   if (!/^[A-Z]{1,5}$/.test(ticker)) throw Error();
   const repo = table === "ohlcv" ? "stocks" : "options";
   const q =
@@ -280,7 +280,7 @@ function dolt(table: "ohlcv" | "option_chain", ticker: string, where: string) {
       "/master?q=" +
       encodeURIComponent(q).replaceAll("'", "%27"),
     {},
-    table === "option_chain" ? 36000 : 29000,
+    budget ?? (table === "option_chain" ? 36000 : 29000),
   ).then((x) => required<any>(x.rows));
 }
 async function report(sym: string) {
@@ -313,7 +313,7 @@ export type QuoteResponse = {
   connected: boolean;
 };
 const bars = new Map<string, { until: number; rows: Candle[] }>();
-async function archive(sym: string) {
+async function archive(sym: string, preview = false) {
   const found = bars.get(sym);
   if (found && found.until > Date.now()) return found.rows;
   const dates = Array.from(
@@ -322,6 +322,13 @@ async function archive(sym: string) {
   )
     .filter((d) => d.getUTCDay() > 0 && d.getUTCDay() < 6)
     .map((d) => "'" + day(+d) + "'");
+  // Return a recent close promptly. Never let a one-bar preview fill
+  // the history cache or prevent a later attempt on a holiday.
+  if (preview) {
+    const rows = await dolt("ohlcv", sym, "date=" + dates[0] + " LIMIT 1", 4500);
+    return candles(rows.filter((v) => v.act_symbol === sym && "'" + v.date + "'" === dates[0])
+      .map((v) => ({ ...v, day: v.date })));
+  }
   const rows = await dolt(
     "ohlcv",
     sym,
@@ -389,7 +396,7 @@ async function get(
         "Deribit options unavailable here. The spot quote is independent.",
       );
   } else {
-    tasks.push(
+    if (!stockOnly) tasks.push(
       report(sym)
         .then((x) => (out.filings = x))
         .catch(() => out.warning.push("Filing service unavailable.")),
@@ -473,7 +480,7 @@ async function get(
       out.chainSource = "DoltHub · archived options";
       tasks.push(
         (async () => {
-          out.stock = await archive(sym);
+          out.stock = await archive(sym, stockOnly);
           if (stockOnly) return;
           const last = out.stock.at(-1)!;
           const expiry = Array.from(

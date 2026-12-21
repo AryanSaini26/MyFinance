@@ -8,6 +8,12 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 [View the dashboard](https://aryansaini.dev/work/myfinance/#finance-view) · [PostgreSQL benchmark](docs/REPLAY.md) · [Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
 
+## Can a replay preserve every payment?
+
+I sent **50,000 public Chicago vendor payments through the Go sync service twice**. PostgreSQL retained 50,000 ledger events with zero row mismatches. The sync service exported traces to Tempo. A live Grafana instance found the injected failure, the slow provider call and successful database publications. Chromium verified the saved dashboard.
+
+[Replay and live Grafana](https://github.com/AryanSaini26/MyFinance/actions/runs/50840308617) · [Data, method and limitations](verification/production/README.md) · [Dashboard evidence](verification/production/live.json)
+
 ## What happens under load?
 
 **1,000,000 synthetic transactions across 2,000 bank connections** reached PostgreSQL in **149.18 seconds** using four Go workers. I checked ownership and amounts for every row and reconstructed the posted totals from ledger events. A separate recovery drill replayed PostgreSQL WAL to the point before a bad write.

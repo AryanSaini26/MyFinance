@@ -1,0 +1,6 @@
+=== RUN   TestChicagoReplay
+    payments_test.go:107: PAYMENTS pass=1 rows=50000 events=50000 cumulative_batches=100 elapsed_s=11.199 mismatches=0
+    payments_test.go:107: PAYMENTS pass=2 rows=50000 events=50000 cumulative_batches=200 elapsed_s=18.983 mismatches=0
+--- PASS: TestChicagoReplay (19.04s)
+PASS
+ok  	myfinance/sync/internal/syncer	19.045s

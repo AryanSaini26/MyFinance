@@ -1,0 +1,31 @@
+[
+  {
+    "panel": "Sync errors",
+    "returned": 1,
+    "spans": [
+      "sync.provider",
+      "sync.claim",
+      "myfinance.sync"
+    ]
+  },
+  {
+    "panel": "Provider calls over two seconds",
+    "returned": 1,
+    "spans": [
+      "sync.provider",
+      "sync.publish",
+      "sync.claim",
+      "myfinance.sync"
+    ]
+  },
+  {
+    "panel": "Database publications",
+    "returned": 50,
+    "spans": [
+      "sync.provider",
+      "sync.publish",
+      "sync.claim",
+      "myfinance.sync"
+    ]
+  }
+]

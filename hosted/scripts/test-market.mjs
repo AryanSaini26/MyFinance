@@ -665,3 +665,35 @@ console.log("30,000 buy prices and fractional price, fee and slippage boundaries
   }
   console.log("Market conditions:",checked,"round trips checked");
 }
+
+// A single-close preview is independent of the slow history/options query.
+const lookups = [];
+try {
+  global.fetch = async (url) => {
+    const sql = new URL(url).searchParams.get("q");
+    lookups.push(sql);
+    const date = sql?.match(/date='([0-9-]+)'/)?.[1];
+    if (date) {
+      return Response.json({ rows: [{act_symbol:"XTEST", date, open:11, close:12}] });
+    }
+    if (sql?.includes("date IN")) {
+      return Response.json({rows:["2024-02-01","2024-02-02"].map((date,i)=>({
+        act_symbol:"XTEST",date,open:10,close:10+i,
+      }))});
+    }
+    return Response.json({rows:[]});
+  };
+  const base="https://example.org/api/market?symbol=XTEST";
+  const peek=await (await market(new URL(base+"&part=stock"),{})).json();
+  assert.equal(peek.price,12);
+  assert.equal(lookups.length,1);
+  assert.match(lookups[0], /LIMIT 1$/);
+  const historyResult=await (await market(new URL(base),{})).json();
+  assert.equal(historyResult.stock.length,2);
+  assert.equal(historyResult.price,11);
+  assert.ok(lookups.some(sql=>sql?.includes("date IN")));
+  assert.equal((await market(new URL(base.replace("XTEST","ZZZZZ")+"&part=stock"),{})).status,503);
+  console.log("Checked isolated archive preview, full history and wrong-symbol rejection.");
+} finally {
+  global.fetch=direct;
+}

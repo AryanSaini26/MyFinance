@@ -255,8 +255,9 @@ export default function Markets({
           "GET",
           undefined,
           c.signal,
-        );
-        if (!c.signal.aborted)
+        ).catch(() => null);
+        if (c.signal.aborted) throw new Error("Lookup cancelled");
+        if (stock?.stock.length)
           set((prev) =>
             prev?.symbol === symbol && prev.mode === mode && prev.options.length
               ? prev
@@ -268,7 +269,12 @@ export default function Markets({
     fetchBook()
       .then((x) => {
         if (c.signal.aborted) return;
-        set(x);
+        set((prev) =>
+          mode === "public" && !x.stock.length && !x.price && !x.options.length &&
+          prev?.symbol === symbol && prev.mode === mode && prev.stock.length
+            ? { ...prev, filings: x.filings, warning: x.warning }
+            : x,
+        );
         warn(x.warning.join(" "));
       })
       .catch((e) => {
@@ -588,7 +594,9 @@ export default function Markets({
                   <h2>
                     {fmt(lastTrade?.price ?? b.price!)}{" "}
                     <small className={bucket(last.close - anchor)}>
-                      {signed(100 * (last.close / anchor - 1))} in chart
+                      {series.length > 1
+                        ? signed(100 * (last.close / anchor - 1)) + " in chart"
+                        : loading ? "Loading history…" : "One session available"}
                     </small>
                   </h2>
                   <p>Price as of {iso(lastTrade?.at ?? b.at ?? last.day)}</p>

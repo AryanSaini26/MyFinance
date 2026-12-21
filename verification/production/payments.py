@@ -4,21 +4,21 @@ import hashlib
 import io
 import json
 import subprocess
-from datetime import date
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlencode
 
 url = "https://data.cityofchicago.org/resource/s4vu-giwb.csv?" + urlencode({
     "$select": "check_date,amount",
-    "$where": "check_date is not null and amount is not null",
+    "$where": "check_date like '%/%/%' and amount is not null",
     "$order": "check_date DESC,amount DESC",
     "$limit": 50000,
 })
 raw = subprocess.check_output(["curl","-fsSL","--retry","4","--max-time","120",url])
 rows = []
 for row in csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))):
-    when = date.fromisoformat(row["check_date"][:10])
+    when = datetime.strptime(row["check_date"].strip(), "%m/%d/%Y").date()
     amount = Decimal(row["amount"])
     if not amount.is_finite() or amount != amount.quantize(Decimal(".01")):
         raise ValueError("Payment outside the cents contract")

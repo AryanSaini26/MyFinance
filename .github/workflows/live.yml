@@ -43,7 +43,6 @@ jobs:
         with:
           { go-version: "1.26", cache-dependency-path: services/sync/go.sum }
       - run: npm ci
-      - run: gofmt services/sync/internal/syncer/payments_test.go
       - run: npm run db:migrate
       - run: npx playwright install --with-deps chromium
       - run: python3 verification/production/payments.py

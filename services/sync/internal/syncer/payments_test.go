@@ -1,81 +1,116 @@
 package syncer
 
 import (
-"context"
-"encoding/csv"
-"errors"
-"fmt"
-"os"
-"strconv"
-"strings"
-"testing"
-"time"
+	"context"
+	"encoding/csv"
+	"errors"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
 )
 
-type paymentBatch struct { rows []Transaction; slow, fault bool }
+type paymentBatch struct {
+	rows        []Transaction
+	slow, fault bool
+}
 
-func(p paymentBatch) Fetch(ctx context.Context, token,cursor string)(Page,error){
- if p.fault {return Page{},errors.New("controlled provider failure")}
- if p.slow {time.Sleep(2100*time.Millisecond)}
- a:=account()
- a.Balances.Currency="USD"
- return Page{NextCursor:cursor+"x",Accounts:[]Account{a},Added:p.rows},nil
+func (p paymentBatch) Fetch(ctx context.Context, token, cursor string) (Page, error) {
+	if p.fault {
+		return Page{}, errors.New("controlled provider failure")
+	}
+	if p.slow {
+		time.Sleep(2100 * time.Millisecond)
+	}
+	a := account()
+	a.Balances.Currency = "USD"
+	return Page{NextCursor: cursor + "x", Accounts: []Account{a}, Added: p.rows}, nil
 }
 
 func TestChicagoReplay(t *testing.T) {
- path:=os.Getenv("MF_PAYMENTS")
- endpoint:=os.Getenv("MF_TEST_TEMPO")
- if path=="" || endpoint=="" {t.Skip("requires disposable replay stack")}
- if os.Getenv("GITHUB_ACTIONS")!="true" || !strings.Contains(os.Getenv("TEST_DATABASE_URL"),"@127.0.0.1:5432/myfinance_test"){t.Fatal("use the disposable runner database")}
- file,err:=os.Open(path)
- if err!=nil {t.Fatal(err)}
- defer file.Close()
- records,err:=csv.NewReader(file).ReadAll()
- if err!=nil ||len(records)<1000 {t.Fatal(err)}
- db:=integrationDB(t)
- key:=[]byte(strings.Repeat("a",32))
- owner:=tenants(t,db,key,1,false)[0]
- call:=func(p paymentBatch)error{
-   s:=Service{DB:db,Key:key,Provider:p}
-   ctx,end:=Trace(context.Background(),endpoint)
-   _,err:=s.Sync(ctx,owner.item,owner.user)
-   end(err)
-   return err
- }
- if call(paymentBatch{fault:true})==nil {t.Fatal("provider failure unexpectedly succeeded")}
- if _,n:=state(t,db,owner.item);n!=0 {t.Fatal("published partial batch")}
- start:=time.Now()
- var batches int
- for pass:=0;pass<2;pass++ {
- for i:=0;i<len(records);i+=500{
-    p:=paymentBatch{slow:pass==0&&i==0}
-    for j:=i;j<min(i+500,len(records));j++{
-      row:=records[j]
-      entry:=txEntry(strconv.Itoa(j),row[1])
-      entry.Date=row[0]
-      entry.Currency="USD"
-      entry.Description="Municipal disbursement"
-      p.rows=append(p.rows,entry)
-    }
-    if err:=call(p);err!=nil {t.Fatal(err)}
-    batches++
- }
- var events int
- if err:=db.QueryRow("SELECT count(*) FROM ledger_changes").Scan(&events);err!=nil||events!=len(records){t.Fatal("ledger events",events,err)}
- rows,err:=db.Query(`SELECT plaid_transaction_id,to_char(date,'YYYY-MM-DD'),(-amount)::text,currency,user_id,item_id FROM transactions ORDER BY plaid_transaction_id::int`)
- if err!=nil {t.Fatal(err)}
- n:=0
- for rows.Next(){
-   var id,d,a,c,u,it string
-   if err:=rows.Scan(&id,&d,&a,&c,&u,&it);err!=nil {t.Fatal(err)}
-   if n>=len(records)||id!=strconv.Itoa(n)||d!=records[n][0]||a!=records[n][1]||c!="USD"||u!=owner.user||it!=owner.item{t.Fatalf("mismatch in row %d",n)}
-   n++
- }
- if rows.Err()!=nil||n!=len(records){t.Fatal(rows.Err(),n)}
- rows.Close()
- t.Logf("PAYMENTS pass=%d rows=%d events=%d cumulative_batches=%d elapsed_s=%.3f mismatches=0",pass+1,n,events,batches,time.Since(start).Seconds())
- }
- deadline:=time.Now().Add(5*time.Second)
- for len(exports)>0 &&time.Now().Before(deadline){time.Sleep(time.Millisecond*10)}
- if len(exports)>0 {t.Fatal(fmt.Errorf("export timeout"))}
+	path := os.Getenv("MF_PAYMENTS")
+	endpoint := os.Getenv("MF_TEST_TEMPO")
+	if path == "" || endpoint == "" {
+		t.Skip("requires disposable replay stack")
+	}
+	if os.Getenv("GITHUB_ACTIONS") != "true" || !strings.Contains(os.Getenv("TEST_DATABASE_URL"), "@127.0.0.1:5432/myfinance_test") {
+		t.Fatal("use the disposable runner database")
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	records, err := csv.NewReader(file).ReadAll()
+	if err != nil || len(records) < 1000 {
+		t.Fatal(err)
+	}
+	db := integrationDB(t)
+	key := []byte(strings.Repeat("a", 32))
+	owner := tenants(t, db, key, 1, false)[0]
+	call := func(p paymentBatch) error {
+		s := Service{DB: db, Key: key, Provider: p}
+		ctx, end := Trace(context.Background(), endpoint)
+		_, err := s.Sync(ctx, owner.item, owner.user)
+		end(err)
+		return err
+	}
+	if call(paymentBatch{fault: true}) == nil {
+		t.Fatal("provider failure unexpectedly succeeded")
+	}
+	if _, n := state(t, db, owner.item); n != 0 {
+		t.Fatal("published partial batch")
+	}
+	start := time.Now()
+	var batches int
+	for pass := 0; pass < 2; pass++ {
+		for i := 0; i < len(records); i += 500 {
+			p := paymentBatch{slow: pass == 0 && i == 0}
+			for j := i; j < min(i+500, len(records)); j++ {
+				row := records[j]
+				entry := txEntry(strconv.Itoa(j), row[1])
+				entry.Date = row[0]
+				entry.Currency = "USD"
+				entry.Description = "Municipal disbursement"
+				p.rows = append(p.rows, entry)
+			}
+			if err := call(p); err != nil {
+				t.Fatal(err)
+			}
+			batches++
+		}
+		var events int
+		if err := db.QueryRow("SELECT count(*) FROM ledger_changes").Scan(&events); err != nil || events != len(records) {
+			t.Fatal("ledger events", events, err)
+		}
+		rows, err := db.Query(`SELECT plaid_transaction_id,to_char(date,'YYYY-MM-DD'),(-amount)::text,currency,user_id,item_id FROM transactions ORDER BY plaid_transaction_id::int`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for rows.Next() {
+			var id, d, a, c, u, it string
+			if err := rows.Scan(&id, &d, &a, &c, &u, &it); err != nil {
+				t.Fatal(err)
+			}
+			if n >= len(records) || id != strconv.Itoa(n) || d != records[n][0] || a != records[n][1] || c != "USD" || u != owner.user || it != owner.item {
+				t.Fatalf("mismatch in row %d", n)
+			}
+			n++
+		}
+		if rows.Err() != nil || n != len(records) {
+			t.Fatal(rows.Err(), n)
+		}
+		rows.Close()
+		t.Logf("PAYMENTS pass=%d rows=%d events=%d cumulative_batches=%d elapsed_s=%.3f mismatches=0", pass+1, n, events, batches, time.Since(start).Seconds())
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for len(exports) > 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond * 10)
+	}
+	if len(exports) > 0 {
+		t.Fatal(fmt.Errorf("export timeout"))
+	}
 }

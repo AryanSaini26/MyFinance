@@ -57,13 +57,14 @@ async function run(engine) {
       });
       console.log("AXE",engine.name(),width,JSON.stringify(metrics));
       assert.equal(metrics.overflow,0);
+      await page.addStyleTag({content:".mx-grid{overflow:visible!important;max-height:none!important}.mx-grid table{background:#101d28!important}"});
       const ranges = await page.evaluate(targets=>targets.flatMap(target=>{
         const el=document.querySelector(target);
         const style=getComputedStyle(el);
         const rect=el.getBoundingClientRect();
-        const ink = style.color;
+        const ink = el.tagName==="text"?style.fill:style.color;
         const result=[];
-        const add=(r,color)=>{if(r.width&&r.height) result.push({target,color,x:r.x+scrollX,y:r.y+scrollY,w:r.width,h:r.height})};
+        const add=(r,color)=>{const ctx=document.createElement('canvas').getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,1,1);let [R,G,B,A]=ctx.getImageData(0,0,1,1).data;color='rgba('+[R,G,B,A/255].join(',')+')';if(r.width&&r.height) result.push({target,color,x:r.x+scrollX,y:r.y+scrollY,w:r.width,h:r.height})};
         for(const n of el.childNodes){
           if(n.nodeType!==3||!n.textContent.trim())continue;
           const range=document.createRange(); range.selectNodeContents(n);
@@ -72,7 +73,7 @@ async function run(engine) {
         if(!result.length)add(rect,el.matches(':placeholder-shown')?getComputedStyle(el,'::placeholder').color:ink);
         return result;
       }),metrics.incomplete);
-      await page.addStyleTag({content:'* {color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important} *::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important}'});
+      await page.addStyleTag({content:'svg text{fill:transparent!important;stroke:transparent!important} * {color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important} *::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important}'});
       const png=require('pngjs').PNG.sync.read(await page.screenshot({fullPage:true,animations:'disabled'}));
       const lum=rgb=>rgb.slice(0,3).reduce((s,c,i)=>s+[.2126,.7152,.0722][i]*(c<=10?c/3294.6:((c/255+.055)/1.055)**2.4),0);
       const checks=ranges.map(r=>{

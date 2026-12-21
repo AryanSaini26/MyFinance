@@ -8,6 +8,16 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 [View the dashboard](https://aryansaini.dev/work/myfinance/#finance-view) · [PostgreSQL benchmark](docs/REPLAY.md) · [Quick start](#run-locally-with-docker-compose) · [Sync implementation](services/sync/internal/syncer) · [Failure tests](#what-happens-when-a-sync-fails) · [Hosted workspace](hosted) · [Model limits](docs/WORKSPACE.md)
 
+## Replay historical prices with no account
+
+[Try your own daily price file](https://aryansaini.dev/work/myfinance/#price-file) · [Public check](https://github.com/AryanSaini26/MyFinance/actions/workflows/field-check.yml) · [Report a mismatch or independent run](https://github.com/AryanSaini26/MyFinance/issues/new?template=reproduction.md)
+
+Run `node tools/replay.mjs prices.csv` from this checkout on Node 24. Use an ascending, unquoted CSV with the header `Date,Open,High,Low,Close`, one instrument, ISO dates, positive prices and 3–5,000 sessions. Output contains daily fills, cash and marked equity in cents. The script never places trades or sends the file anywhere.
+
+I replayed 506 [historical AAPL sessions from Plotly](https://github.com/plotly/datasets/blob/0c447c47b757ad74edecab31f0d72f849d2e67c2/finance-charts-apple.csv) from February 2015 through February 2017. After 30 warmup observations the simulator alternated one-share buys and sells at the next open. Each side included five basis points of adverse slippage and a $1 fee. [A separate Python Decimal ledger](tools/verify_market.py) matched all **476** fill prices, balances, positions and daily equity values. This checks accounting on unadjusted historical bars. It excludes dividends, corporate actions, actual brokerage execution and bank-provider traffic.
+
+To reproduce, fork the repository, enable Actions and run **Historical market reconciliation** in your fork. The workflow verifies the input against its Git blob and publishes a JSON receipt. For a local check, download the raw CSV at the pinned link with the original CRLF endings and run `python3 tools/verify_market.py finance-charts-apple.csv` using Python 3.11+ and Node 24.
+
 **What if the oldest request is locked?** Recovery workers use a single PostgreSQL statement to skip locked rows and claim the next due item. The [queue test](services/sync/internal/syncer/recovery_queue_test.go) holds the first row open, checks that the second publishes, then releases the first. It also checks that 20 empty polls leave the concurrency limit unchanged. Under contention, work can finish out of order. A continuously locked item must wait for a later poll.
 
 **What changed in the sync worker?** Reusing a PostgreSQL statement across a batch raised four-worker throughput from **4,602 to 7,432 rows/s**. Per-item p95 fell from **489 to 340 ms**. [See the five paired trials, the slower single-worker throughput and the crash recovery drill](docs/paired-sync.md).

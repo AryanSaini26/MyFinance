@@ -1,0 +1,56 @@
+name: Historical market reconciliation
+on:
+  workflow_dispatch:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch pinned Apple daily bars and reconcile all fills
+        run: |
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/plotly/datasets/0c447c47b757ad74edecab31f0d72f849d2e67c2/finance-charts-apple.csv > "$RUNNER_TEMP/market.csv"
+          python tools/verify_market.py "$RUNNER_TEMP/market.csv" | tee receipt.json
+          cat receipt.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: market-reconciliation
+          path: receipt.json
+  review:
+    name: Review this change with CodeTrials
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: AryanSaini26/CodeTrials
+          ref: 95f31856c51553734a9b10eec66ef0f57ce553f9
+          path: review
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Summarize test and workflow paths without executing the target
+        working-directory: review
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          uv run --frozen python tools/change_scope.py "$BASE" HEAD --repo ../project | tee scope.json
+          cat scope.json >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,52 @@
+name: Disposable recovery drills
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "services/sync/**"
+      - "verification/rollout.sh"
+      - "verification/promotion.py"
+      - ".github/workflows/recovery-drills.yml"
+permissions:
+  contents: read
+jobs:
+  rollout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache: false
+      - run: go install sigs.k8s.io/kind@v0.27.0
+      - run: bash verification/rollout.sh | tee "$RUNNER_TEMP/rollout.log"
+        shell: bash
+      - run: grep ROLLOUT "$RUNNER_TEMP/rollout.log" >> "$GITHUB_STEP_SUMMARY"
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache-dependency-path: services/sync/go.sum
+      - shell: bash
+        run: |
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          python3 verification/promotion.py | tee -a "$GITHUB_STEP_SUMMARY"
+          export PGDATA="$RUNNER_TEMP/local-postgres"
+          initdb -A trust --locale=C -E UTF8
+          pg_ctl -o "-h 127.0.0.1 -p 55762 -k $RUNNER_TEMP" -l "$RUNNER_TEMP/postgres.log" start
+          trap 'pg_ctl stop -m fast' EXIT
+          createdb -h 127.0.0.1 -p 55762 myfinance_test
+          export TEST_DATABASE_URL="postgres://$USER@127.0.0.1:55762/myfinance_test?sslmode=disable"
+          for sql in database/migrations/*.sql; do psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$sql"; done
+          cd services/sync
+          MF_AUTO_RESTART=wall MF_ARRIVALS=disposable go test -v -timeout 10m -count=1 -run 'TestAutomaticRestart|TestArrivalPolicies' ./internal/syncer | tee "$RUNNER_TEMP/recovery.log"
+          grep -E 'AUTO |ARRIVAL ' "$RUNNER_TEMP/recovery.log" >> "$GITHUB_STEP_SUMMARY"

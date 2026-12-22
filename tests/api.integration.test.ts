@@ -734,3 +734,15 @@ it("resumes persisted paths, isolates users, invalidates changed assumptions and
     else process.env.SYNC_SERVICE_SECRET = secret;
   }
 });
+
+it("derives replay ownership from the session and rejects injected identities", async () => {
+  for (const user of [{ user: userB }, { User: userB }, { to: 1 }]) {
+    expect(
+      (await request("ledger/replay", "POST", { action: "list", ...user }))
+        .status,
+    ).toBe(400);
+  }
+  expect(
+    (await request("ledger/replay", "POST", { action: "list" }, "")).status,
+  ).toBe(401);
+});

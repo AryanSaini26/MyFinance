@@ -10,4 +10,7 @@ public
 playwright-report
 test-results
 /hosted
-/verification
+/verification/*
+!/verification/decision
+/verification/decision/*
+!/verification/decision/demo.json

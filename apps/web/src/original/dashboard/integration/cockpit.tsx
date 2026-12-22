@@ -1,4 +1,5 @@
 "use client";
+import DecisionReplay from "./decision-replay";
 import { useState } from "react";
 import { api } from "@/lib/client-api";
 import type { WealthInput, WealthResult } from "@/lib/wealth-plan";
@@ -449,6 +450,7 @@ export function DataHealth({ currency }: { currency: string }) {
   return (
     <>
       <h2>Data health</h2>
+      <DecisionReplay key={currency} currency={currency} />
       <div className="mx-row">
         <button className="mx-go" disabled={busy} onClick={() => refresh()}>
           Refresh records

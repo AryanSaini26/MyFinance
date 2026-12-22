@@ -122,6 +122,14 @@ test("saves a version and moves between planning, stress and trade tools", async
     "Stress test",
   ]) {
     await page.getByLabel("Select workspace").selectOption({ label: name });
+    if (name === "Data health") {
+      await page.getByText("Decision Replay", { exact: true }).click();
+      await button("Save report").click();
+      await expect(page.getByText(/No verdict change/)).toBeVisible();
+      await button("Load recent reports").click();
+      await button("Compare revisions").click();
+      await expect(page.getByText(/No relevant changes/)).toBeVisible();
+    }
     const root = page.locator(".mx");
     expect(
       await root.evaluate((e) => e.scrollWidth <= e.clientWidth + 1),

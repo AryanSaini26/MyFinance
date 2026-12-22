@@ -6,6 +6,18 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 **[Retry a bank import after a lost reply](https://aryansaini.dev/demo/myfinance/?scenario=after&step=lost)** · The fictional ledger already has nine entries. Retry the same two purchases and check that the count stays at nine. [Try paper trading](https://aryansaini.dev/#try-myfinance).
 
+## What if one bank stops responding?
+
+[Compare recovery schedules](https://aryansaini.dev/demo/myfinance/#decision) · [All 15 runs](verification/isolation.csv) · [PostgreSQL integration test](services/sync/internal/syncer/isolation_test.go)
+
+One simulated feed stalled for 1.5 seconds. With a single recovery worker, none of 24 other feeds finished before it. With two, all 24 finished first in every round. Median p95 completion time for those other feeds fell **68% (2,255 to 722 ms)**. Two separate processes with one worker each measured 798 ms. All 375 synthetic imports reconciled across the three configurations.
+
+Set `SYNC_RECOVERY_WORKERS=2` to opt in. The default is one, with a maximum of four per process. Workers share local admission control. Independent processes use the same PostgreSQL claim, lease and fencing checks. More workers can increase provider load. If all slots stall, queued work still waits.
+
+Each round rotated the three configurations on one host with a disposable database. A barrier released the workers after connection setup. The parent sampled visible commits every 5 ms and took the 23rd of 24 completion times per run, then the median across five rounds. It checked owners, identifiers, amounts, cursors, claims and event counts. These timings apply to this controlled fault only.
+
+To reproduce, point `TEST_DATABASE_URL` at a fresh migrated **throwaway** test database. The test truncates its fixtures. From `services/sync` run `MF_ISOLATION=disposable go test -run '^TestRecoveryIsolation$' -count=1 -timeout 150s -v ./internal/syncer`.
+
 ## What happens when imports overlap?
 
 | Test | Result | What it checks |

@@ -3,6 +3,7 @@ package syncer
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 )
 
@@ -48,4 +49,24 @@ func recoveryDelay(previous time.Duration, published bool, err error) time.Durat
 	default:
 		return min(5*time.Second, max(time.Second, previous*2))
 	}
+}
+
+// MaxRecoveryWorkers matches the adaptive pressure ceiling per service.
+const MaxRecoveryWorkers = 4
+
+// RunRecoveryPool shares admission control and claim fencing across workers.
+// report may run concurrently. Wait for every outstanding claim on shutdown.
+func (s *Service) RunRecoveryPool(ctx context.Context, n int, endpoint string, report func(error)) {
+	if n < 1 || n > MaxRecoveryWorkers {
+		if report != nil {
+			report(errors.New("invalid recovery worker count"))
+		}
+		return
+	}
+	var workers sync.WaitGroup
+	workers.Add(n)
+	for i := 0; i < n; i++ {
+		go func() { defer workers.Done(); s.RunRecovery(ctx, endpoint, report) }()
+	}
+	workers.Wait()
 }

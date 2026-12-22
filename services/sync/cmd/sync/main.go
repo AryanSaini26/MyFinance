@@ -58,12 +58,20 @@ func main() {
 		}
 		pollMinutes = n
 	}
+	workers := 1
+	if raw := os.Getenv("SYNC_RECOVERY_WORKERS"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || n > syncer.MaxRecoveryWorkers {
+			log.Fatal("SYNC_RECOVERY_WORKERS must be between 1 and 4")
+		}
+		workers = n
+	}
 	worker, stopWorker := context.WithCancel(context.Background())
 	defer stopWorker()
 	recoveryDone := make(chan struct{})
 	go func() {
 		defer close(recoveryDone)
-		service.RunRecovery(worker, endpoint, func(error) { log.Print("sync recovery failed") })
+		service.RunRecoveryPool(worker, workers, endpoint, func(error) { log.Print("sync recovery failed") })
 	}()
 	go func() {
 		ticker := time.NewTicker(15 * time.Second)

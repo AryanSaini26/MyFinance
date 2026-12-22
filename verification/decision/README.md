@@ -45,3 +45,26 @@ These are **SQL total queries** on one local PostgreSQL instance with synthetic 
 In one paired insert per size, with the trigger off then on, 10,000 rows took 722 and 1,131 ms. For 100,000 rows it was 8,560 and 12,701 ms. Initial totals took 5.75 and 44.14 ms. The larger history occupied 30,430,400 bytes of row values excluding indexes, WAL and page overhead. Write times include other ledger triggers, exclude commit time in the rolled-back control, and overlap other tests on the same host. Repeat in isolation before capacity planning.
 
 A separate four-lane TestMillion import with history enabled verified ownership and amounts on 1,000,000 synthetic transactions across 2,000 connections and no unfinished cursors. Publication took 149.632 s locally. This is an ingestion experiment across tenants, not a single million-change comparison.
+
+## Erasure cost
+
+Deleting the benchmark user exposed repeated foreign-key scans in the existing ledger. The original timeline index began with user_id, but cascading from a transaction looks up transaction_id. Migration 007 indexes that column. The migrator wraps files in a transaction, so schedule a maintenance window for an existing large ledger and test storage and lock impact on a clone first.
+
+On an empty disposable myfinance_test database, run the following after migrating. The exercise resets the fixture between trials inside a rolled-back transaction. One neighboring tenant must survive each deletion.
+
+```sh
+psql "$TEST_DATABASE_URL" -X -f verification/decision/purge.sql
+```
+
+Local statement milliseconds with 5,000 purchases per user, excluding commit, index build and backup retention. The delete median fell from 583.78 to 70.55 ms. Insert medians were 487.24 and 516.31 ms. Three trials per setting on a shared host are exploratory.
+
+| Trial | Indexed | Insert ms | Delete ms |
+|---:|:---|---:|---:|
+| 1 | no | 609.69 | 553.12 |
+| 2 | yes | 885.48 | 79.27 |
+| 3 | yes | 475.82 | 63.20 |
+| 4 | no | 479.10 | 647.37 |
+| 5 | no | 487.24 | 583.78 |
+| 6 | yes | 516.31 | 70.55 |
+
+The earlier ingestion and SQL timings above used migration 006 before adding this index. Use the same schema for exact replication. The comparison script also supports 007.

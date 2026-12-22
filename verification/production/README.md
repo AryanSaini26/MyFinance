@@ -16,3 +16,7 @@ Only USD amounts and check dates are requested, without names, payment numbers o
 Run **Public payments and live Grafana** in Actions on a fork. All writes target a fresh PostgreSQL service on the hosted runner. The dashboard is temporary. The public records are real. The connection, arrival schedule, faults and delivery IDs are test inputs. These results do not measure live customer traffic or bank uptime. Never use a production database for these tests.
 
 A separate read-only check on the deployed private application retrieved AAPL prices and options and MSFT archived daily data. The initial MSFT query waited for a history scan. The public stock preview now requests a single weekday with a 4.5-second provider budget before the separate history request. A missing holiday quote cannot stop that request, and a single observation never implies a zero return.
+
+## Distinguish payment replay from recovery
+
+The 50,000-payment study above tests import integrity. The [separate recovery drill](../soak/README.md) uses synthetic tenants and a fresh database for each phase. The two samples have different input distributions and are reported separately.

@@ -4,6 +4,8 @@
 
 MyFinance turns a transaction history into a dated cash-flow plan. See how much take-home pay your goals require, check that rent is covered and practice trades with virtual money.
 
+**[Can the ledger survive a second restore?](verification/soak/README.md)** I killed 12 workers mid-import, restored their checkpoints and finished all 12 imports. After another restore I replayed 24 payments. No duplicate transactions or ledger changes appeared. The drill also checks account ownership and stable IDs.
+
 **[30-second retry demo](https://aryansaini.dev/demo/myfinance/?scenario=after&step=lost)** · [Two-process benchmark](verification/fair) · `python3 verification/fair/report.py`
 
 I tested a shared queue across two Go processes. It cut busy retries from **1,278 to zero**, yet other customers waited longer at 95% skew. I kept the scheduler experimental.
@@ -18,7 +20,7 @@ I killed 12 worker processes during the second fetch of a simulated bank import,
 
 [Step through recovery](https://aryansaini.dev/demo/myfinance/?reading=6#decision) · [Go test](services/sync/internal/syncer/restore_test.go) · [Cross-runner workflow](.github/workflows/cold-restore.yml)
 
-The local run used two successive PostgreSQL 16 clusters on one machine. Recovery took 121.737 seconds from starting the replacement workers, including remaining time on the original two-minute leases. This excludes backup and restore time. The workflow separates the two phases across runner jobs. It measures cold recovery from a complete snapshot. It does not cover concurrent primary failover or lost writes after a backup.
+The local run used two successive PostgreSQL 16 clusters on one machine. Recovery took 121.737 seconds from starting the replacement workers, including remaining time on the original two-minute leases. This excludes backup and restore time. The workflow now adds a third runner for post-commit redelivery. It measures cold recovery from a complete snapshot. It does not cover concurrent primary failover or lost writes after a backup.
 
 To reproduce, use the workflow on a disposable runner. It creates a fresh database named `myfinance_restore_test`, applies migrations, stages the interrupted imports, transfers a synthetic dump and restores it to an empty database. Both phases run the Go race detector. No linked accounts or external credentials are needed.
 

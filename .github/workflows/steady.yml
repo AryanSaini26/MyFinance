@@ -7,6 +7,10 @@ on:
         type: choice
         options: [fast, wall]
         default: fast
+  pull_request:
+    paths:
+      - ".github/workflows/steady.yml"
+      - "verification/soak/*.py"
   push:
     branches: [main]
     paths:
@@ -59,7 +63,10 @@ jobs:
           grep SUSTAINED "$RUNNER_TEMP/steady.txt"
           echo '### Sync pressure and recovery' >> "$GITHUB_STEP_SUMMARY"
           grep -E 'sample completed=|SUSTAINED' "$RUNNER_TEMP/steady.txt" >> "$GITHUB_STEP_SUMMARY"
+          python3 ../../verification/soak/test_check.py
+          python3 ../../verification/soak/check.py "$MF_STEADY" "$RUNNER_TEMP/steady.txt"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: steady-replay
           path: ${{ runner.temp }}/steady.txt

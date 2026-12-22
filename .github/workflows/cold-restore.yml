@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/cold-restore.yml"
       - "services/sync/internal/syncer/restore_test.go"
+      - "services/sync/internal/syncer/redelivery_test.go"
 permissions:
   contents: read
 env:
@@ -77,3 +78,45 @@ jobs:
           docker exec -i "$PG_CONTAINER" pg_restore --exit-on-error --no-owner -U myfinance -d myfinance_restore_test < staged.dump
           cd services/sync
           go test -race -count=1 -v -timeout=4m -run '^TestColdRestore$' ./internal/syncer
+
+      - name: Export the recovered, already published state
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+        run: docker exec "$PG_CONTAINER" pg_dump -U myfinance -Fc myfinance_restore_test > committed.dump
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-commits
+          path: committed.dump
+          retention-days: 1
+  redeliver:
+    needs: recover
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      pg:
+        image: postgres:16-bookworm
+        env:
+          POSTGRES_DB: myfinance_restore_test
+          POSTGRES_USER: myfinance
+          POSTGRES_PASSWORD: ci_only
+        ports: [5432:5432]
+        options: >-
+          --health-cmd="pg_isready -U myfinance -d myfinance_restore_test"
+          --health-interval=3s --health-timeout=3s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@v5
+        with:
+          { go-version: "1.26", cache-dependency-path: services/sync/go.sum }
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-commits
+      - name: Redeliver committed events after the second restore
+        env:
+          PG_CONTAINER: ${{ job.services.pg.id }}
+          MF_RESTORE: redeliver
+        run: |
+          docker exec -i "$PG_CONTAINER" pg_restore --exit-on-error --no-owner -U myfinance -d myfinance_restore_test < committed.dump
+          cd services/sync
+          go test -race -count=1 -v -timeout=4m -run '^TestRestoredRedelivery$' ./internal/syncer

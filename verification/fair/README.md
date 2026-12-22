@@ -24,3 +24,7 @@ bash verification/fair/run.sh
 ~~~
 
 To rescore without PostgreSQL, run `python3 verification/fair/report.py`.
+
+## Repeat under shared host load
+
+[Another 24 trials](repeat.csv) used the same two-process protocol while other jobs were running. Baseline contention retries varied from 1,278 in the first study to 2,045 in this one. The shared queue recorded zero in both. At 95% skew, median p99 for the 16 other requests fell from 39.5 to 19.6 ms in this run, reversing the first result. With no hot connection the median went from 615.6 to 743.4 ms. These timings depend on host load and scheduling. The queue stays experimental. Recompute this set with python3 verification/fair/report.py verification/fair/repeat.csv.

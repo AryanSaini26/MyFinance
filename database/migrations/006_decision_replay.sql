@@ -2,7 +2,7 @@
 -- column, the locked head serializes publications and rolls back with them.
 CREATE TABLE replay_heads (
  user_id uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE,
- revision bigint NOT NULL CHECK(revision > 0), writer xid8 NOT NULL
+ revision bigint NOT NULL CHECK(revision > 0), writer xid8 NOT NULL, writer_token uuid NOT NULL
 );
 CREATE TABLE replay_events (
  user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
@@ -32,7 +32,7 @@ CREATE FUNCTION replay_fact(t transactions) RETURNS jsonb LANGUAGE sql STABLE ST
 $$;
 
 CREATE FUNCTION track_replay() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE u uuid; k uuid; v bigint; old_f jsonb; new_f jsonb;
+DECLARE u uuid; k uuid; v bigint; token uuid; old_f jsonb; new_f jsonb;
 BEGIN
  IF TG_OP='UPDATE' AND (OLD.user_id<>NEW.user_id OR OLD.id<>NEW.id) THEN
    RAISE EXCEPTION 'Cannot reassign a ledger row';
@@ -47,11 +47,19 @@ BEGIN
  IF TG_OP<>'DELETE' THEN new_f:=replay_fact(NEW); END IF;
  IF old_f IS NOT DISTINCT FROM new_f THEN RETURN NULL; END IF;
 
- SELECT revision INTO v FROM replay_heads WHERE user_id=u AND writer=pg_current_xact_id();
+ -- A logical restore can reuse the numeric xid of the source cluster.
+ -- Use one transaction-local token, including when writing inside a savepoint.
+ token:=NULLIF(current_setting('myfinance.replay_writer',true),'')::uuid;
+ IF token IS NULL THEN
+   token:=gen_random_uuid();
+   PERFORM set_config('myfinance.replay_writer',token::text,true);
+ END IF;
+ SELECT revision INTO v FROM replay_heads
+ WHERE user_id=u AND writer=pg_current_xact_id() AND writer_token=token;
  IF NOT FOUND THEN
-   INSERT INTO replay_heads AS h (user_id,revision,writer)
-   VALUES (u,1,pg_current_xact_id())
-   ON CONFLICT (user_id) DO UPDATE SET revision=h.revision+1,writer=excluded.writer
+   INSERT INTO replay_heads AS h (user_id,revision,writer,writer_token)
+   VALUES (u,1,pg_current_xact_id(),token)
+   ON CONFLICT (user_id) DO UPDATE SET revision=h.revision+1,writer=excluded.writer,writer_token=excluded.writer_token
    RETURNING revision INTO v;
  END IF;
  -- Collapse multiple changes within the same commit to the first and last state.

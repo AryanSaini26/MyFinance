@@ -166,6 +166,24 @@ func TestDecision(t *testing.T) {
 			t.Fatal(rec.Code)
 		}
 	}
+	// Reuse the last writer's numeric xid as might occur on a different
+	// cluster after a logical restore. The new edits share one new revision.
+	beforeRestore := now()
+	exec(`BEGIN;
+ UPDATE replay_heads SET writer=pg_current_xact_id();
+ UPDATE transactions SET amount=-73 WHERE description='tip';
+ SAVEPOINT partial;
+ UPDATE transactions SET amount=-74 WHERE description='tip';
+ RELEASE SAVEPOINT partial;
+ COMMIT`)
+	if got := now(); got.To != beforeRestore.To+1 || got.Revised != beforeRestore.Revised+200 {
+		t.Fatal("xid reused across clusters", got)
+	}
+	old := compare
+	old.To = &beforeRestore.To
+	if run(old).(replay.Comparison).Revised != beforeRestore.Revised {
+		t.Fatal("prior revision changed")
+	}
 	exec("DELETE FROM users")
 	var n int
 	if e := db.QueryRow("SELECT (SELECT count(*) FROM replay_reports)+(SELECT count(*) FROM replay_heads)+(SELECT count(*) FROM replay_events)").Scan(&n); e != nil || n != 0 {

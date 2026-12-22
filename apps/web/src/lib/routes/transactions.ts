@@ -4,7 +4,14 @@ import { z } from "zod";
 import { db, transaction } from "../db";
 import { ApiError, assertFound } from "../errors";
 
-import { category, currency, date, entry, uuid } from "../validation";
+import {
+  calendarMonth,
+  category,
+  currency,
+  date,
+  entry,
+  uuid,
+} from "../validation";
 
 import { classify } from "../classification";
 import { importKey, parseCsv } from "../imports";
@@ -13,6 +20,64 @@ export async function transactions(req: Request, path: string[], user: string) {
   const method = req.method,
     route = path.join("/"),
     url = new URL(req.url);
+  if (route === "ledger/replay" && method === "POST") {
+    const body = z
+      .discriminatedUnion("action", [
+        z.strictObject({
+          action: z.literal("save"),
+          id: uuid,
+          month: calendarMonth,
+          currency,
+          category: category.optional(),
+          limit: z.number().int().positive(),
+        }),
+        z.strictObject({
+          action: z.literal("compare"),
+          id: uuid,
+          to: z.number().int().nonnegative().optional(),
+        }),
+        z.strictObject({ action: z.literal("list") }),
+      ])
+      .parse(await json(req, 1024));
+    const key = process.env.SYNC_SERVICE_SECRET;
+    const unavailable = new ApiError(
+      503,
+      "REPLAY_BUSY",
+      "Replay unavailable. Retry shortly.",
+    );
+    if (!key || key.length < 32) throw unavailable;
+    const response = await fetch(
+      (process.env.SYNC_SERVICE_URL ?? "http://localhost:8080") + "/replay",
+      {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + key,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ ...body, user }),
+        signal: AbortSignal.timeout(12000),
+        cache: "no-store",
+      },
+    ).catch(() => {
+      throw unavailable;
+    });
+    if (!response.ok) {
+      const message: Record<number, string> = {
+        400: "Check the report or revision range.",
+        404: "Report not found.",
+        409: "Report settings differ. Save a new report.",
+        422: "This range exceeds the replay limit. Choose an earlier end revision.",
+      };
+      if (message[response.status])
+        throw new ApiError(
+          response.status,
+          "REPLAY_FAILED",
+          message[response.status],
+        );
+      throw unavailable;
+    }
+    return ok(await response.json());
+  }
   if (route === "transactions/pairs" && method === "POST") {
     const { first, second } = z
       .strictObject({ first: uuid, second: uuid })

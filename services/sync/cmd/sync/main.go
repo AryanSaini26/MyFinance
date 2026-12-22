@@ -8,6 +8,7 @@ import (
 	"errors"
 	_ "github.com/lib/pq"
 	"log"
+	"myfinance/sync/internal/replay"
 	"myfinance/sync/internal/risk"
 	"myfinance/sync/internal/syncer"
 	"net/http"
@@ -94,6 +95,7 @@ func main() {
 		}
 	}()
 	mux := http.NewServeMux()
+	mux.Handle("POST /replay", replay.Handler(database, secret))
 	uuid := regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)

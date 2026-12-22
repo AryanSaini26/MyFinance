@@ -1,0 +1,71 @@
+[
+  {
+    "end": 104400,
+    "first": 2,
+    "from": 1,
+    "limit": 100000,
+    "rows": [
+      {
+        "delta": 8400,
+        "label": "Late purchase",
+        "necessary": true,
+        "revision": 2
+      },
+      {
+        "delta": 1200,
+        "label": "Tip added",
+        "necessary": false,
+        "revision": 3
+      },
+      {
+        "delta": -1200,
+        "label": "Price correction",
+        "necessary": false,
+        "revision": 4
+      }
+    ],
+    "start": 96000,
+    "title": "Over budget",
+    "to": 4
+  },
+  {
+    "end": 104400,
+    "first": 0,
+    "from": 1,
+    "limit": 120000,
+    "rows": [
+      {
+        "delta": 8400,
+        "label": "Late purchase",
+        "necessary": false,
+        "revision": 2
+      }
+    ],
+    "start": 96000,
+    "title": "Still under",
+    "to": 2
+  },
+  {
+    "end": 104400,
+    "first": 3,
+    "from": 2,
+    "limit": 105000,
+    "rows": [
+      {
+        "delta": 1200,
+        "label": "Tip added",
+        "necessary": false,
+        "revision": 3
+      },
+      {
+        "delta": -1200,
+        "label": "Price correction",
+        "necessary": false,
+        "revision": 4
+      }
+    ],
+    "start": 104400,
+    "title": "Net zero",
+    "to": 4
+  }
+]

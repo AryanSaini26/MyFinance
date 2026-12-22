@@ -6,6 +6,16 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 **[Retry a bank import after a lost reply](https://aryansaini.dev/demo/myfinance/?scenario=after&step=lost)** · The fictional ledger already has nine entries. Retry the same two purchases and check that the count stays at nine. [Try paper trading](https://aryansaini.dev/#try-myfinance).
 
+## Can imports survive a database restore?
+
+I killed 12 worker processes during the second fetch of a simulated bank import, then restored a PostgreSQL backup into a fresh cluster. No partial rows were visible before recovery. Two workers finished all **12 imports with 12 remaining fetches**, 24 transactions and 24 ledger events. Each tenant published exactly once. The test checks owner, amount, cursor, fence and checkpoint cleanup after an extra poll.
+
+[Step through recovery](https://aryansaini.dev/demo/myfinance/?reading=6#decision) · [Go test](services/sync/internal/syncer/restore_test.go) · [Cross-runner workflow](.github/workflows/cold-restore.yml)
+
+The local run used two successive PostgreSQL 16 clusters on one machine. Recovery took 121.737 seconds from starting the replacement workers, including remaining time on the original two-minute leases. This excludes backup and restore time. The workflow separates the two phases across runner jobs. It measures cold recovery from a complete snapshot. It does not cover concurrent primary failover or lost writes after a backup.
+
+To reproduce, use the workflow on a disposable runner. It creates a fresh database named `myfinance_restore_test`, applies migrations, stages the interrupted imports, transfers a synthetic dump and restores it to an empty database. Both phases run the Go race detector. No linked accounts or external credentials are needed.
+
 ## What if one bank stops responding?
 
 [Compare recovery schedules](https://aryansaini.dev/demo/myfinance/#decision) · [All 15 runs](verification/isolation.csv) · [PostgreSQL integration test](services/sync/internal/syncer/isolation_test.go)

@@ -6,9 +6,11 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 **[Can the ledger survive a second restore?](verification/soak/README.md)** I killed 12 workers mid-import, restored their checkpoints and finished all 12 imports. After another restore I replayed 24 payments. No duplicate transactions or ledger changes appeared. The drill also checks account ownership and stable IDs.
 
+**[Two-hour replay logs](verification/soak/README.md#two-hours-on-postgresql)** · 7,200 steady calls and 57,600 mixed deliveries on synthetic accounts. Mixed p99 was 13.810 ms from scheduled arrival. Recovery took 120.14 s including the lease. Both runs cleared their targets.
+
 **[30-second retry demo](https://aryansaini.dev/demo/myfinance/?scenario=after&step=lost)** · [Two-process benchmark](verification/fair) · `python3 verification/fair/report.py`
 
-I tested a shared queue across two Go processes. It cut busy retries from **1,278 to zero**, yet other customers waited longer at 95% skew. I kept the scheduler experimental.
+A shared queue across two Go processes eliminated busy retries in two studies, from **1,278 and 2,045 to zero**. Latency at 95% skew got worse in one study and better in the repeat. I kept the scheduler experimental.
 
 **[Why did November go over budget?](https://aryansaini.dev/demo/myfinance/#replay)** A saved CAD 960 report becomes CAD 1,044 after three edits. Exclude each change to see which one matters. Decision Replay stores the original limit and reconstructs committed changes in Go and PostgreSQL. An independent Python model checked **10,000 revisions** across 100 synthetic histories. [Design, reproduction steps and measured write costs](verification/decision)
 

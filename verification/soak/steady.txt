@@ -1,0 +1,17 @@
+=== RUN   TestSteadyReplay
+    steady_test.go:53: sample completed=600 elapsed_s=599.01 heap=1661008 goroutines=4 pool=0
+    steady_test.go:53: sample completed=1200 elapsed_s=1199.00 heap=2179400 goroutines=4 pool=0
+    steady_test.go:53: sample completed=1800 elapsed_s=1799.00 heap=2887176 goroutines=4 pool=0
+    steady_test.go:53: sample completed=2400 elapsed_s=2399.01 heap=732776 goroutines=3 pool=0
+    steady_test.go:53: sample completed=3000 elapsed_s=2999.01 heap=1332280 goroutines=4 pool=0
+    steady_test.go:53: sample completed=3600 elapsed_s=3599.00 heap=2059232 goroutines=4 pool=0
+    steady_test.go:53: sample completed=4200 elapsed_s=4199.01 heap=2851656 goroutines=4 pool=0
+    steady_test.go:53: sample completed=4800 elapsed_s=4799.00 heap=965656 goroutines=3 pool=0
+    steady_test.go:53: sample completed=5400 elapsed_s=5399.00 heap=1950776 goroutines=3 pool=0
+    steady_test.go:53: sample completed=6000 elapsed_s=5999.00 heap=2780112 goroutines=3 pool=0
+    steady_test.go:53: sample completed=6600 elapsed_s=6599.00 heap=881800 goroutines=3 pool=0
+    steady_test.go:53: sample completed=7200 elapsed_s=7199.01 heap=1855768 goroutines=3 pool=0
+    steady_test.go:71: SUSTAINED mode=wall elapsed_s=7200.01 p95_us=4743 p99_us=5034 sampled_heap_max=2887176 rows=3600 events=3600 outstanding=0 stats={Limit:4 Active:0 Peak:1 Completed:7200 Deferred:0 Busy:0 Errors:0 Slow:0 ElapsedMS:19134}
+--- PASS: TestSteadyReplay (7200.04s)
+PASS
+ok  	myfinance/sync/internal/syncer	7200.041s

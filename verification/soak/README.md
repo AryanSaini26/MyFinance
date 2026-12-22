@@ -28,3 +28,18 @@ python3 verification/soak/test_check.py
 python3 verification/soak/check.py wall steady.txt
 python3 verification/soak/check.py mixed mixed.txt
 ~~~
+
+## Two hours on PostgreSQL
+
+[Steady GitHub run](https://github.com/AryanSaini26/MyFinance/actions/runs/51151624023) · [Mixed GitHub run](https://github.com/AryanSaini26/MyFinance/actions/runs/51151628102)
+
+On 22 December 2026 I ran both workloads concurrently on separate GitHub-hosted runners with disposable PostgreSQL 16 databases. Each lasted two hours of wall time. **Both runs cleared their targets.** The workloads use synthetic accounts. The thresholds above were set before measuring these runs.
+
+| Receipt | Calls | Elapsed seconds | p95 ms | p99 ms | Rows | Pending | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| [Steady](steady.txt) | 7,200 | 7200.01 | 4.743 | 5.034 | 3,600 | 0 | Pass |
+| [Mixed](mixed.txt) | 57,600 | 7200.03 | 10.234 | 13.810 | 28,801 | 0 | Pass |
+
+Steady measures time in the service. Mixed measures time from scheduled arrival, including any delay before dispatch. In the mixed test the queue delay was 1.070 ms at p99, with a maximum of 31.673 ms. The interrupted import recovered in 120.14 seconds including lease expiry. Its extra payment accounts for the odd row count. The latency percentiles cover the foreground traffic only.
+
+I would compare future runs at the same arrival rate and with the same timing origin. These numbers say nothing about bank outages or capacity under production load.

@@ -4,6 +4,10 @@
 
 MyFinance turns a transaction history into a dated cash-flow plan. See how much take-home pay your goals require, check that rent is covered and practice trades with virtual money.
 
+**[30-second retry demo](https://aryansaini.dev/demo/myfinance/?scenario=after&step=lost)** · [Two-process benchmark](verification/fair) · `python3 verification/fair/report.py`
+
+I tested a shared queue across two Go processes. It cut busy retries from **1,278 to zero**, yet other customers waited longer at 95% skew. I kept the scheduler experimental.
+
 **[Why did November go over budget?](https://aryansaini.dev/demo/myfinance/#replay)** A saved CAD 960 report becomes CAD 1,044 after three edits. Exclude each change to see which one matters. Decision Replay stores the original limit and reconstructs committed changes in Go and PostgreSQL. An independent Python model checked **10,000 revisions** across 100 synthetic histories. [Design, reproduction steps and measured write costs](verification/decision)
 
 **[Retry a bank import after a lost reply](https://aryansaini.dev/demo/myfinance/?scenario=after&step=lost)** · The fictional ledger already has nine entries. Retry the same two purchases and check that the count stays at nine. [Try paper trading](https://aryansaini.dev/#try-myfinance).

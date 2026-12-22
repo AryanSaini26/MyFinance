@@ -132,6 +132,9 @@ func TestColdRestore(t *testing.T) {
  AND (SELECT count(*) FROM transactions)=2*$1
  AND (SELECT count(*) FROM ledger_changes)=2*$1
  AND (SELECT count(*) FROM sync_publications)=$1
+ AND (SELECT count(DISTINCT e.transaction_id) FROM ledger_changes e
+ JOIN transactions t ON t.id=e.transaction_id WHERE t.user_id=e.user_id AND t.amount=e.amount
+ AND t.currency=e.currency AND t.removed_at IS NULL AND NOT t.pending)=2*$1
  AND NOT EXISTS(SELECT 1 FROM sync_checkpoints)
  FROM plaid_items i JOIN sync_state s ON s.item_id=i.id
  WHERE s.cursor='done-'||i.plaid_item_id AND s.fence=2 AND NOT s.requested AND s.lease_until IS NULL

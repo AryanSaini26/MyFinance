@@ -60,7 +60,8 @@ func TestChicagoReplay(t *testing.T) {
 	if call(paymentBatch{fault: true}) == nil {
 		t.Fatal("provider failure unexpectedly succeeded")
 	}
-	if _, n := state(t, db, owner.item); n != 0 {
+	initial, n := state(t, db, owner.item)
+	if n != 0 {
 		t.Fatal("published partial batch")
 	}
 	start := time.Now()
@@ -80,6 +81,9 @@ func TestChicagoReplay(t *testing.T) {
 				t.Fatal(err)
 			}
 			batches++
+		}
+		if cursor, _ := state(t, db, owner.item); cursor != initial+strings.Repeat("x", batches) {
+			t.Fatal("payment cursor does not match committed batches")
 		}
 		var events int
 		if err := db.QueryRow("SELECT count(*) FROM ledger_changes").Scan(&events); err != nil || events != len(records) {

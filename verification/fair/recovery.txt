@@ -1,0 +1,4 @@
+AUTO phase=after observation_s=0.001 successor_writes=0 rows=1 events=1 publications=1
+AUTO phase=before observation_s=121.393 successor_writes=1 rows=1 events=1 publications=1
+            lost_ack_test.go:44: REDELIVERY sync_us=14022
+    lost_ack_test.go:90: ACK_LOSS attempts=2 rows=2 net_cents=-475 balance_cents=9525 cursor=complete

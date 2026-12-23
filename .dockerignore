@@ -9,7 +9,13 @@ src
 public
 playwright-report
 test-results
-/hosted
+/hosted/*
+!/hosted/lib
+/hosted/lib/*
+!/hosted/lib/execution.ts
+!/hosted/public
+/hosted/public/*
+!/hosted/public/terminal
 /verification/*
 !/verification/decision
 /verification/decision/*

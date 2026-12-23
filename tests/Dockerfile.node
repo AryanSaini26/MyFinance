@@ -5,6 +5,8 @@ COPY package*.json ./
 COPY apps/web/package.json ./apps/web/package.json
 RUN npm ci
 COPY apps/web ./apps/web
+COPY hosted/lib/execution.ts ./hosted/lib/execution.ts
+COPY hosted/public/terminal ./hosted/public/terminal
 COPY packages ./packages
 COPY database ./database
 COPY scripts ./scripts

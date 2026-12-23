@@ -2,6 +2,7 @@
 import { useState, useId } from "react";
 import { ArrowUpRight, ArrowRight } from "lucide-react";
 import type { WealthInput, WealthResult } from "@/lib/wealth-plan";
+import { cents, decimal } from "@/lib/goal-plan";
 import { fmt, pct, Grid } from "./instruments";
 
 type Series = { name: string; values: number[] };
@@ -37,6 +38,12 @@ export function Projection({
           ) + r.end.slice(4),
         );
   const main = paths[1]?.name === "Budget" ? 1 : 0;
+  const deposits = (main ? r.currentDeposits : r.requiredDeposits)[active];
+  const growth = decimal(
+    cents((main ? r.current : r.path)[active]) -
+      cents(p.invested) -
+      cents(deposits),
+  );
   const peak = Math.max(1, ...paths.flatMap((s) => s.values.slice(0, end + 1)));
   const magnitude = 10 ** Math.floor(Math.log10(peak / 4));
   const increment = Math.ceil(peak / 4 / magnitude - 0.000001) * magnitude;
@@ -78,7 +85,8 @@ export function Projection({
       </div>
       <div className="projection-total">{fmt(paths[main].values[active])}</div>
       <div className="projection-sub">
-        {label(active)} <span>·</span> {p.returnBps / 100}% annual net return
+        {label(active)} <span>·</span> {p.returnBps / 100}% assumed annual net
+        return
       </div>
       <div className="plot-box">
         {[4, 3, 2, 1, 0].map((n) => (
@@ -174,6 +182,17 @@ export function Projection({
           onBlur={() => select(null)}
         />
       </div>
+      <div className="balance-parts">
+        <span>
+          Starting balance<b>{fmt(p.invested)}</b>
+        </span>
+        <span>
+          Deposits<b>{fmt(deposits)}</b>
+        </span>
+        <span>
+          Growth<b>{fmt(growth)}</b>
+        </span>
+      </div>
       <div className="plot-legend">
         {order.map((i) => (
           <span key={i}>
@@ -237,8 +256,8 @@ export function Allocation({
       color: "var(--violet)",
     },
     {
-      name: gap > 0 ? "Shortfall" : "Unallocated",
-      value: Math.abs(gap),
+      name: "Unallocated",
+      value: Math.max(0, -gap),
       color: "var(--apricot)",
     },
   ];
@@ -310,14 +329,17 @@ export function Allocation({
         </div>
       </div>
       <div className="allocation-rows">
-        {rows.map(({ name, value, color }) => (
-          <div key={name}>
-            <span style={{ background: color }} />
-            {name}
-            <b>{ratios && income ? pct(value / income) : fmt(value)}</b>
-          </div>
-        ))}
+        {rows
+          .filter((x) => x.value || x.name !== "Unallocated")
+          .map(({ name, value, color }) => (
+            <div key={name}>
+              <span style={{ background: color }} />
+              {name}
+              <b>{ratios && income ? pct(value / income) : fmt(value)}</b>
+            </div>
+          ))}
       </div>
+      {gap > 0 && <p className="up-spend">{fmt(gap)} more needed per month</p>}
       <button className="open-budget" onClick={() => go(14)}>
         View spending <ArrowRight size={15} />
       </button>

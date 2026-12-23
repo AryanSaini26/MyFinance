@@ -1,4 +1,6 @@
 "use client";
+import { Activity } from "./activity";
+import type { Sheet } from "@/lib/statement";
 import { rates } from "./cloud";
 import { solveWealth, wealthInput } from "@/lib/wealth-plan";
 import { cents, decimal } from "@/lib/goal-plan";
@@ -68,6 +70,10 @@ export function SymbolIcon({ i }: { i: number }) {
   return <Icon aria-hidden="true" strokeWidth={1.7} size={17} />;
 }
 export function Dashboard({
+  activity,
+  bank,
+  view,
+  changeView,
   source,
   adjustIncome,
   p,
@@ -76,6 +82,10 @@ export function Dashboard({
   goals,
   calendar,
 }: {
+  activity: { sheet: Sheet | null; label: string };
+  bank: boolean;
+  view: "Activity" | "Forecast";
+  changeView: (s: "Activity" | "Forecast") => void;
   p: WealthInput;
   r: WealthResult;
   go: (n: number) => void;
@@ -84,6 +94,7 @@ export function Dashboard({
   goals: GoalInput[];
   calendar: Timeline;
 }) {
+  const showing = view === "Activity";
   const cash = attempt(() => timeline(calendar)),
     income = Number(p.takeHome),
     surplus = income - Number(p.expenses),
@@ -120,212 +131,251 @@ export function Dashboard({
     <>
       <div className="hub-heading">
         <div>
-          <h1>Overview</h1>
-          <p>
-            {source} <span>·</span> {month(p.start)} – {month(r.end)}{" "}
-            <span>·</span> {p.currency}
-          </p>
+          <div className="view-select">
+            <h1>Overview</h1>
+            <div className="switch" role="group" aria-label="Overview view">
+              {(["Activity", "Forecast"] as const).map((v) => (
+                <button
+                  key={v}
+                  aria-pressed={v === view}
+                  onClick={() => changeView(v)}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+          </div>
+          {showing ? (
+            <p>
+              {activity.label} <span>·</span> {p.currency} <span>·</span>{" "}
+              {activity.sheet ? "Posted purchases" : "Check source"}
+            </p>
+          ) : (
+            <p>
+              {source} <span>·</span> {month(p.start)} – {month(r.end)}{" "}
+              <span>·</span> {p.currency}
+            </p>
+          )}
         </div>
         <div className="hub-actions">
           <button onClick={() => go(16)}>
             <ArrowLeftRight size={15} />
             Bank sync
           </button>
-          <button className="mx-go" onClick={() => go(0)}>
-            <Pencil size={14} />
-            Edit plan
-          </button>
-        </div>
-      </div>
-      <div className="overview-grid">
-        <Projection p={p} r={r} paths={paths} month={month} />
-        <Allocation
-          income={income}
-          surplus={surplus}
-          gap={gap}
-          required={Number(r.required)}
-          currency={p.currency}
-          go={go}
-        />
-      </div>
-      <div className="insight">
-        <div>
-          <Target size={21} />
-        </div>
-        <div>
-          <strong>
-            {gap > 0
-              ? fmt(gap) + " short each month"
-              : gap < 0
-                ? fmt(-gap) + " left after goals"
-                : "Your plan is balanced"}
-          </strong>
-          <p>
-            {fmt(r.takeHome)} in monthly take-home pay covers your expenses and{" "}
-            {fmt(r.required)} in savings.
-            {r.firstMiss && " First shortfall in " + month(r.firstMiss) + "."}
-          </p>
-        </div>
-        <button onClick={() => go(1)}>
-          Explore trade-offs <ArrowRight size={16} />
-        </button>
-      </div>
-      <div className="overview-grid overview-next">
-        <section className="surface whatif">
-          <div className="mx-title">
-            <h3>What if you saved more?</h3>
-            <strong>{fmt(more)} / mo</strong>
-          </div>
-          <p>
-            Invest extra monthly income while keeping expenses at{" "}
-            {fmt(p.expenses)}.
-          </p>
-          <input
-            aria-label="Extra monthly take-home"
-            type="range"
-            min={0}
-            max={2000}
-            step={25}
-            value={more}
-            onChange={(e) => preview(Number(e.target.value))}
-          />
-          <div className="mx-title">
-            <small>$0</small>
-            <small>$1,000</small>
-            <small>$2,000</small>
-          </div>
-          <div className="mx-choice">
-            {[0, 100, 250, 500, 1000].map((n) => (
-              <button
-                key={n}
-                aria-pressed={n === more}
-                onClick={() => preview(n)}
-              >
-                {n ? "+" + fmt(n) : "Reset"}
-              </button>
-            ))}
-          </div>
-          <div className="forecast-result" aria-live="polite">
-            {!scenario ? (
-              "This amount exceeds the planning limit."
-            ) : scenario.firstMiss ? (
-              "First missed payment · " + month(scenario.firstMiss)
-            ) : scenario.projected !== null ? (
+          <button className="mx-go" onClick={() => go(showing ? 14 : 0)}>
+            {showing ? (
               <>
-                <small>Projected balance · {month(r.end)}</small>
-                <strong>{fmt(scenario.projected)}</strong>
-                {more > 0 && r.projected !== null && (
-                  <span>
-                    {fmt(
-                      decimal(cents(scenario.projected) - cents(r.projected)),
-                    )}{" "}
-                    above your budget path
-                  </span>
-                )}
+                <ReceiptText size={15} />
+                Open spending
               </>
-            ) : null}
-          </div>
-          <button
-            className="mx-go"
-            disabled={!more || !scenario}
-            onClick={() =>
-              adjustIncome(decimal(cents(p.takeHome) + BigInt(more) * 100n))
-            }
-          >
-            Apply to draft
+            ) : (
+              <>
+                <Pencil size={14} />
+                Edit plan
+              </>
+            )}
           </button>
-        </section>
-        <section className="surface goal-list">
-          <div className="mx-title">
-            <h3>Goals</h3>
-            <button aria-label="Manage goals" onClick={() => go(0)}>
-              <Plus size={16} />
-              Manage
-            </button>
-          </div>
-          {!goals.length && (
-            <p>No goals in this currency. Add a goal in Plan.</p>
-          )}
-          {goals.map((x) => (
-            <div className="mx-goal" key={x.id}>
-              <div className="mx-title">
-                <b>
-                  <PiggyBank size={17} />
-                  {x.name}
-                </b>
-                <small>{month(x.due_month)}</small>
-              </div>
-              <progress
-                aria-label={x.name + " progress"}
-                value={Math.max(0, Number(x.saved))}
-                max={Number(x.target)}
-              />
-              <small>
-                {fmt(x.saved)} of {fmt(x.target)}
-              </small>
-            </div>
-          ))}
-          <p>
-            {p.includeGoals
-              ? r.included.length + " remaining goals affect the projection."
-              : "These goals are excluded from the projection."}
-          </p>
-          <button onClick={() => go(2)}>
-            Cash calendar <ArrowRight size={15} />
-          </button>
-        </section>
-      </div>
-      <div className="mx-panel">
-        <h3>Explain my plan</h3>
-        <div className="mx-choice">
-          {["Income", "Deadlines", "Risk"].map((x, i) => (
-            <button
-              key={x}
-              aria-pressed={choice === i}
-              onClick={() => choose(i)}
-            >
-              {x}
-            </button>
-          ))}
         </div>
-        <p>
-          {choice === 0
-            ? fmt(p.expenses) +
-              " for monthly spending + " +
-              fmt(r.required) +
-              " for savings = " +
-              fmt(r.takeHome) +
-              " take-home. " +
-              (gross !== null
-                ? "The Ontario 2026 model estimates " +
-                  fmt(gross) +
-                  " gross per year."
-                : "The estimate stops at take-home pay.")
-            : choice === 1
-              ? "Commitments total " +
-                fmt(r.totalDue) +
-                ". The most demanding deadline requires at least " +
-                fmt(r.floor) +
-                " per month. " +
-                (r.binding
-                  ? "The " + r.binding + " deadline sets your budget."
-                  : "Your long-term target sets your budget.")
-              : "The chart holds annual net growth at " +
-                p.returnBps / 100 +
-                "%. Stress testing varies returns across 2,000 paths and adds your selected shocks. It cannot predict actual returns."}
-        </p>
-        <button
-          onClick={() => go([p.currency === "CAD" ? 3 : 1, 0, 4][choice])}
-        >
-          Review calculation
-        </button>
       </div>
-      <p>
-        Calendar reserve gap · {cash.ok ? fmt(cash.data.needed) : "Check dates"}
-        . Cash calendar and plan use separate assumptions. The calendar reserve
-        gap is the sum of each account’s opening shortfall. Values are
-        estimates.
-      </p>
+      {showing ? (
+        <Activity sheet={activity.sheet} bank={bank} go={go} />
+      ) : (
+        <>
+          <div className="overview-grid">
+            <Projection p={p} r={r} paths={paths} month={month} />
+            <Allocation
+              income={income}
+              surplus={surplus}
+              gap={gap}
+              required={Number(r.required)}
+              currency={p.currency}
+              go={go}
+            />
+          </div>
+          <div className="insight">
+            <div>
+              <Target size={21} />
+            </div>
+            <div>
+              <strong>
+                {gap > 0
+                  ? fmt(gap) + " short each month"
+                  : gap < 0
+                    ? fmt(-gap) + " left after goals"
+                    : "Your plan is balanced"}
+              </strong>
+              <p>
+                {fmt(r.takeHome)} in monthly take-home pay covers your expenses
+                and {fmt(r.required)} in savings.
+                {r.firstMiss &&
+                  " First shortfall in " + month(r.firstMiss) + "."}
+              </p>
+            </div>
+            <button onClick={() => go(1)}>
+              Explore trade-offs <ArrowRight size={16} />
+            </button>
+          </div>
+          <div className="overview-grid overview-next">
+            <section className="surface whatif">
+              <div className="mx-title">
+                <h3>What if you saved more?</h3>
+                <strong>{fmt(more)} / mo</strong>
+              </div>
+              <p>
+                Invest extra monthly income while keeping expenses at{" "}
+                {fmt(p.expenses)}.
+              </p>
+              <input
+                aria-label="Extra monthly take-home"
+                type="range"
+                min={0}
+                max={2000}
+                step={25}
+                value={more}
+                onChange={(e) => preview(Number(e.target.value))}
+              />
+              <div className="mx-title">
+                <small>$0</small>
+                <small>$1,000</small>
+                <small>$2,000</small>
+              </div>
+              <div className="mx-choice">
+                {[0, 100, 250, 500, 1000].map((n) => (
+                  <button
+                    key={n}
+                    aria-pressed={n === more}
+                    onClick={() => preview(n)}
+                  >
+                    {n ? "+" + fmt(n) : "Reset"}
+                  </button>
+                ))}
+              </div>
+              <div className="forecast-result" aria-live="polite">
+                {!scenario ? (
+                  "This amount exceeds the planning limit."
+                ) : scenario.firstMiss ? (
+                  "First missed payment · " + month(scenario.firstMiss)
+                ) : scenario.projected !== null ? (
+                  <>
+                    <small>Projected balance · {month(r.end)}</small>
+                    <strong>{fmt(scenario.projected)}</strong>
+                    {more > 0 && r.projected !== null && (
+                      <span>
+                        {fmt(
+                          decimal(
+                            cents(scenario.projected) - cents(r.projected),
+                          ),
+                        )}{" "}
+                        above your budget path
+                      </span>
+                    )}
+                  </>
+                ) : null}
+              </div>
+              <button
+                className="mx-go"
+                disabled={!more || !scenario}
+                onClick={() =>
+                  adjustIncome(decimal(cents(p.takeHome) + BigInt(more) * 100n))
+                }
+              >
+                Apply to draft
+              </button>
+            </section>
+            <section className="surface goal-list">
+              <div className="mx-title">
+                <h3>Goals</h3>
+                <button aria-label="Manage goals" onClick={() => go(0)}>
+                  <Plus size={16} />
+                  Manage
+                </button>
+              </div>
+              {!goals.length && (
+                <p>No goals in this currency. Add a goal in Plan.</p>
+              )}
+              {goals.map((x) => (
+                <div className="mx-goal" key={x.id}>
+                  <div className="mx-title">
+                    <b>
+                      <PiggyBank size={17} />
+                      {x.name}
+                    </b>
+                    <small>{month(x.due_month)}</small>
+                  </div>
+                  <progress
+                    aria-label={x.name + " progress"}
+                    value={Math.max(0, Number(x.saved))}
+                    max={Number(x.target)}
+                  />
+                  <small>
+                    {fmt(x.saved)} of {fmt(x.target)}
+                  </small>
+                </div>
+              ))}
+              <p>
+                {p.includeGoals
+                  ? r.included.length +
+                    " remaining goals affect the projection."
+                  : "These goals are excluded from the projection."}
+              </p>
+              <button onClick={() => go(2)}>
+                Cash calendar <ArrowRight size={15} />
+              </button>
+            </section>
+          </div>
+          <div className="mx-panel">
+            <h3>Explain my plan</h3>
+            <div className="mx-choice">
+              {["Income", "Deadlines", "Risk"].map((x, i) => (
+                <button
+                  key={x}
+                  aria-pressed={choice === i}
+                  onClick={() => choose(i)}
+                >
+                  {x}
+                </button>
+              ))}
+            </div>
+            <p>
+              {choice === 0
+                ? fmt(p.expenses) +
+                  " for monthly spending + " +
+                  fmt(r.required) +
+                  " for savings = " +
+                  fmt(r.takeHome) +
+                  " take-home. " +
+                  (gross !== null
+                    ? "The Ontario 2026 model estimates " +
+                      fmt(gross) +
+                      " gross per year."
+                    : "The estimate stops at take-home pay.")
+                : choice === 1
+                  ? "Commitments total " +
+                    fmt(r.totalDue) +
+                    ". The most demanding deadline requires at least " +
+                    fmt(r.floor) +
+                    " per month. " +
+                    (r.binding
+                      ? "The " + r.binding + " deadline sets your budget."
+                      : "Your long-term target sets your budget.")
+                  : "The chart holds annual net growth at " +
+                    p.returnBps / 100 +
+                    "%. Stress testing varies returns across 2,000 paths and adds your selected shocks. It cannot predict actual returns."}
+            </p>
+            <button
+              onClick={() => go([p.currency === "CAD" ? 3 : 1, 0, 4][choice])}
+            >
+              Review calculation
+            </button>
+          </div>
+          <p>
+            Calendar reserve gap ·{" "}
+            {cash.ok ? fmt(cash.data.needed) : "Check dates"}. Cash calendar and
+            plan use separate assumptions. The calendar reserve gap is the sum
+            of each account’s opening shortfall. Values are estimates.
+          </p>
+        </>
+      )}{" "}
     </>
   );
 }

@@ -201,6 +201,15 @@ async function checkStream(page) {
   await page.click("#breadth button:has-text('300 quotes')");
   await page.click("#breadth button:has-text('NVDA')");
   assert.match(await page.textContent("#instrument"), /NVDA/);
+  assert.match(await page.textContent("#company"), /NVIDIA.*Midpoint/);
+  await page.click('[data-bars="30"]');
+  assert.equal(
+    await page.getAttribute('[data-bars="30"]', "aria-pressed"),
+    "true",
+  );
+  assert.match(await page.textContent("#bar-range"), /Low .*High/);
+  assert.match(await page.textContent("#change"), /bars?/);
+  await page.click('[data-bars="70"]');
   await page.click("#practice-view");
   assert.equal(
     await page

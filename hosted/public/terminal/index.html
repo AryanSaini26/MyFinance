@@ -61,7 +61,7 @@
       <div class="balance-bar">
         <div id="account-line">Loading paper account…</div>
         <button id="rewind-end" hidden>Replay last minute</button>
-        <div id="metrics">
+        <button id="account-toggle" aria-expanded="false" aria-controls="metrics">Account ↓</button><div id="metrics">
           <div><small>Net equity</small><b>—</b></div>
           <div><small>Cash</small><b>—</b></div>
           <div><small>Market value</small><b>—</b></div>
@@ -81,7 +81,7 @@
             </select>
           </h2>
           <div class="watch-head">
-            <span>Symbol</span><span>Bid</span><span>Move %</span>
+            <span>Symbol</span><span>Bid</span><span title="Bid change from the first retained quote, up to 1,500 quotes">Bid Δ %</span>
           </div>
           <div id="watch">
             <div class="pending-ticker" aria-hidden="true">AAPL</div>
@@ -111,6 +111,7 @@
               <option value="-60">1 min</option>
             </select>
           </div>
+          <div class="quote-context"><span id="company"></span><span id="spread"></span></div>
           <div class="row tools">
             <button id="candles" aria-pressed="true">Candles</button
             ><button id="line" aria-pressed="false">Line</button
@@ -127,6 +128,7 @@
             ><button id="plus" aria-label="Zoom in">+</button
             ><button id="expand" aria-pressed="false">Focus</button>
           </div>
+          <div class="window-summary"><div role="group" aria-label="Maximum visible bars"><span>Bars</span><button data-bars="30">30</button><button data-bars="70">70</button><button data-bars="140">140</button></div><span id="bar-range"></span></div>
           <div class="row pad sub" id="ohlc"></div>
           <svg
             id="chart"
@@ -395,7 +397,7 @@
         Cancelling an exit cancels the pair.
       </p>
       <p>
-        Move % compares bids to the start of the displayed session history. SMA
+        Bid Δ % compares bids to the start of the displayed session history. SMA
         uses 20 midpoint bar closes. Time bars omit gaps. Quote tape shows the
         top of book. Performance compares marked equity to opening cash.
       </p>

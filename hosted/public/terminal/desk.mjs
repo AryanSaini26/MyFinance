@@ -23,6 +23,8 @@ const $ = (id) => document.getElementById(id),
   tone = (n) => (n < 0 ? "down" : "up"),
   pct = (v) => (v >= 0 ? "+" : "") + v.toFixed(2) + "%",
   time = (t) => new Date(t).toISOString().slice(11, 19);
+const names = { AAPL:"Apple", NVDA:"NVIDIA", MSFT:"Microsoft", AMZN:"Amazon", JPM:"JPMorgan Chase", XOM:"Exxon Mobil", GOOG:"Alphabet", TSLA:"Tesla" };
+const midpoint = (price) => Number.isInteger(price) ? cash(price) : "$" + (price / 100).toFixed(3);
 const tickers = ["AAPL", "NVDA", "MSFT", "AMZN", "JPM", "XOM", "GOOG", "TSLA"],
   sectors = [
     "Tech",
@@ -464,6 +466,20 @@ for (const k of [
     draw();
   };
 }
+$("account-toggle").onclick = () => {
+  const toggle = $("account-toggle");
+  const open = toggle.getAttribute("aria-expanded") !== "true";
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.textContent = open ? "Account ↑" : "Account ↓";
+};
+for (const button of all("[data-bars]")) {
+  button.onclick = () => {
+    params.span = Number(button.dataset.bars);
+    cursorBar = null;
+    savePrefs();
+    draw();
+  };
+}
 function savePrefs() {
   params.light = document.body.classList.contains("light");
   params.period = $("period").value;
@@ -473,6 +489,8 @@ function savePrefs() {
   } catch {}
 }
 function applyPrefs() {
+  for (const button of all("[data-bars]"))
+    button.setAttribute("aria-pressed", Number(button.dataset.bars) === params.span);
   document.body.classList.toggle("focus", params.expand);
   $("expand").textContent = params.expand ? "Exit focus" : "Focus";
   $("candles").setAttribute("aria-pressed", !params.line);
@@ -648,9 +666,17 @@ function chart(h) {
     el.innerHTML =
       '<text x="18" y="50" fill="var(--mut)">Awaiting a fresh quote</text>';
     $("ohlc").textContent = "No ticks yet";
+    $("bar-range").textContent = "No range";
+    $("change").textContent = "—";
+    $("change").className = "";
     view = null;
     return;
   }
+  const move = 100 * (last.c / b[0].o - 1);
+  $("change").textContent = pct(move) + " · " + b.length + (b.length === 1 ? " bar" : " bars");
+  $("change").className = tone(move);
+  $("change").title = "First visible open to latest close at the quote midpoint";
+  $("bar-range").textContent = "Low " + midpoint(Math.min(...b.map(x => x.lo))) + "   High " + midpoint(Math.max(...b.map(x => x.hi)));
   let sum = 0;
   bars.forEach((bar, i) => {
     sum += bar.c;
@@ -1153,10 +1179,9 @@ function draw() {
       ? "Mean bid move over up to 1,500 quotes · Open " + next
       : "Waiting for quotes";
   });
-  $("instrument").textContent = s + "  " + (q ? cash(q.bid) : "—");
-  const d = movers.find((m) => m.n === s).d;
-  $("change").textContent = pct(d);
-  $("change").className = tone(d);
+  $("instrument").textContent = s + "  " + (q ? midpoint((q.bid + q.ask) / 2) : "—");
+  $("company").textContent = (names[s] || s) + " · Midpoint (USD)";
+  $("spread").textContent = q ? "Spread " + cash(q.ask - q.bid) : "Waiting for quotes";
   $("depth").textContent = q
     ? "Bid " +
       cash(q.bid) +

@@ -6,7 +6,7 @@ mkdirSync("work", { recursive: true });
 buildSync({
   stdin: {
     contents:
-      'export * from "./lib/investment-tax";export * from "./lib/review"; export * from "./lib/planning";export * from "./lib/statement"',
+      'export * from "./lib/investment-tax";export * from "./lib/review"; export * from "./lib/planning";export * from "./lib/statement"; export * from "./lib/activity";export * from "./lib/wealth-plan"',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -15,6 +15,8 @@ buildSync({
 });
 const {
   deductionBenefit,
+  spendingPace,
+  solveWealth,
   review,
   room,
   caps,
@@ -204,5 +206,64 @@ console.log(
     "Budget balances, split charges, pending exclusions, draft transfer and",
     cases,
     "carry histories passed",
+  );
+}
+
+{
+  const sheet = statement(sampleStatement, "", "");
+  const december = spendingPace(sheet, "2026-12");
+  assert.equal(december.now.totals.at(-1), 256900n);
+  assert.equal(december.before.totals.at(-1), 244000n);
+  assert.equal(december.now.income, 580000n);
+  assert.equal(december.pending.length, 1);
+  assert.equal(december.purchases.length, 4);
+  assert.equal(december.now.totals[2], 0n);
+  assert.equal(december.now.totals[3], 180000n);
+  assert.equal(spendingPace(sheet, "2026-10").before.posted, 0);
+  const test = statement(
+    [
+      sampleStatement.split("\n")[0],
+      "1,2025-12-03,A,Food,-9.99,Food,posted",
+      "2,2025-12-17,A,Food,-50,Food,posted",
+      "3,2026-01-04,A,Cart,-24.25,Food:12.10|Rent:10|Food:2.15,posted",
+      "4,2026-01-05,A,Move,-11,Transfer,posted",
+      "5,2026-01-06,A,Pending,-100,Food,pending",
+    ].join("\n"),
+    "",
+    "",
+  );
+  const jan = spendingPace(test, "2026-01", "Food");
+  assert.equal(jan.prior, "2025-12");
+  assert.equal(jan.now.totals.at(-1), 1425n);
+  assert.equal(jan.before.totals.at(-1), 999n);
+  assert.equal(jan.purchases.length, 1);
+  const p = {
+    currency: "CAD",
+    start: "2026-01",
+    years: 2,
+    invested: "100",
+    takeHome: "2500",
+    expenses: "2000",
+    cost: "800",
+    costMonth: 2,
+    returnBps: 0,
+    inflationBps: 0,
+    includeGoals: false,
+    target: "10000",
+  };
+  const plan = solveWealth(p, []);
+  assert.deepEqual(plan.currentDeposits, ["0.00", "5200.00", "11200.00"]);
+  assert.equal(plan.projected, "11300.00");
+  assert.equal(plan.requiredDeposits.length, plan.path.length);
+  assert.deepEqual(
+    solveWealth({ ...p, returnBps: -300 }, []).currentDeposits,
+    plan.currentDeposits,
+  );
+  assert.deepEqual(
+    solveWealth({ ...p, takeHome: "0" }, []).currentDeposits,
+    [],
+  );
+  console.log(
+    "Activity comparisons, split spending, partial periods and forecast attribution passed.",
   );
 }

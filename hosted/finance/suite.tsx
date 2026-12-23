@@ -16,7 +16,8 @@ import { Dashboard, Debts, SymbolIcon } from "./cockpit";
 import { Storage } from "./cloud";
 import BankSync, { type Flow } from "./bank-sync";
 
-import type { statement } from "@/lib/statement";
+import { asSheet } from "@/lib/bank";
+import { sampleStatement, statement, type Sheet } from "@/lib/statement";
 
 import {
   calendarDiff,
@@ -303,6 +304,37 @@ export default function Suite({
   }, []);
   const following = flow && !detached && currency === "CAD" ? flow : null;
   const actual = following?.budget;
+  const [draft, setDraft] = useState<{
+    sheet: Sheet | null;
+    example: boolean;
+  }>();
+  const onSheet = useCallback(
+    (sheet: Sheet | null, example: boolean) => setDraft({ sheet, example }),
+    [],
+  );
+  const linkedBook = following?.book;
+  const activity = useMemo(() => {
+    if (linkedBook) {
+      try {
+        return {
+          sheet: statement(asSheet(linkedBook), "", ""),
+          label: following?.demo ? "Example bank ledger" : "Linked bank ledger",
+        };
+      } catch {
+        return { sheet: null, label: "Linked ledger unavailable" };
+      }
+    }
+    if (draft)
+      return {
+        sheet: draft.sheet,
+        label: draft.example ? "Example statement" : "Spending draft",
+      };
+    return {
+      sheet: statement(sampleStatement, "", ""),
+      label: "Example statement",
+    };
+  }, [linkedBook, following?.demo, draft]);
+  const [view, changeView] = useState<"Activity" | "Forecast" | null>(null);
   const observed = following
     ? (actual?.observations ?? [])
     : (worksheet?.observations ?? savedTotals ?? bankMonths);
@@ -876,6 +908,21 @@ export default function Suite({
           )}
           {tab === 11 && r && goals && (
             <Dashboard
+              activity={activity}
+              bank={!!linkedBook}
+              view={
+                view ??
+                (!linkedBook &&
+                activity.label === "Example statement" &&
+                (frozen !== null ||
+                  !!savedTotals ||
+                  !!worksheet ||
+                  JSON.stringify(plan) !==
+                    JSON.stringify(sample(currency, start)))
+                  ? "Forecast"
+                  : "Activity")
+              }
+              changeView={changeView}
               source={
                 following
                   ? actual
@@ -916,7 +963,10 @@ export default function Suite({
                     : undefined
                 }
                 onFlow={receive}
-                openPlan={() => go(11)}
+                openPlan={() => {
+                  changeView("Forecast");
+                  go(11);
+                }}
                 send={(csv) => {
                   if (currency !== "CAD") {
                     alert("Switch to CAD before reviewing your bank ledger.");
@@ -942,6 +992,7 @@ export default function Suite({
             <div hidden={tab !== 14}>
               <Suspense fallback={<p role="status">Loading workspace…</p>}>
                 <Spending
+                  onSheet={onSheet}
                   key={synced?.version ?? 0}
                   initialText={synced?.text}
                   currency={currency}

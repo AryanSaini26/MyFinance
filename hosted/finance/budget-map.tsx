@@ -20,7 +20,7 @@ const date = (s: string) =>
     day: "numeric",
     timeZone: "UTC",
   });
-function categoryStyle(category: string) {
+export function categoryStyle(category: string) {
   if (/food|dining|restaurant|coffee/i.test(category))
     return { Icon: Utensils, tone: "var(--apricot)" };
   if (/hous|rent|mortgage/i.test(category))

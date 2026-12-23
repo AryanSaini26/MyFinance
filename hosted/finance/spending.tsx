@@ -3,7 +3,7 @@ import { ArrowDownToLine } from "lucide-react";
 import { BudgetMap } from "./budget-map";
 import { BudgetEditor } from "./budget-editor";
 import { api, RequestError } from "@/lib/client-api";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { statement, sampleStatement, template } from "@/lib/statement";
 import {
   Metrics,
@@ -19,11 +19,13 @@ type Draft = { text: string; rules: string; limits: string; roll: boolean };
 type Remote = Draft & { version: number };
 type Report = ReturnType<typeof statement>;
 export default function Spending({
+  onSheet,
   initialText,
   currency,
   apply,
   clear,
 }: {
+  onSheet: (sheet: Report | null, example: boolean) => void;
   initialText?: string;
   currency: string;
   apply: (r: Report) => void;
@@ -180,6 +182,9 @@ export default function Spending({
   const r = result.ok ? result.data : null,
     periods = r ? (mode ? r.weeks : r.months).slice(-12) : [],
     latest = r?.months.at(-1);
+  useEffect(() => {
+    onSheet(r, text === sampleStatement);
+  }, [r, text, onSheet]);
   const net = (a: string, b: string) => fmt(decimal(cents(a) - cents(b)));
   const index = r ? Math.min(page, Math.floor((r.rows.length - 1) / 25)) : 0;
   return (

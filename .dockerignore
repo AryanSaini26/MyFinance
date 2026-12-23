@@ -16,6 +16,9 @@ test-results
 !/hosted/public
 /hosted/public/*
 !/hosted/public/terminal
+!/hosted/public/web-geist.woff2
+!/hosted/public/geist-license.txt
+!/hosted/public/favicon.svg
 /verification/*
 !/verification/decision
 /verification/decision/*

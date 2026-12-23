@@ -97,17 +97,23 @@ export function solveWealth(input: WealthInput, goals: GoalInput[]) {
   const requiredCash = Array<bigint>(count + 1).fill(0n);
   // Reserve the least cash needed to cover future commitments. All other
   // surplus goes into the portfolio. This fixed policy also applies to losses.
-  function project(budget: bigint, history?: string[]) {
+  function project(budget: bigint, history?: string[], deposits?: string[]) {
     for (let i = count - 1; i >= 0; i--)
       requiredCash[i] = max(0n, requiredCash[i + 1] + due[i] - budget);
     let portfolio = opening,
       cash = 0n;
+    let added = 0n;
+    deposits?.push("0.00");
     history?.push(decimal(opening));
     for (let i = 0; i < count; i++) {
       const available = cash + budget - due[i];
       cash = requiredCash[i + 1];
       portfolio = (portfolio * growth + scale / 2n) / scale + available - cash;
-      if ((i + 1) % 12 === 0) history?.push(decimal(portfolio));
+      if (deposits) added += available - cash;
+      if ((i + 1) % 12 === 0) {
+        history?.push(decimal(portfolio));
+        deposits?.push(decimal(added));
+      }
     }
     return portfolio;
   }
@@ -124,7 +130,9 @@ export function solveWealth(input: WealthInput, goals: GoalInput[]) {
   const needed = cents(p.takeHome) - expenses;
   const path: string[] = [],
     current: string[] = [];
-  const final = project(low, path);
+  const requiredDeposits: string[] = [],
+    currentDeposits: string[] = [];
+  const final = project(low, path, requiredDeposits);
   let firstMiss: string | null = null,
     spent = 0n;
   for (let i = 0; i < count; i++) {
@@ -135,7 +143,9 @@ export function solveWealth(input: WealthInput, goals: GoalInput[]) {
     }
   }
   const projected =
-    firstMiss === null ? decimal(project(needed, current)) : null;
+    firstMiss === null
+      ? decimal(project(needed, current, currentDeposits))
+      : null;
   return {
     version: "wealth-v1",
     currency: p.currency,
@@ -156,6 +166,8 @@ export function solveWealth(input: WealthInput, goals: GoalInput[]) {
     later,
     overdue,
     path,
+    requiredDeposits,
+    currentDeposits,
     current,
   };
 }

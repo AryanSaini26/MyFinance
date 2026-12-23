@@ -1,0 +1,170 @@
+"use client";
+import { useRef } from "react";
+import { ArrowUpRight, ChevronRight, LayoutGrid, X } from "lucide-react";
+import { SymbolIcon } from "./cockpit";
+
+export const tabs = [
+  "Plan",
+  "Break-even",
+  "Cash calendar",
+  "Job offers",
+  "Stress test",
+  "Portfolio",
+  "Strategy lab",
+  "Options",
+  "Rate watch",
+  "History",
+  "Paper desk",
+  "Overview",
+  "Balance sheet",
+  "Data & privacy",
+  "Spending",
+  "Markets",
+  "Bank sync",
+  "Monthly review",
+  "Goals",
+];
+const groups = [
+  { name: "Everyday money", items: [11, 14, 2, 17, 12, 16] },
+  { name: "Planning", items: [0, 18, 1, 3, 4] },
+  { name: "Investing", items: [15, 5, 10, 6, 7] },
+  { name: "Records", items: [9, 8, 13] },
+];
+const everyday = [11, 14, 0, 15];
+type Props = { tab: number; go: (n: number) => void; offline: boolean };
+const highlight = (tab: number) =>
+  [0, 18, 1, 3, 4].includes(tab)
+    ? 0
+    : [2, 17].includes(tab)
+      ? 14
+      : [15, 10, 6, 7].includes(tab)
+        ? 15
+        : tab;
+export function Navigation({
+  tab,
+  go,
+  offline,
+  caption,
+}: Props & { caption: string }) {
+  const modal = useRef<HTMLDialogElement>(null);
+  const active = highlight(tab);
+  const choose = (id: number) => {
+    modal.current?.close();
+    go(id);
+  };
+  function items(mobile: boolean) {
+    const ids = mobile ? everyday : [...everyday, 5, 12, 16, 9];
+    return (
+      <>
+        {ids.map((id) => (
+          <button
+            type="button"
+            key={id}
+            aria-pressed={id === active}
+            aria-current={tab === id ? "page" : undefined}
+            onClick={() => choose(id)}
+          >
+            <SymbolIcon i={id} />
+            {tabs[id]}
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-pressed={!ids.includes(active)}
+          onClick={() => modal.current?.showModal()}
+        >
+          <LayoutGrid size={18} strokeWidth={1.7} />
+          {mobile ? "More" : "All tools"}
+        </button>
+      </>
+    );
+  }
+  return (
+    <>
+      <nav className="rail" aria-label="Main navigation">
+        <div>{items(false)}</div>
+        <div className="sidebar-bottom">
+          <a href="/demo">
+            Fictional demo <ArrowUpRight size={15} />
+          </a>
+          <small>{caption}</small>
+        </div>
+      </nav>
+      <div
+        role="navigation"
+        aria-label="Mobile navigation"
+        className="phone-tabs"
+      >
+        {items(true)}
+      </div>
+      <dialog
+        ref={modal}
+        aria-label="All tools"
+        className="tools-sheet"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) {
+            const b = e.currentTarget.getBoundingClientRect();
+            if (
+              e.clientX < b.left ||
+              e.clientY < b.top ||
+              e.clientX > b.right ||
+              e.clientY > b.bottom
+            )
+              modal.current?.close();
+          }
+        }}
+      >
+        <div className="tools-title">
+          <h2>All tools</h2>
+          <button
+            aria-label="Close tools"
+            onClick={() => modal.current?.close()}
+          >
+            <X size={19} />
+          </button>
+        </div>
+        <div className="tool-sections">
+          {groups.map(({ name, items }) => (
+            <section key={name}>
+              <h3>{name}</h3>
+              {items
+                .filter((i) => !offline || i !== 13)
+                .map((i) => (
+                  <button
+                    key={i}
+                    aria-current={tab === i ? "page" : undefined}
+                    onClick={() => choose(i)}
+                  >
+                    <SymbolIcon i={i} />
+                    {tabs[i]}
+                    <ChevronRight size={14} />
+                  </button>
+                ))}
+            </section>
+          ))}
+        </div>
+      </dialog>
+    </>
+  );
+}
+export function SectionLinks({ tab, go, offline }: Props) {
+  if (tab === 11) return null;
+  const group = groups.find((g) => g.items.includes(tab));
+  if (!group) return null;
+  return (
+    <div className="section-links" role="navigation" aria-label={group.name}>
+      {group.items
+        .filter((i) => i !== 11 && (i !== 13 || !offline))
+        .map((i) => (
+          <button
+            key={i}
+            aria-current={i === tab ? "page" : undefined}
+            onClick={() => go(i)}
+          >
+            {tabs[i]}
+          </button>
+        ))}
+    </div>
+  );
+}

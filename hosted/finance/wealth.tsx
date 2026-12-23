@@ -1,6 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
-import { api } from "@/lib/client-api";
+import { useState } from "react";
+import { Projection } from "./overview";
+import { fmt } from "./instruments";
+import { ArrowRight, Bookmark } from "lucide-react";
 import {
   wealthInput,
   type WealthInput,
@@ -11,12 +13,11 @@ import "./wealth.css";
 type Props = {
   currency: WealthInput["currency"];
   start: string;
-  initial?: WealthInput;
-  changed?: (input: WealthInput) => void;
-  calculate?: (input: WealthInput) => Promise<WealthResult>;
+  initial: WealthInput;
+  changed: (input: WealthInput) => void;
+  computed: WealthResult | null;
+  go: (i: number) => void;
 };
-const requestPlan = (plan: WealthInput) =>
-  api<WealthResult>("goals/wealth", "POST", plan);
 export function sample(
   currency: Props["currency"],
   start: string,
@@ -44,174 +45,53 @@ const money = (n: string) => {
     (fraction && fraction !== "00" ? "." + fraction : "")
   );
 };
-const short = (n: number) =>
-  "$" +
-  Intl.NumberFormat("en", {
-    notation: "compact",
-    maximumFractionDigits: 1,
-  }).format(n);
 const date = (month: string) =>
   new Date(month + "-01T00:00:00Z").toLocaleString("en-CA", {
     month: "short",
     year: "numeric",
     timeZone: "UTC",
   });
-function Chart({ r }: { r: WealthResult }) {
-  const [focus, setFocus] = useState<number | null>(null);
-  const years = r.path.length - 1;
-  const i = Math.min(focus ?? years, years);
-  const max =
-    Math.max(
-      ...r.path.map(Number),
-      ...r.current.map(Number),
-      Number(r.target),
-    ) * 1.1;
-  const y = (v: string) => 100 - (Number(v) * 100) / max;
-  const line = (values: string[]) =>
-    values
-      .map((v, k) => (k ? "L" : "M") + (k * 100) / years + " " + y(v))
-      .join(" ");
-  return (
-    <div className="wp-chart">
-      <div className="wp-legend">
-        <span>
-          <i />
-          Required path
-        </span>
-        {r.projected !== null && (
-          <span>
-            <i className="wp-alt" />
-            Current budget
-          </span>
-        )}
-        <span>Year {i}</span>
-      </div>
-      <div className="wp-read">
-        <strong>{money(r.path[i])}</strong>
-        {r.current[i] && <span>{money(r.current[i])}</span>}
-      </div>
-      <div
-        className="wp-plot"
-        onPointerMove={(e) => {
-          const b = e.currentTarget.getBoundingClientRect();
-          setFocus(
-            Math.max(0, Math.round(((e.clientX - b.left) * years) / b.width)),
-          );
-        }}
-        onPointerLeave={() => setFocus(null)}
-      >
-        {[0, 1, 2, 3, 4].map((j) => (
-          <div className="wp-gridline" key={j} style={{ top: j * 25 + "%" }}>
-            <span>{short(((4 - j) * max) / 4)}</span>
-          </div>
-        ))}
-        <svg
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id="wp-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop stopColor="#30daa9" stopOpacity=".28" />
-              <stop offset="1" stopColor="#30daa9" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <path d={line(r.path) + " L100 100 L0 100 Z"} fill="url(#wp-fill)" />
-          {[r.path, r.current].map(
-            (values, k) =>
-              values.length > 0 && (
-                <path
-                  key={k}
-                  d={line(values)}
-                  fill="none"
-                  stroke={
-                    k
-                      ? "var(--contrast-purple, #b1b6ff)"
-                      : "var(--jade, #60e3bf)"
-                  }
-                  strokeWidth="3"
-                  strokeDasharray={k ? "6 5" : undefined}
-                  vectorEffect="non-scaling-stroke"
-                />
-              ),
-          )}
-        </svg>
-        <div className="wp-pointer" style={{ left: (i * 100) / years + "%" }} />
-        {[r.path, r.current].map(
-          (v, k) =>
-            v.length > 0 && (
-              <div
-                className="wp-dot"
-                key={k}
-                style={{
-                  top: y(v[i]) + "%",
-                  left: (i * 100) / years + "%",
-                  background: k
-                    ? "var(--contrast-purple, #b1b6ff)"
-                    : "var(--jade, #60e3bf)",
-                }}
-              />
-            ),
-        )}
-        <div className="wp-axis">
-          {Array.from({ length: Math.min(4, years) + 1 }, (_, j) => (
-            <span key={j}>
-              {j
-                ? "Yr " + Math.round((j * years) / Math.min(4, years))
-                : "Start"}
-            </span>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
 export default function Wealth({
   currency,
   start,
-  initial,
+  initial: input,
   changed,
-  calculate = requestPlan,
+  computed: r,
+  go,
 }: Props) {
-  const [input, setInput] = useState(() => initial ?? sample(currency, start));
-  const [result, setResult] = useState<WealthResult | null>(null);
   const [pinned, pin] = useState<{
     input: WealthInput;
     result: WealthResult;
   } | null>(null);
-  const [failure, fail] = useState("");
+  const [inflation, showInflation] = useState(!!input.inflationBps);
   const parsed = wealthInput.safeParse(input);
-  const error = parsed.success
-    ? failure
-    : "Check the amounts and dates. Use a positive target and up to two decimal places. The extra cost must fall inside the plan.";
-  const [retry, setRetry] = useState(0);
-  const [inflation, showInflation] = useState(!!initial?.inflationBps);
+  const invalid = (key: keyof WealthInput) =>
+    !parsed.success &&
+    parsed.error.issues.some((issue) => issue.path[0] === key);
   const update = (v: Partial<WealthInput>) => {
-    setResult(null);
-    fail("");
     const next = { ...input, ...v };
-    setInput(next);
-    changed?.(next);
+    if (v.years && Number(next.cost) === 0)
+      next.costMonth = Math.min(next.costMonth, next.years * 12);
+    changed(next);
   };
-  useEffect(() => {
-    let active = true;
-    const parsed = wealthInput.safeParse(input);
-    if (!parsed.success) return;
-    const timer = setTimeout(() => {
-      calculate(parsed.data)
-        .then((r) => {
-          if (active) setResult(r);
-        })
-        .catch(() => {
-          if (active)
-            fail("Unable to calculate. Check your connection and try again.");
-        });
-    }, 180);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [input, calculate, retry]);
+  const paths = r
+    ? [
+        { name: "Required", values: r.path.map(Number) },
+        ...(r.current.length
+          ? [{ name: "Budget", values: r.current.map(Number) }]
+          : []),
+      ]
+    : [];
+  const gap = r ? cents(r.gap) : 0n;
+  const timingProblem =
+    invalid("start") ||
+    invalid("cost") ||
+    invalid("costMonth") ||
+    input.costMonth > input.years * 12;
+  const delta =
+    r && pinned ? cents(r.takeHome) - cents(pinned.result.takeHome) : 0n;
+  const [editing, setEditing] = useState<string>();
+  const [advanced, setAdvanced] = useState(false);
   const cash = (
     key: "target" | "takeHome" | "expenses" | "invested" | "cost",
     name: string,
@@ -222,12 +102,33 @@ export default function Wealth({
         $
         <input
           aria-label={name}
+          aria-invalid={invalid(key)}
           inputMode="decimal"
           maxLength={15}
-          value={input[key]}
-          onChange={(e) => update({ [key]: e.target.value })}
+          onFocus={() => setEditing(key)}
+          onBlur={() => setEditing(undefined)}
+          value={
+            editing === key || invalid(key)
+              ? input[key]
+              : input[key].replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+          }
+          onChange={(e) => {
+            const raw = e.target.value;
+            update({
+              [key]: /^\d{1,3}(,\d{3})+(\.\d{0,2})?$/.test(raw)
+                ? raw.replaceAll(",", "")
+                : raw,
+            });
+          }}
         />
       </span>
+      {invalid(key) && (
+        <small className="field-error">
+          {key === "target"
+            ? "Enter a positive amount."
+            : "Enter zero or more, up to two decimal places."}
+        </small>
+      )}
     </label>
   );
   const range = (
@@ -251,38 +152,51 @@ export default function Wealth({
       />
     </label>
   );
-  const r = result;
-  const delta =
-    r && pinned ? cents(r.takeHome) - cents(pinned.result.takeHome) : 0n;
   return (
-    <section className="wp" aria-label="Wealth planner">
-      <div className="wp-head">
-        <div>
-          <h2>Wealth planner</h2>
-          <p>{currency} · Editable scenario · Monthly cash flow</p>
+    <section className="wp plan-builder" aria-label="Wealth planner">
+      {r ? (
+        <div className="plan-outcome" aria-live="polite">
+          <div>
+            <p>Monthly savings</p>
+            <strong>
+              {fmt(decimal(cents(input.takeHome) - cents(input.expenses)))}
+            </strong>{" "}
+            <span>of {money(r.required)} needed</span>
+          </div>
+          <div>
+            <b className={gap > 0n ? "up-spend" : "down-spend"}>
+              {gap > 0n
+                ? money(r.gap) + " short each month"
+                : gap === 0n
+                  ? "On target"
+                  : money(decimal(-gap)) + " above target"}
+            </b>
+            <button className="open-budget" onClick={() => go(1)}>
+              Compare options <ArrowRight size={15} />
+            </button>
+          </div>
         </div>
-        <div>
-          <button
-            onClick={() => {
-              showInflation(false);
-              update(sample(currency, start));
-            }}
-          >
-            Reset inputs
-          </button>
-          <button
-            className="wp-accent"
-            disabled={!r}
-            onClick={() => r && pin({ input, result: r })}
-          >
-            {pinned ? "Replace baseline" : "Pin baseline"}
-          </button>
-        </div>
-      </div>
+      ) : (
+        <p role="alert" className="plan-error">
+          {timingProblem
+            ? "Check the start date, amount and due month under Timing. The cost must fall inside your plan."
+            : "Check your plan fields and dates. Use up to two decimal places."}
+        </p>
+      )}
       <div className="wp-layout">
         <aside className="wp-panel">
-          <h3>Plan assumptions</h3>
-          <p>Sample values. Enter your own figures.</p>
+          <div className="panel-heading">
+            <h3>Plan inputs</h3>
+            <button
+              className="open-budget"
+              onClick={() => {
+                showInflation(false);
+                update(sample(currency, start));
+              }}
+            >
+              Reset inputs
+            </button>
+          </div>
           <div className="wp-fields">
             {cash("target", "Wealth target")}
             {cash("invested", "Starting investments")}
@@ -311,7 +225,10 @@ export default function Wealth({
             />
             Protect active savings goals
           </label>
-          <details>
+          <details
+            open={advanced || timingProblem}
+            onToggle={(e) => setAdvanced(e.currentTarget.open)}
+          >
             <summary>Timing &amp; one-time cost</summary>
             <label>
               First month
@@ -337,48 +254,23 @@ export default function Wealth({
               </label>
             </div>
           </details>
-          <p className="wp-fine">
-            Exclude money already set aside for goals from starting investments.
-            Changes last until you leave this view.
-          </p>
+          <button className="open-budget" onClick={() => go(18)}>
+            Manage goals <ArrowRight size={15} />
+          </button>
         </aside>
         <div className="wp-main">
-          {error ? (
-            <div className="wp-panel" role="alert">
-              {error}{" "}
-              <button
-                onClick={() => {
-                  fail("");
-                  setRetry((n) => n + 1);
-                }}
-              >
-                Retry
-              </button>
-            </div>
-          ) : !r ? (
-            <div className="wp-panel wp-loader" role="status">
-              Calculating…
-            </div>
-          ) : (
+          {r && (
             <>
-              <div className="wp-panel wp-hero">
-                <div className="wp-kpi">
-                  <div aria-live="polite">
-                    <p>Required monthly take-home</p>
-                    <strong>{money(r.takeHome)}</strong>
-                  </div>
-                  <div>
-                    <p>Target by {date(r.end)}</p>
-                    <b>{money(r.target)}</b>
-                  </div>
+              <Projection r={r} paths={paths} p={input} month={date} />
+              <div className="plan-compare">
+                <div>
+                  Required take-home <strong>{money(r.takeHome)}/mo</strong> ·{" "}
+                  {money(r.annual)}/yr
                 </div>
-                <p className="wp-note">
-                  {cents(r.gap) > 0n
-                    ? money(r.gap) + " more per month needed"
-                    : money(decimal(-cents(r.gap))) +
-                      " per month above requirement"}
-                </p>
-                <Chart r={r} />
+                <button onClick={() => pin({ input, result: r })}>
+                  <Bookmark size={15} />
+                  {pinned ? "Replace baseline" : "Pin baseline"}
+                </button>
               </div>
               {pinned && (
                 <div className="wp-panel wp-pin">
@@ -407,25 +299,8 @@ export default function Wealth({
                   </div>
                 </div>
               )}
-              <div className="wp-cards">
-                <div className="wp-panel">
-                  <p>Annual take-home</p>
-                  <b>{money(r.annual)}</b>
-                </div>
-                <div className="wp-panel">
-                  <p>Monthly savings needed</p>
-                  <b>{money(r.required)}</b>
-                </div>
-                <div className="wp-panel">
-                  <p>Current path at year {input.years}</p>
-                  <b>
-                    {r.projected === null
-                      ? "Cash shortfall"
-                      : money(r.projected)}
-                  </b>
-                </div>
-              </div>
-              <div className="wp-panel wp-details">
+              <details className="wp-panel wp-details">
+                <summary>How this plan works</summary>
                 <h3>
                   {r.binding
                     ? "A deadline sets the minimum"
@@ -463,28 +338,7 @@ export default function Wealth({
                 {r.later > 0 && (
                   <p>{r.later} goals due after the horizon excluded.</p>
                 )}
-                <details>
-                  <summary>Year-by-year balances</summary>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Year</th>
-                        <th>Required</th>
-                        <th>Current</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {r.path.map((v, j) => (
-                        <tr key={j}>
-                          <td>{j}</td>
-                          <td>{money(v)}</td>
-                          <td>{r.current[j] ? money(r.current[j]) : "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </details>
-              </div>
+              </details>
             </>
           )}
         </div>

@@ -67,55 +67,68 @@ function OfferCard({
       />
       <div className="mx-fields">
         {field("salary", "Base salary")}
-        {field("bonus", "Possible bonus")}
-        {field("sign", "Guaranteed signing cash")}
-        {field("equity", "Unvested equity · excluded")}
-        <label>
-          Pay schedule
-          <select
-            value={v.periods}
-            onChange={(e) => set({ ...v, periods: Number(e.target.value) })}
-          >
-            {[12, 24, 26, 52].map((n, i) => (
-              <option key={n} value={n}>
-                {["Monthly", "Twice a month", "Biweekly", "Weekly"][i]}
-              </option>
-            ))}
-          </select>
-        </label>
         {field("rent", "Monthly rent")}
         {field("benefits", "Monthly benefits cost")}
         {field("move", "Moving cost")}
-        {field("gap", "Months without pay", 11)}
       </div>
-      <Grid
-        head={["Annual model", "Amount"]}
-        rows={[
-          ["Average net per pay", fmt(tax.net / v.periods)],
-          [
-            "Signing cash after estimated tax",
-            fmt(ontario(v.salary + v.sign).net - tax.net),
-          ],
-          ["Federal", fmt(tax.federal)],
-          ["Ontario incl. health & surtax", fmt(tax.provincial)],
-          ["CPP incl. CPP2", fmt(tax.cpp)],
-          ["EI", fmt(tax.ei)],
-          [
-            "Salary only after expenses & move",
-            fmt(tax.net - fixed * 12 - v.move),
-          ],
-          [
-            "With signing cash and bonus",
-            fmt(ontario(v.salary + v.sign + v.bonus).net - fixed * 12 - v.move),
-          ],
-          [
-            "Delayed start, no bonus",
-            fmt(
-              ontario((v.salary * (12 - v.gap)) / 12).net - fixed * 12 - v.move,
-            ),
-          ],
-        ]}
-      />
+      <details>
+        <summary>Bonus, equity and pay schedule</summary>
+        <div className="mx-fields">
+          {field("bonus", "Possible bonus")}
+          {field("sign", "Guaranteed signing cash")}
+          {field("equity", "Unvested equity · excluded")}
+          <label>
+            Pay schedule
+            <select
+              value={v.periods}
+              onChange={(e) => set({ ...v, periods: Number(e.target.value) })}
+            >
+              {[12, 24, 26, 52].map((n, i) => (
+                <option key={n} value={n}>
+                  {["Monthly", "Twice a month", "Biweekly", "Weekly"][i]}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {field("gap", "Months without pay", 11)}
+        </div>
+      </details>
+      <details>
+        <summary>Tax and first-year breakdown</summary>
+        <Grid
+          head={["Annual model", "Amount"]}
+          rows={[
+            ["Average net per pay", fmt(tax.net / v.periods)],
+            [
+              "Signing cash after estimated tax",
+              fmt(ontario(v.salary + v.sign).net - tax.net),
+            ],
+            ["Federal", fmt(tax.federal)],
+            ["Ontario incl. health & surtax", fmt(tax.provincial)],
+            ["CPP incl. CPP2", fmt(tax.cpp)],
+            ["EI", fmt(tax.ei)],
+            [
+              "Salary only after expenses & move",
+              fmt(tax.net - fixed * 12 - v.move),
+            ],
+            [
+              "With signing cash and bonus",
+              fmt(
+                ontario(v.salary + v.sign + v.bonus).net - fixed * 12 - v.move,
+              ),
+            ],
+            [
+              "Delayed start, no bonus",
+              fmt(
+                ontario((v.salary * (12 - v.gap)) / 12).net -
+                  fixed * 12 -
+                  v.move,
+              ),
+            ],
+          ]}
+        />
+      </details>
       <button
         className="mx-go"
         onClick={() => apply(monthly.toFixed(2), fixed.toFixed(2))}
@@ -165,17 +178,31 @@ export function Offers({
     <>
       <h2>Which offer funds the plan?</h2>
       <p>
-        Ontario · 2026 rules held constant · Single employee with basic credits,
-        full CPP and EI coverage. Annual estimate only. Excludes credits
-        including LIFT, tuition and other income. Net per pay is an annual
-        average. Actual withholding varies. Signing cash counts only in the
-        first-year comparison.
+        Ontario · 2026 estimates · Salary and signing cash, excluding bonuses
+        and delayed starts.
       </p>
+      <details>
+        <summary>Tax assumptions and exclusions</summary>
+        <p>
+          Ontario · 2026 rules held constant · Single employee with basic
+          credits, full CPP and EI coverage. Annual estimate only. Excludes
+          credits including LIFT, tuition and other income. Net per pay is an
+          annual average. Actual withholding varies. Signing cash counts only in
+          the first-year comparison.
+        </p>
+      </details>
       <div className="mx-panel mx-row">
         <Field label="Other spending / month" value={base} set={spend} />
         <div>
-          <small>Offer B minus A · first year without bonus or delay</small>
-          <h3>{fmt(diff)}</h3>
+          <small>First year after expenses</small>
+          <h3>
+            {Math.abs(diff) < 0.005
+              ? "Equal first-year cash flow"
+              : (diff > 0 ? "Offer B" : "Offer A") +
+                " leaves " +
+                fmt(Math.abs(diff)) +
+                " more"}
+          </h3>
         </div>
         <a
           href="https://www.canada.ca/en/revenue-agency/services/forms-publications/payroll/t4032-payroll-deductions-tables-previous-years/t4032on-jan-2026/t4032on-january-general-information.html"
@@ -525,7 +552,7 @@ export function Risk({
   };
   return (
     <>
-      <h2>Stress test</h2>
+      <h2>How much disruption can you absorb?</h2>
       <p>
         2,000 paired paths · Same return shocks for both runs · Budget{" "}
         {fmt(input.monthly)} per month · Target {fmt(r.target)}
@@ -538,13 +565,18 @@ export function Risk({
           {field("gap", "Months without income", 0, due.length)}
           {field("rent", "Extra monthly rent")}
           {field("extra", "Recovery saving / mo")}
-          {field("foreign", "Unhedged assets %", 0, 100)}
-          {field("loss", "FX decline %", 0, 100)}
-          {field("bonus", "After-tax bonus")}
-          {field("payMonth", "Expected month", 1, due.length)}
-          {field("delay", "Bonus delay · months", 0, due.length)}
-          {field("seed", "Random seed", 0, 9999999)}
         </fieldset>
+        <details>
+          <summary>Currency, bonus timing and repeatability</summary>
+          <fieldset disabled={!!job} className="mx-fields">
+            {field("foreign", "Unhedged assets %", 0, 100)}
+            {field("loss", "FX decline %", 0, 100)}
+            {field("bonus", "After-tax bonus")}
+            {field("payMonth", "Expected month", 1, due.length)}
+            {field("delay", "Bonus delay · months", 0, due.length)}
+            {field("seed", "Random seed", 0, 9999999)}
+          </fieldset>
+        </details>
         {remote && (
           <div className="mx-row">
             <label>

@@ -2,6 +2,7 @@
 import { useState, useMemo, useId } from "react";
 import { ChevronLeft, ChevronRight, Search, ArrowRight, X } from "lucide-react";
 import { cents, decimal } from "@/lib/goal-plan";
+import { recurring } from "@/lib/timeline";
 import { spendingPace } from "@/lib/activity";
 import type { Sheet } from "@/lib/statement";
 import { categoryStyle } from "./budget-map";
@@ -259,6 +260,13 @@ function Monthly({
     () => (category ? spendingPace(sheet, month, category) : total),
     [category, total, sheet, month],
   );
+  const bills = useMemo(
+    () =>
+      recurring(sheet.rows.slice(0, 100), sheet.rows[0].date).sort((a, b) =>
+        a.date.localeCompare(b.date),
+      ),
+    [sheet],
+  );
   const spent = total.now.totals[total.days],
     income = total.now.income;
   const matches = data.purchases.filter((row) =>
@@ -463,6 +471,38 @@ function Monthly({
           )}
         </section>
       </div>
+      {!later && bills.length > 0 && (
+        <section className="surface bill-list">
+          <div className="panel-heading">
+            <h3>Likely recurring bills</h3>
+            <button className="open-budget" onClick={() => go(2)}>
+              Cash calendar <ArrowRight size={15} />
+            </button>
+          </div>
+          <p>
+            Estimates from the last three similar charges at each merchant.
+            Nothing is scheduled automatically.
+          </p>
+          {bills.map((b) => (
+            <details key={b.id}>
+              <summary>
+                <b>{b.name}</b>
+                <span>
+                  {b.every} · {b.date}
+                </span>
+                <strong>{fmt(-Number(b.amount))}</strong>
+              </summary>
+              <p>
+                Last posted {b.last} ·{" "}
+                {b.low === b.high
+                  ? "Same amount each time"
+                  : "Recent amounts from " + fmt(b.low) + " to " + fmt(b.high)}
+                . Confirm the next date with the merchant.
+              </p>
+            </details>
+          ))}
+        </section>
+      )}
     </>
   );
 }

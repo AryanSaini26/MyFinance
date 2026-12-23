@@ -1,3 +1,4 @@
+const checkWorkspace = require("./workspace.cjs");
 const { chromium, firefox, webkit } = require("playwright");
 const assert = require("node:assert/strict");
 const { buildSync } = require("../hosted/node_modules/esbuild");
@@ -463,6 +464,7 @@ async function run(engine) {
         "gap, keyboard chart, reset, partial fill and streaming terminal passed",
       );
       await page.close();
+      await checkWorkspace(browser, width);
     }
   } finally {
     await browser.close();

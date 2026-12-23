@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { api } from "@/lib/client-api";
 import type { GoalInput } from "@/lib/goal-plan";
 import {
@@ -85,15 +85,16 @@ export default function Calendar({
       message("Cannot load posted entries. Try again later.");
     }
   };
+  const schedule = useRef<HTMLHeadingElement>(null);
   const [closed, chooseClosed] = useState("");
   const [error, fail] = useState("");
   return (
     <>
-      <h2>Cash calendar</h2>
+      <h2>Upcoming payments</h2>
       <p>
-        Opening balances are scenarios. Confirm each as of the start date.
-        Same-day debits go first. Transfers in transit are unavailable. Amounts
-        already in flight on day one need an explicit incoming entry.
+        Confirm opening balances on the start date. Same-day debits go first.
+        Transfers in transit are unavailable. Amounts already in flight on day
+        one need an explicit incoming entry.
       </p>
       {ledger && a && (
         <details>
@@ -210,7 +211,10 @@ export default function Calendar({
           {matches.map((x) => (
             <div key={x.id} className="mx-row">
               <span>
-                {x.name} · {fmt(x.amount)} {x.every} · last posted {x.last}
+                <b>
+                  {x.name} · {fmt(-Number(x.amount))}
+                </b>{" "}
+                {x.every} · next estimate {x.date} · last posted {x.last}
                 {x.high > x.low && (
                   <>
                     {" "}
@@ -233,6 +237,8 @@ export default function Calendar({
                   edit(null);
                   suggest(matches.filter((y) => y.id !== x.id));
                   message("Review the draft in Schedule below.");
+                  schedule.current?.focus({ preventScroll: true });
+                  schedule.current?.scrollIntoView({ block: "start" });
                 }}
               >
                 Review draft
@@ -407,7 +413,9 @@ export default function Calendar({
         </p>
       )}
       <div className="mx-panel">
-        <h3>Schedule</h3>
+        <h3 ref={schedule} tabIndex={-1} className="schedule-heading">
+          Schedule
+        </h3>
         <details>
           <summary>Payroll closures ({v.closures?.length ?? 0})</summary>
           <p>

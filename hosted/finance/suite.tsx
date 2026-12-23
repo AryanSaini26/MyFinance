@@ -12,7 +12,7 @@ import { Goals, Jump } from "./shortcuts";
 import type { Ticket, Replay } from "./markets";
 import Wealth, { sample } from "./wealth";
 
-import { Dashboard, Debts, SymbolIcon } from "./cockpit";
+import { Dashboard, Debts } from "./cockpit";
 import { Storage } from "./cloud";
 import BankSync, { type Flow } from "./bank-sync";
 
@@ -43,6 +43,8 @@ import { Metrics, fmt, download, attempt, Grid } from "./instruments";
 import "./suite.css";
 import "./balance.css";
 import "./design.css";
+import "./workspace.css";
+import { Navigation, SectionLinks, tabs } from "./navigation";
 import { ArrowUpRight, Moon, Sun, MessageCircle } from "lucide-react";
 const Review = lazy(() => import("./review"));
 const Options = lazy(async () => ({
@@ -57,26 +59,6 @@ const Markets = lazy(() => import("./markets"));
 const Calendar = lazy(() => import("./calendar"));
 const Spending = lazy(() => import("./spending"));
 const Monitor = lazy(() => import("./monitor"));
-const tabs = [
-  "Plan",
-  "Break-even",
-  "Cash calendar",
-  "Job offers",
-  "Stress test",
-  "Portfolio",
-  "Strategy lab",
-  "Options",
-  "Rate watch",
-  "History",
-  "Paper desk",
-  "Overview",
-  "Balance sheet",
-  "Data & privacy",
-  "Spending",
-  "Markets",
-  "Bank sync",
-  "Monthly review",
-];
 type Props = {
   currency: WealthInput["currency"];
   start: string;
@@ -218,35 +200,97 @@ function Comparison({
     </div>
   );
 }
-function Limits({ p, goals }: { p: WealthInput; goals: GoalInput[] }) {
+function Limits({
+  p,
+  goals,
+  apply,
+}: {
+  p: WealthInput;
+  goals: GoalInput[];
+  apply: (changes: Partial<WealthInput>) => void;
+}) {
   const a = useMemo(() => alternatives(p, goals), [p, goals]);
   const r = solveWealth(p, goals);
   const max = cents(p.takeHome) - cents(r.required);
   const gross = p.currency === "CAD" ? minimumSalary(Number(r.annual)) : null;
   return (
     <>
-      <h2>What would make this work?</h2>
-      <p>
-        Hold the goal and modeled return fixed. Change one constraint at a time.
-      </p>
-      <Metrics
-        rows={[
-          ["First feasible year-end", a.earliest ?? "Beyond search"],
-          [
-            "Spending limit / mo",
-            max < 0n ? "Income too low" : fmt(decimal(max)),
-          ],
-          [
-            "Total cost in month " + p.costMonth,
-            a.maximum === null ? "No room" : fmt(a.maximum),
-          ],
-        ]}
-      />
+      <div className="surface tradeoffs">
+        <h2>What would close the gap?</h2>
+        <p>
+          {Number(r.gap) > 0
+            ? fmt(r.gap) + " more per month is needed."
+            : "Your plan already covers this target."}{" "}
+          Each option changes one assumption in your draft.
+        </p>
+        {[
+          {
+            name: "Monthly take-home",
+            value: fmt(r.takeHome),
+            changes: { takeHome: r.takeHome },
+            action: "Set income",
+          },
+          {
+            name: "Monthly spending limit",
+            value: max < 0n ? "Income too low" : fmt(decimal(max)),
+            changes: max < 0n ? null : { expenses: decimal(max) },
+            action: "Set spending",
+          },
+          {
+            name: "Earliest achievable year-end",
+            value: a.earliest ?? "Beyond 50 years",
+            changes: a.earliest
+              ? {
+                  years: Math.round(
+                    ((Number(a.earliest.slice(0, 4)) -
+                      Number(p.start.slice(0, 4))) *
+                      12 +
+                      Number(a.earliest.slice(5)) -
+                      Number(p.start.slice(5)) +
+                      1) /
+                      12,
+                  ),
+                }
+              : null,
+            action: "Set horizon",
+          },
+          {
+            name: "Maximum cost in month " + p.costMonth,
+            value: a.maximum === null ? "No room" : fmt(a.maximum),
+            changes: a.maximum === null ? null : { cost: a.maximum },
+            action: "Set cost",
+          },
+        ].map(({ name, value, changes, action }) => {
+          const patch =
+            changes && "years" in changes && changes.years !== undefined
+              ? {
+                  ...changes,
+                  costMonth: Math.min(p.costMonth, changes.years * 12),
+                }
+              : changes;
+          return (
+            <div key={name}>
+              <span>
+                {name}
+                <b>{value}</b>
+              </span>
+              <button
+                disabled={
+                  !patch || !wealthInput.safeParse({ ...p, ...patch }).success
+                }
+                onClick={() => patch && apply(patch)}
+              >
+                {action}
+              </button>
+            </div>
+          );
+        })}
+      </div>
       <div className="mx-panel">
         <h3>
           {r.binding
             ? "The " + r.binding + " deadline sets your budget"
-            : "Your terminal target sets your budget"}
+            : "Your investment target sets your budget"}
         </h3>
         <p>
           Across the selected {p.years} years, {fmt(r.takeHome)} monthly
@@ -365,29 +409,54 @@ export default function Suite({
   }
   const [tab, open] = useState(11),
     [seen, visit] = useState<number[]>([0]);
-  const go = (i: number) => {
-    if (typeof window !== "undefined")
-      window.history.replaceState(
-        null,
-        "",
-        "#" + tabs[i].toLowerCase().replace(/[^a-z]+/g, "-"),
-      );
+  const go = useCallback(
+    (i: number, restore = false) => {
+      if (!tabs[i] || (i === 13 && offline)) return;
+      if (
+        !restore &&
+        typeof window !== "undefined" &&
+        location.hash !== "#" + tabs[i].toLowerCase().replace(/[^a-z]+/g, "-")
+      )
+        window.history.pushState(
+          null,
+          "",
+          "#" + tabs[i].toLowerCase().replace(/[^a-z]+/g, "-"),
+        );
 
-    visit((s) => (s.includes(i) ? s : [...s, i]));
-    open(i);
-    requestAnimationFrame(() => {
-      const top = document.querySelector(".mx-body");
-      if (top && top.getBoundingClientRect().top < -20)
-        top.scrollIntoView({ block: "start" });
-    });
-  };
+      visit((s) => (s.includes(i) ? s : [...s, i]));
+      open(i);
+      requestAnimationFrame(() => {
+        const top = document.querySelector<HTMLElement>(".mx-body");
+        if (!restore) top?.focus({ preventScroll: true });
+        const link = top?.querySelector<HTMLElement>(
+          '.section-links [aria-current="page"]',
+        );
+        if (link && link.parentElement) {
+          const nav = link.parentElement;
+          const pos = link.offsetLeft;
+          if (
+            pos < nav.scrollLeft ||
+            pos + link.offsetWidth > nav.scrollLeft + nav.clientWidth
+          )
+            nav.scrollLeft = Math.max(
+              0,
+              pos - (nav.clientWidth - link.offsetWidth) / 2,
+            );
+        }
+        if (top && top.getBoundingClientRect().top < -20)
+          top.scrollIntoView({ block: "start" });
+      });
+    },
+    [offline],
+  );
   useEffect(() => {
     const update = () => {
       const i = tabs.findIndex(
         (t) =>
           t.toLowerCase().replace(/[^a-z]+/g, "-") === location.hash.slice(1),
       );
-      if (i >= 0) go(i);
+      if (i >= 0) go(i, true);
+      else if (!location.hash) go(11, true);
     };
     window.addEventListener("hashchange", update);
     const frame = requestAnimationFrame(update);
@@ -395,7 +464,8 @@ export default function Suite({
       cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", update);
     };
-  }, []);
+  }, [go]);
+  const [goalsDirty, setGoalsDirty] = useState(false);
   const [manual, edit] = useState(() => sample(currency, start)),
     [epoch, reset] = useState(0);
   const [manualGoals, setGoals] = useState<GoalInput[] | null>(offline ?? null),
@@ -504,10 +574,6 @@ export default function Suite({
     });
     return () => cancelAnimationFrame(frame);
   }, [refresh, history]);
-  const calculate = useCallback(
-    async (p: WealthInput) => solveWealth(p, goals ?? []),
-    [goals],
-  );
   const valid = wealthInput.safeParse(plan).success && goals !== null;
   const r = useMemo(
     () => (valid ? solveWealth(plan, goals ?? []) : null),
@@ -515,13 +581,11 @@ export default function Suite({
   );
   const apply = (p: Partial<WealthInput>) => {
     if (following) {
-      if (!("years" in p)) {
-        setGoals(goals);
-        setCalendar(calendar);
-        rename(name);
-        freeze(null);
-        branch(undefined);
-      }
+      setGoals(goals);
+      setCalendar(calendar);
+      rename(name);
+      freeze(null);
+      branch(undefined);
       pause(true);
     }
     edit({ ...plan, ...p });
@@ -529,7 +593,7 @@ export default function Suite({
     go(0);
   };
   const save = async () => {
-    if (!valid || !goals || busy) return;
+    if (!valid || !goals || goalsDirty || busy) return;
     lock(true);
     try {
       const input = {
@@ -650,11 +714,15 @@ export default function Suite({
             {!offline && (
               <a
                 className="bar-trade"
+                aria-label="Paper terminal"
                 href="/terminal/index.html"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Paper terminal <ArrowUpRight size={16} />
+                <span>
+                  <span className="prefix">Paper </span>terminal
+                </span>{" "}
+                <ArrowUpRight size={16} />
               </a>
             )}
             <button
@@ -669,78 +737,43 @@ export default function Suite({
         </div>
       </header>
       <div className="mx-shell">
-        <nav aria-label="Planning tools">
-          {(
-            [
-              ["My money", [11, 14, 2, 12, 16, 17]],
-              ["Planning", [0, 1, 3, 4]],
-              ["Investing", [15, 5, 6, 10, 7]],
-              ["Records", offline ? [8, 9] : [8, 9, 13]],
-            ] as [string, number[]][]
-          ).map(([title, links]) => (
-            <div key={title}>
-              <small>{title}</small>
-              {links.map((i) => (
-                <button key={i} aria-pressed={tab === i} onClick={() => go(i)}>
-                  <SymbolIcon i={i} />
-                  {tabs[i]}
-                </button>
-              ))}
-            </div>
-          ))}
-          <div className="sidebar-bottom">
-            <a href="/demo">
-              Fictional demo <ArrowUpRight size={15} />
-            </a>
-            <small>
-              {offline ? "Offline" : "Private"} · {currency} ·{" "}
-              {frozen !== null ? "Goals v" + frozen : "Scenario"}
-            </small>
-          </div>
-        </nav>
-        <div className="mx-body">
-          <label className="mx-mobile">
-            <span>
-              {currency} · {offline ? "Offline" : "Private"}
-            </span>
-            <select
-              value={tab}
-              aria-label="Select workspace"
-              onChange={(e) => go(Number(e.target.value))}
-            >
-              {[
-                11,
-                17,
-                16,
-                15,
-                14,
-                0,
-                1,
-                2,
-                3,
-                4,
-                12,
-                5,
-                6,
-                10,
-                7,
-                8,
-                9,
-                ...(offline ? [] : [13]),
-              ].map((i) => (
-                <option key={i} value={i}>
-                  {tabs[i]}
-                </option>
-              ))}
-            </select>
-          </label>
+        <Navigation
+          tab={tab}
+          go={go}
+          offline={!!offline}
+          caption={
+            (offline ? "Offline" : "Private") +
+            " · " +
+            currency +
+            " · " +
+            (frozen !== null ? "Goals v" + frozen : "Scenario")
+          }
+        />
+        <div className="mx-body" tabIndex={-1}>
+          <SectionLinks tab={tab} go={go} offline={!!offline} />
           <div
-            hidden={![0, 1, 2, 3, 4, 9, 12].includes(tab)}
+            hidden={![0, 1, 2, 3, 4, 9, 12, 18].includes(tab)}
             className="mx-row mx-toolbar"
+            data-view={tab}
           >
             <div className="mx-row">
-              <b>{r ? "Need " + fmt(r.takeHome) + "/mo" : "Check plan"}</b>
-              <small>{r && "by " + r.end}</small>
+              <b>
+                {tab === 0
+                  ? "Financial plan"
+                  : tab === 18
+                    ? "Savings goals"
+                    : tabs[tab]}
+              </b>
+              <small>
+                {currency} ·{" "}
+                {r
+                  ? "Through " +
+                    new Date(r.end + "-01T00:00:00Z").toLocaleDateString(
+                      "en-CA",
+                      { timeZone: "UTC", month: "short", year: "numeric" },
+                    )
+                  : "Check plan fields"}
+              </small>
             </div>
             <div className="mx-row">
               <input
@@ -755,6 +788,7 @@ export default function Suite({
               <button
                 disabled={
                   !valid ||
+                  goalsDirty ||
                   !!following?.demo ||
                   !!following?.error ||
                   !name.trim() ||
@@ -769,6 +803,14 @@ export default function Suite({
               </button>
             </div>
           </div>
+          {goalsDirty && [0, 1, 2, 3, 4, 9, 12, 18].includes(tab) && (
+            <div role="status" className="plan-note">
+              <span>Apply or discard goal edits before saving.</span>
+              {tab !== 18 && (
+                <button onClick={() => go(18)}>Review goals</button>
+              )}
+            </div>
+          )}
           {!timing.safeParse(calendar).success && (
             <p role="alert">
               Fix dates and amounts in Cash calendar before saving.
@@ -1025,8 +1067,8 @@ export default function Suite({
           )}
           {tab === 13 && !offline && <Storage />}
           {notice && (
-            <div role="status" className="mx-row">
-              <p>{notice}</p>
+            <div role="status" className="plan-note">
+              <span>{notice}</span>
               <button onClick={() => notify("")}>Dismiss</button>
             </div>
           )}
@@ -1058,6 +1100,28 @@ export default function Suite({
               </button>
             </div>
           )}
+          <div hidden={tab !== 18}>
+            {goals && (
+              <Goals
+                key={JSON.stringify(goals)}
+                data={goals}
+                onDirty={setGoalsDirty}
+                start={plan.start}
+                save={(updated) => {
+                  detach();
+                  setCalendar((old) => ({
+                    ...old,
+                    funding: old.funding?.filter((f) =>
+                      updated.some((g) => g.id === f.id),
+                    ),
+                  }));
+                  setGoals(updated);
+                  freeze(null);
+                  notify("Goals applied. Save the plan to keep them.");
+                }}
+              />
+            )}
+          </div>
           <div hidden={tab !== 0}>
             {plan.start !== calendar.start.slice(0, 7) && (
               <p>
@@ -1112,47 +1176,35 @@ export default function Suite({
               </details>
             )}
             {goals && (
-              <Goals
-                key={JSON.stringify(goals)}
-                data={goals}
-                start={plan.start}
-                save={(updated) => {
-                  detach();
-                  setCalendar((old) => ({
-                    ...old,
-                    funding: old.funding?.filter((f) =>
-                      updated.some((g) => g.id === f.id),
-                    ),
-                  }));
-                  setGoals(updated);
-                  freeze(null);
-                  notify("Goals applied. Save the plan to keep them.");
-                }}
-              />
-            )}
-            {goals && (
               <Wealth
                 key={
                   epoch + "-" + (following ? JSON.stringify(plan) : "manual")
                 }
                 initial={plan}
+                go={go}
+                computed={r}
                 changed={(p) => {
                   detach();
                   edit(p);
                 }}
                 currency={currency}
                 start={start}
-                calculate={calculate}
               />
             )}
           </div>
-          {tab === 1 && r && <Limits p={plan} goals={goals!} />}
+          {tab === 1 && r && <Limits p={plan} goals={goals!} apply={apply} />}
           {seen.includes(2) && (
             <div hidden={tab !== 2}>
               <Suspense fallback={<p role="status">Loading workspace…</p>}>
                 <Calendar
                   ledger={following?.book}
-                  localRows={worksheet?.rows}
+                  localRows={
+                    linkedBook
+                      ? activity.sheet?.rows
+                      : draft && !draft.example
+                        ? draft.sheet?.rows
+                        : worksheet?.rows
+                  }
                   goals={goals ?? []}
                   currency={offline ? undefined : currency}
                   key={epoch + "-" + (base ?? 0)}

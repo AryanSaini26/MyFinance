@@ -1,8 +1,9 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { Search } from "lucide-react";
+import { Search, PiggyBank } from "lucide-react";
 import { SymbolIcon } from "./cockpit";
 import { savePlan } from "@/lib/revisions";
+import { fmt } from "./instruments";
 import type { GoalInput } from "@/lib/goal-plan";
 export function Jump({
   tabs,
@@ -25,6 +26,8 @@ export function Jump({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        if (document.querySelector("dialog[open]") && !box.current?.open)
+          return;
         e.preventDefault();
         if (box.current?.open) box.current.close();
         else show();
@@ -52,6 +55,7 @@ export function Jump({
     "stocks quotes prices options filings",
     "reconcile statement bank transfers ofx qfx plaid",
     "ask AI coach budget goals savings tax RRSP TFSA FHSA",
+    "add goal priority deadline progress saving",
   ];
   const items = tabs
     .map((name, id) => ({ name, id }))
@@ -122,16 +126,22 @@ export function Jump({
   );
 }
 export function Goals({
+  onDirty,
   data,
   save,
   start,
 }: {
+  onDirty: (v: boolean) => void;
   data: GoalInput[];
   save: (g: GoalInput[]) => void;
   start: string;
 }) {
   const [list, change] = useState(data),
     [err, set] = useState("");
+  const dirty = JSON.stringify(list) !== JSON.stringify(data);
+  useEffect(() => {
+    onDirty(dirty);
+  }, [dirty, onDirty]);
   function field(
     g: GoalInput,
     k: "name" | "target" | "saved" | "due_month",
@@ -157,26 +167,63 @@ export function Goals({
     );
   }
   return (
-    <details className="goalEditor">
-      <summary>Edit goals · {data.length}</summary>
+    <section className="surface goalEditor">
+      <h2>{!list.length ? "What are you saving for?" : "Your goals"}</h2>
       <p>
         Apply edits to update this draft. Save the plan to keep them. Money
         already saved for a goal should be excluded from your investment
         balance.
       </p>
       {list.map((g) => (
-        <div key={g.id} className="goalLine">
-          {field(g, "name", "Goal")}
-          {field(g, "target", "Target")}
-          {field(g, "saved", "Already saved")}
-          {field(g, "due_month", "Due month")}
-          <button
-            aria-label={"Remove " + g.name}
-            onClick={() => change(list.filter((x) => x.id !== g.id))}
-          >
-            Remove
-          </button>
-        </div>
+        <details
+          key={g.id}
+          className="goal-item"
+          open={!data.some((x) => x.id === g.id) || undefined}
+        >
+          <summary>
+            <PiggyBank size={21} />
+            <span>
+              {g.name || "Untitled goal"}
+              <small>
+                {/^\d{4}-(0[1-9]|1[0-2])$/.test(g.due_month)
+                  ? new Date(g.due_month + "-01T00:00:00Z").toLocaleDateString(
+                      "en-CA",
+                      { timeZone: "UTC", month: "short", year: "numeric" },
+                    )
+                  : "Choose a due month"}
+              </small>
+            </span>
+            <span>
+              {Number(g.target) > 0 &&
+              Number(g.saved) >= 0 &&
+              g.saved !== "" ? (
+                <>
+                  {fmt(g.saved)} of {fmt(g.target)}
+                  <progress
+                    aria-label={g.name + " saved"}
+                    max={Number(g.target)}
+                    value={Math.min(Number(g.target), Number(g.saved))}
+                  />
+                </>
+              ) : (
+                "Review amounts"
+              )}
+            </span>
+            <span>Edit</span>
+          </summary>
+          <div className="goalLine">
+            {field(g, "name", "Goal")}
+            {field(g, "target", "Target")}
+            {field(g, "saved", "Already saved")}
+            {field(g, "due_month", "Due month")}
+            <button
+              aria-label={"Remove " + g.name}
+              onClick={() => change(list.filter((x) => x.id !== g.id))}
+            >
+              Remove
+            </button>
+          </div>
+        </details>
       ))}
       <div className="mx-row">
         <button
@@ -233,6 +280,6 @@ export function Goals({
         </button>
       </div>
       <p role="status">{err}</p>
-    </details>
+    </section>
   );
 }

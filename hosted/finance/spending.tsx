@@ -31,6 +31,7 @@ export default function Spending({
   apply: (r: Report) => void;
   clear: () => void;
 }) {
+  const editor = useRef<HTMLDetailsElement>(null);
   const [text, change] = useState(initialText ?? sampleStatement),
     [rules, edit] = useState(initialText ? "" : "Market,Groceries"),
     [limits, set] = useState(
@@ -197,13 +198,29 @@ export default function Spending({
             · {currency} · Edits stay in this tab until saved or applied.
           </p>
         </div>
-        <button
-          onClick={() =>
-            download("spending.json", { currency, text, rules, limits, roll })
-          }
-        >
-          <ArrowDownToLine size={15} /> Export workspace
-        </button>
+        <div className="hub-actions">
+          <button
+            onClick={() =>
+              download("spending.json", { currency, text, rules, limits, roll })
+            }
+          >
+            <ArrowDownToLine size={15} /> Export workspace
+          </button>
+          <button
+            className="mx-go"
+            onClick={() => {
+              if (editor.current) {
+                editor.current.open = true;
+                editor.current
+                  .querySelector("summary")
+                  ?.focus({ preventScroll: true });
+                editor.current.scrollIntoView({ block: "start" });
+              }
+            }}
+          >
+            Import or edit
+          </button>
+        </div>
       </div>
       {r && latest && (
         <BudgetMap report={r} currency={currency} roll={roll} toggle={toggle} />
@@ -332,7 +349,7 @@ export default function Spending({
           </div>
         )}
       </details>
-      <details>
+      <details ref={editor} className="statement-import">
         <summary>Import or edit transactions</summary>
         <p>
           Use the exact header below. Enter debits as negative amounts. Mark

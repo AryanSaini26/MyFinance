@@ -1,0 +1,631 @@
+/* The rail holds common destinations. Section links stay in context. */
+body .studio .mx-shell .rail {
+  padding-top: 24px;
+}
+body .studio .mx-shell .rail button {
+  min-height: 43px;
+  margin-bottom: 3px;
+  font-size: 14px;
+}
+body .studio .mx-shell .rail button:nth-child(6) {
+  margin-top: 22px;
+}
+body .studio .mx-shell .rail button:last-child {
+  margin-top: 14px;
+  color: var(--mx-mint);
+}
+body .studio .mx-shell .sidebar-bottom {
+  margin-top: 30px;
+}
+.phone-tabs {
+  display: none;
+}
+.mx-body:focus {
+  outline: none;
+}
+body .studio .section-links {
+  display: flex;
+  gap: 22px;
+  margin: 0 0 24px;
+  border-bottom: 1px solid var(--mx-line);
+  position: relative;
+  overflow: auto;
+  scrollbar-width: thin;
+  min-width: 0;
+  max-width: 100%;
+}
+body .studio .mx-body .section-links button {
+  border: 0;
+  border-radius: 0;
+  padding: 6px 0 14px;
+  min-height: 44px;
+  white-space: nowrap;
+  background: none;
+  color: var(--second);
+  font-size: 14px;
+  flex-shrink: 0;
+}
+body .studio .mx-body .section-links button[aria-current="page"] {
+  color: var(--mx-mint);
+  box-shadow: inset 0 -2px var(--jade);
+  font-weight: 620;
+}
+body .studio .mx-body .section-links button:hover {
+  color: var(--mx-mint);
+}
+body .studio .mx-body .section-links button:focus-visible {
+  outline-offset: -3px;
+}
+body:has(.studio dialog[open]) {
+  overflow: hidden;
+}
+body .studio .tools-sheet {
+  color: var(--ink);
+  background: var(--mx-bg);
+  border: 1px solid var(--mx-line);
+  border-radius: 22px;
+  width: min(660px, 95vw);
+  max-height: 86dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 24px 20px;
+  margin: auto;
+}
+body .studio dialog::backdrop {
+  background: rgba(10, 27, 23, 0.36);
+}
+.tools-title,
+.tool-sections button,
+.plan-compare,
+.plan-outcome,
+.tradeoffs > div,
+.setup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tools-title {
+  position: sticky;
+  top: 0;
+  background: var(--mx-bg);
+  padding: 18px 0 12px;
+  z-index: 1;
+  border-bottom: 1px solid var(--mx-line);
+}
+body .studio .tools-title h2 {
+  margin: 0;
+  font-size: 23px;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+body .studio .tools-title button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-content: center;
+  border: 0;
+  background: var(--wash);
+}
+.tool-sections {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 28px;
+}
+body .studio .tool-sections h3 {
+  margin: 20px 10px 6px;
+  color: var(--mx-dim);
+  font-size: 13px;
+  font-weight: 525;
+}
+body .studio .tool-sections button {
+  width: 100%;
+  min-height: 44px;
+  border: none;
+  background: none;
+  font-size: 14px;
+  font-weight: 490;
+  justify-content: start;
+  padding-inline: 10px;
+  text-align: left;
+}
+.tool-sections button svg:last-child {
+  margin-left: auto;
+  opacity: 0.6;
+}
+body .studio .tool-sections button:is(:hover, [aria-current]) {
+  background: var(--tint);
+  color: var(--mx-mint);
+}
+body .studio .mx-body .plan-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ink);
+  background: var(--mx-bg);
+  border: 1px solid var(--mx-line);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  margin-bottom: 16px;
+}
+body .studio .mx-body .plan-note button {
+  flex-shrink: 0;
+  padding: 6px;
+  color: var(--mx-mint);
+  border: 0;
+  background: none;
+}
+body .studio .mx-body .mx-row.mx-toolbar[data-view] {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 22px;
+}
+body .studio .mx-body .mx-toolbar > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+body .studio .mx-body .mx-toolbar b {
+  font-size: clamp(24px, 3cqw, 32px);
+  font-weight: 590;
+  letter-spacing: -0.043em;
+  line-height: 1.2;
+}
+body .studio .mx-body .mx-toolbar small {
+  font-size: 13px;
+}
+body .studio .mx-body .mx-toolbar > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+body .studio .mx-body .mx-toolbar input {
+  margin: 0;
+  height: 42px;
+  max-width: 195px;
+  min-width: 0;
+  flex: 1;
+}
+body .studio .mx-body .mx-toolbar button {
+  flex-shrink: 0;
+  min-height: 42px;
+}
+body .studio .mx-body .plan-builder {
+  font: inherit;
+  letter-spacing: inherit;
+}
+body .studio .mx-body .plan-builder .wp-layout {
+  grid-template-columns: minmax(300px, 0.85fr) minmax(0, 1.5fr);
+  gap: 20px;
+}
+body .studio .plan-builder .wp-main {
+  gap: 14px;
+  min-width: 0;
+}
+body .studio .plan-builder .projection {
+  min-width: 0;
+}
+body .studio .plan-builder .projection-total {
+  font-size: clamp(30px, 7cqw, 43px);
+}
+body .studio .mx-body .plan-outcome,
+body .studio .mx-body .plan-error {
+  margin: 0 0 20px;
+  background: var(--tint);
+  border-radius: 15px;
+  padding: 20px 24px;
+  flex-wrap: wrap;
+}
+body .studio .mx-body .plan-outcome p {
+  color: var(--second);
+  margin: 0 0 2px;
+  font-size: 13px;
+}
+body .studio .mx-body .plan-outcome strong {
+  font-size: clamp(26px, 3.3cqw, 36px);
+  letter-spacing: -0.045em;
+  font-weight: 575;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.plan-outcome span {
+  color: var(--second);
+}
+.plan-outcome > div:last-child {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+body .studio .mx-body .plan-outcome .up-spend,
+body .studio .mx-body .plan-error,
+.studio .field-error {
+  color: var(--warn);
+}
+body .studio .mx-body .plan-error {
+  background: var(--fade);
+}
+body .studio .mx-body .plan-outcome .down-spend {
+  color: var(--mx-mint);
+}
+body .studio .mx-body .plan-outcome b {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  font-weight: 570;
+}
+body .studio .mx-body .plan-compare {
+  padding: 0 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--second);
+}
+body .studio .mx-body .plan-compare button {
+  background: var(--mx-bg);
+}
+body .studio .mx-body .plan-builder .wp-fields {
+  gap: 16px 12px;
+}
+body .studio .mx-body .plan-builder .wp-cash {
+  height: 44px;
+  border-radius: 9px;
+}
+body .studio .mx-body .plan-builder .wp-cash:has([aria-invalid="true"]) {
+  border-color: var(--warn);
+}
+body .studio .mx-body .plan-builder label {
+  font-size: 13px;
+  font-weight: 480;
+  letter-spacing: -0.01em;
+}
+body .studio .mx-body .plan-builder .wp-check {
+  min-height: 36px;
+}
+body .studio .mx-body .plan-builder .wp-details {
+  padding: 16px 20px;
+  margin: 0;
+}
+body .studio .mx-body .plan-builder .wp-details h3 {
+  margin-top: 12px;
+}
+body .studio .plan-builder .wp-fine {
+  max-width: 78ch;
+  margin: 18px 0;
+  line-height: 1.6;
+}
+body .studio .mx-body :is(.goalEditor, .tradeoffs) h2 {
+  font-size: 23px;
+}
+body .studio .mx-body .goalEditor {
+  margin: 0;
+}
+body .studio .mx-body .goal-item {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--mx-line);
+  margin: 0;
+  border-radius: 0;
+}
+body .studio .mx-body .goal-item summary {
+  padding: 19px 0;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(140px, 1fr) auto;
+  gap: 15px;
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 540;
+  cursor: pointer;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.goal-item small,
+.goal-item progress {
+  display: block;
+  margin-top: 5px;
+  width: 100%;
+  font-weight: 420;
+}
+.goal-item progress {
+  height: 7px;
+  accent-color: var(--jade);
+}
+.goal-item summary span:last-child,
+.goal-item summary svg {
+  color: var(--mx-mint);
+}
+.goal-item summary span:last-child {
+  font-size: 14px;
+}
+.goal-item summary::-webkit-details-marker {
+  display: none;
+}
+body .studio .goal-item .goalLine {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 12px;
+  align-items: end;
+  padding: 14px;
+  margin: 0 0 16px;
+  background: var(--wash);
+}
+body .studio .mx-body .goal-item .goalLine :is(input, label) {
+  min-width: 0;
+  width: 100%;
+  margin-bottom: 0;
+}
+body .studio .goalEditor > .mx-row {
+  padding-top: 20px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+body .studio .tradeoffs > div {
+  border-top: 1px solid var(--mx-line);
+  padding: 16px 0;
+  color: var(--second);
+  font-size: 13px;
+}
+body .studio .tradeoffs b {
+  font-size: 20px;
+  display: block;
+  color: var(--ink);
+  font-weight: 545;
+  overflow-wrap: anywhere;
+}
+body .studio .tradeoffs button {
+  flex-shrink: 0;
+}
+body .studio :is(button, a, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--jade);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body .studio button {
+    transition:
+      background-color 130ms ease-out,
+      color 130ms ease-out,
+      transform 120ms ease-out;
+  }
+  body .studio button:enabled:active {
+    transform: scale(0.975);
+  }
+  .studio .tools-sheet[open] {
+    animation: sheet-enter 180ms cubic-bezier(0.2, 0.75, 0.3, 1);
+  }
+  @keyframes sheet-enter {
+    from {
+      transform: translateY(12px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+}
+@media (max-width: 940px) {
+  body .studio .phone-tabs {
+    display: grid;
+    position: fixed;
+    inset: auto 0 0;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    z-index: 28;
+    background: var(--mx-bg);
+    border-top: 1px solid var(--mx-line);
+    padding: 5px 4px calc(4px + env(safe-area-inset-bottom));
+  }
+  body .studio .phone-tabs button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 4px;
+    font-size: clamp(11px, 3vw, 13px);
+    min-height: 54px;
+    padding: 4px 0;
+    background: none;
+    border: 0;
+    color: var(--mx-dim);
+  }
+  body .studio .phone-tabs svg {
+    width: 20px;
+    height: 20px;
+  }
+  body .studio .phone-tabs button[aria-pressed="true"] {
+    background: none;
+    color: var(--mx-mint);
+    font-weight: 640;
+  }
+  body .studio .mx-body {
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+  html:has(.studio) {
+    scroll-padding-block: 78px calc(80px + env(safe-area-inset-bottom));
+  }
+  body .studio .section-links {
+    gap: 12px;
+    margin-bottom: 18px;
+    scrollbar-width: none;
+  }
+  body .studio .mx-body .section-links button {
+    padding: 6px 0 12px;
+  }
+  body .studio .app-bar .app-search,
+  body .studio .app-bar .bar-mode {
+    min-width: 42px;
+    min-height: 44px;
+  }
+  body .studio .mx-body :is(button, summary):not(.switch button) {
+    min-height: 42px;
+  }
+  body .studio .mx-body summary {
+    align-content: center;
+  }
+  body .studio .mx-body :is(.mx-fields, .goalLine) input {
+    max-width: 100%;
+    min-width: 0;
+  }
+  body .studio .tools-sheet {
+    width: 100%;
+    max-width: 100vw;
+    max-height: 82dvh;
+    margin: auto auto 0;
+    border-radius: 22px 22px 0 0;
+    padding: 0 16px calc(22px + env(safe-area-inset-bottom));
+  }
+}
+@container (max-width:870px) {
+  body .studio .mx-body .plan-builder .wp-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  body .studio .goal-item .goalLine {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:600px) {
+  body .studio .mx-body .mx-toolbar > div:last-child {
+    width: 100%;
+  }
+  body .studio .mx-body .mx-toolbar input {
+    max-width: none;
+  }
+  body .studio .mx-body .plan-outcome {
+    padding: 16px;
+    display: block;
+    margin-bottom: 14px;
+  }
+  body .studio .mx-body .plan-outcome > div:last-child {
+    margin-top: 8px;
+    align-items: start;
+    gap: 0;
+  }
+  body .studio .mx-body .plan-builder .wp-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body .studio .mx-body .plan-builder .wp-fields label {
+    font-size: 12px;
+  }
+  body .studio .mx-body .goal-item summary {
+    grid-template-columns: 24px 1fr auto;
+    gap: 12px;
+  }
+  .goal-item summary span:nth-child(3) {
+    grid-row: 2;
+    grid-column: 2/4;
+  }
+  .goal-item summary span:last-child {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+@media (max-width: 540px) {
+  .tool-sections {
+    grid-template-columns: 1fr;
+  }
+  body .studio .tools-title h2 {
+    font-size: 20px;
+  }
+}
+@media (max-width: 370px) {
+  body .studio .app-bar .bar-trade .prefix {
+    display: none;
+  }
+  body .studio .app-bar .bar-trade {
+    text-transform: capitalize;
+  }
+  body .studio .app-bar .bar-trade {
+    white-space: nowrap;
+    font-size: 11px;
+    padding: 6px;
+    gap: 0;
+  }
+  body .studio .bar-trade svg {
+    display: none;
+  }
+}
+body .studio .mx-body button.get-started {
+  background: none;
+  border: 0;
+  color: var(--mx-mint);
+  font-size: 13px;
+  min-height: 24px;
+  padding: 0 2px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guide-start {
+  margin-bottom: 20px;
+}
+.bill-list {
+  margin-top: 20px;
+}
+.bill-list .panel-heading {
+  flex-wrap: wrap;
+}
+body .studio .bill-list details {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--mx-line);
+  border-radius: 0;
+  padding: 0;
+}
+body .studio .bill-list summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px 20px;
+  align-items: center;
+  padding: 16px 0;
+  cursor: pointer;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.bill-list span {
+  font-size: 13px;
+  color: var(--mx-dim);
+}
+.bill-list summary::-webkit-details-marker {
+  display: none;
+}
+.bill-list summary strong:after {
+  content: "+";
+  padding-left: 18px;
+  color: var(--mx-mint);
+}
+.bill-list details[open] strong:after {
+  content: "−";
+}
+.statement-import,
+.schedule-heading {
+  scroll-margin-top: 90px;
+}
+body .studio .mx-body .plan-builder .projection input[type="range"] {
+  height: 100%;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  max-width: none;
+}
+@container (max-width:560px) {
+  body .studio .bill-list summary {
+    grid-template-columns: 1fr auto;
+    gap: 4px 10px;
+  }
+  .bill-list span {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .bill-list strong {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}

@@ -64,6 +64,7 @@ const icons = [
   ChartColumnBig,
   ArrowLeftRight,
   Rows3,
+  PiggyBank,
 ];
 export function SymbolIcon({ i }: { i: number }) {
   const Icon = icons[i] ?? Wallet;
@@ -95,6 +96,7 @@ export function Dashboard({
   calendar: Timeline;
 }) {
   const showing = view === "Activity";
+  const [help, guide] = useState(false);
   const cash = attempt(() => timeline(calendar)),
     income = Number(p.takeHome),
     surplus = income - Number(p.expenses),
@@ -148,7 +150,19 @@ export function Dashboard({
           {showing ? (
             <p>
               {activity.label} <span>·</span> {p.currency} <span>·</span>{" "}
-              {activity.sheet ? "Posted purchases" : "Check source"}
+              {activity.label === "Example statement" ? (
+                <button
+                  className="get-started"
+                  aria-expanded={help}
+                  onClick={() => guide(!help)}
+                >
+                  Get started
+                </button>
+              ) : activity.sheet ? (
+                "Posted purchases"
+              ) : (
+                "Check source"
+              )}
             </p>
           ) : (
             <p>
@@ -178,7 +192,30 @@ export function Dashboard({
         </div>
       </div>
       {showing ? (
-        <Activity sheet={activity.sheet} bank={bank} go={go} />
+        <>
+          {activity.label === "Example statement" && help && (
+            <section
+              className="surface guide-start"
+              aria-label="Getting started"
+            >
+              <div className="panel-heading">
+                <h3>Start with your numbers</h3>
+                <button onClick={() => guide(false)}>Close</button>
+              </div>
+              <p>
+                The example statement and plan are separate. Import transactions
+                to review spending, then apply averages when you want to update
+                your plan.
+              </p>
+              <div className="mx-row">
+                <button onClick={() => go(14)}>Import a statement</button>
+                <button onClick={() => go(0)}>Enter monthly amounts</button>
+                <button onClick={() => go(18)}>Set savings goals</button>
+              </div>
+            </section>
+          )}
+          <Activity sheet={activity.sheet} bank={bank} go={go} />
+        </>
       ) : (
         <>
           <div className="overview-grid">
@@ -285,13 +322,13 @@ export function Dashboard({
             <section className="surface goal-list">
               <div className="mx-title">
                 <h3>Goals</h3>
-                <button aria-label="Manage goals" onClick={() => go(0)}>
+                <button aria-label="Manage goals" onClick={() => go(18)}>
                   <Plus size={16} />
                   Manage
                 </button>
               </div>
               {!goals.length && (
-                <p>No goals in this currency. Add a goal in Plan.</p>
+                <p>No goals in this currency. Select Manage to add one.</p>
               )}
               {goals.map((x) => (
                 <div className="mx-goal" key={x.id}>

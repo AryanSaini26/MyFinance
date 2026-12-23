@@ -21,3 +21,11 @@ it("ships identical terminal modules in both web builds", () => {
     expect(read("apps/web")).toBe(read("hosted"));
   }
 });
+
+it("ships the font, license and brand mark used by the terminal in both builds", () => {
+  for (const file of ["web-geist.woff2", "geist-license.txt", "favicon.svg"]) {
+    const hosted = readFileSync("hosted/public/" + file);
+    expect(hosted.length).toBeGreaterThan(0);
+    expect(readFileSync("apps/web/public/" + file).equals(hosted)).toBe(true);
+  }
+});

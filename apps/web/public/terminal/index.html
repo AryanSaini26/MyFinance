@@ -9,6 +9,8 @@
       name="description"
       content="Trade fictional shares, inspect partial fills and replay the ledger in Aryan Saini’s MyFinance paper trading terminal."
     />
+    <link rel="icon" href="/favicon.svg"/>
+    <link rel="preload" href="/web-geist.woff2" as="font" type="font/woff2" crossorigin/>
     <link rel="stylesheet" href="./desk.css" />
     <link rel="modulepreload" href="./desk.mjs" />
     <link rel="modulepreload" href="./engine.mjs" />
@@ -19,7 +21,7 @@
   </head>
   <body>
     <header>
-      <a id="home" href="/" aria-label="Return home"><i></i>MyFinance</a
+      <a id="home" href="/" aria-label="Return home"><img width="26" height="26" src="/favicon.svg" alt=""/>MyFinance</a
       ><span class="brand">/ &nbsp; Terminal</span>
       <button aria-label="Symbol or command" id="search">
         <svg
@@ -51,8 +53,10 @@
         ><button id="map-view">Market map</button
         ><button id="practice-view">Blind replay</button
         ><button id="iv-open">Investor view ↗</button
-        ><button id="drill">Run reconnect drill</button
-        ><button id="reset">Reset book</button>
+        ><details class="session-menu">
+          <summary>Session <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></summary>
+          <div><button id="drill">Run reconnect drill</button><button id="reset">Reset book</button></div>
+        </details>
       </div>
       <div class="balance-bar">
         <div id="account-line">Loading paper account…</div>

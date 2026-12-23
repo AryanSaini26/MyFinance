@@ -1,4 +1,4 @@
-export const periods = ["1D", "1W", "1M", "3M", "6M", "YTD", "1Y", "5Y"];
+export const periods = ["1D", "1W", "1M", "3M", "6M", "YTD", "1Y", "5Y", "All"];
 export const equity = (s) =>
   /^[A-Z][A-Z.]{0,8}$/.test(s) && !s.endsWith(".") && !s.includes("..");
 export const cryptoPair = (s) => ["BTC/USD", "ETH/USD", "SOL/USD"].includes(s);
@@ -48,6 +48,7 @@ export function csv(text) {
 }
 export function windowOf(points, period) {
   if (points.length < 2 || !periods.includes(period)) return null;
+  if (period === "All") return points;
   const last = points.at(-1),
     target = date(last.d);
   if (period === "1D")

@@ -264,6 +264,8 @@ import {
   const d = csv(
     "date,close\n2023-12-29,100\n2024-01-31,120\n2024-02-29,90\n2024-03-31,110",
   );
+  assert.deepEqual(windowOf(d, "All"), d);
+  assert.equal(windowOf(d.slice(0, 1), "All"), null);
   assert.equal(windowOf(d, "1M")[0].d, "2024-02-29");
   assert.equal(windowOf(d, "YTD")[0].d, "2023-12-29");
   assert.equal(windowOf(d, "1Y"), null);

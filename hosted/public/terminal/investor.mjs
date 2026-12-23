@@ -766,6 +766,7 @@ export function install({ auth, current, add, privateDesk, desk }) {
         } catch {}
       }
       if (signal.aborted) return;
+      if (s === "CSV") period = "All";
       raw = rows;
       points = raw;
       total =

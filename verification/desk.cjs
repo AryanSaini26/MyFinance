@@ -256,6 +256,29 @@ async function checkStream(page) {
   await page.click("#iv-adjust");
   assert.match(await page.textContent("#iv-gap"), /Adjusted \+2.04%/);
   assert.match(await page.textContent("#iv-unit"), /CAD/);
+  // No three-month window or prior December close. All prices still qualify.
+  const imported = Array.from(
+    { length: 80 },
+    (_, i) =>
+      new Date(Date.UTC(2025, 2, 1 + i)).toISOString().slice(0, 10) +
+      "," +
+      (100 + i),
+  ).join("\n");
+  await page
+    .locator("#iv-csv")
+    .setInputFiles({
+      name: "sample.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("date,close\n" + imported),
+    });
+  await page.locator("#iv-source").filter({ hasText: "Local CSV" }).waitFor();
+  assert.match(await page.textContent("#iv-delta"), /All.*79.00%/);
+  await page.getByRole("button", { name: /Compare strategies/ }).click();
+  await page.waitForSelector("#story[open]");
+  assert.match(await page.textContent("#st-source"), /Local CSV/);
+  assert.match(await page.textContent("#st-method"), /80 observations/);
+  await page.click("#st-close");
+  assert(await page.locator("#iv-body").isVisible());
   await page.click("#iv-close");
   await page.click("#drill");
   await page.click("#step");

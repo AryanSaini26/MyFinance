@@ -342,7 +342,9 @@ export function riskView(container, rows, basis) {
     action.replaceChildren(
       node(
         "small",
-        "Choose a longer range for blind replay (61 prices minimum).",
+        rows.length < 42
+          ? "Select All to see the full history. Strategy comparison needs 42 closes and blind replay needs 61."
+          : "Blind replay needs 61 closes.",
       ),
     );
   if (rows.length >= 42) {

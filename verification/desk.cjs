@@ -76,6 +76,7 @@ async function checkStream(page) {
   const units = page.locator("tbody tr:first-child td:nth-child(2)");
   assert.equal(await units.textContent(), "10");
   await page.reload();
+  await page.click("#pause");
   assert.equal(await units.textContent(), "10");
   await page.click("#line");
   assert.equal(await page.getAttribute("#line", "aria-pressed"), "true");

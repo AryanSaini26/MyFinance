@@ -1269,3 +1269,179 @@ summary {
     gap: 2px;
   }
 }
+/* Keep the book selector and the full balance readable on narrow screens. */
+#watch,
+#grid {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+#grid:has(tbody:empty) table {
+  display: none;
+}
+#grid:has(tbody:empty) {
+  min-height: 62px;
+}
+#grid:has(tbody:empty) p {
+  margin-block: 20px;
+}
+#grid thead th {
+  background: var(--panel);
+}
+#grid tr:hover {
+  background: var(--lift);
+}
+#price,
+#bound,
+#target,
+#loss,
+#qty,
+#fee,
+#slip {
+  font-variant-numeric: tabular-nums;
+}
+#chart {
+  outline-offset: -3px;
+}
+@media (max-width: 730px) {
+  header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px;
+  }
+  header #book {
+    order: 3;
+    width: 100%;
+    min-width: 104px;
+  }
+  header #feed {
+    order: 4;
+    justify-self: end;
+    font-size: 10px;
+    letter-spacing: 0.025em;
+    text-align: center;
+  }
+  header :is(.case, #connect) {
+    order: 5;
+    font-size: 12px;
+    text-align: center;
+  }
+  header #theme {
+    min-width: 58px;
+  }
+  header #search {
+    justify-self: end;
+    padding: 9px;
+  }
+  #metrics {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  #metrics div {
+    grid-column: span 2;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  #metrics div:nth-child(3) {
+    border-right: none;
+  }
+  #metrics div:nth-child(4),
+  #metrics div:last-child {
+    grid-column: span 3;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  #metrics div:nth-child(n + 4) b {
+    font-size: 13px;
+  }
+  #metrics div:nth-child(n + 4) small {
+    font-size: 11px;
+  }
+  #watch {
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+  }
+  #watch button {
+    scroll-snap-align: start;
+  }
+  #ticket .pair button,
+  .quick button,
+  #period,
+  #step,
+  #pause,
+  #alarm,
+  nav button {
+    min-height: 36px;
+  }
+  #ticket #place {
+    min-height: 44px;
+  }
+  .tools button {
+    min-height: 32px;
+    min-width: 27px;
+  }
+  .guard {
+    min-height: 34px;
+  }
+  .guard input {
+    width: 19px;
+    height: 19px;
+  }
+  .headline {
+    column-gap: 6px;
+  }
+  #drill,
+  #reset {
+    min-height: 34px;
+  }
+  #grid:has(tbody:empty) p {
+    margin-block: 14px;
+  }
+}
+@media (max-width: 379px) {
+  header #book {
+    font-size: 11px;
+    padding: 8px 3px;
+    min-width: 0;
+  }
+  header #feed {
+    font-size: 9px;
+    padding-inline: 4px;
+  }
+  header :is(.case, #connect) {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+  #metrics div {
+    padding-inline: 6px;
+  }
+  #metrics div:nth-child(n + 4) {
+    display: block;
+  }
+  #metrics b {
+    font-size: 12px;
+  }
+  #reset,
+  #drill {
+    padding: 6px 4px;
+    font-size: 11px;
+  }
+  .headline h1 {
+    font-size: 14px;
+  }
+  .tools button {
+    font-size: 11px;
+    padding: 5px 3px;
+  }
+  #instrument {
+    font-size: 14px;
+  }
+  #alarm,
+  #period {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+}

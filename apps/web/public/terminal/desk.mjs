@@ -1224,6 +1224,7 @@ document.onclick = (e) => {
 document.onkeydown = (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "Enter" && e.target === $("filter")) {
+    e.preventDefault();
     $("matches").querySelector("button")?.click();
     return;
   }

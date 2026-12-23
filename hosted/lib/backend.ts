@@ -43,6 +43,7 @@ const error = (message: string, status = 400) =>
 const stale = () =>
   error("Newer data exists. Refresh and retry your change.", 409);
 const sheet = z.strictObject({
+  request: z.string().uuid().optional(),
   text: z.string().max(450000),
   rules: z.string().max(12000),
   limits: z.string().max(12000),
@@ -438,6 +439,12 @@ export async function route(
     if (path === "sheet" || path === "transactions") {
       if (m === "GET") {
         const row = await record("sheet");
+        if (row && JSON.parse(row.data).deleted)
+          return answer(
+            path === "transactions"
+              ? []
+              : { version: row.version, deleted: true },
+          );
         if (path === "transactions") {
           if (!row) return answer([]);
           const x = JSON.parse(row.data);
@@ -459,21 +466,55 @@ export async function route(
       }
       if (m === "POST" && path === "sheet") {
         const { version, ...b } = sheet.parse(body);
-        statement(b.text, b.rules, b.limits);
-        if (!(await update("sheet", version, b))) return stale();
+        try {
+          statement(b.text, b.rules, b.limits);
+        } catch {
+          return error("Check the statement rows, categories and limits.");
+        }
+        if (!(await update("sheet", version, b))) {
+          // Recover a lost response only for the same write at the same revision.
+          const current = await record("sheet");
+          if (
+            !b.request ||
+            current?.version !== version + 1 ||
+            current.data !== JSON.stringify(b)
+          )
+            return stale();
+        }
         return answer({ version: version + 1 });
+      }
+      if (m === "DELETE" && path === "sheet") {
+        const token = u.searchParams.get("version");
+        if (
+          !token ||
+          !/^[1-9]\d*$/.test(token) ||
+          !Number.isSafeInteger(Number(token))
+        )
+          return error("Review the saved version before deleting.", 428);
+        const version = Number(token);
+        const current = await record("sheet");
+        if (!current) return stale();
+        if (JSON.parse(current.data).deleted) {
+          if (current.version !== version + 1) return stale();
+          return answer({ ok: true, version: current.version });
+        }
+        // Retain only a revision marker. Recreating a sheet must never reset
+        // the counter and make an older tab's edits current again.
+        if (!(await update("sheet", version, { deleted: true })))
+          return stale();
+        return answer({ ok: true, version: version + 1 });
       }
     }
     if (path === "storage" && m === "GET") {
       const rows = await query(
-        "SELECT kind,version,created FROM records WHERE owner=?",
+        "SELECT kind,version,created FROM records WHERE owner=? AND NOT (kind='sheet' AND data='{\"deleted\":true}')",
       ).all();
       const versions = await query(
         "SELECT count(*) AS count,max(created) AS updated FROM versions WHERE owner=? AND currency='CAD'",
       ).first();
       return answer({ records: rows.results, versions });
     }
-    if (m === "DELETE" && ["sheet", "goals/risk", "storage"].includes(path)) {
+    if (m === "DELETE" && ["goals/risk", "storage"].includes(path)) {
       if (path === "storage") {
         const bank = await record("bank");
         if (bank && JSON.parse(bank.data).access)
@@ -485,7 +526,7 @@ export async function route(
       } else
         await query(
           "DELETE FROM records WHERE owner=? AND kind=?",
-          path === "sheet" ? "sheet" : "risk",
+          "risk",
         ).run();
       return answer({ ok: true });
     }

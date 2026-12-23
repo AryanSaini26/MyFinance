@@ -109,3 +109,11 @@ The Monthly review investment tax worksheet is for 2026 non-registered Ontario c
 - New buys reserve estimated principal and costs across symbols. A gap cannot spend another order’s hold. Cancel or replace a resting limit in Orders. An accepted edit loses time priority and retains attached exits. Pre-upgrade replay events retain their original funding rules.
 - DAY entries expire at the sample end or the scheduled [NYSE core close](https://www.nyse.com/markets/hours-calendars) for 2026–28, including early closes. Expiry is checked on resume. GTC and linked exits can fill outside core hours. There is no halt feed, exchange queue or background matching service.
 - In Investor view, select BTC/USD, SOL/USD or ETH/USD and choose Use live book. Each [Kraken update](https://docs.kraken.com/exchange/guides/websockets/book-checksum-v2) requires a valid top-ten CRC. A stale book or disconnect suspends depth fills and requests a new snapshot. Receipt time is used for snapshots without a timestamp. Prices are in millionths of a dollar, sizes in hundred-millionths of a unit. Each simulated order must fit visible size. The ledger replays average price and cash from the recorded ladder. Replayed data is user-controlled and does not prove exchange execution.
+
+## Worksheet recovery
+
+Spending keeps an editable tab-local draft. Loading a different server copy shows the changes before replacing the draft. Keep the local draft to edit from the reviewed version, or export a file before replacing it. Apply new category limits before exporting. An export contains transaction details and should be stored privately.
+
+The server checks the worksheet version on every write. An identical retry with the same request ID and base version can recover the latest successful response. A stale version or different draft returns HTTP 409. Deletion requires the observed version and removes the worksheet payload while retaining a version marker, so a stale client cannot overwrite a recreated worksheet. Clearing all stored data also clears that marker. Older clients must refresh before deleting.
+
+Run `node scripts/check-finance.mjs` from this directory to exercise concurrent saves, replay, deletion, recreation and private workspace isolation against disposable SQLite data.

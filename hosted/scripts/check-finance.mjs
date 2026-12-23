@@ -131,6 +131,58 @@ await call("sheet", "POST", { ...sheet, version: 1 });
 assert.equal((await call("sheet")).version, 2);
 assert.equal((await call("sheet", "GET", undefined, 200, "other")).version, 0);
 assert.equal((await call("transactions")).length, 22);
+// Two clients save the same base revision. Only the winner can retry.
+const write = { ...sheet, request: crypto.randomUUID(), version: 2 };
+const otherWrite = {
+  ...write,
+  request: crypto.randomUUID(),
+  limits: "Dining,25",
+};
+const race = await Promise.all(
+  [write, otherWrite].map((body) =>
+    route(
+      new Request(root + "/api/sheet", {
+        method: "POST",
+        headers: { origin: root, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      db,
+      "owner",
+    ),
+  ),
+);
+assert.deepEqual(race.map((x) => x.status).sort(), [200, 409]);
+const winner = race[0].ok ? write : otherWrite;
+for (let i = 0; i < 20; i++)
+  assert.equal((await call("sheet", "POST", winner)).version, 3);
+await call("sheet", "POST", { ...winner, roll: false }, 409);
+await call("sheet", "POST", { ...winner, version: 3, text: "bad" }, 400);
+await call("sheet", "DELETE", undefined, 428);
+await call("sheet?version=2", "DELETE", undefined, 409);
+await call("sheet?version=3", "DELETE", undefined, 409, "other");
+assert.equal((await call("sheet")).version, 3);
+for (let i = 0; i < 2; i++)
+  assert.equal((await call("sheet?version=3", "DELETE")).version, 4);
+assert.deepEqual(await call("sheet"), { deleted: true, version: 4 });
+assert.deepEqual(await call("transactions"), []);
+assert.equal((await call("storage")).records.length, 0);
+assert.equal(
+  sql
+    .prepare("SELECT data FROM records WHERE kind='sheet' AND owner='owner'")
+    .get().data,
+  '{"deleted":true}',
+);
+await call("sheet", "POST", winner, 409);
+await call("sheet", "POST", sheet, 409);
+assert.equal(
+  (await call("sheet", "POST", { ...sheet, version: 4 })).version,
+  5,
+);
+await call("sheet?version=3", "DELETE", undefined, 409);
+assert.equal((await call("sheet")).version, 5);
+console.log(
+  "Worksheet race, 20 retries, divergent drafts, conditional deletion and recreation passed",
+);
 const p = {
   start: 10000,
   monthly: 2500,

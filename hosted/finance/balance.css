@@ -326,3 +326,18 @@ body .mx {
     display: none;
   }
 }
+
+.mx .sheet-review {
+  margin-top: 1rem;
+  padding: clamp(.8rem,2vw,1.35rem);
+  border: 1px solid var(--mx-line);
+  border-inline-start: 3px solid var(--mx-mint);
+  background: var(--mx-bg);
+  border-radius: 12px;
+  min-width: 0;
+}
+.mx .sheet-sync .cloud { flex-wrap: wrap; gap: .65rem }
+.mx .sheet-sync button { min-height: 44px }
+.mx .sheet-sync [role=status]:empty { display:none }
+.mx .sheet-review h3 { margin: 0; font-size: 1.1rem; letter-spacing: -.02em }
+.mx .sheet-review p { max-width: 68ch; color:var(--mx-dim); line-height: 1.6 }

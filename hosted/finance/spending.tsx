@@ -1,8 +1,8 @@
 "use client";
 import { BudgetMap } from "./budget-map";
 import { BudgetEditor } from "./budget-editor";
-import { api } from "@/lib/client-api";
-import { useMemo, useState } from "react";
+import { api, RequestError } from "@/lib/client-api";
+import { useMemo, useRef, useState } from "react";
 import { statement, sampleStatement, template } from "@/lib/statement";
 import {
   Metrics,
@@ -14,6 +14,8 @@ import {
   FileInput,
 } from "./instruments";
 import { cents, decimal } from "@/lib/goal-plan";
+type Draft = { text: string; rules: string; limits: string; roll: boolean };
+type Remote = Draft & { version: number };
 type Report = ReturnType<typeof statement>;
 export default function Spending({
   initialText,
@@ -39,56 +41,137 @@ export default function Spending({
   const [version, remember] = useState(0),
     [msg, say] = useState(""),
     [busy, lock] = useState(false);
-  async function sync(mode: string) {
+  const [review, compare] = useState<Remote>();
+  const [saved, mark] = useState<string>();
+  const [hasCopy, exists] = useState(false);
+  const [conflict, warn] = useState(false);
+  const pending = useRef<{ payload: string; request: string } | null>(null);
+  const draft = { text, rules, limits, roll };
+  const payload = JSON.stringify(draft);
+  function accept(remote: Remote) {
+    const { text, rules, limits, roll } = remote;
+    change(text);
+    edit(rules);
+    set(limits);
+    toggle(roll);
+    remember(remote.version);
+    mark(JSON.stringify({ text, rules, limits, roll }));
+    exists(true);
+    pending.current = null;
+    compare(undefined);
+    warn(false);
+    move(0);
+    say("Loaded v" + remote.version + ". Apply totals again to update Plan.");
+  }
+  async function sync(mode: "read" | "save" | "delete") {
     lock(true);
+    say("");
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(), 15000);
     try {
       if (mode === "read") {
-        const b = await api<{
-          text: string;
-          rules: string;
-          limits: string;
-          roll: boolean;
-          version: number;
-        }>("sheet");
-        remember(b.version);
-        if (!b.version) return say("No saved worksheet yet.");
-        change(b.text);
-        edit(b.rules);
-        set(b.limits);
-        toggle(b.roll);
-        move(0);
-        say(
-          "Loaded saved worksheet v" +
-            b.version +
-            ". Apply again to update Plan.",
+        const b = await api<Remote & { deleted?: boolean }>(
+          "sheet",
+          "GET",
+          undefined,
+          timeout.signal,
         );
+        if (!b.version || b.deleted) {
+          remember(b.version);
+          mark(undefined);
+          exists(false);
+          compare(undefined);
+          pending.current = null;
+          warn(false);
+          return say("No saved worksheet. Your local draft is unchanged.");
+        }
+        if (
+          JSON.stringify({
+            text: b.text,
+            rules: b.rules,
+            limits: b.limits,
+            roll: b.roll,
+          }) === payload
+        ) {
+          // Only advance the baseline. Edits made during the read stay local.
+          mark(payload);
+          remember(b.version);
+          exists(true);
+          compare(undefined);
+          pending.current = null;
+          warn(false);
+          return say("Verified saved copy v" + b.version + ".");
+        }
+        compare(b);
+        warn(true);
+        say("Review both copies before replacing your draft.");
       } else if (mode === "save") {
-        const b = await api<{ version: number }>("sheet", "POST", {
-          text,
-          rules,
-          limits,
-          roll,
-          version,
-        });
+        if (pending.current?.payload !== payload)
+          pending.current = { payload, request: crypto.randomUUID() };
+        const b = await api<{ version: number }>(
+          "sheet",
+          "POST",
+          { ...draft, version, request: pending.current.request },
+          timeout.signal,
+        );
+        mark(payload);
         remember(b.version);
-        say("Saved worksheet v" + b.version);
+        exists(true);
+        pending.current = null;
+        warn(false);
+        say("Saved worksheet v" + b.version + ".");
       } else if (
+        hasCopy &&
         confirm(
-          "Delete the saved statement? Your open draft will stay on screen.",
+          "Delete saved worksheet v" +
+            version +
+            "? Your local draft will stay on screen.",
         )
       ) {
-        await api("sheet", "DELETE");
-        remember(0);
-        say("Removed the saved worksheet.");
+        const b = await api<{ version: number }>(
+          "sheet?version=" + version,
+          "DELETE",
+          undefined,
+          timeout.signal,
+        );
+        remember(b.version);
+        pending.current = null;
+        mark(undefined);
+        exists(false);
+        compare(undefined);
+        warn(false);
+        say("Saved worksheet removed. Local draft retained.");
       }
-    } catch {
-      say(
-        "Check sign-in or load the latest version first. Export your current work before replacing it.",
-      );
+    } catch (error) {
+      if (error instanceof RequestError && error.status === 409) {
+        warn(true);
+        say(
+          "The saved copy changed. Compare versions before saving again. Your draft is intact.",
+        );
+      } else if (error instanceof RequestError && error.status === 401) {
+        say("Sign in to use private storage. You can still export this draft.");
+      } else if (
+        error instanceof RequestError &&
+        [400, 413].includes(error.status)
+      ) {
+        say(error.message);
+      } else {
+        say(
+          "Could not confirm the request. Check the saved copy or retry. Your draft is intact.",
+        );
+      }
     } finally {
+      clearTimeout(timer);
       lock(false);
     }
   }
+  const reviewed = useMemo(
+    () =>
+      review
+        ? attempt(() => statement(review.text, review.rules, review.limits))
+        : null,
+    [review],
+  );
   const result = useMemo(
     () => attempt(() => statement(text, rules, limits)),
     [text, rules, limits],
@@ -130,20 +213,119 @@ export default function Spending({
           roll={roll}
         />
       )}
-      <details>
-        <summary>Save or load a worksheet</summary>
+      <details className="mx-panel sheet-sync">
+        <summary>
+          Save or load a worksheet ·{" "}
+          {conflict
+            ? "Review needed"
+            : saved === payload
+              ? "Saved v" + version
+              : hasCopy
+                ? "Unsaved changes"
+                : "Local draft"}
+        </summary>
+        <p>
+          Save a private copy of the rows, rules, limits and rollover setting.
+          Changes to Plan are separate.
+        </p>
         <div className="cloud">
-          <button disabled={busy || !r} onClick={() => sync("save")}>
+          <button
+            disabled={busy || !r || conflict || saved === payload}
+            onClick={() => sync("save")}
+          >
             Save statement
           </button>
           <button disabled={busy} onClick={() => sync("read")}>
-            Load saved statement
+            {conflict ? "Compare saved copy" : "Load saved statement"}
           </button>
-          <button disabled={busy} onClick={() => sync("delete")}>
+          <button
+            disabled={busy || !hasCopy || conflict}
+            onClick={() => sync("delete")}
+          >
             Delete saved statement
           </button>
-          <p role="status">{msg}</p>
         </div>
+        <p role="status">{busy ? "Checking private storage…" : msg}</p>
+        {review && (
+          <div className="sheet-review">
+            <h3>Review saved worksheet v{review.version}</h3>
+            <p>
+              Different settings or data ·{" "}
+              {(["text", "rules", "limits", "roll"] as const)
+                .filter((k) => review[k] !== draft[k])
+                .map(
+                  (k) =>
+                    ({
+                      text: "transactions",
+                      rules: "merchant rules",
+                      limits: "limits",
+                      roll: "rollover",
+                    })[k],
+                )
+                .join(", ") || "none"}
+            </p>
+            {reviewed?.ok && (
+              <Grid
+                head={["Worksheet", "Rows", "Last month", "Expenses"]}
+                rows={[
+                  [
+                    "This tab",
+                    String(r?.rows.length ?? "—"),
+                    latest?.month ?? "—",
+                    latest ? fmt(latest.expenses) : "—",
+                  ],
+                  [
+                    "Saved v" + review.version,
+                    String(reviewed.data.rows.length),
+                    reviewed.data.months.at(-1)?.month ?? "—",
+                    fmt(reviewed.data.months.at(-1)?.expenses ?? "0"),
+                  ],
+                ]}
+              />
+            )}
+            <p>
+              Keep this draft to continue editing. Your next save will replace
+              the reviewed version. Loading the saved copy discards local
+              changes, including unapplied budget edits. Exports include applied
+              limits only.
+            </p>
+            <div className="cloud">
+              <button
+                disabled={busy}
+                onClick={() => {
+                  const { text, rules, limits, roll } = review;
+                  mark(JSON.stringify({ text, rules, limits, roll }));
+                  remember(review.version);
+                  pending.current = null;
+                  exists(true);
+                  warn(false);
+                  compare(undefined);
+                  say(
+                    "Draft retained. Save statement will replace v" +
+                      review.version +
+                      " only if it is still current.",
+                  );
+                }}
+              >
+                Keep this draft
+              </button>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  download("spending-draft.json", { currency, ...draft })
+                }
+              >
+                Export draft
+              </button>
+              <button
+                disabled={busy || !reviewed?.ok}
+                onClick={() => accept(review)}
+              >
+                Replace draft with v{review.version}
+              </button>
+            </div>
+          </div>
+        )}
       </details>
       <details>
         <summary>Import or edit transactions</summary>

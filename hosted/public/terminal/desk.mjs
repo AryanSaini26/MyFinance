@@ -1579,3 +1579,19 @@ install({
     return true;
   },
 });
+
+const sessionMenu=document.querySelector(".session-menu");
+if (sessionMenu){
+ document.addEventListener("click", e=>{
+   if(!sessionMenu.contains(e.target)||e.target.closest("button"))sessionMenu.open=false;
+ });
+ sessionMenu.addEventListener("keydown",e=>{
+   if(e.key==="Escape" && sessionMenu.open){
+    sessionMenu.open=false;
+    sessionMenu.querySelector("summary").focus();
+   }
+ });
+ sessionMenu.addEventListener("focusout",event=>{
+   if(event.relatedTarget && !sessionMenu.contains(event.relatedTarget))sessionMenu.open=false;
+ });
+}

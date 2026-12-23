@@ -2439,3 +2439,54 @@ dialog.lens {
     display: none;
   }
 }
+
+/* Keep chart controls separate from session maintenance. */
+@font-face{font-family:Geist;src:url(/web-geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--bg:#0d1114;--panel:#141a1e;--lift:#202a30;--line:#293338;--mut:#a7b5bd;--up:#64dcba;--accent:#88e1c7;--wash:#1b3534}
+body.light{--bg:#f3f5f4;--panel:white;--lift:#ecf1f0;--line:#dce4e1;--mut:#52645f;--text:#142821;--up:#007458;--accent:#006b50;--wash:#e1f1eb}
+body,button,input,select,textarea,dialog{font-family:Geist,system-ui,sans-serif;letter-spacing:-.012em}
+header{background:var(--panel)}
+header #home{display:flex;align-items:center;gap:8px;letter-spacing:-.045em;font-weight:630;font-size:19px}
+header #search{background:var(--bg);color:var(--mut);border-color:var(--line)}
+header #feed{border-radius:6px;padding-inline:9px;font-weight:550;letter-spacing:.04em}
+header #connect,header .case{color:var(--accent);background:var(--wash);border-color:transparent;border-radius:8px}
+.headline{padding:16px 0;align-items:center}
+.headline h1{font-size:clamp(19px,1.8vw,26px);font-weight:575}
+.headline :is(#strategy-view,#map-view,#practice-view,#iv-open),.session-menu summary{color:var(--text);border-radius:8px;background:var(--panel);border:1px solid var(--line);padding:8px 12px;line-height:18px;font-size:13px;font-weight:470}
+.headline :is(#strategy-view,#map-view,#practice-view,#iv-open):hover,.session-menu summary:hover,.session-menu[open] summary{background:var(--lift)}
+.session-menu{position:relative;margin:0;padding:0;border:0;background:none}
+.session-menu summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;justify-content:center}
+.session-menu summary::-webkit-details-marker{display:none}
+.session-menu[open] summary svg{transform:rotate(180deg)}
+.session-menu>div{position:absolute;z-index:15;right:0;top:calc(100% + 5px);background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:6px;width:190px;box-shadow:0 8px 26px #0002}
+.headline .session-menu :is(#drill,#reset){display:block;margin:0;text-align:left;font-size:13px;padding:9px 12px;width:100%;border:none;color:var(--text)}
+.headline .session-menu #reset{color:var(--down)}
+.headline .session-menu button[hidden]{display:none!important}
+.balance-bar{background:var(--panel);padding:10px 0 0;margin-bottom:12px;gap:8px 12px}
+.balance-bar #metrics small{font-weight:440}
+.balance-bar #metrics b{font-size:clamp(16px,1.55vw,22px);font-weight:540}
+.balance-bar #metrics div:first-child b{color:var(--accent)}
+.workspace{gap:12px}
+.workspace section,.workspace .center{background:var(--panel);border-color:var(--line);box-shadow:none}
+.workspace h2,.workspace #instrument{font-weight:590;letter-spacing:-.022em}
+.workspace .right :is(input:not([type=range],[type=checkbox]),select){background:var(--bg);border-radius:7px;border:1px solid var(--line);color:var(--text)}
+#watch button.chosen{box-shadow:inset 3px 0 var(--accent);background:var(--wash)}
+#heat button{border:0;border-radius:5px}
+#heat button.up{color:var(--up)}
+#heat button.down{color:var(--down)}
+body.light #heat button:is(.up,.down){background:var(--lift)}
+body.light #heat button.down{color:#9e3041}
+body.light #place{color:white}
+@media(min-width:731px) and (max-width:1100px){.headline :is(#strategy-view,#map-view,#practice-view,#iv-open),.session-menu summary{padding:7px 6px;font-size:12px}.headline{flex-wrap:wrap}}
+@media(max-width:730px){
+ header #home{font-size:17px}
+ .headline{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:11px 0}
+ .headline h1{grid-column:1/4;grid-row:1}
+ .headline .session-menu{grid-row:1;grid-column:4}
+ .headline #clock{margin-top:-5px}
+ .headline :is(#strategy-view,#map-view,#practice-view,#iv-open){grid-row:3;grid-column:auto;width:100%;padding:7px 1px;font-size:clamp(10px,2.75vw,13px);min-height:38px;white-space:normal}
+ .headline #strategy-view:before,.headline #map-view:before{display:none}
+ .headline .session-menu summary{padding:6px 2px;gap:1px;font-size:12px}
+ .balance-bar #metrics b{font-size:clamp(13px,3.7vw,16px)}
+ .workspace{gap:9px}
+}

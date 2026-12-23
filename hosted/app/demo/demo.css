@@ -373,3 +373,11 @@
     flex: auto;
   }
 }
+@font-face{font-family:Geist;src:url(/web-geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
+body:has(.demo7){background:#101615}
+.demo7{--accent:#75e1b9;--dim:#a9bab4;--line:#2b3836;--ink:#f2f7f5;font-family:Geist,system-ui,sans-serif;letter-spacing:-.016em}
+.demo7 .dBrand{display:flex;align-items:center;gap:9px}
+.demo7 .dBrand:before{content:"";width:28px;height:28px;background:url(/favicon.svg) center/contain no-repeat}
+.demo7 :is(h1,h2,h3){font-weight:560;letter-spacing:-.035em}
+.demo7 button{border-radius:9px;font-weight:500}
+.demo7 :is(article,.dStats>div){background: #181f1f;border-color:var(--line)}

@@ -9,9 +9,9 @@ type Session = Pick<ReturnType<typeof practice>, "audit" | "active"> & {
     volume?: number | null;
   })[];
 };
-const up = "#70e5c2",
-  down = "#fe94a2",
-  amber = "#ffce8c";
+const up = "var(--mx-mint, #70e5c2)",
+  down = "var(--negative, #fe94a2)",
+  amber = "var(--warn, #ffce8c)";
 
 export function CandleTape({
   session,
@@ -65,7 +65,8 @@ export function CandleTape({
   const index = visible.length - n + current;
   const previous = visible[index - 1]?.close;
   const change = previous ? (focus.close / previous - 1) * 100 : null;
-  const delta = change === null ? "" : (change > 0 ? "+" : "") + change.toFixed(2) + "%";
+  const delta =
+    change === null ? "" : (change > 0 ? "+" : "") + change.toFixed(2) + "%";
   const trendValue = trendValues[current];
   const alt =
     focus.day +
@@ -78,7 +79,9 @@ export function CandleTape({
     " · Close " +
     fmt(focus.close) +
     (delta ? " · Change " + delta : "") +
-    (average && means[current] !== null ? " · SMA 10 " + fmt(means[current]) : "") +
+    (average && means[current] !== null
+      ? " · SMA 10 " + fmt(means[current])
+      : "") +
     (trendValue != null ? " · EMA 20 " + fmt(trendValue) : "");
   return (
     <>
@@ -102,7 +105,7 @@ export function CandleTape({
       </div>
       <div
         style={{
-          background: "#08141e",
+          background: "var(--wash, #08141e)",
           border: "1px solid var(--mx-line)",
           borderRadius: 12,
           padding: 10,
@@ -121,8 +124,9 @@ export function CandleTape({
           </span>
           {delta && <span>{delta} vs prior close</span>}
           {trend && (
-            <span style={{ color: "#9ebcff" }}>
-              EMA 20 {trendValue == null ? "· needs 20 closes" : fmt(trendValue)}
+            <span style={{ color: "var(--contrast-purple, #9ebcff)" }}>
+              EMA 20{" "}
+              {trendValue == null ? "· needs 20 closes" : fmt(trendValue)}
             </span>
           )}
           {focus.volume != null && (
@@ -179,12 +183,15 @@ export function CandleTape({
             const price = ceiling - (k * spread) / 4;
             return (
               <g key={k}>
-                <path d={"M8 " + y(price) + "h580"} stroke="#263c48" />
+                <path
+                  d={"M8 " + y(price) + "h580"}
+                  stroke="var(--mx-line, #263c48)"
+                />
                 <text
                   x={684}
                   textAnchor="end"
                   y={y(price) + 5}
-                  fill="#9eb4c5"
+                  fill="var(--mx-dim, #9eb4c5)"
                   fontSize={14}
                 >
                   {price.toFixed(2)}
@@ -244,7 +251,7 @@ export function CandleTape({
             <polyline
               fill="none"
               points={trendLine}
-              stroke="#9ebcff"
+              stroke="var(--contrast-purple, #9ebcff)"
               strokeWidth={2}
               strokeDasharray="6 3"
             />
@@ -259,14 +266,20 @@ export function CandleTape({
           )}
           <path
             d={"M" + x(current) + " 6V252M8 " + y(focus.close) + "h580"}
-            stroke="#d5e5ef"
+            stroke="var(--slate, #d5e5ef)"
             strokeDasharray="4 5"
             opacity={0.66}
           />
-          <text x={8} y={267} fill="#a7bbc7" fontSize={15}>
+          <text x={8} y={267} fill="var(--mx-dim, #a7bbc7)" fontSize={15}>
             {rows[0].day}
           </text>
-          <text x={588} y={267} textAnchor="end" fill="#a7bbc7" fontSize={15}>
+          <text
+            x={588}
+            y={267}
+            textAnchor="end"
+            fill="var(--mx-dim, #a7bbc7)"
+            fontSize={15}
+          >
             {rows[n - 1].day}
           </text>
         </svg>

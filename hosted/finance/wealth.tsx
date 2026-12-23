@@ -124,7 +124,11 @@ function Chart({ r }: { r: WealthResult }) {
                   key={k}
                   d={line(values)}
                   fill="none"
-                  stroke={k ? "#b1b6ff" : "#60e3bf"}
+                  stroke={
+                    k
+                      ? "var(--contrast-purple, #b1b6ff)"
+                      : "var(--jade, #60e3bf)"
+                  }
                   strokeWidth="3"
                   strokeDasharray={k ? "6 5" : undefined}
                   vectorEffect="non-scaling-stroke"
@@ -142,7 +146,9 @@ function Chart({ r }: { r: WealthResult }) {
                 style={{
                   top: y(v[i]) + "%",
                   left: (i * 100) / years + "%",
-                  background: k ? "#b1b6ff" : "#60e3bf",
+                  background: k
+                    ? "var(--contrast-purple, #b1b6ff)"
+                    : "var(--jade, #60e3bf)",
                 }}
               />
             ),

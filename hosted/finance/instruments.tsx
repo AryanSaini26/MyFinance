@@ -149,7 +149,11 @@ export function Plot({
   const y = (v: number) =>
     high === low ? 50 : 94 - (88 * (v - low)) / (high - low);
   const at = Math.min(n, focus ?? n);
-  const colors = ["#71ebc0", "#b6a5ff", "#edb571"];
+  const colors = [
+    "var(--mx-mint, #71ebc0)",
+    "var(--contrast-purple, #b6a5ff)",
+    "var(--warn, #edb571)",
+  ];
   return (
     <div className="mx-plot">
       <div className="mx-row">
@@ -209,7 +213,7 @@ export function Plot({
             <path
               key={h}
               d={"M0 " + h + "H100"}
-              stroke="#30414d"
+              stroke="var(--mx-line, #30414d)"
               vectorEffect="non-scaling-stroke"
             />
           ))}

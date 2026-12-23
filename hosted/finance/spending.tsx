@@ -1,4 +1,5 @@
 "use client";
+import { ArrowDownToLine } from "lucide-react";
 import { BudgetMap } from "./budget-map";
 import { BudgetEditor } from "./budget-editor";
 import { api, RequestError } from "@/lib/client-api";
@@ -183,23 +184,22 @@ export default function Spending({
   const index = r ? Math.min(page, Math.floor((r.rows.length - 1) / 25)) : 0;
   return (
     <>
-      <div className="mx-title">
+      <div className="hub-heading">
         <div>
-          <small>LOCAL STATEMENT · {currency}</small>
-          <h2>Spending</h2>
+          <h1>Spending</h1>
+          <p>
+            {text === sampleStatement ? "Fictional transactions" : "Worksheet"}{" "}
+            · {currency} · Edits stay in this tab until saved or applied.
+          </p>
         </div>
         <button
           onClick={() =>
             download("spending.json", { currency, text, rules, limits, roll })
           }
         >
-          Export workspace
+          <ArrowDownToLine size={15} /> Export workspace
         </button>
       </div>
-      <p>
-        {text === sampleStatement ? "Fictional transactions" : "Worksheet"} ·{" "}
-        {currency} · Changes stay in this tab until you save or apply them.
-      </p>
       {r && latest && (
         <BudgetMap report={r} currency={currency} roll={roll} toggle={toggle} />
       )}

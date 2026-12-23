@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { Search } from "lucide-react";
 import { SymbolIcon } from "./cockpit";
 import { savePlan } from "@/lib/revisions";
 import type { GoalInput } from "@/lib/goal-plan";
@@ -67,8 +68,10 @@ export function Jump({
   };
   return (
     <>
-      <button onClick={show}>
-        Find a tool <kbd>⌘ / Ctrl K</kbd>
+      <button className="app-search" aria-label="Find a tool" onClick={show}>
+        <Search size={16} />
+        <span>Find a tool</span>
+        <kbd>Ctrl K</kbd>
       </button>
       <dialog className="jump" ref={box} aria-label="Find a tool">
         <div className="mx-row">

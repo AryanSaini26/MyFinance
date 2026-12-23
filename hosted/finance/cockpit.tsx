@@ -13,45 +13,59 @@ import {
   Field,
   Metrics,
   fmt,
-  pct,
   Plot,
   attempt,
   download,
 } from "./instruments";
-const art = [
-  "M4 20V11h4v9M10 20V5h4v15M16 20V9h4v11",
-  "M3 18L10 11l4 3 7-10M15 4h6v6",
-  "M3 6h18v15H3zM7 3v6M17 3v6M3 11h18M7 15h3M14 15h3",
-  "M3 7h18v13H3zM8 7V3h8v4M3 11l9 3 9-3",
-  "M2 12h4l3-8 5 16 3-8h5",
-  "M10 3a9 9 0 1 0 11 11H10zM14 2v8h8a9 9 0 0 0-8-8",
-  "M3 19h18M5 15l4-7 5 5 6-9M16 4h4v4",
-  "M3 5h18M3 12h18M3 19h18M8 3v4M16 10v4M10 17v4",
-  "M3 9l9-6 9 6H3M6 12v6M12 12v6M18 12v6M3 21h18",
-  "M3 5v6h6M3 11a9 9 0 1 1 3 8M12 7v6l4 2",
-  "M6 3v5M6 16v5M3 8h6v8H3zM17 3v3M17 14v7M14 6h6v8h-6z",
-  "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
-  "M3 6h18v14H3zM3 10h18M16 16h2",
-  "M3 4h18v5H3zM3 15h18v5H3zM7 6h1M7 17h1",
-  "M4 19V9h3v10zM10 19V4h3v15zM16 19V12h3v7z",
-  "M5 3v4m0 7v6M2 7h6v7H2zM16 2v7m0 8v5M13 9h6v8h-6z",
+import {
+  Calculator,
+  ChartSpline,
+  CalendarDays,
+  BriefcaseBusiness,
+  Gauge,
+  ChartPie,
+  ChartNoAxesCombined,
+  SlidersHorizontal,
+  Landmark,
+  History,
+  ChartCandlestick,
+  PanelsTopLeft,
+  Wallet,
+  Database,
+  ReceiptText,
+  ChartColumnBig,
+  ArrowLeftRight,
+  Rows3,
+  ArrowRight,
+  Pencil,
+  Target,
+  Plus,
+  PiggyBank,
+} from "lucide-react";
+import { Projection, Allocation } from "./overview";
+const icons = [
+  Calculator,
+  ChartSpline,
+  CalendarDays,
+  BriefcaseBusiness,
+  Gauge,
+  ChartPie,
+  ChartNoAxesCombined,
+  SlidersHorizontal,
+  Landmark,
+  History,
+  ChartCandlestick,
+  PanelsTopLeft,
+  Wallet,
+  Database,
+  ReceiptText,
+  ChartColumnBig,
+  ArrowLeftRight,
+  Rows3,
 ];
 export function SymbolIcon({ i }: { i: number }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      width="17"
-      height="17"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d={art[i] ?? "M2 9L12 3L22 9ZM5 12V18M12 12V18M19 12V18M2 21H22"} />
-    </svg>
-  );
+  const Icon = icons[i] ?? Wallet;
+  return <Icon aria-hidden="true" strokeWidth={1.7} size={17} />;
 }
 export function Dashboard({
   source,
@@ -93,26 +107,6 @@ export function Dashboard({
       timeZone: "UTC",
     });
   const [choice, choose] = useState(0);
-  const [ratios, showRatios] = useState(false);
-  // Both views show the base plan. Preview income only changes the preview series.
-  const scale = Math.max(income, Number(r.takeHome));
-  const allocation = [
-    {
-      name: "Expenses covered",
-      amount: Math.min(income, Number(p.expenses)),
-      color: "#81adf6",
-    },
-    {
-      name: "Savings funded",
-      amount: Math.max(0, Math.min(surplus, Number(r.required))),
-      color: "#5ed9b6",
-    },
-    {
-      name: gap > 0 ? "Shortfall" : "Margin",
-      amount: Math.abs(gap),
-      color: gap > 0 ? "#ffbc81" : "#bba4fc",
-    },
-  ];
   const paths = [
     { name: "Required", values: r.path.map(Number) },
     ...(r.current.length
@@ -124,137 +118,67 @@ export function Dashboard({
   ];
   return (
     <>
-      <div className="mx-title outlook">
+      <div className="hub-heading">
         <div>
-          <small>
-            {source} · {month(p.start)} – {month(r.end)}
-          </small>
-          <h2>
-            {gap > 0
-              ? fmt(gap) + " short each month"
-              : gap < 0
-                ? fmt(-gap) + " left after your goals"
-                : "Your monthly plan is balanced"}
-          </h2>
+          <h1>Overview</h1>
+          <p>
+            {source} <span>·</span> {month(p.start)} – {month(r.end)}{" "}
+            <span>·</span> {p.currency}
+          </p>
         </div>
-        <div className="mx-choice">
-          <button onClick={() => go(16)}>Bank sync</button>
+        <div className="hub-actions">
+          <button onClick={() => go(16)}>
+            <ArrowLeftRight size={15} />
+            Bank sync
+          </button>
           <button className="mx-go" onClick={() => go(0)}>
-            Edit assumptions
+            <Pencil size={14} />
+            Edit plan
           </button>
         </div>
       </div>
-      <div className="mx-hero forecast">
-        <section>
-          <small>Monthly take-home needed</small>
-          <div className="mx-big">{fmt(r.takeHome)}</div>
-          <div className="base-income">
-            Current take-home · {fmt(p.takeHome)}
-          </div>
-          <p>
-            {r.firstMiss
-              ? "Your first shortfall arrives in " + month(r.firstMiss) + "."
-              : r.projected === null
-                ? "Review your inputs."
-                : "At your current pace, investments reach " +
-                  fmt(r.projected) +
-                  " by " +
-                  month(r.end) +
-                  "."}
-          </p>
-          <div className="forecast-target">
-            <small>Target balance</small>
-            <strong>{fmt(r.target)}</strong>
-          </div>
-          <button onClick={() => go(1)}>Explore trade-offs →</button>
-        </section>
-        <div className="trajectory">
-          <div className="mx-title">
-            <h3>Investment trajectory</h3>
-            <small>{p.returnBps / 100}% net return</small>
-          </div>
-          <Plot
-            labels={r.path.map((_, i) => (i ? "Year " + i : "Start"))}
-            series={paths}
-          />
-          <details>
-            <summary>Annual values</summary>
-            <Grid
-              head={["Year", ...paths.map((x) => x.name)]}
-              rows={r.path.map((_, i) => [
-                i,
-                ...paths.map((x) => fmt(x.values[i])),
-              ])}
-            />
-          </details>
-        </div>
+      <div className="overview-grid">
+        <Projection p={p} r={r} paths={paths} month={month} />
+        <Allocation
+          income={income}
+          surplus={surplus}
+          gap={gap}
+          required={Number(r.required)}
+          currency={p.currency}
+          go={go}
+        />
       </div>
-      <section className="money-flow" aria-label="Monthly allocation">
-        <div className="mx-title">
-          <h3>Where your income goes</h3>
-          <div className="mx-choice">
-            <button aria-pressed={!ratios} onClick={() => showRatios(false)}>
-              {p.currency}
-            </button>
-            <button
-              aria-pressed={ratios}
-              onClick={() => showRatios(true)}
-              disabled={!income}
-            >
-              % of income
-            </button>
-          </div>
+      <div className="insight">
+        <div>
+          <Target size={21} />
         </div>
-        <div className="allocation" aria-hidden="true">
-          {allocation.map(({ amount, color, name }) => (
-            <span
-              key={name}
-              className={name === "Shortfall" ? "unfunded" : undefined}
-              style={{
-                width: (scale ? (100 * amount) / scale : 0) + "%",
-                backgroundColor: color,
-              }}
-            />
-          ))}
+        <div>
+          <strong>
+            {gap > 0
+              ? fmt(gap) + " short each month"
+              : gap < 0
+                ? fmt(-gap) + " left after goals"
+                : "Your plan is balanced"}
+          </strong>
+          <p>
+            {fmt(r.takeHome)} in monthly take-home pay covers your expenses and{" "}
+            {fmt(r.required)} in savings.
+            {r.firstMiss && " First shortfall in " + month(r.firstMiss) + "."}
+          </p>
         </div>
-        <div className="alloc-labels">
-          {allocation.map(({ name, color, amount }) => (
-            <span key={name}>
-              <span style={{ backgroundColor: color }} />
-              {name}{" "}
-              <strong>
-                {ratios && income ? pct(amount / income) : fmt(amount)}
-              </strong>
-            </span>
-          ))}
-        </div>
-        {gap > 0 && (
-          <small>
-            The bar shows the full plan. Stripes mark the gap between income and
-            the amount needed.
-          </small>
-        )}
-      </section>
-      <Metrics
-        rows={[
-          ["Monthly surplus", fmt(surplus)],
-          ["Required savings / mo", fmt(r.required)],
-          ["Savings rate", income ? pct(surplus / income) : "—"],
-          [
-            "Calendar reserve gap",
-            cash.ok ? fmt(cash.data.needed) : "Check dates",
-          ],
-        ]}
-      />
-      <div className="mx-deck">
-        <div className="mx-panel whatif">
+        <button onClick={() => go(1)}>
+          Explore trade-offs <ArrowRight size={16} />
+        </button>
+      </div>
+      <div className="overview-grid overview-next">
+        <section className="surface whatif">
           <div className="mx-title">
             <h3>What if you saved more?</h3>
             <strong>{fmt(more)} / mo</strong>
           </div>
           <p>
-            Preview extra take-home pay invested each month after your
-            commitments. Spending stays at {fmt(p.expenses)}.
+            Invest extra monthly income while keeping expenses at{" "}
+            {fmt(p.expenses)}.
           </p>
           <input
             aria-label="Extra monthly take-home"
@@ -310,11 +234,14 @@ export function Dashboard({
           >
             Apply to draft
           </button>
-        </div>
-        <div className="mx-panel">
+        </section>
+        <section className="surface goal-list">
           <div className="mx-title">
-            <h3>Goal progress</h3>
-            <small>{goals.length} goals</small>
+            <h3>Goals</h3>
+            <button aria-label="Manage goals" onClick={() => go(0)}>
+              <Plus size={16} />
+              Manage
+            </button>
           </div>
           {!goals.length && (
             <p>No goals in this currency. Add a goal in Plan.</p>
@@ -322,7 +249,10 @@ export function Dashboard({
           {goals.map((x) => (
             <div className="mx-goal" key={x.id}>
               <div className="mx-title">
-                <b>{x.name}</b>
+                <b>
+                  <PiggyBank size={17} />
+                  {x.name}
+                </b>
                 <small>{month(x.due_month)}</small>
               </div>
               <progress
@@ -340,11 +270,10 @@ export function Dashboard({
               ? r.included.length + " remaining goals affect the projection."
               : "These goals are excluded from the projection."}
           </p>
-          <div className="mx-choice">
-            <button onClick={() => go(0)}>Manage goals</button>
-            <button onClick={() => go(2)}>Cash calendar</button>
-          </div>
-        </div>
+          <button onClick={() => go(2)}>
+            Cash calendar <ArrowRight size={15} />
+          </button>
+        </section>
       </div>
       <div className="mx-panel">
         <h3>Explain my plan</h3>
@@ -392,7 +321,8 @@ export function Dashboard({
         </button>
       </div>
       <p>
-        Cash calendar and plan use separate assumptions. The calendar reserve
+        Calendar reserve gap · {cash.ok ? fmt(cash.data.needed) : "Check dates"}
+        . Cash calendar and plan use separate assumptions. The calendar reserve
         gap is the sum of each account’s opening shortfall. Values are
         estimates.
       </p>

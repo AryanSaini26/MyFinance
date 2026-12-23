@@ -2,6 +2,14 @@
 import { useMemo, useState } from "react";
 import { balances, purchaseIndex, type Sheet } from "@/lib/statement";
 import { decimal } from "@/lib/goal-plan";
+import {
+  Utensils,
+  House,
+  ShoppingBasket,
+  TvMinimal,
+  Wallet,
+  Car,
+} from "lucide-react";
 import { fmt } from "./instruments";
 const money = (n: bigint) => fmt(decimal(n < 0n ? -n : n));
 const percent = (n: bigint, total: bigint) =>
@@ -12,6 +20,19 @@ const date = (s: string) =>
     day: "numeric",
     timeZone: "UTC",
   });
+function categoryStyle(category: string) {
+  if (/food|dining|restaurant|coffee/i.test(category))
+    return { Icon: Utensils, tone: "var(--apricot)" };
+  if (/hous|rent|mortgage/i.test(category))
+    return { Icon: House, tone: "var(--jade)" };
+  if (/grocery|groceries|shopping/i.test(category))
+    return { Icon: ShoppingBasket, tone: "var(--violet)" };
+  if (/auto|car |transport|gas/i.test(category))
+    return { Icon: Car, tone: "#c694aa" };
+  if (/subscr|stream|entertain/i.test(category))
+    return { Icon: TvMinimal, tone: "#7fa9dc" };
+  return { Icon: Wallet, tone: "var(--slate)" };
+}
 export function BudgetMap({
   report,
   roll,
@@ -56,7 +77,7 @@ export function BudgetMap({
           <small>
             {label} · {currency} · Posted purchases
           </small>
-          <h3 aria-live="polite">
+          <h3 className={info.net < 0n ? "negative" : ""} aria-live="polite">
             {info.count
               ? money(info.net) +
                 (info.net < 0n ? " over budget" : " remaining")
@@ -91,6 +112,32 @@ export function BudgetMap({
           ))}
         </dl>
       </div>
+      {info.spent > 0n && (
+        <div
+          className="category-strip"
+          aria-label="Tracked spending by category"
+        >
+          {rows
+            .filter((x) => x.cap !== null && x.amount > 0n)
+            .sort((a, b) => Number(b.amount - a.amount))
+            .map((x) => (
+              <button
+                key={x.category}
+                title={x.category + " · " + money(x.amount)}
+                aria-label={"Inspect " + x.category + " · " + money(x.amount)}
+                style={{
+                  flexGrow: Number(x.amount),
+                  background: categoryStyle(x.category).tone,
+                }}
+                onClick={() => {
+                  pick(x.category);
+                  show(5);
+                  expand(Math.max(limit, rows.indexOf(x) + 1));
+                }}
+              />
+            ))}
+        </div>
+      )}
       <div className="bm-meta">
         <label>
           <input
@@ -107,6 +154,7 @@ export function BudgetMap({
           <div>
             <h4>Categories</h4>
             {rows.slice(0, limit).map((row) => {
+              const { Icon, tone } = categoryStyle(row.category);
               const over = row.left !== null && row.left < 0n;
               return (
                 <button
@@ -120,7 +168,17 @@ export function BudgetMap({
                     show(5);
                   }}
                 >
-                  <span>{row.category}</span>
+                  <span className="category-name">
+                    <i
+                      style={{
+                        background:
+                          "color-mix(in srgb, " + tone + " 19%, var(--mx-bg))",
+                      }}
+                    >
+                      <Icon size={17} />
+                    </i>
+                    {row.category}
+                  </span>
                   <span className={over ? "bm-amber" : ""}>
                     {row.left === null
                       ? "No limit"
@@ -138,12 +196,7 @@ export function BudgetMap({
                                 ? row.cap
                                 : row.amount,
                           ) + "%",
-                        background:
-                          row.cap === null
-                            ? "#8fadd7"
-                            : over
-                              ? "#f4ba7f"
-                              : "#73d6c3",
+                        background: tone,
                       }}
                     />
                     {over && (

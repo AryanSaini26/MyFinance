@@ -91,6 +91,17 @@ async function checkStream(page) {
       return route.fulfill({ headers, json });
     }
     if (
+      url.hostname === "terminal.test" &&
+      ["/web-geist.woff2", "/favicon.svg"].includes(url.pathname)
+    ) {
+      return route.fulfill({
+        path: root + "/public" + url.pathname,
+        contentType: url.pathname.endsWith(".svg")
+          ? "image/svg+xml"
+          : "font/woff2",
+      });
+    }
+    if (
       url.hostname !== "terminal.test" ||
       !/^\/(index\.html|(desk|story)\.css|(desk|engine|feed|investor|returns|holdings|markets|history|session|depth|lens|story|strategy)\.mjs)$/.test(
         url.pathname,
@@ -264,13 +275,11 @@ async function checkStream(page) {
       "," +
       (100 + i),
   ).join("\n");
-  await page
-    .locator("#iv-csv")
-    .setInputFiles({
-      name: "sample.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from("date,close\n" + imported),
-    });
+  await page.locator("#iv-csv").setInputFiles({
+    name: "sample.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("date,close\n" + imported),
+  });
   await page.locator("#iv-source").filter({ hasText: "Local CSV" }).waitFor();
   assert.match(await page.textContent("#iv-delta"), /All.*79.00%/);
   await page.getByRole("button", { name: /Compare strategies/ }).click();
@@ -280,7 +289,12 @@ async function checkStream(page) {
   await page.click("#st-close");
   assert(await page.locator("#iv-body").isVisible());
   await page.click("#iv-close");
+  await page.click(".session-menu summary");
+  await page.locator(".session-menu summary").press("Escape");
+  assert.equal(await page.locator("#drill").isVisible(), false);
+  await page.click(".session-menu summary");
   await page.click("#drill");
+  assert.equal(await page.locator(".session-menu").getAttribute("open"), null);
   await page.click("#step");
   await page.click('[data-tab="Positions"]');
   const units = page.locator("tbody tr:first-child td:nth-child(2)");

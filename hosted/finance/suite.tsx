@@ -41,6 +41,8 @@ import { solveWealth, wealthInput, type WealthInput } from "@/lib/wealth-plan";
 import { Metrics, fmt, download, attempt, Grid } from "./instruments";
 import "./suite.css";
 import "./balance.css";
+import "./design.css";
+import { ArrowUpRight, Moon, Sun, MessageCircle } from "lucide-react";
 const Review = lazy(() => import("./review"));
 const Options = lazy(async () => ({
   default: (await import("./lab")).Options,
@@ -309,6 +311,26 @@ export default function Suite({
   );
   const calendar = following?.base.calendar ?? manualCalendar;
   const [base, branch] = useState<number>();
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const sync = () => {
+      try {
+        setDark(localStorage.getItem("mf-appearance") === "dark");
+      } catch {}
+    };
+    const frame = requestAnimationFrame(sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  function switchMode() {
+    setDark(!dark);
+    try {
+      localStorage.setItem("mf-appearance", dark ? "light" : "dark");
+    } catch {}
+  }
   const [tab, open] = useState(11),
     [seen, visit] = useState<number[]>([0]);
   const go = (i: number) => {
@@ -558,40 +580,68 @@ export default function Suite({
   const mean = (k: "income" | "expenses") =>
     decimal(monthlyMean(actuals, k) ?? 0n);
   return (
-    <section className="mx" aria-label="Finance workspace">
-      <div className="mx-top">
-        <span>
-          MyFinance <i>/</i> Wealth studio
-        </span>
-        <div className="mx-row shortcuts">
-          {!offline && (
-            <a
-              className="demo-entry"
-              href="/terminal/index.html"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Paper terminal ↗
-            </a>
-          )}
-          <a className="demo-entry" href="/demo">
-            Fictional demo
-          </a>
-          <button onClick={() => go(17)}>Ask MyFinance</button>
+    <section
+      className="mx studio"
+      data-scheme={dark ? "dark" : "light"}
+      aria-label="Finance workspace"
+    >
+      <header className="app-bar">
+        <button
+          className="wordmark"
+          onClick={() => go(11)}
+          aria-label="MyFinance overview"
+        >
+          <svg
+            width="31"
+            height="31"
+            viewBox="0 0 36 36"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M2 28V11l10-6v17z" fill="currentColor" />
+            <path d="M13.5 31V14l10-6v17z" fill="#29ad83" />
+            <path d="M25 23V6l9-5v17z" fill="#7bd8b5" />
+          </svg>
+          MyFinance
+        </button>
+        <div className="bar-actions">
           <Jump tabs={tabs} go={go} offline={!!offline} />
-          <button onClick={() => go(9)}>Saved plans</button>
+          <div className="bar-tools">
+            <button
+              className="bar-ask"
+              onClick={() => go(17)}
+              aria-label="Ask MyFinance"
+            >
+              <MessageCircle size={16} />
+              <span>Ask MyFinance</span>
+            </button>
+            {!offline && (
+              <a
+                className="bar-trade"
+                href="/terminal/index.html"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Paper terminal <ArrowUpRight size={16} />
+              </a>
+            )}
+            <button
+              aria-label={dark ? "Use light theme" : "Use dark theme"}
+              title={dark ? "Light theme" : "Dark theme"}
+              className="bar-mode"
+              onClick={switchMode}
+            >
+              {dark ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+          </div>
         </div>
-        <span>
-          {plan.start} · {currency} · {offline ? "Offline" : "Private"} ·{" "}
-          {frozen !== null ? "Frozen goals v" + frozen : "Scenario"}
-        </span>
-      </div>
+      </header>
       <div className="mx-shell">
         <nav aria-label="Planning tools">
           {(
             [
-              ["My money", [11, 17, 16, 14, 2, 12]],
-              ["Plan", [0, 1, 3, 4]],
+              ["My money", [11, 14, 2, 12, 16, 17]],
+              ["Planning", [0, 1, 3, 4]],
               ["Investing", [15, 5, 6, 10, 7]],
               ["Records", offline ? [8, 9] : [8, 9, 13]],
             ] as [string, number[]][]
@@ -606,10 +656,21 @@ export default function Suite({
               ))}
             </div>
           ))}
+          <div className="sidebar-bottom">
+            <a href="/demo">
+              Fictional demo <ArrowUpRight size={15} />
+            </a>
+            <small>
+              {offline ? "Offline" : "Private"} · {currency} ·{" "}
+              {frozen !== null ? "Goals v" + frozen : "Scenario"}
+            </small>
+          </div>
         </nav>
         <div className="mx-body">
           <label className="mx-mobile">
-            Workspace
+            <span>
+              {currency} · {offline ? "Offline" : "Private"}
+            </span>
             <select
               value={tab}
               aria-label="Select workspace"
@@ -642,7 +703,7 @@ export default function Suite({
             </select>
           </label>
           <div
-            hidden={tab === 15 || tab === 16 || tab === 11 || tab === 17}
+            hidden={![0, 1, 2, 3, 4, 9, 12].includes(tab)}
             className="mx-row mx-toolbar"
           >
             <div className="mx-row">
@@ -918,7 +979,17 @@ export default function Suite({
               <button onClick={() => notify("")}>Dismiss</button>
             </div>
           )}
-          {(!goals || frozen !== null) && (
+          {tab === 11 && !goals && (
+            <div className="loading-plan" role="status">
+              <h1>Overview</h1>
+              <p>Loading your plan…</p>
+              <div className="overview-grid" aria-hidden="true">
+                <div className="surface" />
+                <div className="surface" />
+              </div>
+            </div>
+          )}
+          {((!goals && tab !== 11) || frozen !== null) && (
             <div className="mx-row">
               <p>
                 {goals
@@ -1063,7 +1134,7 @@ export default function Suite({
               />
             </div>
           )}
-          {!r && [1, 3, 4, 11].includes(tab) && (
+          {goals && !r && [1, 3, 4].includes(tab) && (
             <p>Complete the Plan fields first.</p>
           )}
           {seen.includes(5) && (
@@ -1266,7 +1337,10 @@ export default function Suite({
                 )}
             </>
           )}
-          <footer hidden={tab === 15 || tab === 16}>
+          <a className="mobile-demo" href="/demo">
+            Fictional demo ↗
+          </a>
+          <footer hidden={tab === 15 || tab === 16 || (!goals && tab === 11)}>
             Planning estimates · {currency} · No transactions executed · Save
             plan includes the plan, goals, calendar and monthly totals. Other
             tools are temporary.

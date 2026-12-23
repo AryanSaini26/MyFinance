@@ -319,3 +319,50 @@ import {
     "Price performance, leap days, common sessions, monthly purchases, data boundaries and news passed.",
   );
 }
+import {
+  quote as snapshot,
+  fresh as eligible,
+  ledger as fractional,
+} from "../public/terminal/holdings.mjs";
+{
+  const at = Date.now(),
+    q = snapshot("BTC/USD", {
+      quotes: { "BTC/USD": { bp: 99, ap: 100, t: new Date(at).toISOString() } },
+    });
+  assert.equal(eligible(q, at + 30001), false);
+  const buy = { q, buy: true, amount: 10000, at },
+    sell = { ...buy, buy: false, amount: 0 };
+  const partial = { ...sell, amount: 4950 };
+  const b = fractional([buy, partial, sell]);
+  assert.equal(b.cash, 999900);
+  assert.equal(b.realized, -100);
+  assert.equal(b.holdings.get(q.s).qty, 0n);
+  assert.throws(() => fractional([sell]));
+  assert.throws(() => fractional([{ ...buy, amount: 1000001 }]));
+  assert.throws(() => fractional([{ ...buy, at: at + 30001 }]));
+  assert.throws(() =>
+    snapshot("XAU", {
+      symbol: "XAG",
+      currency: "USD",
+      price: 50,
+      updatedAt: new Date(at).toISOString(),
+    }),
+  );
+  const gold = snapshot("XAU", {
+    symbol: "XAU",
+    currency: "USD",
+    price: 3200,
+    updatedAt: new Date(at).toISOString(),
+  });
+  assert.equal(
+    fractional([
+      { ...buy, q: gold },
+      { ...sell, q: gold },
+    ]).cash,
+    1000000,
+  );
+  assert.equal(eligible(gold, at + 120001), false);
+  console.log(
+    "Fractional crypto and metal simulation, spread, stale quotes, cost basis, oversell and cash checks passed",
+  );
+}

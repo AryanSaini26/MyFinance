@@ -1690,3 +1690,57 @@ summary {
     padding: 6px 9px;
   }
 }
+
+#iv-panel #hold-box {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--up) 6%, var(--bg)),
+    var(--bg)
+  );
+  border-color: color-mix(in srgb, var(--up) 20%, var(--line));
+}
+#iv-panel #hold-live,
+#iv-panel #hold-info,
+#iv-panel #hold-log,
+#iv-panel #hold-note {
+  white-space: pre-line;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+  padding: 0;
+}
+#iv-panel #hold-live {
+  color: var(--accent);
+}
+#iv-panel #hold-note {
+  color: var(--text);
+}
+#iv-panel #hold-box h3 {
+  margin-bottom: 2px;
+}
+#iv-panel #hold-size {
+  width: 100px;
+  margin-left: auto;
+}
+#iv-panel .hold-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#iv-panel .hold-actions button {
+  flex: auto;
+  padding: 7px 5px;
+  font-size: 12px;
+}
+#iv-panel #hold-buy {
+  color: var(--up);
+  border-color: color-mix(in srgb, var(--up) 38%, var(--line));
+}
+#iv-panel #hold-sell {
+  color: var(--down);
+}
+#iv-panel #hold-list button {
+  width: 100%;
+  margin-top: 5px;
+}

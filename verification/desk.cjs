@@ -47,6 +47,12 @@ async function checkStream(page) {
           price: 3000,
           updatedAt: "2025-01-01",
         };
+      else if (url.pathname.endsWith("/latest/quotes"))
+        json = {
+          quotes: {
+            "BTC/USD": { t: new Date().toISOString(), ap: 100, bp: 99 },
+          },
+        };
       else if (url.pathname.includes("/crypto/"))
         json = { bars: { [url.searchParams.get("symbols")]: prices } };
       else if (url.pathname.endsWith("/assets"))
@@ -75,7 +81,7 @@ async function checkStream(page) {
     }
     if (
       url.hostname !== "terminal.test" ||
-      !/^\/(index\.html|desk\.css|(desk|engine|feed|investor|returns)\.mjs)$/.test(
+      !/^\/(index\.html|desk\.css|(desk|engine|feed|investor|returns|holdings)\.mjs)$/.test(
         url.pathname,
       )
     )
@@ -129,6 +135,12 @@ async function checkStream(page) {
   await page.locator("#iv-body").waitFor();
   await page.locator("#iv-periods button").first().click();
   assert.match(await page.textContent("#iv-delta"), /22.22%/);
+  await page.click("#hold-buy");
+  await page.getByText(/Simulated buy/).waitFor();
+  assert.match(await page.textContent("#hold-info"), /-\$1\.00/);
+  await page.click("#hold-exit");
+  await page.getByText(/Simulated sale/).waitFor();
+  assert.match(await page.textContent("#hold-info"), /9,999.00/);
   await page.selectOption("#iv-compare", "ETH/USD");
   await page.getByText(/common dates/).waitFor();
   await page.getByText("Gold spot", { exact: true }).first().click();

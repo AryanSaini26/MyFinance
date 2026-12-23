@@ -110,7 +110,7 @@ export function intent(q: string): Topic {
   if (/tfsa|rrsp|fhsa|tax|room/i.test(q)) return "tax";
   if (/goal|fund|target|deadline|behind/i.test(q)) return "goals";
   if (
-    /categor|overspent|spent|statement|expense|grocer|dining|merchant|cut/i.test(
+    /categor|overspen[dt]|spent|statement|expense|grocer|dining|merchant|cut/i.test(
       q,
     )
   )

@@ -10,6 +10,7 @@ it("ships identical terminal modules in both web builds", () => {
     "feed.mjs",
     "investor.mjs",
     "returns.mjs",
+    "holdings.mjs",
   ]) {
     const read = (root: string) =>
       readFileSync(root + "/public/terminal/" + file, "utf8");

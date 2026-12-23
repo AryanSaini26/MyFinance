@@ -84,3 +84,5 @@ assert.equal(
 console.log(
   "Budget, room, Ontario savings, priority, CSV and constrained routing passed.",
 );
+
+assert.equal(intent("Where did I overspend?"), "spending");

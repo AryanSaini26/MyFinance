@@ -1,3 +1,4 @@
+import { holdingsView } from "./holdings.mjs";
 import {
   periods,
   equity,
@@ -175,6 +176,7 @@ export function install({ auth, current, add, privateDesk }) {
  <details><summary>How the comparison works</summary><p>Buy fractional units at the first observed close in each month, starting with the selected period. Compare with investing all deposits on day one. Assumes that cash was available upfront. Drawdown measures the largest drop from a prior high in the asset price. No interest, fees, taxes or distributions. A historical exercise, not a forecast.</p></details></section>
  <section><h3>Market news</h3><div id="iv-news"></div></section></div></div>`;
   document.body.append(dialog);
+  const holdings = holdingsView(load);
   let directory = [],
     points = [],
     comparison = [],
@@ -430,6 +432,7 @@ export function install({ auth, current, add, privateDesk }) {
     const signal = control.signal;
     clearInterval(clock);
     chosen = s;
+    holdings.start(s, signal);
     points = [];
     comparison = [];
     newsBusy = false;
@@ -524,6 +527,7 @@ export function install({ auth, current, add, privateDesk }) {
         Date.parse(x.updatedAt) > Date.now() + 60000
       )
         throw Error();
+      holdings.update(s, x);
       set("price", usd(x.price) + " / oz");
       set(
         "source",
@@ -539,6 +543,7 @@ export function install({ auth, current, add, privateDesk }) {
       );
     } catch {
       if (!signal.aborted) {
+        holdings.update(s, null);
         set("price", "—");
         set("source", "");
         set("msg", "Spot feed unavailable. Try refreshing.");
@@ -594,6 +599,7 @@ export function install({ auth, current, add, privateDesk }) {
   };
   $("close").onclick = () => dialog.close();
   dialog.onclose = () => {
+    holdings.clear();
     control?.abort();
     clearInterval(clock);
     $("news").replaceChildren();
@@ -602,6 +608,7 @@ export function install({ auth, current, add, privateDesk }) {
   };
   $("open").onclick = () => {
     dialog.showModal();
+    dialog.scrollTop = 0;
     void load(auth() ? current() : "BTC/USD");
     void directoryLoad(control.signal);
   };

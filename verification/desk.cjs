@@ -464,6 +464,11 @@ async function run(engine) {
         "gap, keyboard chart, reset, partial fill and streaming terminal passed",
       );
       await page.close();
+      console.log(
+        engine.name(),
+        width,
+        "testing workspace navigation and keyboard edits",
+      );
       await checkWorkspace(browser, width);
     }
   } finally {

@@ -75,10 +75,17 @@ module.exports = async function checkWorkspace(browser, width) {
     await button("Plan", nav).click();
     await text("Plan inputs").waitFor();
     const spending = page.getByLabel("Spending / month", { exact: true });
-    await spending.fill("");
+    // Focus switches the currency display to an editable ungrouped decimal.
+    // Select after that change so an earlier selection cannot be lost.
+    await spending.click();
+    assert.equal(await spending.inputValue(), "3500");
+    await spending.selectText();
+    await spending.press("Backspace");
+    assert.equal(await spending.inputValue(), "");
     await page
       .locator('input[aria-label="Spending / month"][aria-invalid="true"]')
       .waitFor();
+    assert.ok(await button("Save plan").isDisabled());
     await spending.fill("3600");
     await text("Monthly savings").waitFor();
     await fits();
@@ -122,7 +129,16 @@ module.exports = async function checkWorkspace(browser, width) {
       "workspace navigation, goal edits, save, back and break-even passed",
     );
   } catch (e) {
-    console.error({ width, url: page.url(), errors });
+    console.error({
+      width,
+      url: page.url(),
+      errors,
+      state: await page
+        .locator("body")
+        .innerText()
+        .then((s) => s.slice(0, 650))
+        .catch(() => null),
+    });
     throw e;
   } finally {
     await page.close();

@@ -16,6 +16,16 @@ A shared queue across two Go processes eliminated busy retries in two studies, f
 
 **[Retry a bank import after a lost reply](https://aryansaini.dev/demo/myfinance/?scenario=after&step=lost)** · The fictional ledger already has nine entries. Retry the same two purchases and check that the count stays at nine. [Try paper trading](https://aryansaini.dev/#try-myfinance).
 
+## Paper trading terminal
+
+[Open the synthetic terminal](https://aryansaini.dev/terminal/) · [Read the execution model](hosted/README.md#streaming-terminal) · [Run the checks](hosted/scripts/test-terminal.mjs)
+
+Place an order, replay a partial fill or compare two independent paper portfolios. The private build can listen directly to IEX quotes through Alpaca. All trades execute in a local simulator. Simulated activity never moves money or touches the bank ledger.
+
+The browser engine processed 100,000 unique synthetic quotes plus 20,000 duplicate deliveries. All 3,000 fills were unique, positions and integer cash matched the independent calculation after each quote, and replay reproduced the ledger. This measures deterministic execution, not exchange performance. Run `cd hosted && npm test && npm run benchmark`.
+
+The hosted app and Next.js both use the same daily execution module. Static terminal assets are mirrored for independent deployment and checked for drift in the root test suite.
+
 ## Can imports survive a database restore?
 
 I killed 12 worker processes during the second fetch of a simulated bank import, then restored a PostgreSQL backup into a fresh cluster. No partial rows were visible before recovery. Two workers finished all **12 imports with 12 remaining fetches**, 24 transactions and 24 ledger events. Each tenant published exactly once. The test checks owner, amount, cursor, fence and checkpoint cleanup after an extra poll.

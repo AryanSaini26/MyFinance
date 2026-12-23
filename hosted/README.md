@@ -2,6 +2,14 @@
 
 This directory contains the application deployed as a private Site. It has its own lockfile, Worker entrypoint and D1 schema. The source includes the interactive forecast, CAD statement reconciliation, Alpaca paper market data and browser-only practice ledger. It never places broker orders.
 
+## Streaming terminal
+
+Open Paper desk → Open trading terminal. Practice on synthetic ticks or use Connect IEX with an Alpaca paper key. The browser subscribes to quotes and trades directly. Keys stay in tab memory. No order endpoints are used. The two browser-local books per mode do not affect your bank ledger. Use a private device and reset local books before sharing it.
+
+Market, limit and stop orders consume fresh quotes in FIFO order. The simulator treats one round lot as 100 shares and each new timestamp as fresh liquidity. This ignores queue priority, market impact, fees and other exchanges. Orders remain open until filled or cancelled. It never infers fills during a disconnection. The daily desk below instead expires unfilled entry quantities at the close.
+
+Run `node scripts/test-terminal.mjs --bench` to compare 100,000 synthetic quotes and 20,000 duplicate deliveries against independent cash and position checks and replay the event log.
+
 ## Replay an opening gap without an account
 
 In **Paper desk**, select **Try gap drill**, then **Buy next open**. Expand **Protect position**, keep the $98 stop and $104 target, and choose **Arm exits & advance**. Choose **Next bar**. Ten shares bought at $100 sell at the $90 opening gap before the session rallies to $108. After two $1 fees, the $10,000 practice account holds $9,898. Expand **Performance vs. buy and hold** to compare equity and peak drawdown. This five-day example uses invented prices and requires no API key. Restart clears the session.
@@ -11,7 +19,7 @@ In **Paper desk**, select **Try gap drill**, then **Buy next open**. Expand **Pr
 - Market, limit and stop orders are valid for one subsequent bar. A market order fills at the open. A limit can improve at the open and cannot fill beyond its limit. A touched stop uses the trigger or the opening gap price plus adverse slippage. Rejections and expirations consume a bar.
 - A bracket protects an existing long position. Either fill cancels the other leg. Opening gaps take precedence. When both levels are reached after an inside open, daily bars cannot establish which came first. The replay takes the stop first and labels the ambiguity.
 - **Markets** carries through actual daily ranges when available. Inspect candles and the 10-session moving average with a pointer or the arrow keys. Select **Practice replay** for a local replay. CSV accepts ascending date,open,high,low,close or date,open,close. Without ranges, only market orders are enabled. A single option series can use the ×100 premium multiplier. The separate indicative options journal cannot supply historical contract ranges.
-- Each fill costs one fixed fee. Cash and average-cost allocations use integer cents. The comparison starts with the first tradable open and uses the same costs, whole units and closing marks. Positions are limited to four million share equivalents. The model excludes intraday sequence, depth, partial fills, dividends, short sales, assignment and exercise. It sends no broker orders. Export your journal before closing the session.
+- Each fill costs one fixed fee. Cash and average-cost allocations use integer cents. The comparison starts with the first tradable open and uses the same costs, whole units and closing marks. Positions are limited to four million share equivalents. The model excludes intraday sequence, depth, intraday queue dynamics, dividends, short sales, assignment and exercise. It sends no broker orders. Export your journal before closing the session.
 
 Run `node scripts/test-market.mjs` after installing dependencies. The [order engine](lib/execution.ts) replays the same synthetic 5,000-bar path twice. An independent sum of cash flows and quantities checks all 4,970 decisions, including 4,745 fills. Additional fixtures cover gaps, ties, stale orders, fees, rejected quantities, conditional orders without ranges, partial sales and changes to still-hidden prices. This checks accounting consistency and deterministic execution under the stated assumptions.
 

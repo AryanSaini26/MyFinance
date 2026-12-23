@@ -559,6 +559,11 @@ export default function Suite({
           MyFinance <i>/</i> Wealth studio
         </span>
         <div className="mx-row shortcuts">
+          {!offline && (
+            <a className="demo-entry" href="/terminal/index.html" target="_blank" rel="noopener noreferrer">
+              Paper terminal ↗
+            </a>
+          )}
           <a className="demo-entry" href="/demo">
             Fictional demo
           </a>

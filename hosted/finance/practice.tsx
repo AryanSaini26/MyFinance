@@ -89,6 +89,7 @@ export default function Desk({
   return (
     <>
       <h2>Paper desk</h2>
+      <p><a href="/terminal/index.html" target="_blank" rel="noopener noreferrer">Open trading terminal ↗</a> · Live IEX quotes or synthetic replay. Orders stay on this device.</p>
       <p>
         Practice with one instrument ·{" "}
         {csv === gapExample

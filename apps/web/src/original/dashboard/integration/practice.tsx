@@ -35,6 +35,16 @@ export default function Desk() {
     <>
       <h2>Paper desk</h2>
       <p>
+        <a
+          href="/terminal/index.html"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open trading terminal ↗
+        </a>{" "}
+        · Live IEX quotes or synthetic replay. Orders stay on this device.
+      </p>
+      <p>
         Practice with one instrument ·{" "}
         {csv ? "Local price file" : "Synthetic prices"} · Only past bars are
         visible. Every decision advances one bar, including rejected orders.

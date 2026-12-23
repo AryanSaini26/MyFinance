@@ -20,7 +20,7 @@ A shared queue across two Go processes eliminated busy retries in two studies, f
 
 [Open the synthetic terminal](https://aryansaini.dev/terminal/) · [Read the execution model](hosted/README.md#streaming-terminal) · [Run the checks](hosted/scripts/test-terminal.mjs)
 
-Place an order, replay a partial fill or compare two independent paper portfolios. The private build can listen directly to IEX quotes through Alpaca. All trades execute in a local simulator. Simulated activity never moves money or touches the bank ledger.
+Click a chart price to draft a limit order or set a bid alert. Try a stop-limit order, attach linked exits, model fees and slippage, or rewind a partial fill. Press **/** and type **MSFT TAPE** to inspect top-of-book quotes. The private build can listen directly to IEX quotes through Alpaca. All trades execute in a local simulator. Simulated activity never moves money or touches the bank ledger.
 
 The browser engine processed 100,000 unique synthetic quotes plus 20,000 duplicate deliveries. All 3,000 fills were unique, positions and integer cash matched the independent calculation after each quote, and replay reproduced the ledger. This measures deterministic execution, not exchange performance. Run `cd hosted && npm test && npm run benchmark`.
 

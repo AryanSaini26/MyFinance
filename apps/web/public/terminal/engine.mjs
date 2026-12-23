@@ -16,6 +16,8 @@ export function account(id, balance = 1000000) {
     fills: [],
     realized: 0,
     seq: 0,
+    alerts: [],
+    alertSeq: 0,
   };
 }
 export function totals(a) {
@@ -27,11 +29,41 @@ export function totals(a) {
   }
   return { exposure, equity: a.cash + exposure, open: exposure - basis };
 }
-export function submit(a, { symbol, side, kind, qty, trigger = 0 }, time) {
+export function freeShares(a, symbol) {
+  const reserved = a.orders.reduce(
+    (n, o) =>
+      n +
+      (o.status === "open" &&
+      o.symbol === symbol &&
+      o.side === "sell" &&
+      (!o.peer || o.id < o.peer)
+        ? o.left
+        : 0),
+    0,
+  );
+  return (a.positions[symbol]?.qty || 0) - reserved;
+}
+const validPrice = (v) => positive(v) && v <= 1e8;
+export function submit(
+  a,
+  {
+    symbol,
+    side,
+    kind,
+    qty,
+    trigger = 0,
+    limit = 0,
+    tif = "gtc",
+    exits = null,
+    fee = 0,
+    slip = 0,
+  },
+  time,
+) {
   assert(ticker.test(symbol) && a.quotes[symbol], "Select a quoted instrument");
   assert(
     ["buy", "sell"].includes(side) &&
-      ["market", "limit", "stop"].includes(kind),
+      ["market", "limit", "stop", "stop-limit"].includes(kind),
     "Invalid order",
   );
   assert(positive(qty) && qty <= 100000, "Enter 1–100,000 whole shares");
@@ -42,19 +74,41 @@ export function submit(a, { symbol, side, kind, qty, trigger = 0 }, time) {
   const q = a.quotes[symbol],
     buy = side === "buy";
   assert(
-    kind !== "stop" || (buy ? trigger > q.ask : trigger < q.bid),
+    !kind.startsWith("stop") || (buy ? trigger > q.ask : trigger < q.bid),
     "Buy stops go above ask, sell stops below bid",
   );
-  const reserved = a.orders
-    .filter(
-      (o) => o.status === "open" && o.symbol === symbol && o.side === "sell",
-    )
-    .reduce((n, o) => n + o.left, 0);
+  assert(
+    tif === "gtc" || (tif === "ioc" && !kind.startsWith("stop")),
+    "Immediate or cancel requires market or limit",
+  );
+  assert(
+    kind !== "stop-limit" || validPrice(limit),
+    "Enter a valid limit price",
+  );
+  assert(
+    [fee, slip].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 100),
+    "Use whole cents from 0 to 100 for costs",
+  );
+  const basis =
+    kind === "stop-limit" ? limit : kind === "market" ? q.ask : trigger;
+  if (exits)
+    assert(
+      buy &&
+        validPrice(exits.stop) &&
+        validPrice(exits.target) &&
+        exits.stop < basis &&
+        exits.target > basis,
+      "Place the stop below and the target above the entry estimate",
+    );
   assert(
     buy
-      ? qty * (kind === "market" ? q.ask : trigger) <= a.cash
-      : qty + reserved <= (a.positions[symbol]?.qty || 0),
-    buy ? "Insufficient paper cash" : "Insufficient uncommitted shares",
+      ? qty *
+          (basis + fee + (kind === "market" || kind === "stop" ? slip : 0)) <=
+          a.cash
+      : qty <= freeShares(a, symbol),
+    buy
+      ? "Insufficient paper cash"
+      : "Insufficient free shares. Cancel pending exits first.",
   );
   const o = {
     id: ++a.seq,
@@ -63,6 +117,11 @@ export function submit(a, { symbol, side, kind, qty, trigger = 0 }, time) {
     kind,
     qty,
     trigger,
+    limit,
+    tif,
+    exits,
+    fee,
+    slip,
     left: qty,
     status: "open",
     time,
@@ -75,6 +134,37 @@ export function cancel(a, id) {
   const o = a.orders.find((o) => o.id === id && o.status === "open");
   assert(o, "Order is no longer open");
   o.status = "cancelled";
+  if (o.peer) {
+    const other = a.orders.find((x) => x.id === o.peer);
+    if (other?.status === "open") other.status = "cancelled";
+  }
+}
+// Each entry fill creates a pair for exactly those shares. Both legs draw
+// from one remaining quantity and first become eligible on the following quote.
+function protect(a, o, qty, time) {
+  const id = a.seq + 1;
+  for (const [kind, trigger, peer] of [
+    ["stop", o.exits.stop, id + 1],
+    ["limit", o.exits.target, id],
+  ]) {
+    a.orders.push({
+      id: ++a.seq,
+      peer,
+      fee: o.fee,
+      slip: o.slip,
+      parent: o.id,
+      side: "sell",
+      kind,
+      trigger,
+      time,
+      symbol: o.symbol,
+      qty,
+      left: qty,
+      status: "open",
+      armed: false,
+      tif: "gtc",
+    });
+  }
 }
 export function quote(a, q) {
   if (
@@ -90,26 +180,47 @@ export function quote(a, q) {
   if (old && BigInt(old.key) >= BigInt(q.key)) return false;
   a.quotes[q.symbol] = { ...q };
   let { bids, asks } = q;
-  for (const o of a.orders) {
+  for (const alarm of a.alerts || []) {
+    if (
+      alarm.status === "watching" &&
+      alarm.symbol === q.symbol &&
+      (alarm.above ? q.bid >= alarm.at : q.bid <= alarm.at)
+    ) {
+      alarm.status = "triggered";
+      alarm.time = q.time;
+      alarm.price = q.bid;
+    }
+  }
+  const count = a.orders.length;
+  for (let index = 0; index < count; index++) {
+    const o = a.orders[index];
     if (o.symbol !== q.symbol || o.status !== "open" || q.time < o.time)
       continue;
-    const buy = o.side === "buy",
-      price = buy ? q.ask : q.bid;
-    if (o.kind === "limit" && (buy ? price > o.trigger : price < o.trigger))
-      continue;
-    if (o.kind === "stop" && !o.armed) {
+    const buy = o.side === "buy";
+    let price = buy ? q.ask : q.bid;
+    if (o.kind.startsWith("stop") && !o.armed) {
       if (buy ? price < o.trigger : price > o.trigger) continue;
       o.armed = true;
     }
+    const bound =
+      o.kind === "limit" ? o.trigger : o.kind === "stop-limit" ? o.limit : 0;
+    if (o.tif === "ioc") o.status = "expired";
+    if (bound && (buy ? price > bound : price < bound)) continue;
+    // Charge adverse slippage after triggering. Limits still bound the execution price.
+    const raw = price;
+    price = buy
+      ? Math.min(price + (o.slip || 0), bound || Infinity)
+      : Math.max(price - (o.slip || 0), bound || 1);
+    const perShare = Math.min(price, o.fee || 0);
     const p = a.positions[q.symbol] ?? { qty: 0, cost: 0, realized: 0 };
-    const available = buy ? Math.floor(a.cash / price) : p.qty;
+    const available = buy ? Math.floor(a.cash / (price + perShare)) : p.qty;
     if (!available) {
       o.status = "rejected";
       continue;
     }
     const qty = Math.min(o.left, buy ? asks : bids, available);
     if (!qty) continue;
-    const value = price * qty;
+    const value = (price + (buy ? perShare : -perShare)) * qty;
     if (buy) {
       asks -= qty;
       p.cost += value;
@@ -130,11 +241,20 @@ export function quote(a, q) {
     a.positions[q.symbol] = p;
     o.left -= qty;
     if (!o.left) o.status = "filled";
+    if (o.exits) protect(a, o, qty, q.time);
+    if (o.peer) {
+      const sibling = a.orders.find((x) => x.id === o.peer);
+      sibling.left -= qty;
+      sibling.reduced = (sibling.reduced || 0) + qty;
+      if (!sibling.left) sibling.status = "cancelled";
+    }
     a.fills.push({
       id: o.id + "-" + q.key,
       symbol: o.symbol,
       qty,
       price,
+      fee: perShare * qty,
+      slippage: Math.abs(price - raw) * qty,
       side: o.side,
       time: q.time,
     });
@@ -159,6 +279,38 @@ export function iex(m, now = Date.now()) {
 export function reduce(a, e) {
   if (e.type === "quote") return quote(a, e.q);
   if (e.type === "order") return submit(a, e.ticket, e.time);
+  if (e.type === "alert") {
+    const q = a.quotes[e.symbol];
+    assert(
+      q && validPrice(e.at) && e.at !== q.bid,
+      "Choose a price above or below bid",
+    );
+    a.alerts ??= [];
+    a.alertSeq ??= 0;
+    assert(
+      a.alerts.filter((x) => x.status === "watching").length < 50,
+      "Limit of 50 active alerts",
+    );
+    a.alerts.push({
+      id: ++a.alertSeq,
+      at: e.at,
+      symbol: e.symbol,
+      above: e.at > q.bid,
+      status: "watching",
+    });
+    return;
+  }
+  if (e.type === "dismiss") {
+    const alert = a.alerts?.find((x) => x.id === e.id);
+    assert(alert, "Unknown alert");
+    alert.status = "dismissed";
+    return;
+  }
+  if (e.type === "cancelAll") {
+    for (const order of a.orders)
+      if (order.status === "open") cancel(a, order.id);
+    return;
+  }
   if (e.type === "cancel") return cancel(a, e.id);
   throw Error("Unknown event");
 }

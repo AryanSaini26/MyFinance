@@ -757,3 +757,120 @@
     overflow-wrap: anywhere;
   }
 }
+/* Match the trading workspace while keeping existing dashboard layouts. */
+body .mx {
+  --mx-line: #2a3340;
+  --mx-bg: #131820;
+  --mx-dim: #adb8c9;
+  --mx-mint: #65dfbd;
+  background: #0d1016;
+  color: #e8edf4;
+  border: 1px solid var(--mx-line);
+  border-radius: 13px;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -0.008em;
+}
+.mx .mx-top {
+  background: #12161d;
+  border-radius: 12px 12px 0 0;
+}
+.mx .mx-top a[href^="/terminal"] {
+  color: #bbd1ff;
+  background: #1a2a44;
+  border: 1px solid #354968;
+  border-radius: 7px;
+  padding: 8px 12px;
+  text-decoration: none;
+  font-weight: 550;
+}
+.mx .mx-top a[href^="/terminal"]:hover {
+  background: #23395d;
+}
+.mx .mx-shell nav {
+  background: #10141b;
+}
+.mx .mx-shell nav small {
+  font-size: 11px;
+  text-transform: none;
+  color: var(--mx-dim);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.mx .mx-shell nav button {
+  font-size: 13px;
+  font-weight: 460;
+  border-radius: 6px;
+  color: var(--mx-dim);
+}
+.mx .mx-shell nav button:hover {
+  background: #191e27;
+  color: #fff;
+}
+.mx .mx-shell nav button[aria-pressed="true"] {
+  background: #1b2b43;
+  border-color: #2e415c;
+  color: #c0d6ff;
+}
+.mx .mx-body :is(h2, h3, h4) {
+  letter-spacing: -0.028em;
+  font-weight: 570;
+}
+.mx .mx-body p {
+  line-height: 1.58;
+}
+.mx .mx-panel,
+.mx .mx-body .mx-metrics > div,
+.mx .wp .wp-pin {
+  border-radius: 10px;
+  background: var(--mx-bg);
+  box-shadow: none;
+  border-color: var(--mx-line);
+}
+.mx .mx-panel .mx-panel {
+  background: #171c24;
+}
+.mx
+  .mx-body
+  :is(
+    input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+    textarea,
+    select
+  ) {
+  background-color: #0e1219;
+  border: 1px solid #35404d;
+  border-radius: 6px;
+  color: #edf2f7;
+}
+.mx .mx-body button {
+  border-radius: 7px;
+  font-weight: 500;
+}
+.mx .mx-body button.mx-go {
+  background: var(--mx-mint);
+  color: #0c1915;
+  font-weight: 600;
+}
+.mx .mx-body table {
+  font-variant-numeric: tabular-nums;
+}
+.mx .mx-body th {
+  font-weight: 500;
+  color: var(--mx-dim);
+}
+.mx .mx-body :is(input, select, button):focus-visible {
+  outline: 2px solid #9dbdff;
+  outline-offset: 2px;
+}
+@media (max-width: 650px) {
+  .mx .mx-top {
+    gap: 10px;
+    padding: 14px;
+  }
+  .mx .mx-top .shortcuts {
+    gap: 8px;
+  }
+  .mx .mx-top .shortcuts :is(button, a) {
+    font-size: 13px;
+  }
+}

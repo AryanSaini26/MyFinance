@@ -156,3 +156,94 @@ if (process.argv.includes("--bench")) {
     }),
   );
 }
+// The two exits share one reservation. Neither can consume the entry quote.
+{
+  const book = account("paired");
+  const events = [];
+  function run(e) {
+    events.push(e);
+    return reduce(book, e);
+  }
+  const send = (i, ask, asks = 50, bids = 50) =>
+    run({ type: "quote", q: { ...q(i, ask, asks), bids } });
+  send(0, 1000);
+  run({ type: "alert", symbol: "S", at: 1100 });
+  run({
+    type: "order",
+    time: 1,
+    ticket: { ...order(), exits: { stop: 950, target: 1100 } },
+  });
+  send(1, 1000, 4);
+  assert.equal(book.positions.S.qty, 4);
+  assert.equal(book.orders.length, 3);
+  assert.throws(
+    () => submit(book, { ...order("market", "sell"), qty: 1 }, 1),
+    /free shares/,
+  );
+  send(2, 1000, 6);
+  assert.equal(book.orders.length, 5);
+  send(3, 1105, 10, 2);
+  assert.equal(book.orders[1].left, 2);
+  assert.equal(book.alerts[0].price, 1104);
+  assert.equal(send(3, 1105), false);
+  send(4, 930);
+  assert.equal(book.positions.S.qty, 0);
+  assert.equal(book.orders.filter((o) => o.status === "open").length, 0);
+  assert.equal(book.alerts[0].price, 1104);
+  assert.equal(book.cash, book.opening + 2 * 104 - 8 * 71);
+  assert.deepEqual(replay("paired", events), book);
+}
+{
+  const book = account("limit");
+  quote(book, q(0));
+  submit(book, { ...order("stop-limit", "buy", 1020), limit: 1030 }, 1);
+  quote(book, q(1, 1100));
+  assert.equal(book.orders[0].armed, true);
+  assert.equal(book.fills.length, 0);
+  quote(book, q(2, 1010, 10));
+  assert.equal(book.positions.S.qty, 10);
+  submit(book, { ...order("market", "sell"), tif: "ioc" }, 1);
+  quote(book, q(3));
+  assert.equal(book.positions.S.qty, 2);
+  assert.equal(book.orders[1].status, "expired");
+  quote(book, q(4));
+  assert.equal(book.positions.S.qty, 2);
+  submit(book, { ...order("limit", "buy", 900), tif: "ioc" }, 1);
+  quote(book, q(5));
+  quote(book, q(6, 800));
+  assert.equal(book.positions.S.qty, 2);
+  assert.throws(() =>
+    submit(book, { ...order(), exits: { target: 600, stop: 500 } }, 1),
+  );
+  assert.throws(() =>
+    submit(book, { ...order("stop", "buy", 1000), tif: "ioc" }, 1),
+  );
+  submit(book, { ...order(), exits: { target: 1050, stop: 750 } }, 1);
+  quote(book, q(7, 800, 10));
+  cancel(book, book.orders.at(-1).id);
+  assert.equal(book.orders.at(-2).status, "cancelled");
+  submit(book, { ...order("market", "sell"), qty: 12 }, 1);
+  reduce(book, { type: "cancelAll" });
+  assert.ok(book.orders.every((o) => o.status !== "open"));
+}
+console.log(
+  "Bracket quantities, reservation, OCO reversal, stop-limit gap, IOC expiry, alerts, cancels and replay passed",
+);
+{
+  const book = account("costs");
+  quote(book, q(1, 1000));
+  submit(book, { ...order("limit", "buy", 1001), slip: 5, fee: 2 }, 1);
+  quote(book, q(2, 1000, 10));
+  assert.equal(book.fills[0].price, 1001);
+  assert.equal(book.fills[0].fee, 20);
+  assert.equal(book.fills[0].slippage, 10);
+  assert.equal(book.cash, book.opening - 10030);
+  submit(book, { ...order("market", "sell"), slip: 2, fee: 1 }, 1);
+  quote(book, q(3, 1101));
+  quote(book, q(4, 1101));
+  assert.equal(book.realized, 940);
+  assert.equal(book.cash, book.opening + book.realized);
+  assert.throws(() => submit(book, { ...order(), fee: -1 }, 1));
+  assert.throws(() => submit(book, { ...order(), slip: 0.5 }, 1));
+}
+console.log("Fees, limit protection, slippage and realized P&L reconciled");

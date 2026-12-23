@@ -1,4 +1,4 @@
-import { account, totals, reduce } from "./engine.mjs";
+import { account, totals, reduce, freeShares } from "./engine.mjs";
 const $ = (id) => document.getElementById(id),
   all = (q) => [...document.querySelectorAll(q)],
   cash = (c) =>
@@ -41,6 +41,24 @@ let s = tickers[0],
   trades = new Set(),
   pending = false,
   conflict = false;
+const params = {
+  span: 70,
+  line: false,
+  avg: true,
+  markers: true,
+  pins: [],
+  expand: false,
+  sort: "list",
+  period: "5",
+  width: "53",
+  light: false,
+};
+try {
+  Object.assign(
+    params,
+    JSON.parse(localStorage.getItem("mf.desk.preferences")),
+  );
+} catch {}
 const key = () =>
   "mf.terminal.1." + (live ? "iex" : "demo") + $("book").selectedIndex;
 const note = (t) => ($("insight").textContent = t);
@@ -63,12 +81,16 @@ window.addEventListener("storage", (e) => {
 });
 function build() {
   state = account(key());
+  chartKey = "";
+  cursorBar = null;
   history = {};
   frame = 0;
   for (const e of events.slice(0, cursor)) apply(e);
 }
 function switchBook() {
   paused = live;
+  $("fee").value = 0;
+  $("slip").value = 0;
   fresh = {};
   vol = {};
   trades.clear();
@@ -80,7 +102,14 @@ function switchBook() {
   events = !live && Array.isArray(saved) ? saved : [];
   cursor = events.length;
   build();
-  if (live && saved?.id === key()) state = saved;
+  if (live && saved?.id === key()) {
+    state = saved;
+    state.alerts ??= [];
+    state.alertSeq ??= 0;
+  }
+  $("guard").checked = false;
+  $("kind").value = "market";
+  $("tif").value = "gtc";
   if (!live && !events.length) {
     for (let j = 0; j < 320; j++) tick(false);
     persist();
@@ -88,15 +117,22 @@ function switchBook() {
   note(
     live
       ? "Waiting for fresh quotes."
-      : "Synthetic prices · Choose a side, place an order and step forward.",
+      : "Synthetic session · Click the chart to draft an order or set an alert.",
   );
   select(s);
 }
 function record(q) {
-  if (!reduce(state, { type: "quote", q })) return;
+  const armed = state.alerts.filter(
+    (x) => x.status === "watching" && x.symbol === q.symbol,
+  );
+  if (!reduce(state, { type: "quote", q })) return false;
+  for (const x of armed)
+    if (x.status === "triggered")
+      note("Alert · " + q.symbol + " bid reached " + cash(q.bid));
   const h = (history[q.symbol] ??= []);
   h.push(q);
   if (h.length > 1500) h.shift();
+  return true;
 }
 function apply(e) {
   if (e.type !== "tick") {
@@ -149,11 +185,18 @@ function chooseTab(t) {
   draw();
 }
 function select(symbol) {
+  if (s !== symbol) {
+    $("guard").checked = false;
+    cursorBar = null;
+    $("kind").value = "market";
+    $("tif").value = "gtc";
+  }
   s = symbol;
   const q = state.quotes[s];
   $("price").value = q
     ? ((side === "buy" ? q.ask : q.bid) / 100).toFixed(2)
     : "";
+  $("bound").value = $("price").value;
   draw();
 }
 function ready() {
@@ -164,35 +207,216 @@ function ready() {
       (feed === "IEX" && fresh[s] && Date.now() - state.quotes[s].time < 15000))
   );
 }
+function cents(id) {
+  return Math.round(100 * Number($(id).value));
+}
+function estimate() {
+  const q = state.quotes[s],
+    kind = $("kind").value;
+  return kind === "stop-limit"
+    ? cents("bound")
+    : kind === "market"
+      ? side === "buy"
+        ? q?.ask
+        : q?.bid
+      : cents("price");
+}
 function ticket() {
   const q = state.quotes[s],
     qty = Number($("qty").value),
     kind = $("kind").value;
+  $("ticketSymbol").textContent = s + "  /  USD";
   $("trigger").hidden = kind === "market";
-  $("trigger").firstChild.nodeValue =
-    kind === "stop" ? "Stop price" : "Limit price";
+  $("trigger").firstChild.nodeValue = kind.startsWith("stop")
+    ? "Stop price"
+    : "Limit price";
   $("price").required = kind !== "market";
   $("price").disabled = kind === "market";
+  $("limitRow").hidden = kind !== "stop-limit";
+  $("bound").required = kind === "stop-limit";
+  $("bound").disabled = kind !== "stop-limit";
+  if (kind.startsWith("stop")) $("tif").value = "gtc";
+  $("tif").disabled = kind.startsWith("stop");
+  $("guard").parentElement.hidden = side !== "buy";
+  const protectedBuy = side === "buy" && $("guard").checked;
+  $("exits").hidden = !protectedBuy;
+  for (const k of ["target", "loss"]) {
+    $(k).disabled = !protectedBuy;
+    $(k).required = protectedBuy;
+  }
   $("buy").setAttribute("aria-pressed", side === "buy");
   $("sell").setAttribute("aria-pressed", side === "sell");
   $("place").className = "primary " + side;
-  $("place").disabled = !ready();
+  const price = estimate(),
+    amount = qty * price,
+    free = freeShares(state, s);
+  const cost =
+    +$("fee").value +
+    (["market", "stop"].includes(kind) ? +$("slip").value : 0);
+  $("costTotal").textContent = cost ? "up to " + cash(cost * qty) : "";
+  const issue = !ready()
+    ? "Waiting for a fresh quote"
+    : !Number.isSafeInteger(qty) || qty <= 0 || qty > 100000
+      ? "Enter 1–100,000 whole shares"
+      : !price
+        ? "Enter an order price"
+        : side === "buy" && amount + qty * cost > state.cash
+          ? "Exceeds available cash"
+          : side === "sell" && qty > free
+            ? "Exceeds available shares"
+            : protectedBuy &&
+                !(
+                  cents("target") > price &&
+                  cents("loss") < price &&
+                  cents("loss") > 0
+                )
+              ? "Check target and stop levels"
+              : "";
+  $("place").disabled = !!issue;
   $("place").textContent = (side === "buy" ? "Buy " : "Sell ") + qty + " " + s;
-  $("estimate").textContent = q
-    ? "Est. " +
-      cash(
-        qty *
-          (kind === "market"
-            ? side === "buy"
-              ? q.ask
-              : q.bid
-            : Math.round(100 * Number($("price").value))),
-      )
-    : "Awaiting quote";
+  const row = (k, v) => "<div><span>" + k + "</span><b>" + v + "</b></div>";
+  $("estimate").innerHTML =
+    row("Est. value", price ? cash(amount) : "—") +
+    row(
+      side === "buy" ? "Cash available" : "Available to sell",
+      side === "buy" ? cash(state.cash) : free + " shares",
+    ) +
+    (protectedBuy && price
+      ? row(
+          "To stop / target",
+          cash((price - cents("loss")) * qty) +
+            " / " +
+            cash((cents("target") - price) * qty),
+        )
+      : "");
   $("hint").textContent =
-    live && !ready()
-      ? "Paused · waiting for a fresh IEX quote"
-      : "Next fresh quote · Good until cancelled";
+    issue ||
+    ($("tif").value === "ioc"
+      ? "Next quote only · Remainder expires"
+      : "Simulated fill at next eligible quote");
+  $("hint").classList.toggle("warn", !!issue);
+}
+$("guard").onchange = () => {
+  const p = estimate();
+  if (p > 0) {
+    $("target").value = ((p * 1.02) / 100).toFixed(2);
+    $("loss").value = ((p * 0.99) / 100).toFixed(2);
+  }
+  ticket();
+};
+$("max").onclick = () => {
+  $("qty").value = Math.min(
+    100000,
+    side === "sell"
+      ? freeShares(state, s)
+      : Math.floor(
+          state.cash /
+            ((estimate() || Infinity) +
+              Number($("fee").value) +
+              (["market", "stop"].includes($("kind").value)
+                ? Number($("slip").value)
+                : 0)),
+        ),
+  );
+  ticket();
+};
+function level(price) {
+  if (!ready()) {
+    note("Select a fresh quote to set a price.");
+    return;
+  }
+  $("levelTitle").textContent = s + " · Price actions";
+  $("levelPrice").value = (price / 100).toFixed(2);
+  $("levelPrice").oninput();
+  $("level").showModal();
+}
+$("levelPrice").oninput = () => {
+  const q = state.quotes[s];
+  if (!q) return;
+  const at = cents("levelPrice");
+  $("direction").textContent =
+    at === q.bid
+      ? "Choose a price away from the current bid."
+      : "Alert once when bid reaches " +
+        cash(at) +
+        " or " +
+        (at > q.bid ? "higher" : "lower") +
+        ". Active book only.";
+};
+$("levelForm").onsubmit = (e) => {
+  e.preventDefault();
+  if (!ready() || cents("levelPrice") === state.quotes[s].bid) {
+    $("direction").textContent =
+      "Wait for a fresh quote and choose a price away from the bid.";
+    return;
+  }
+  $("level").close();
+  transact({ type: "alert", symbol: s, at: cents("levelPrice") });
+};
+$("alarm").onclick = () => level((state.quotes[s]?.bid || 0) + 10);
+$("cancelAll").onclick = () => {
+  if (
+    confirm(
+      "Cancel all remaining orders for this book, including linked exits?",
+    )
+  )
+    transact({ type: "cancelAll" });
+};
+$("sort").onchange = () => {
+  params.sort = $("sort").value;
+  savePrefs();
+  draw();
+};
+$("pin").onclick = () => {
+  params.pins = params.pins.includes(s)
+    ? params.pins.filter((x) => x !== s)
+    : params.pins.concat(s);
+  savePrefs();
+  draw();
+};
+for (const k of [
+  "avg",
+  "markers",
+  "line",
+  "candles",
+  "expand",
+  "plus",
+  "minus",
+]) {
+  $(k).onclick = () => {
+    if (k === "line" || k === "candles") params.line = k === "line";
+    else if (k === "plus" || k === "minus")
+      params.span = Math.max(
+        16,
+        Math.min(175, params.span + (k === "plus" ? -18 : 18)),
+      );
+    else params[k] = !params[k];
+    cursorBar = null;
+    savePrefs();
+    draw();
+  };
+}
+function savePrefs() {
+  params.light = document.body.classList.contains("light");
+  params.period = $("period").value;
+  params.width = $("width").value;
+  try {
+    localStorage.setItem("mf.desk.preferences", JSON.stringify(params));
+  } catch {}
+}
+function applyPrefs() {
+  document.body.classList.toggle("focus", params.expand);
+  $("expand").textContent = params.expand ? "Exit focus" : "Focus";
+  $("candles").setAttribute("aria-pressed", !params.line);
+  for (const k of ["avg", "markers", "line", "expand"])
+    $(k).setAttribute("aria-pressed", !!params[k]);
+  $("pin").textContent = params.pins.includes(s) ? "★" : "☆";
+  $("pin").setAttribute("aria-pressed", params.pins.includes(s));
+  $("pin").setAttribute(
+    "aria-label",
+    params.pins.includes(s) ? "Unpin symbol" : "Pin symbol",
+  );
+  $("alarm").disabled = !ready();
 }
 function transact(e) {
   if (conflict) return;
@@ -201,9 +425,23 @@ function transact(e) {
       reduce(state, e);
       persist();
     } else append(e);
+    if (e.type === "alert" || e.type === "dismiss") {
+      note(
+        e.type === "alert"
+          ? "Bid alert saved for this book."
+          : "Alert dismissed.",
+      );
+      chooseTab("Alerts");
+      return;
+    }
+    if (e.type === "cancelAll") {
+      note("Open orders cancelled.");
+      chooseTab("Orders");
+      return;
+    }
     note(
       e.type === "cancel"
-        ? "Remainder cancelled."
+        ? "Remainder and any linked exit cancelled."
         : paused && !live
           ? "Accepted. Press Step to process the next quote."
           : "Accepted for the next quote.",
@@ -224,7 +462,15 @@ $("ticket").onsubmit = (e) => {
       side,
       qty: Number($("qty").value),
       kind: $("kind").value,
-      trigger: Math.round(100 * Number($("price").value)),
+      fee: +$("fee").value,
+      slip: +$("slip").value,
+      trigger: cents("price"),
+      limit: cents("bound"),
+      tif: $("tif").value,
+      exits:
+        side === "buy" && $("guard").checked
+          ? { stop: cents("loss"), target: cents("target") }
+          : null,
     },
   });
 };
@@ -233,137 +479,278 @@ for (const id of ["buy", "sell"])
     side = id;
     select(s);
   };
-for (const id of ["kind", "price", "qty"]) $(id).oninput = ticket;
+for (const id of [
+  "kind",
+  "price",
+  "qty",
+  "bound",
+  "target",
+  "loss",
+  "tif",
+  "fee",
+  "slip",
+])
+  $(id).oninput = ticket;
+let chartKey = "",
+  cursorBar = null,
+  view;
 function chart(h) {
-  const step = Number($("period").value),
-    bars = [];
-  for (let i = 0; i < h.length; i += step) {
-    const rows = h.slice(i, i + step),
-      v = rows.map((q) => (q.bid + q.ask) / 2);
-    bars.push({
-      o: v[0],
-      c: v.at(-1),
-      hi: Math.max(...v),
-      lo: Math.min(...v),
-      size: rows.reduce((a, q) => a + q.bids + q.asks, 0),
-      t: rows[0].time,
-    });
+  const step = +$("period").value,
+    el = $("chart");
+  const kw = [
+    s,
+    key(),
+    h.length,
+    h.at(-1)?.key,
+    state.seq,
+    state.fills.length,
+    step,
+    params.span,
+    params.line,
+    params.avg,
+    params.markers,
+    Math.floor(el.clientWidth),
+    state.orders.at(-1)?.status,
+  ].join("/");
+  if (chartKey === kw) return;
+  chartKey = kw;
+  const bars = [];
+  const seconds = step < 0 ? -step * 1000 : 0;
+  for (let i = 0; i < h.length; i++) {
+    const q = h[i],
+      v = (q.bid + q.ask) / 2;
+    const bucket = seconds
+      ? Math.floor(q.time / seconds)
+      : Math.floor(i / step);
+    if (bars.at(-1)?.bucket !== bucket)
+      bars.push({
+        bucket,
+        o: v,
+        c: v,
+        hi: v,
+        lo: v,
+        size: 0,
+        t: q.time,
+        end: q.time,
+      });
+    const b = bars.at(-1);
+    b.hi = Math.max(b.hi, v);
+    b.lo = Math.min(b.lo, v);
+    b.c = v;
+    b.size += q.bids + q.asks;
+    b.end = q.time;
   }
-  const b = bars.slice(-70),
+  const b = bars.slice(-params.span),
     last = b.at(-1);
-  $("chart").setAttribute(
-    "viewBox",
-    innerWidth < 660 ? "0 0 460 336" : "0 0 720 336",
-  );
-  const w = innerWidth < 660 ? 382 : 640;
+  const W = Math.max(335, el.clientWidth || 640),
+    H = Math.min(440, Math.max(265, Math.round(W * 0.48))),
+    w = W - 78,
+    base = H - 82;
+  el.setAttribute("viewBox", "0 0 " + W + " " + H);
   if (!last) {
-    $("chart").innerHTML =
-      '<text x="20" y="160" fill="var(--mut)">Waiting for fresh quotes</text>';
+    el.innerHTML =
+      '<text x="18" y="50" fill="var(--mut)">Awaiting a fresh quote</text>';
     $("ohlc").textContent = "No ticks yet";
+    view = null;
     return;
   }
-  const lo = Math.min(...b.map((x) => x.lo)) - 2,
-    hi = Math.max(...b.map((x) => x.hi)) + 2,
-    max = Math.max(...b.map((x) => x.size)),
-    y = (v) => 18 + (220 * (hi - v)) / (hi - lo),
-    dx = w / Math.max(15, b.length);
-  let svg = "";
-  for (let i = 0; i <= 4; i++) {
-    const p = hi - (i * (hi - lo)) / 4;
-    svg +=
-      '<path d="M8 ' +
-      y(p) +
-      "h" +
-      w +
-      '" stroke="var(--line)"/><text x="' +
-      (w + 13) +
-      '" y="' +
-      (y(p) + 4) +
-      '">' +
-      cash(p) +
-      "</text>";
-  }
-  b.forEach(({ o, c, hi, lo, size, t }, i) => {
-    const x = 8 + (i + 0.5) * dx,
-      color = "var(--" + tone(c - o) + ")",
-      width = Math.max(2, dx * 0.68);
-    svg +=
-      '<g fill="' +
-      color +
-      '"><title>' +
-      time(t) +
-      " UTC · " +
-      cash(c) +
-      '</title><path stroke="' +
-      color +
-      '" d="M' +
-      x +
-      " " +
-      y(hi) +
-      "V" +
-      y(lo) +
-      '"/><rect x="' +
-      (x - width / 2) +
-      '" width="' +
-      width +
-      '" y="' +
-      y(Math.max(o, c)) +
-      '" height="' +
-      Math.max(1.5, Math.abs(y(c) - y(o))) +
-      '"/><rect x="' +
-      (x - width / 2) +
-      '" width="' +
-      width +
-      '" y="' +
-      (300 - (46 * size) / max) +
-      '" height="' +
-      (46 * size) / max +
-      '" opacity=".46"/></g>';
-    if (i % Math.ceil(b.length / 4) === 0)
-      svg +=
-        '<text x="' + Math.min(w - 53, x) + '" y="322">' + time(t) + "</text>";
+  let sum = 0;
+  bars.forEach((bar, i) => {
+    sum += bar.c;
+    if (i >= 20) sum -= bars[i - 20].c;
+    if (i >= 19 && params.avg) bar.ma = sum / 20;
   });
-  $("chart").innerHTML =
-    '<g fill="var(--mut)" font-family="monospace" font-size="12">' +
+  const min = Math.min(...b.map((x) => Math.min(x.lo, x.ma ?? Infinity))),
+    max = Math.max(...b.map((x) => Math.max(x.hi, x.ma ?? 0))),
+    pad = Math.max(2, (max - min) * 0.1);
+  const lo = min - pad,
+    hi = max + pad,
+    y = (v) => 12 + ((base - 12) * (hi - v)) / (hi - lo),
+    dx = w / Math.max(8, b.length),
+    x = (i) => 10 + (i + 0.5) * dx,
+    volMax = Math.max(...b.map((x) => x.size));
+  let svg = "";
+  const path = (d, color, attr = "") =>
+    '<path d="' + d + '" stroke="' + color + '" fill="none" ' + attr + "/>";
+  const label = (x, y, v, c = "var(--mut)") =>
+    '<text x="' + x + '" y="' + y + '" fill="' + c + '">' + v + "</text>";
+  for (let i = 0; i <= 4; i++) {
+    const p = hi - ((hi - lo) * i) / 4;
+    svg += path("M10 " + y(p) + "h" + w, "var(--line)");
+    if (Math.abs(y(p) - y(last.c)) > 15)
+      svg += label(w + 18, y(p) + 4, (p / 100).toFixed(2));
+  }
+  const fills = params.markers
+    ? state.fills.slice(-400).filter((f) => f.symbol === s)
+    : [];
+  b.forEach((bar, i) => {
+    const { o, c, size, t } = bar,
+      X = x(i),
+      width = Math.max(1, dx * 0.69),
+      color = "var(--" + tone(c - o) + ")";
+    if (!params.line)
+      svg +=
+        path("M" + X + " " + y(bar.hi) + "V" + y(bar.lo), color) +
+        '<rect fill="' +
+        color +
+        '" x="' +
+        (X - width / 2) +
+        '" width="' +
+        width +
+        '" y="' +
+        y(Math.max(o, c)) +
+        '" height="' +
+        Math.max(1.25, Math.abs(y(c) - y(o))) +
+        '"/>';
+    const height = (42 * size) / volMax;
+    svg +=
+      '<rect fill="' +
+      color +
+      '" opacity=".42" x="' +
+      (X - width / 2) +
+      '" width="' +
+      width +
+      '" y="' +
+      (H - 27 - height) +
+      '" height="' +
+      height +
+      '"/>';
+    if (i % Math.ceil(b.length / (W < 520 ? 3 : 5)) === 0)
+      svg += label(Math.min(w - 40, X), H - 7, time(t));
+    const mark = fills.find((f) => f.time >= t && f.time <= bar.end);
+    if (mark)
+      svg += label(
+        X - 3,
+        mark.side === "buy" ? y(bar.lo) + 14 : y(bar.hi) - 5,
+        mark.side === "buy" ? "▲" : "▼",
+        mark.side === "buy" ? "var(--up)" : "var(--down)",
+      );
+  });
+  const curve = (field) =>
+    b
+      .map((bar, i) =>
+        bar[field] !== undefined ? x(i) + " " + y(bar[field]) : "",
+      )
+      .filter(Boolean)
+      .join(" L");
+  if (params.line)
+    svg += path("M" + curve("c"), "var(--accent)", 'stroke-width="1.9"');
+  if (last.ma !== undefined)
+    svg += path("M" + curve("ma"), "var(--orange)", 'stroke-width="1.45"');
+  const hue = "var(--" + tone(last.c - last.o) + ")";
+  svg +=
+    path(
+      "M10 " + y(last.c) + "h" + w,
+      hue,
+      'stroke-dasharray="3 4" opacity=".75"',
+    ) +
+    '<rect x="' +
+    (w + 10) +
+    '" width="67" y="' +
+    (y(last.c) - 10) +
+    '" height="20" rx="3" fill="' +
+    hue +
+    '"/>' +
+    label(w + 16, y(last.c) + 4, (last.c / 100).toFixed(2), "var(--bg)");
+  el.innerHTML =
+    '<g font-size="11" font-variant-numeric="tabular-nums">' +
     svg +
-    '<path d="M8 ' +
-    y(last.c) +
-    "h" +
-    w +
-    '" stroke="var(--accent)" stroke-dasharray="4 5"/></g>';
-  $("ohlc").textContent =
-    "O " +
-    cash(last.o) +
-    "   H " +
-    cash(last.hi) +
-    "   L " +
-    cash(last.lo) +
-    "   C " +
-    cash(last.c) +
-    " · " +
-    (live ? "Volume " + (vol[s] || 0).toLocaleString() : "Size " + last.size);
+    '<g id="cross"></g></g>';
+  view = { b, x, y, w, H, dx, hi, lo, base, label, path };
+  inspect(cursorBar);
 }
+function inspect(i, py) {
+  if (!view) return;
+  const { b, x, y, w, H, base, hi, lo, path, label } = view;
+  cursorBar = i === null ? null : Math.max(0, Math.min(b.length - 1, i));
+  const bar = b[cursorBar ?? b.length - 1];
+  const Y = Math.max(12, Math.min(base, py ?? y(bar.c)));
+  view.level = Math.max(
+    1,
+    Math.round(hi - ((Y - 12) / (base - 12)) * (hi - lo)),
+  );
+  $("cross").innerHTML =
+    cursorBar === null
+      ? ""
+      : path(
+          "M" + x(cursorBar) + " 6V" + (H - 24) + "M10 " + Y + "h" + w,
+          "var(--mut)",
+          'stroke-dasharray="4 4"',
+        ) +
+        '<rect x="' +
+        (w + 10) +
+        '" width="67" y="' +
+        (Y - 10) +
+        '" height="20" rx="3" fill="var(--text)"/>' +
+        label(w + 16, Y + 4, (view.level / 100).toFixed(2), "var(--bg)");
+  $("ohlc").textContent =
+    (cursorBar === null ? "" : time(bar.t) + " · ") +
+    ["o", "hi", "lo", "c"]
+      .map((k) => k[0].toUpperCase() + " " + (bar[k] / 100).toFixed(2))
+      .join("   ") +
+    (bar.ma ? "   SMA " + (bar.ma / 100).toFixed(2) : "") +
+    (live ? "   Vol " + (vol[s] || 0).toLocaleString() : "");
+}
+const plot = $("chart");
+function pointer(e) {
+  if (!view) return;
+  const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+    plot.getScreenCTM().inverse(),
+  );
+  inspect(Math.floor((point.x - 10) / view.dx), point.y);
+}
+plot.onpointermove = pointer;
+plot.onpointerleave = () => inspect(null);
+plot.onclick = (e) => {
+  if (view) {
+    pointer(e);
+    level(view.level);
+  }
+};
+plot.onkeydown = (e) => {
+  if (!view) return;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    e.stopPropagation();
+    inspect(
+      (cursorBar ?? view.b.length - 1) + (e.key === "ArrowLeft" ? -1 : 1),
+    );
+  }
+  if (e.key === "Enter") {
+    e.preventDefault();
+    level(view.level);
+  }
+  if (e.key === "Escape") inspect(null);
+};
 function table() {
   const a = state,
     rows = [],
     fields = {
-      Positions: "Ticker|Shares|Avg cost|Bid|Value|Open P&L|Realized",
+      Positions: "Ticker|Shares|Avg cost|Bid|Value|Open P&L|Realized|Action",
+      Alerts: "Ticker|Condition|Threshold|Status|Observed bid|Time UTC|Action",
+      Quotes: "Time UTC|Ticker|Bid size|Bid|Ask|Ask size|Spread",
+      Performance:
+        "Book|Starting cash|Net equity|Return|Realized|Unrealized|Fills|Fees|Slippage",
       Orders: "Order|Symbol|Side|Type|Price|Filled|Status|Action",
-      Fills: "Time UTC|Symbol|Side|Shares|Price|Value",
+      Fills: "Time UTC|Symbol|Side|Shares|Price|Value|Fees|Slippage",
       Research: "Symbol|Sector|EPS|P/E|Cap ($B)|Source",
       Earnings: "Symbol|Earnings date|Source",
     };
   if (tab === "Positions")
     for (const [name, p] of Object.entries(a.positions)) {
       const bid = a.quotes[name].bid;
+      if (!p.qty) continue;
       rows.push([
-        name,
+        '<button data-name="' + name + '">' + name + "</button>",
         p.qty,
         p.qty ? cash(p.cost / p.qty) : "—",
         cash(bid),
         cash(p.qty * bid),
         cash(p.qty * bid - p.cost),
         cash(p.realized),
+        freeShares(a, name)
+          ? '<button data-closepos="' + name + '">Sell available</button>'
+          : "Reserved",
       ]);
     }
   if (tab === "Orders")
@@ -372,14 +759,65 @@ function table() {
         o.id,
         o.symbol,
         o.side,
-        o.kind,
-        o.kind === "market" ? "—" : cash(o.trigger),
-        o.qty - o.left + " / " + o.qty,
-        o.status === "open" && o.left < o.qty ? "partial" : o.status,
+        o.kind +
+          (o.peer ? " · OCO #" + o.parent : o.tif === "ioc" ? " · IOC" : ""),
+        o.kind === "market"
+          ? "—"
+          : cash(o.trigger) +
+            (o.kind === "stop-limit" ? " / " + cash(o.limit) : ""),
+        o.qty - o.left - (o.reduced || 0) + " / " + (o.qty - (o.reduced || 0)),
+        o.status === "open"
+          ? o.left < o.qty - (o.reduced || 0)
+            ? "partial"
+            : o.armed
+              ? "triggered"
+              : "open"
+          : o.status,
         o.status === "open"
           ? '<button data-cancel="' + o.id + '">Cancel</button>'
           : "—",
       ]);
+  if (tab === "Alerts")
+    for (const x of a.alerts.slice().reverse()) {
+      if (x.status === "dismissed") continue;
+      rows.push([
+        x.symbol,
+        x.above ? "Bid ≥" : "Bid ≤",
+        cash(x.at),
+        x.status,
+        x.price ? cash(x.price) : "—",
+        x.time ? time(x.time) : "—",
+        '<button data-dismiss="' + x.id + '">Dismiss</button>',
+      ]);
+    }
+  if (tab === "Quotes")
+    for (const q of (history[s] || []).slice(-35).reverse())
+      rows.push([
+        time(q.time),
+        q.symbol,
+        q.bids,
+        cash(q.bid),
+        cash(q.ask),
+        q.asks,
+        cash(q.ask - q.bid),
+      ]);
+  if (tab === "Performance") {
+    const m = totals(a);
+    rows.push([
+      $("book").value,
+      cash(a.opening),
+      cash(m.equity),
+      pct(100 * (m.equity / a.opening - 1)),
+      cash(a.realized),
+      cash(m.open),
+      a.fills.length,
+      cash(a.fills.reduce((v, f) => v + (f.fee || 0), 0)),
+      cash(a.fills.reduce((v, f) => v + (f.slippage || 0), 0)),
+    ]);
+  }
+  $("cancelAll").hidden =
+    tab !== "Orders" || !a.orders.some((o) => o.status === "open");
+  $("save").disabled = !a.fills.length;
   if (tab === "Fills")
     for (const f of a.fills.slice(-100).reverse())
       rows.push([
@@ -389,6 +827,8 @@ function table() {
         f.qty,
         cash(f.price),
         cash(f.qty * f.price),
+        cash(f.fee || 0),
+        cash(f.slippage || 0),
       ]);
   if (tab === "Research" || tab === "Earnings")
     tickers.forEach((name, i) => {
@@ -413,6 +853,14 @@ function table() {
       );
     });
   if (tab === "Earnings") rows.sort((a, b) => a[1].localeCompare(b[1]));
+  const empty = {
+    Positions:
+      "No open positions. Place a paper order or try the reconnect drill.",
+    Orders: "Orders for this book will appear here.",
+    Fills: "No executions yet.",
+    Quotes: "Waiting for quotes for " + s + ".",
+    Alerts: "Choose + Alert or click the chart to watch a bid price.",
+  };
   for (const b of all("[data-tab]"))
     b.classList.toggle("chosen", tab === b.dataset.tab);
   const grid = $("grid"),
@@ -429,7 +877,9 @@ function table() {
         )
         .join("") +
       "</tbody></table>" +
-      (!rows.length ? "<p>No " + tab.toLowerCase() + " yet.</p>" : "") +
+      (!rows.length
+        ? "<p>" + (empty[tab] || "No local data loaded.") + "</p>"
+        : "") +
       (live && ["Research", "Earnings"].includes(tab)
         ? '<p>Import symbol, EPS, cap in billions, earnings date <input aria-label="Fundamentals CSV" type="file" accept=".csv" id="csv"></p>'
         : "");
@@ -460,6 +910,7 @@ $("grid").onchange = async (e) => {
   table();
 };
 function draw() {
+  applyPrefs();
   const a = state,
     t = totals(a),
     q = a.quotes[s],
@@ -476,7 +927,7 @@ function draw() {
         "<div><small>" +
         k +
         '</small><b class="' +
-        (i > 2 ? tone(v) : "") +
+        (i > 2 && v ? tone(v) : "") +
         '">' +
         cash(v) +
         "</b></div>",
@@ -488,27 +939,61 @@ function draw() {
         start = history[n]?.[0]?.bid;
       return { n, i, p, d: p && start ? 100 * (p.bid / start - 1) : 0 };
     })
-    .sort((a, b) => b.d - a.d);
-  $("watch").innerHTML = movers
-    .map(
-      ({ n, p, d }) =>
-        '<button data-name="' +
-        n +
-        '" class="' +
-        (n === s ? "chosen" : "") +
-        '"><strong>' +
-        n +
-        "</strong><span>" +
-        (p ? cash(p.bid) : "—") +
-        '</span><span class="' +
-        tone(d) +
-        '">' +
-        (live && (!fresh[n] || Date.now() - p.time > 15000)
-          ? "stale"
-          : pct(d)) +
-        "</span></button>",
-    )
-    .join("");
+    .sort((a, b) =>
+      params.sort === "move"
+        ? b.d - a.d
+        : params.sort === "name"
+          ? a.n.localeCompare(b.n)
+          : Number(params.pins.includes(b.n)) -
+            Number(params.pins.includes(a.n)),
+    );
+  const shown = movers.filter(
+    (m) => params.sort !== "pins" || params.pins.includes(m.n),
+  );
+  const watch =
+    shown
+      .map(({ n, p, d }) => {
+        const stale = live && (!fresh[n] || !p || Date.now() - p.time > 15000);
+        const values = (history[n] || []).slice(-42).map((q) => q.bid),
+          min = Math.min(...values),
+          span = Math.max(1, Math.max(...values) - min);
+        const trace = values
+          .map((v, i) => i + "," + (20 - (18 * (v - min)) / span).toFixed(1))
+          .join(" ");
+        return (
+          '<button data-name="' +
+          n +
+          '" class="' +
+          (n === s ? "chosen" : "") +
+          '"><strong>' +
+          (params.pins.includes(n) ? "★ " : "") +
+          n +
+          '</strong><svg aria-hidden="true" viewBox="0 0 42 22" class="' +
+          tone(d) +
+          '"><polyline fill="none" stroke="currentColor" stroke-width="1.4" points="' +
+          trace +
+          '"/></svg><span>' +
+          (p ? (p.bid / 100).toFixed(2) : "—") +
+          '</span><span class="' +
+          tone(d) +
+          '">' +
+          (stale ? "stale" : pct(d)) +
+          "</span></button>"
+        );
+      })
+      .join("") || "<p>Pin a ticker using the star beside its name.</p>";
+  const list = $("watch");
+  if (list.dataset.value !== watch) {
+    const focused = list.contains(document.activeElement)
+      ? document.activeElement.dataset.name
+      : null;
+    list.innerHTML = watch;
+    list.dataset.value = watch;
+    if (focused)
+      list
+        .querySelector('[data-name="' + focused + '"]')
+        ?.focus({ preventScroll: true });
+  }
   $("heat").innerHTML = [...new Set(sectors)]
     .map((sector) => {
       const group = movers.filter((m) => sectors[m.i] === sector),
@@ -546,7 +1031,8 @@ function draw() {
       (live ? (ready() ? "Fresh" : "Stale") : "Sample")
     : "Waiting";
   $("feed").textContent = live ? feed : paused ? "REPLAY PAUSED" : "SYNTHETIC";
-  $("connect").textContent = live ? "Disconnect" : "Connect IEX";
+  if ($("connect"))
+    $("connect").textContent = live ? "Disconnect" : "Connect IEX";
   $("pause").textContent = paused ? "Play" : "Pause";
   for (const id of ["pause", "step", "drill", "replay"]) $(id).hidden = live;
   $("timeline").max = events.length;
@@ -559,10 +1045,14 @@ function draw() {
 function repaint() {
   if (!pending) {
     pending = true;
-    requestAnimationFrame(() => {
-      pending = false;
-      draw();
-    });
+    setTimeout(
+      () =>
+        requestAnimationFrame(() => {
+          pending = false;
+          draw();
+        }),
+      80,
+    );
   }
 }
 function advance() {
@@ -570,7 +1060,7 @@ function advance() {
   if (cursor < events.length) {
     apply(events[cursor++]);
   } else tick();
-  if (state.fills.length === 2 && events.some((e) => e.repeat))
+  if (state.fills.length === 2 && events[cursor - 2]?.repeat)
     note(
       "Recovered. " +
         state.positions[state.fills[0].symbol].qty +
@@ -624,13 +1114,21 @@ $("drill").onclick = () => {
   chooseTab("Fills");
 };
 $("help").onclick = () => $("guide").showModal();
-$("width").oninput = (e) =>
+$("width").oninput = (e) => {
   document.documentElement.style.setProperty("--chart", e.target.value + "%");
-$("period").onchange = draw;
+  savePrefs();
+  repaint();
+};
+$("period").onchange = () => {
+  cursorBar = null;
+  savePrefs();
+  draw();
+};
 $("theme").onclick = () => {
   $("theme").textContent = document.body.classList.toggle("light")
     ? "Dark"
     : "Light";
+  savePrefs();
 };
 $("search").onclick = () => {
   $("picker").showModal();
@@ -638,22 +1136,46 @@ $("search").onclick = () => {
   $("filter").focus();
   $("filter").oninput();
 };
+const commands = {
+  GP: "Chart",
+  DES: "Research",
+  ORD: "Orders",
+  POS: "Positions",
+  AL: "Alerts",
+  TAPE: "Quotes",
+  PL: "Performance",
+  ERN: "Earnings",
+};
 $("filter").oninput = () => {
-  $("matches").innerHTML = tickers
-    .map((n, i) =>
-      (n + " " + sectors[i])
-        .toUpperCase()
-        .includes($("filter").value.toUpperCase())
-        ? '<button data-name="' +
-          n +
-          '">' +
-          n +
-          " · " +
-          sectors[i] +
-          "</button>"
-        : "",
-    )
-    .join("");
+  const query = $("filter").value.trim().toUpperCase(),
+    words = query.split(/\s+/);
+  const cmd = commands[words.at(-1)],
+    sym = words.length > 1 ? words[0] : s;
+  $("matches").innerHTML =
+    (cmd && tickers.includes(sym)
+      ? '<button data-name="' +
+        sym +
+        '" data-view="' +
+        cmd +
+        '">' +
+        sym +
+        " · " +
+        cmd +
+        "</button>"
+      : "") +
+      tickers
+        .map((n, i) =>
+          (n + " " + sectors[i]).toUpperCase().includes(query)
+            ? '<button data-name="' +
+              n +
+              '">' +
+              n +
+              " · " +
+              sectors[i] +
+              "</button>"
+            : "",
+        )
+        .join("") || "<p>No match. Try a ticker or a command above.</p>";
 };
 document.onclick = (e) => {
   const b = e.target.closest("button");
@@ -662,6 +1184,39 @@ document.onclick = (e) => {
   if (b.dataset.name) {
     $("picker").close();
     select(b.dataset.name);
+  }
+  if (b.dataset.view) {
+    if (b.dataset.view === "Chart") plot.focus();
+    else {
+      chooseTab(b.dataset.view);
+      $("grid").scrollIntoView({ block: "nearest" });
+    }
+  }
+  if (b.dataset.stage) {
+    params.expand = false;
+    savePrefs();
+    if (!$("levelPrice").reportValidity()) return;
+    $("level").close();
+    side = b.dataset.stage;
+    select(s);
+    $("kind").value = "limit";
+    $("price").value = $("levelPrice").value;
+    ticket();
+    $("price").focus();
+  }
+  if (b.dataset.lot) {
+    $("qty").value = b.dataset.lot;
+    ticket();
+  }
+  if (b.dataset.dismiss) transact({ type: "dismiss", id: +b.dataset.dismiss });
+  if (b.dataset.closepos) {
+    params.expand = false;
+    savePrefs();
+    side = "sell";
+    select(b.dataset.closepos);
+    $("kind").value = "market";
+    $("max").click();
+    $("qty").focus();
   }
   if (b.dataset.tab) chooseTab(b.dataset.tab);
   if (b.dataset.cancel) transact({ type: "cancel", id: +b.dataset.cancel });
@@ -681,17 +1236,24 @@ document.onkeydown = (e) => {
     e.preventDefault();
     $("search").click();
   }
+  if (e.key === "Escape" && params.expand) $("expand").click();
   if (e.key === "ArrowRight" && !live) $("step").click();
   if (e.key.toLowerCase() === "b") $("buy").click();
   if (e.key.toLowerCase() === "s") $("sell").click();
 };
 $("save").onclick = () => {
   const csv = [
-    "symbol,UTC,side,shares,price_cents",
+    "symbol,UTC,side,shares,price_cents,fee_cents,slippage_cents",
     ...state.fills.map((f) =>
-      [f.symbol, new Date(f.time).toISOString(), f.side, f.qty, f.price].join(
-        ",",
-      ),
+      [
+        f.symbol,
+        new Date(f.time).toISOString(),
+        f.side,
+        f.qty,
+        f.price,
+        f.fee || 0,
+        f.slippage || 0,
+      ].join(","),
     ),
   ].join("\n");
   const a = document.createElement("a");
@@ -739,9 +1301,28 @@ $("login").onsubmit = async (e) => {
           return;
         }
         const prev = state.fills.length;
-        record(q);
+        const open = state.orders.some(
+          (o) => o.symbol === q.symbol && o.status === "open",
+        );
+        const status = open
+          ? state.orders
+              .filter((o) => o.symbol === q.symbol && o.status === "open")
+              .map((o) => [o.id, o.armed])
+          : [];
+        const watched = state.alerts.filter(
+          (x) => x.symbol === q.symbol && x.status === "watching",
+        );
+        if (!record(q)) return;
         if (state.quotes[q.symbol]?.key === q.key) fresh[q.symbol] = true;
-        if (prev !== state.fills.length) persist();
+        if (
+          prev !== state.fills.length ||
+          watched.some((x) => x.status === "triggered") ||
+          status.some(([id, armed]) => {
+            const o = state.orders.find((x) => x.id === id);
+            return o.status !== "open" || o.armed !== armed;
+          })
+        )
+          persist();
         repaint();
       },
       (msg) => {
@@ -768,4 +1349,9 @@ setInterval(() => {
   if (live) draw();
   else if (!paused) advance();
 }, 1000);
+$("period").value = params.period;
+$("sort").value = params.sort;
+$("width").value = params.width;
+document.documentElement.style.setProperty("--chart", $("width").value + "%");
+if (params.light) $("theme").click();
 switchBook();

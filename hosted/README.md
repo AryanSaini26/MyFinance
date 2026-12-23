@@ -6,7 +6,11 @@ This directory contains the application deployed as a private Site. It has its o
 
 Open Paper desk → Open trading terminal. Practice on synthetic ticks or use Connect IEX with an Alpaca paper key. The browser subscribes to quotes and trades directly. Keys stay in tab memory. No order endpoints are used. The two browser-local books per mode do not affect your bank ledger. Use a private device and reset local books before sharing it.
 
-Market, limit and stop orders consume fresh quotes in FIFO order. The simulator treats one round lot as 100 shares and each new timestamp as fresh liquidity. This ignores queue priority, market impact, fees and other exchanges. Orders remain open until filled or cancelled. It never infers fills during a disconnection. The daily desk below instead expires unfilled entry quantities at the close.
+Press / and enter MSFT GP for the chart, NVDA DES for research, ORD for orders, POS for positions, PL for performance, AL for alerts or TAPE for quotes. Switch between tick and clock bars, toggle SMA 20, and click the midpoint chart to draft a limit order or watch the bid. Alerts are one-shot, local to the active book and evaluated only while connected or playing. The quote tape shows top-of-book quotes, not a depth ladder. Clock bars omit gaps.
+
+Market, limit, stop and stop-limit orders consume fresh quotes in FIFO order. Immediate-or-cancel orders get one quote. Good-until-cancelled orders carry unfilled shares forward. Each partial buy with attached exits creates its own linked stop and target. These become eligible on the following quote. Each exit reduces its peer by the filled quantity. Cancelling either cancels both. Cancelling a partly filled parent leaves existing protective exits intact. Sell tickets cannot reuse reserved shares.
+
+Set whole cents per share for optional fees and adverse slippage. The limit caps slippage. The simulator caps fees at the fill price and includes buy fees in cost basis. Estimates use the current quote or order bound and do not account for gaps. These are local modeling choices. Orders never go to Alpaca. The simulator treats one round lot as 100 shares and each new timestamp as fresh liquidity. This ignores queue priority, market impact and other exchanges. It never infers fills during a disconnection. The daily desk below instead expires unfilled entry quantities at the close.
 
 Run `node scripts/test-terminal.mjs --bench` to compare 100,000 synthetic quotes and 20,000 duplicate deliveries against independent cash and position checks and replay the event log.
 

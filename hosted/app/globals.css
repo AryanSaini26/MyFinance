@@ -425,3 +425,16 @@ body .mx :focus-visible {
   font-size: 0.95rem;
   padding: 6px;
 }
+body {
+  background: #090c11;
+}
+body .mx {
+  box-shadow: none;
+}
+body .mx .wp {
+  --bg: #131820;
+  --line: #2a3340;
+  --muted: #adb8c9;
+  --mint: #65dfbd;
+  font-family: inherit;
+}

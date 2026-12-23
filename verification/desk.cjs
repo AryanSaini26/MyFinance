@@ -77,6 +77,36 @@ async function checkStream(page) {
   assert.equal(await units.textContent(), "10");
   await page.reload();
   assert.equal(await units.textContent(), "10");
+  await page.click("#line");
+  assert.equal(await page.getAttribute("#line", "aria-pressed"), "true");
+  await page.click("#chart");
+  await page.click('[data-stage="buy"]');
+  assert.equal(await page.inputValue("#kind"), "limit");
+  await page.selectOption("#kind", "market");
+  await page.click("#alarm");
+  await page.fill("#levelPrice", "450");
+  await page.click("#levelForm .primary");
+  await page.getByText("watching", { exact: true }).waitFor();
+  await page.click("#search");
+  await page.fill("#filter", "MSFT TAPE");
+  await page.press("#filter", "Enter");
+  assert.match(await page.textContent("#instrument"), /MSFT/);
+  await page.getByText("Bid size", { exact: true }).waitFor();
+  await page.click("#search");
+  await page.fill("#filter", "AAPL POS");
+  await page.press("#filter", "Enter");
+  await page.click("#candles");
+  await page.check("#guard");
+  await page.click("#costs summary");
+  await page.fill("#fee", "1");
+  await page.click("#place");
+  await page.click("#step");
+  await page.locator("[data-cancel]").first().waitFor();
+  assert.match(await page.textContent("#grid"), /OCO/);
+  await page.click('[data-tab="Performance"]');
+  assert.match(await page.textContent("#grid"), /\$0\.10/);
+  await page.click('[data-tab="Positions"]');
+  assert.equal(await units.textContent(), "20");
   await page.click("#connect");
   await page.fill("#key", "PKfixture12345");
   await page.fill("#secret", "stream-fixture-12345");
@@ -97,7 +127,7 @@ async function checkStream(page) {
     false,
   );
   await page.click("#connect");
-  assert.equal(await units.textContent(), "10");
+  assert.equal(await units.textContent(), "20");
   assert(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

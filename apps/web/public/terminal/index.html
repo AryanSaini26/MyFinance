@@ -172,6 +172,7 @@
             <label id="duration"
               >Time in force<select id="tif">
                 <option value="gtc">Good until cancelled</option>
+                <option value="day">Day · session close</option>
                 <option value="ioc">Immediate or cancel</option>
               </select></label
             >
@@ -314,6 +315,32 @@
         <button type="button" data-close>Close</button>
       </form>
     </dialog>
+    <dialog id="modify">
+      <form id="modifyForm">
+        <h2 id="editName"></h2>
+        <label
+          >Shares remaining<input
+            id="newQty"
+            type="number"
+            min="1"
+            max="100000"
+            required /></label
+        ><label
+          >Limit · USD<input
+            id="newLimit"
+            type="number"
+            min="0.01"
+            required
+            step="0.01"
+        /></label>
+        <p>
+          Prior fills stay in your account. Replacement loses queue priority and
+          keeps any attached exits and expiration.
+        </p>
+        <button type="button" id="noEdit">Keep order</button>
+        <button>Replace order</button>
+      </form>
+    </dialog>
     <dialog id="guide">
       <h2>Using the desk</h2>
       <p>
@@ -338,12 +365,15 @@
         Each order stores its fees and slippage in whole cents per share,
         including linked exits. Slippage moves fills against your order but
         respects the limit. Fees cannot exceed the fill price. Risk estimates
-        exclude gaps and costs. Each account starts with $10,000. Buy orders
-        compete for available cash at execution. Market orders fill at the next
-        offer or bid, with open shares carried forward. Stale quotes cannot
-        trigger fills. IEX sizes use a 100-share round lot assumption. Ticks
-        represent quote changes. The vertical bars show quoted size, not trade
-        volume.
+        exclude gaps and costs. Each account starts with $10,000. New buys
+        reserve estimated cash including costs. A gap may cancel an unfunded
+        remainder. DAY expires at the last sample tick or scheduled US core
+        close (2026–28, excludes unscheduled closures). DAY entries require core
+        hours. GTC can fill outside core hours. Linked exits are GTC. Market
+        orders fill at the next offer or bid, with open shares carried forward.
+        Stale quotes cannot trigger fills. Each reported IEX size unit provides
+        one simulated share per accepted quote. Ticks represent quote changes.
+        The vertical bars show quoted size, not trade volume.
       </p>
       <p>
         Rewind a synthetic run with the slider and place a different order to

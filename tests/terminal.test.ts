@@ -13,6 +13,8 @@ it("ships identical terminal modules in both web builds", () => {
     "holdings.mjs",
     "history.mjs",
     "markets.mjs",
+    "session.mjs",
+    "depth.mjs",
   ]) {
     const read = (root: string) =>
       readFileSync(root + "/public/terminal/" + file, "utf8");

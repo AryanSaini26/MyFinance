@@ -14,10 +14,35 @@ export function stream(
     timeout,
     closed = false,
     attempt = 0;
+  let sync = () => {};
+  const latest = new Map();
   function open() {
     onStatus("Connecting");
     const ws = (socket = new Socket("wss://stream.data.alpaca.markets/v2/iex"));
     const watchdog = setTimeout(() => ws.close(), 12000);
+    let authenticated = false;
+    const sent = new Set();
+    sync = () => {
+      if (
+        closed ||
+        !authenticated ||
+        socket !== ws ||
+        (ws.readyState != null && ws.readyState !== 1)
+      )
+        return;
+      const drop = [...sent].filter((s) => !symbols.includes(s)),
+        add = symbols.filter((s) => !sent.has(s));
+      for (const [action, list] of [
+        ["unsubscribe", drop],
+        ["subscribe", add],
+      ])
+        if (list.length) {
+          for (const s of list)
+            if (action === "subscribe") sent.add(s);
+            else sent.delete(s);
+          ws.send(JSON.stringify({ action, quotes: list, trades: list }));
+        }
+    };
     ws.onmessage = ({ data }) => {
       if (closed || socket !== ws) return;
       let batch;
@@ -28,21 +53,23 @@ export function stream(
       }
       if (!Array.isArray(batch)) return;
       for (const m of batch) {
+        if (!m) continue;
         if (m.T === "error") {
+          if ([407, 500].includes(m.code)) {
+            ws.close();
+            return;
+          }
           stop();
           onStatus("Stream error " + Number(m.code));
           return;
         }
         if (m.T === "success" && m.msg === "connected")
           ws.send(JSON.stringify({ action: "auth", key, secret }));
-        if (m.T === "success" && m.msg === "authenticated")
-          ws.send(
-            JSON.stringify({
-              action: "subscribe",
-              quotes: symbols,
-              trades: symbols,
-            }),
-          );
+        if (m.T === "success" && m.msg === "authenticated") {
+          authenticated = true;
+          sync();
+        }
+        if (!authenticated) continue;
         if (m.T === "subscription") {
           clearTimeout(watchdog);
           attempt = 0;
@@ -50,7 +77,14 @@ export function stream(
         }
         if (m.T === "q" && symbols.includes(m.S)) {
           const q = iex(m);
-          if (q) onQuote(q);
+          if (!q) {
+            onQuote({ symbol: m.S, invalid: true });
+            continue;
+          }
+          if (latest.has(m.S) && BigInt(latest.get(m.S)) >= BigInt(q.key))
+            continue;
+          latest.set(m.S, q.key);
+          onQuote(q);
         }
         if (
           m.T === "t" &&
@@ -86,12 +120,7 @@ export function stream(
     socket?.close();
     key = secret = "";
   }
-  stop.subscribe = (name) => {
-    if (!closed && socket?.readyState === 1)
-      socket.send(
-        JSON.stringify({ action: "subscribe", quotes: [name], trades: [name] }),
-      );
-  };
+  stop.subscribe = stop.sync = () => sync();
   open();
   return stop;
 }

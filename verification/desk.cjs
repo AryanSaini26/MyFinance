@@ -92,7 +92,7 @@ async function checkStream(page) {
     }
     if (
       url.hostname !== "terminal.test" ||
-      !/^\/(index\.html|desk\.css|(desk|engine|feed|investor|returns|holdings|markets|history)\.mjs)$/.test(
+      !/^\/(index\.html|desk\.css|(desk|engine|feed|investor|returns|holdings|markets|history|session|depth)\.mjs)$/.test(
         url.pathname,
       )
     )
@@ -109,15 +109,25 @@ async function checkStream(page) {
   });
   await page.addInitScript(() => {
     window.WebSocket = class {
-      constructor() {
+      constructor(url) {
         window.fixture = this;
+        if (url.includes("kraken.com")) {
+          setTimeout(() => this.onopen(), 0);
+          return;
+        }
         setTimeout(() => this.emit({ T: "success", msg: "connected" }), 0);
       }
       emit(message) {
         this.onmessage({ data: JSON.stringify([message]) });
       }
       send(payload) {
-        const { action } = JSON.parse(payload);
+        const { action, method } = JSON.parse(payload);
+        if (method === "subscribe") {
+          this.onmessage({
+            data: '{"channel":"book","type":"snapshot","data":[{"symbol":"BTC/USD","asks":[{"price":100.0,"qty":0.50000000},{"price":101.0,"qty":1.00000000}],"bids":[{"price":99.0,"qty":1.00000000}],"checksum":4048696551}]}',
+          });
+          return;
+        }
         if (action === "auth")
           this.emit({ T: "success", msg: "authenticated" });
         else if (action === "subscribe") {
@@ -132,8 +142,8 @@ async function checkStream(page) {
           t: new Date(Date.now() + offset).toISOString(),
           bp: 99,
           ap: 100,
-          bs: 1,
-          as: 1,
+          bs: 100,
+          as: 100,
         });
       }
       close() {
@@ -170,6 +180,14 @@ async function checkStream(page) {
     document.getElementById("hist-note").textContent.includes("Loaded"),
   );
   assert.match(await page.textContent("#hold-info"), /9,999.00/);
+  await page.click("#iv-tape");
+  await page.locator("#hold-top").waitFor();
+  await page.fill("#hold-size", "100.50");
+  assert.match(await page.textContent("#hold-preview"), /2 levels/);
+  await page.click("#hold-buy");
+  await page.getByText(/avg across 2 levels/).waitFor();
+  assert.match(await page.textContent("#hold-info"), /9,898.50/);
+  await page.click("#iv-tape");
   await page.selectOption("#iv-compare", "ETH/USD");
   await page.getByText(/common dates/).waitFor();
   await page.getByText("Gold spot", { exact: true }).first().click();
@@ -199,6 +217,17 @@ async function checkStream(page) {
   await page.click("#chart");
   await page.click('[data-stage="buy"]');
   assert.equal(await page.inputValue("#kind"), "limit");
+  await page.fill("#price", "1.00");
+  await page.selectOption("#tif", "day");
+  await page.click("#place");
+  await page.click("[data-edit]");
+  await page.fill("#newLimit", "2.00");
+  await page
+    .getByRole("button", { name: "Replace order", exact: true })
+    .click();
+  assert.match(await page.textContent("#grid"), /replaced/);
+  await page.click("[data-cancel]");
+  await page.selectOption("#tif", "gtc");
   await page.selectOption("#kind", "market");
   await page.click("#alarm");
   await page.fill("#levelPrice", "450");

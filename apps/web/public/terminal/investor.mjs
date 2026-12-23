@@ -173,7 +173,7 @@ export function install({ auth, current, add, privateDesk, desk }) {
   dialog.innerHTML = `<div class="iv-head"><div><small>MyFinance &nbsp; / &nbsp; Markets</small><h2 id="iv-title">Investor view</h2></div><button id="iv-close">Back to desk ×</button></div>
  <form id="iv-search"><input autocomplete="off" id="iv-name" aria-label="Ticker or company" placeholder="Ticker or company · RY.TO / TSXV .V" list="iv-list" required/><datalist id="iv-list"></datalist><button class="iv-go">Look up</button><button type="button" id="iv-refresh" aria-label="Refresh market data">↻</button></form>
  <div id="iv-quick"></div><div id="iv-help"></div>
-<div id="iv-track" hidden><button id="iv-tape">Start live tape</button><span id="iv-print"></span></div>
+<div id="iv-track" hidden><button id="iv-tape">Use live book</button><span id="iv-print"></span></div>
 <div id="iv-ca" hidden><div id="iv-ca-chart"></div><details id="iv-personal"><summary>Personal Canadian data</summary><p>For CAD listings only. Search the Twelve Data catalogue or use your own <a target="_blank" rel="noreferrer" href="https://www.alphavantage.co/support/#api-key">Alpha Vantage key</a> to request up to 100 recent daily closes and cash dividends directly from the provider. Two requests per lookup. Coverage varies.</p>
 <div class="iv-tools"><button id="iv-directory">Load Canadian listings</button><input autocomplete="off" type="password" id="iv-key" placeholder="Personal Alpha Vantage key" aria-label="Personal Alpha Vantage key"><button id="iv-fetch">Get daily prices</button></div><p id="iv-status" role="status"></p></details></div>
  <div class="iv-columns"><div><div class="iv-head"><h3 id="iv-symbol"></h3><button id="iv-add" hidden>Open on paper desk →</button></div>
@@ -288,12 +288,18 @@ export function install({ auth, current, add, privateDesk, desk }) {
       tape.abort();
       tape = null;
       set("print", "");
-      set("tape", "Start live tape");
+      set("tape", "Use live book");
       return;
     }
     tape = new AbortController();
-    set("tape", "Stop tape");
-    stream(chosen, tape.signal, (t) => set("print", t));
+    set("tape", "Stop live book");
+    tape.signal.addEventListener("abort", () => holdings.depth(false, null), {
+      once: true,
+    });
+    stream(chosen, tape.signal, (t, b) => {
+      set("print", t);
+      holdings.depth(true, b);
+    });
   };
   function basis(flag) {
     useTotal = flag;
@@ -613,7 +619,7 @@ export function install({ auth, current, add, privateDesk, desk }) {
     clearInterval(clock);
     tape?.abort();
     tape = null;
-    set("tape", "Start live tape");
+    set("tape", "Use live book");
     set("print", "");
     $("track").hidden = !cryptoPair(s);
     $("ca").hidden = !isCanadian(s);

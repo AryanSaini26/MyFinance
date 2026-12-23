@@ -1,6 +1,15 @@
 import { install } from "./investor.mjs";
 import { equity } from "./returns.mjs";
-import { account, totals, reduce, freeShares } from "./engine.mjs";
+import { session, sampleEnd } from "./session.mjs";
+import {
+  account,
+  totals,
+  reduce,
+  freeShares,
+  buyingPower,
+  reserved,
+  expire,
+} from "./engine.mjs";
 const $ = (id) => document.getElementById(id),
   all = (q) => [...document.querySelectorAll(q)],
   cash = (c) =>
@@ -92,6 +101,8 @@ function build() {
   for (const e of events.slice(0, cursor)) apply(e);
 }
 function switchBook() {
+  tickers.length = initialCount;
+  sectors.length = initialCount;
   if (!live) {
     tickers.length = initialCount;
     sectors.length = initialCount;
@@ -114,15 +125,45 @@ function switchBook() {
   build();
   if (live && saved?.id === key()) {
     state = saved;
+    // Upgrade pre-reservation accounts in queue order without changing prior fills.
+    let available = buyingPower(state);
+    for (const o of state.orders)
+      if (o.status === "open" && o.side === "buy" && !o.unitHold) {
+        const basis =
+          o.kind === "market"
+            ? state.quotes[o.symbol]?.ask
+            : o.kind === "stop-limit"
+              ? o.limit
+              : o.trigger;
+        const hold =
+          basis +
+          (o.fee || 0) +
+          (["market", "stop"].includes(o.kind) ? o.slip || 0 : 0);
+        if (hold > 0 && hold * o.left <= available) {
+          o.unitHold = hold;
+          available -= hold * o.left;
+        } else {
+          o.status = "cancelled";
+          o.reason = "funding gap";
+        }
+      }
     state.alerts ??= [];
     state.alertSeq ??= 0;
-    for (const name of state.subscriptions || [])
+    for (const name of new Set([
+      ...state.orders.filter((x) => x.status === "open").map((x) => x.symbol),
+      ...Object.keys(state.positions).filter((k) => state.positions[k].qty),
+      ...state.alerts
+        .filter((x) => x.status === "watching")
+        .map((x) => x.symbol),
+      ...(state.subscriptions || []),
+    ]))
       if (equity(name) && !tickers.includes(name) && tickers.length < 30) {
         tickers.push(name);
         sectors.push("Custom");
-        stop?.subscribe?.(name);
       }
   }
+  if (!tickers.includes(s)) s = tickers[0];
+  if (live) stop?.sync?.();
   $("guard").checked = false;
   $("kind").value = "market";
   $("tif").value = "gtc";
@@ -152,7 +193,7 @@ function record(q) {
 }
 function apply(e) {
   if (e.type !== "tick") {
-    reduce(state, e);
+    reduce(state, e.type === "order" && !e.policy ? { ...e, legacy: true } : e);
     return;
   }
   frame++;
@@ -181,6 +222,7 @@ function apply(e) {
   });
 }
 function append(e, save = true) {
+  if (e.type === "order") e.policy = 2;
   apply(e);
   events.length = cursor;
   events.push(e);
@@ -216,6 +258,7 @@ function select(symbol) {
   draw();
 }
 function ready() {
+  if (!live && frame >= 1800) return false;
   return (
     !conflict &&
     !!state.quotes[s] &&
@@ -251,8 +294,9 @@ function ticket() {
   $("limitRow").hidden = kind !== "stop-limit";
   $("bound").required = kind === "stop-limit";
   $("bound").disabled = kind !== "stop-limit";
-  if (kind.startsWith("stop")) $("tif").value = "gtc";
-  $("tif").disabled = kind.startsWith("stop");
+  if (kind.startsWith("stop") && $("tif").value === "ioc")
+    $("tif").value = "gtc";
+  $("tif").querySelector('[value="ioc"]').disabled = kind.startsWith("stop");
   $("guard").parentElement.hidden = side !== "buy";
   const protectedBuy = side === "buy" && $("guard").checked;
   $("exits").hidden = !protectedBuy;
@@ -270,24 +314,29 @@ function ticket() {
     +$("fee").value +
     (["market", "stop"].includes(kind) ? +$("slip").value : 0);
   $("costTotal").textContent = cost ? "up to " + cash(cost * qty) : "";
-  const issue = !ready()
-    ? "Waiting for a fresh quote"
-    : !Number.isSafeInteger(qty) || qty <= 0 || qty > 100000
-      ? "Enter 1–100,000 whole shares"
-      : !price
-        ? "Enter an order price"
-        : side === "buy" && amount + qty * cost > state.cash
-          ? "Exceeds available cash"
-          : side === "sell" && qty > free
-            ? "Exceeds available shares"
-            : protectedBuy &&
-                !(
-                  cents("target") > price &&
-                  cents("loss") < price &&
-                  cents("loss") > 0
-                )
-              ? "Check target and stop levels"
-              : "";
+  const issue =
+    !live && frame >= 1800
+      ? "Session complete · Reset or rewind"
+      : live && $("tif").value === "day" && !session(Date.now()).open
+        ? "DAY requires core hours · " + session(Date.now()).text
+        : !ready()
+          ? "Waiting for a fresh quote"
+          : !Number.isSafeInteger(qty) || qty <= 0 || qty > 100000
+            ? "Enter 1–100,000 whole shares"
+            : !price
+              ? "Enter an order price"
+              : side === "buy" && amount + qty * cost > buyingPower(state)
+                ? "Exceeds available cash"
+                : side === "sell" && qty > free
+                  ? "Exceeds available shares"
+                  : protectedBuy &&
+                      !(
+                        cents("target") > price &&
+                        cents("loss") < price &&
+                        cents("loss") > 0
+                      )
+                    ? "Check target and stop levels"
+                    : "";
   $("place").disabled = !!issue;
   $("place").textContent = (side === "buy" ? "Buy " : "Sell ") + qty + " " + s;
   const row = (k, v) => "<div><span>" + k + "</span><b>" + v + "</b></div>";
@@ -295,8 +344,11 @@ function ticket() {
     row("Est. value", price ? cash(amount) : "—") +
     row(
       side === "buy" ? "Cash available" : "Available to sell",
-      side === "buy" ? cash(state.cash) : free + " shares",
+      side === "buy" ? cash(buyingPower(state)) : free + " shares",
     ) +
+    (side === "buy" && reserved(state)
+      ? row("Reserved", cash(reserved(state)))
+      : "") +
     (protectedBuy && price
       ? row(
           "To stop / target",
@@ -326,7 +378,7 @@ $("max").onclick = () => {
     side === "sell"
       ? freeShares(state, s)
       : Math.floor(
-          state.cash /
+          buyingPower(state) /
             ((estimate() || Infinity) +
               Number($("fee").value) +
               (["market", "stop"].includes($("kind").value)
@@ -434,7 +486,30 @@ function applyPrefs() {
   );
   $("alarm").disabled = !ready();
 }
+let editing;
+$("modifyForm").onsubmit = (e) => {
+  e.preventDefault();
+  const { id, left, book, symbol, original } = editing;
+  $("modify").close();
+  if (
+    book !== key() ||
+    s !== symbol ||
+    !ready() ||
+    state.orders.find((o) => o.id === id) !== original
+  )
+    return note("Quote or account changed. Review the order again.");
+  transact({
+    type: "replace",
+    id,
+    left,
+    qty: +$("newQty").value,
+    trigger: cents("newLimit"),
+    time: live ? Date.now() : state.quotes[s].time,
+  });
+};
+$("noEdit").onclick = () => $("modify").close();
 function transact(e) {
+  if (live && expire(state, Date.now())) persist();
   if (conflict) return;
   try {
     if (live) {
@@ -483,6 +558,12 @@ $("ticket").onsubmit = (e) => {
       trigger: cents("price"),
       limit: cents("bound"),
       tif: $("tif").value,
+      expires:
+        $("tif").value === "day"
+          ? live
+            ? session(Date.now()).expires
+            : sampleEnd
+          : 0,
       exits:
         side === "buy" && $("guard").checked
           ? { stop: cents("loss"), target: cents("target") }
@@ -770,13 +851,25 @@ function table() {
       ]);
     }
   if (tab === "Orders")
-    for (const o of a.orders.slice(-100).reverse())
+    for (const o of [
+      ...a.orders.filter((o) => o.status === "open").reverse(),
+      ...a.orders
+        .filter((o) => o.status !== "open")
+        .slice(-100)
+        .reverse(),
+    ])
       rows.push([
         o.id,
         o.symbol,
         o.side,
         o.kind +
-          (o.peer ? " · OCO #" + o.parent : o.tif === "ioc" ? " · IOC" : ""),
+          (o.peer
+            ? " · OCO #" + o.parent
+            : o.tif === "ioc"
+              ? " · IOC"
+              : o.tif === "day"
+                ? " · DAY"
+                : ""),
         o.kind === "market"
           ? "—"
           : cash(o.trigger) +
@@ -788,9 +881,16 @@ function table() {
             : o.armed
               ? "triggered"
               : "open"
-          : o.status,
+          : o.status +
+            (o.replacedBy ? " → #" + o.replacedBy : "") +
+            (o.reason ? " · " + o.reason : ""),
         o.status === "open"
-          ? '<button data-cancel="' + o.id + '">Cancel</button>'
+          ? (o.kind === "limit" && !o.peer
+              ? '<button data-edit="' + o.id + '">Edit</button> '
+              : "") +
+            '<button data-cancel="' +
+            o.id +
+            '">Cancel</button>'
           : "—",
       ]);
   if (tab === "Alerts")
@@ -926,6 +1026,7 @@ $("grid").onchange = async (e) => {
   table();
 };
 function draw() {
+  if (live && !conflict && expire(state, Date.now())) persist();
   applyPrefs();
   const a = state,
     t = totals(a),
@@ -1044,7 +1145,9 @@ function draw() {
   $("clock").textContent = q
     ? time(q.time) +
       " UTC · " +
-      (live ? (ready() ? "Fresh" : "Stale") : "Sample")
+      (live
+        ? (ready() ? "Fresh" : "Stale") + " · " + session(Date.now()).text
+        : "Sample")
     : "Waiting";
   $("feed").textContent = live ? feed : paused ? "REPLAY PAUSED" : "SYNTHETIC";
   if ($("connect"))
@@ -1235,6 +1338,17 @@ document.onclick = (e) => {
     $("qty").focus();
   }
   if (b.dataset.tab) chooseTab(b.dataset.tab);
+  if (b.dataset.edit) {
+    const o = state.orders.find((x) => x.id === +b.dataset.edit);
+    if (o?.status !== "open") return;
+    select(o.symbol);
+    if (!ready()) return note("Wait for a fresh quote to edit this order.");
+    editing = { id: o.id, left: o.left, book: key(), symbol: s, original: o };
+    $("editName").textContent = "Replace #" + o.id + " · " + o.side + " " + s;
+    $("newQty").value = o.left;
+    $("newLimit").value = (o.trigger / 100).toFixed(2);
+    $("modify").showModal();
+  }
   if (b.dataset.cancel) transact({ type: "cancel", id: +b.dataset.cancel });
 };
 document.onkeydown = (e) => {
@@ -1309,6 +1423,11 @@ $("login").onsubmit = async (e) => {
       tickers,
       (q) => {
         if (conflict) return;
+        if (q.invalid) {
+          delete fresh[q.symbol];
+          repaint();
+          return;
+        }
         if (q.trade) {
           const id = q.symbol + ":" + q.id;
           if (!trades.has(id)) {
@@ -1345,8 +1464,8 @@ $("login").onsubmit = async (e) => {
         repaint();
       },
       (msg) => {
+        if (msg !== "IEX" || feed !== "IEX") fresh = {};
         feed = msg;
-        fresh = {};
         if (msg.startsWith("Stream error")) authHeaders = null;
         note(
           msg === "IEX"

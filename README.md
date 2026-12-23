@@ -18,7 +18,9 @@ A shared queue across two Go processes eliminated busy retries in two studies, f
 
 ## Paper trading terminal
 
-[Open the synthetic terminal](https://aryansaini.dev/terminal/) · [Read the execution model](hosted/README.md#streaming-terminal) · [Run the checks](hosted/scripts/test-terminal.mjs)
+[Practice on live Kraken depth](https://aryansaini.dev/terminal/?lesson=depth#investor) · [Open the synthetic terminal](https://aryansaini.dev/terminal/) · [Read the execution model](hosted/README.md#streaming-terminal) · [Run the checks](hosted/scripts/test-terminal.mjs)
+
+Compare the estimated execution price for a small and large BTC, ETH or SOL order. The simulator checks Kraken’s book checksum, uses up to ten price levels and pauses on stale data. Stock orders reserve buying power, support DAY expiry and allow resting limits to be replaced.
 
 Click a chart price to draft a limit order or set a bid alert. Try a stop-limit order, attach linked exits, model fees and slippage, or rewind a partial fill. Press **/** and type **MSFT TAPE** to inspect top-of-book quotes. The private build can listen directly to IEX quotes through Alpaca. All trades execute in a local simulator. Simulated activity never moves money or touches the bank ledger.
 

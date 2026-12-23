@@ -1824,3 +1824,78 @@ summary {
   color: var(--accent);
   margin: 4px 0;
 }
+#modify form {
+  display: grid;
+  gap: 12px;
+  max-width: 360px;
+}
+#modify label {
+  display: grid;
+  gap: 5px;
+}
+#modify form button:not(#noEdit) {
+  background: var(--up);
+  color: var(--bg);
+}
+#hold-top,
+#hold-preview {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  margin: 10px 0;
+}
+#hold-bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  font:
+    12px/1.85 ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+#hold-bars > div > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 7px;
+  gap: 3px;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, currentColor 12%, transparent) var(--size, 0%),
+    transparent 0
+  );
+}
+#hold-bars > div:first-child > div {
+  background-image: linear-gradient(
+    to left,
+    color-mix(in srgb, currentColor 12%, transparent) var(--size, 0%),
+    transparent 0
+  );
+}
+#hold-bars span {
+  color: var(--mut);
+}
+#hold-bars b {
+  font-weight: 500;
+}
+#hold-more {
+  margin-top: 6px;
+}
+#iv-panel #hold-preview {
+  color: var(--accent);
+}
+@media (max-width: 560px) {
+  #hold-bars {
+    gap: 5px;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  #hold-bars > div > div {
+    flex-direction: column;
+    padding: 3px 5px;
+    margin-bottom: 2px;
+    gap: 0;
+  }
+  #hold-bars > div:first-child {
+    text-align: right;
+  }
+}

@@ -66,7 +66,7 @@ const m = {
 };
 const now = Date.parse(m.t);
 assert.equal(iex(m, now).key.slice(-9), "123456789");
-assert.equal(iex(m, now).asks, 500);
+assert.equal(iex(m, now).asks, 5);
 assert.equal(iex(m, now + 15001), undefined);
 let socket;
 class Fake {
@@ -446,3 +446,4 @@ import { relation } from "../public/terminal/history.mjs";
     "Exchange mapping, cash reinvestment, adjusted inputs, 1,000 ex-dividend scenarios and history conflict checks passed.",
   );
 }
+await import("./test-production.mjs");

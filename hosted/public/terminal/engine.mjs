@@ -44,6 +44,48 @@ export function freeShares(a, symbol) {
   return (a.positions[symbol]?.qty || 0) - reserved;
 }
 const validPrice = (v) => positive(v) && v <= 1e8;
+export function reserved(a, except) {
+  let total = 0;
+  for (const o of a.orders)
+    if (o !== except && o.status === "open" && o.side === "buy")
+      total += o.left * (o.unitHold || 0);
+  return total;
+}
+export const buyingPower = (a) => Math.max(0, a.cash - reserved(a));
+export function expire(a, time) {
+  if (!a.nextExpiry || time < a.nextExpiry) return false;
+  a.nextExpiry = 0;
+  let changed = false;
+  for (const o of a.orders)
+    if (o.status === "open" && o.expires) {
+      if (time >= o.expires) {
+        o.status = "expired";
+        changed = true;
+      } else a.nextExpiry = Math.min(a.nextExpiry || Infinity, o.expires);
+    }
+  return changed;
+}
+export function replace(a, id, left, qty, trigger, time) {
+  const prev = a.orders.find((x) => x.id === id);
+  assert(
+    prev?.status === "open" &&
+      prev.kind === "limit" &&
+      !prev.peer &&
+      prev.left === left &&
+      time >= prev.time,
+    "Order changed. Review it again.",
+  );
+  prev.status = "replaced";
+  try {
+    const next = submit(a, { ...prev, qty, trigger }, time);
+    next.replaces = id;
+    prev.replacedBy = next.id;
+    return next;
+  } catch (err) {
+    prev.status = "open";
+    throw err;
+  }
+}
 export function submit(
   a,
   {
@@ -57,8 +99,10 @@ export function submit(
     exits = null,
     fee = 0,
     slip = 0,
+    expires = 0,
   },
   time,
+  legacy = false,
 ) {
   assert(ticker.test(symbol) && a.quotes[symbol], "Select a quoted instrument");
   assert(
@@ -78,8 +122,10 @@ export function submit(
     "Buy stops go above ask, sell stops below bid",
   );
   assert(
-    tif === "gtc" || (tif === "ioc" && !kind.startsWith("stop")),
-    "Immediate or cancel requires market or limit",
+    tif === "gtc" ||
+      (tif === "day" && positive(expires) && expires > time) ||
+      (tif === "ioc" && !kind.startsWith("stop")),
+    "DAY needs an active session. IOC requires market or limit",
   );
   assert(
     kind !== "stop-limit" || validPrice(limit),
@@ -91,6 +137,7 @@ export function submit(
   );
   const basis =
     kind === "stop-limit" ? limit : kind === "market" ? q.ask : trigger;
+  const unit = basis + fee + (kind === "market" || kind === "stop" ? slip : 0);
   if (exits)
     assert(
       buy &&
@@ -102,9 +149,7 @@ export function submit(
     );
   assert(
     buy
-      ? qty *
-          (basis + fee + (kind === "market" || kind === "stop" ? slip : 0)) <=
-          a.cash
+      ? qty * unit <= (legacy ? a.cash : buyingPower(a))
       : qty <= freeShares(a, symbol),
     buy
       ? "Insufficient paper cash"
@@ -127,6 +172,11 @@ export function submit(
     time,
     armed: false,
   };
+  if (buy && !legacy) o.unitHold = unit;
+  if (tif === "day") {
+    o.expires = expires;
+    a.nextExpiry = Math.min(a.nextExpiry || Infinity, expires);
+  }
   a.orders.push(o);
   return o;
 }
@@ -178,6 +228,7 @@ export function quote(a, q) {
     return false;
   const old = a.quotes[q.symbol];
   if (old && BigInt(old.key) >= BigInt(q.key)) return false;
+  expire(a, q.time);
   a.quotes[q.symbol] = { ...q };
   let { bids, asks } = q;
   for (const alarm of a.alerts || []) {
@@ -213,7 +264,8 @@ export function quote(a, q) {
       : Math.max(price - (o.slip || 0), bound || 1);
     const perShare = Math.min(price, o.fee || 0);
     const p = a.positions[q.symbol] ?? { qty: 0, cost: 0, realized: 0 };
-    const available = buy ? Math.floor(a.cash / (price + perShare)) : p.qty;
+    const budget = buy ? a.cash - reserved(a, o) : 0;
+    const available = buy ? Math.floor(budget / (price + perShare)) : p.qty;
     if (!available) {
       o.status = "rejected";
       continue;
@@ -241,6 +293,15 @@ export function quote(a, q) {
     a.positions[q.symbol] = p;
     o.left -= qty;
     if (!o.left) o.status = "filled";
+    else if (
+      buy &&
+      o.status === "open" &&
+      o.unitHold &&
+      o.left * o.unitHold > budget - value
+    ) {
+      o.status = "cancelled";
+      o.reason = "funding gap";
+    }
     if (o.exits) protect(a, o, qty, q.time);
     if (o.peer) {
       const sibling = a.orders.find((x) => x.id === o.peer);
@@ -262,23 +323,39 @@ export function quote(a, q) {
   return true;
 }
 export function iex(m, now = Date.now()) {
+  if (
+    !m ||
+    typeof m.S !== "string" ||
+    ![m.bs, m.as].every(positive) ||
+    !Number.isFinite(m.bp) ||
+    !Number.isFinite(m.ap) ||
+    m.bp < 0.01 ||
+    m.ap < m.bp ||
+    m.ap > 1e6 ||
+    !/(?:Z|[+-]\d\d:\d\d)$/i.test(m.t)
+  )
+    return;
   if (m.T !== "q" || typeof m.t !== "string" || !ticker.test(m.S)) return;
   const time = Date.parse(m.t);
   if (!positive(time) || now - time > 15000 || time > now + 2000) return;
-  const ns = (m.t.match(/\.(\d+)Z$/)?.[1] || "").padEnd(9, "0").slice(0, 9);
+  const ns = (m.t.match(/\.(\d+)(?:Z|[+-]\d\d:\d\d)$/i)?.[1] || "")
+    .padEnd(9, "0")
+    .slice(0, 9);
   return {
     symbol: m.S,
     time,
     key: String(Math.floor(time / 1000)) + ns,
-    bid: Math.round(m.bp * 100),
-    ask: Math.round(m.ap * 100),
-    bids: m.bs * 100,
-    asks: m.as * 100,
+    bid: Math.floor(m.bp * 100 + 1e-8),
+    ask: Math.ceil(m.ap * 100 - 1e-8),
+    bids: m.bs,
+    asks: m.as,
   };
 }
 export function reduce(a, e) {
   if (e.type === "quote") return quote(a, e.q);
-  if (e.type === "order") return submit(a, e.ticket, e.time);
+  if (e.type === "order") return submit(a, e.ticket, e.time, e.legacy === true);
+  if (e.type === "replace")
+    return replace(a, e.id, e.left, e.qty, e.trigger, e.time);
   if (e.type === "alert") {
     const q = a.quotes[e.symbol];
     assert(

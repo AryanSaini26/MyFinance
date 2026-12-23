@@ -11,6 +11,11 @@ const event = z.strictObject({
   buy: z.boolean(),
   amount: z.number().int().nonnegative().safe(),
   at: natural,
+  depth: z
+    .array(z.tuple([natural, natural]))
+    .min(1)
+    .max(10)
+    .optional(),
 });
 const fill = z.strictObject({
   id: z

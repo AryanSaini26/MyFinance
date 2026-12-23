@@ -1,4 +1,4 @@
-import { cleanBars, csv, request, cryptoPair } from "./returns.mjs";
+import { cleanBars, csv, request } from "./returns.mjs";
 export const canada = [
   ["RY", "Royal Bank of Canada"],
   ["SHOP", "Shopify"],
@@ -205,87 +205,4 @@ export function importSeries(text) {
         : bars(ai),
   };
 }
-export function stream(s, signal, display) {
-  if (!cryptoPair(s)) return;
-  let ws,
-    stop = false,
-    retries = 0,
-    retry,
-    stamp = 0,
-    last = 0;
-  const close = () => {
-    stop = true;
-    clearTimeout(retry);
-    clearInterval(guard);
-    ws?.close();
-  };
-  const connect = () => {
-    if (stop) return;
-    display("Connecting to Kraken…");
-    stamp = Date.now();
-    try {
-      ws = new WebSocket("wss://ws.kraken.com/v2");
-    } catch {
-      display("Live tape unavailable. Practice quotes remain separate.");
-      return;
-    }
-    ws.onopen = () =>
-      ws.send(
-        JSON.stringify({
-          method: "subscribe",
-          params: { channel: "ticker", symbol: [s], event_trigger: "bbo" },
-        }),
-      );
-    ws.onmessage = (e) => {
-      if (stop) return;
-      try {
-        const msg = JSON.parse(e.data);
-        if (msg.success === false) {
-          close();
-          display("Symbol unavailable from Kraken.");
-          return;
-        }
-        if (msg.channel !== "ticker") return;
-        const x = msg.data[0],
-          t = Date.parse(x.timestamp);
-        if (
-          x.symbol !== s ||
-          !Number.isFinite(x.bid) ||
-          !Number.isFinite(x.ask) ||
-          x.bid <= 0 ||
-          x.ask < x.bid ||
-          !Number.isFinite(t) ||
-          t < last ||
-          t > Date.now() + 5000 ||
-          Date.now() - t > 30000
-        )
-          return;
-        retries = 0;
-        last = t;
-        stamp = Date.now();
-        display(
-          "Kraken · " +
-            new Date(t).toISOString().slice(11, 19) +
-            " UTC · Bid " +
-            x.bid.toFixed(2) +
-            " / Ask " +
-            x.ask.toFixed(2) +
-            " USD",
-        );
-      } catch {}
-    };
-    ws.onclose = () => {
-      if (stop) return;
-      display("Tape offline · Practice still uses Alpaca snapshots.");
-      if (++retries <= 3) retry = setTimeout(connect, 5000 * retries);
-    };
-  };
-  const guard = setInterval(() => {
-    if (Date.now() - stamp > 30000 && ws?.readyState === 1) {
-      display("Stale quote · Reconnecting");
-      ws.close();
-    }
-  }, 2500);
-  signal.addEventListener("abort", close, { once: true });
-  connect();
-}
+export { stream } from "./depth.mjs";

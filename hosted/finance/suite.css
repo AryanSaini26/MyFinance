@@ -1301,3 +1301,32 @@ body .mx {
     grid-column: 1/-1;
   }
 }
+.mx .br-tax {
+  margin: 18px 0;
+}
+.mx .br-tax summary {
+  font-size: 16px;
+  cursor: pointer;
+  color: var(--mx-mint);
+  padding: 14px 0;
+}
+.mx .br-tax details,
+.mx .tax-row {
+  border-top: 1px solid var(--mx-line);
+  padding: 6px 0;
+}
+.mx .tax-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+.mx .br-tax .mx-fields {
+  align-items: end;
+}
+.mx .br-tax .br-legend {
+  margin-top: 16px;
+}
+.mx .br-tax .br-legend span small:before {
+  display: none;
+}

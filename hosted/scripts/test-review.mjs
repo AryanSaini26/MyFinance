@@ -6,7 +6,7 @@ mkdirSync("work", { recursive: true });
 buildSync({
   stdin: {
     contents:
-      'export * from "./lib/review"; export * from "./lib/planning";export * from "./lib/statement"',
+      'export * from "./lib/investment-tax";export * from "./lib/review"; export * from "./lib/planning";export * from "./lib/statement"',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -86,3 +86,57 @@ console.log(
 );
 
 assert.equal(intent("Where did I overspend?"), "spending");
+const { pool, dividends } = createRequire(import.meta.url)(
+  "../work/review.cjs",
+);
+const event = (action, units, gross, fee = "0", fx = "1") => ({
+  action,
+  units,
+  gross,
+  fee,
+  fx,
+});
+const acb = pool([
+  event("Buy", "100", "1000", "5", "1.30"),
+  event("Sell", "40", "600", "3", "1.35"),
+]);
+assert.equal(acb.gains, 28335n);
+assert.equal(acb.basis, 78390n);
+assert.equal(acb.details[1].allocated, 52260n);
+const a = event("Buy", "10", "100");
+assert.equal(
+  pool([a, event("Buy", "10", "200"), event("Sell", "5", "100")]).gains,
+  2500n,
+);
+assert.equal(pool([a, event("Return of capital", "0", "120")]).gains, 2000n);
+assert.equal(pool([a, event("Sell", "2", "1")]).included, null);
+assert.equal(
+  pool([a, event("Split", "20", "0"), event("Sell", "15", "80")]).basis,
+  2500n,
+);
+assert.throws(() => pool([a, event("Sell", "11", "11")]));
+assert.throws(() => pool([event("Buy", "-1", "11")]));
+assert.deepEqual(dividends("100", "100", "100", "15", "1.35"), {
+  taxable: 25300n,
+  federal: 3111n,
+  ontario: 1723n,
+  gross: 13500n,
+  tax: 2025n,
+  net: 11475n,
+});
+assert.throws(() => dividends("0", "0", "100", "101", "1.35"));
+for (let n = 1; n <= 1000; n++) {
+  const rows = pool([
+    event("Buy", "3", String(n)),
+    event("Sell", "1", "1"),
+    event("Sell", "2", "1"),
+  ]);
+  assert.equal(rows.basis, 0n);
+  assert.equal(
+    rows.details[1].allocated + rows.details[2].allocated,
+    BigInt(n) * 100n,
+  );
+}
+console.log(
+  "Ontario investment tax, FX, dividend and loss examples passed with 1,000 partial sale cost conservation checks.",
+);

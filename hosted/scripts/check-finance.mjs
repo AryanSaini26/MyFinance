@@ -248,3 +248,56 @@ buildSync({
     "Risk paths, recovery dates, uninvested cash and prefix invariance passed",
   );
 }
+const sim = "practice/fractional";
+const q = { s: "BTC/USD", time: 1000, bid: 99_000_000, ask: 100_000_000 };
+const fill = { q, buy: true, at: 1000, amount: 10000 };
+const save = { version: 0, rows: [fill] };
+await call(sim, "GET", undefined, 401, null);
+await call(sim, "POST", save, 403, "owner", "https://other.test");
+assert.equal((await call(sim, "POST", save)).version, 1);
+assert.equal((await call(sim, "POST", save)).version, 1);
+assert.equal((await call(sim, "GET", undefined, 200, "second")).version, 0);
+assert.equal((await call(sim)).rows.length, 1);
+await call(sim, "POST", { version: 1, rows: [fill, fill] }, 400);
+await call(
+  sim,
+  "POST",
+  { version: 1, rows: [{ ...fill, token: "not allowed" }] },
+  400,
+);
+await call(
+  sim,
+  "POST",
+  { version: 1, rows: [{ ...fill, amount: 90000000 }] },
+  400,
+);
+await call(sim, "POST", { version: 1, rows: [{ ...fill, at: 9999999 }] }, 400);
+await call(sim, "POST", { version: 0, rows: [{ ...fill, amount: 9000 }] }, 409);
+await call(sim, "POST", { version: 1, rows: [{ ...fill, amount: 9000 }] }, 409);
+await call(sim, "POST", {
+  version: 1,
+  rows: [fill, { ...fill, buy: false, amount: 0, at: 2000 }],
+});
+assert.equal((await call(sim)).rows.length, 2);
+await call(sim, "POST", { version: 1, rows: [], clear: true }, 409);
+await call(sim, "POST", { version: 2, rows: [], clear: true });
+assert.deepEqual((await call(sim)).rows, []);
+await call("practice/demo0", "POST", {
+  version: 0,
+  rows: [
+    {
+      id: "1-17233",
+      symbol: "TSLA",
+      side: "sell",
+      time: 125,
+      qty: 2,
+      price: 2300,
+      fee: 0,
+      slippage: 0,
+    },
+  ],
+});
+assert.deepEqual((await call("practice/iex0")).rows, []);
+console.log(
+  "Practice sync passed retries, owner isolation, validation, divergence, reset and book separation.",
+);

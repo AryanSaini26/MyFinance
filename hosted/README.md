@@ -93,3 +93,13 @@ Relative changes use the latest bar at or before the calendar cutoff, within sev
 ### Fractional practice holdings
 
 Investor view has a separate local $10,000 simulated balance for BTC, ETH, SOL, XAU and XAG. It polls public crypto bid and ask snapshots every 10 seconds and indicative metal snapshots every minute while visible. Stale prices block new practice entries. Long positions use eight fractional decimal places and integer-cent accounting. Returns exclude fees, liquidity, spread on metals, tax and custody. Only the separate simulated book is changed. Clear it from Holdings & recent activity on shared devices.
+
+## Practice across devices
+
+Investor view → Practice history. Save online, then check online from the same signed-in account elsewhere. Load saved trades to resume the fractional portfolio. History sync is explicit. A stale or divergent history never replaces another branch. Export before resetting, switching, or clearing an online book. Each book holds up to 3,000 saved events within a 600 KB request. Equity fills are a read-only archive per source and account. Open orders, broker credentials and local CSVs are excluded. The public demo offers file transfer only.
+
+For Canadian instruments use RY.TO or a .V ticker. The TradingView chart is delayed, display only. Optional private directory lookup uses Twelve Data. A personal Alpha Vantage key requests recent daily CAD closes and dividends directly. The key is cleared after use. Unadjusted Canadian daily closes may include splits. Verify corporate actions or import a consistent price series before interpreting returns. Coverage and quotas depend on your provider. The private US view uses IEX for the latest quote, split-adjusted bars and a separate all-adjustments series. Crypto offers a separate live Kraken tape. Fills continue to use the displayed Alpaca snapshots.
+
+Under Use your own history, select USD or CAD and supply date,close with an optional dividend or adjusted_close column. For cash dividends use split-consistent ex-date cash per share and zero on other dates. The first observation is an opening purchase. Dividends on later dates are reinvested at the closing price, before the next deposit. Fees, taxes and FX effects are excluded. Never combine an adjusted close with a second distribution adjustment.
+
+The Monthly review investment tax worksheet is for 2026 non-registered Ontario capital property planning. Check the linked CRA guidance and original tax slips. The separate simulated accounts never feed the tax worksheet automatically.

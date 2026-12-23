@@ -746,3 +746,32 @@ it("derives replay ownership from the session and rejects injected identities", 
     (await request("ledger/replay", "POST", { action: "list" }, "")).status,
   ).toBe(401);
 });
+it("serializes simultaneous practice writes and keeps private books isolated", async () => {
+  const path = "practice/fractional";
+  const send = (amount: number) =>
+    request(path, "POST", {
+      version: 0,
+      rows: [
+        {
+          buy: true,
+          at: 3000,
+          amount,
+          q: { s: "XAU", time: 3000, bid: 90000000, ask: 90000000 },
+        },
+      ],
+    });
+  const race = await Promise.all([send(10000), send(30000)]);
+  expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
+  const w = await (await request(path)).json();
+  expect(w.version).toBe(1);
+  expect((await send(w.rows[0].amount)).status).toBe(200);
+  expect(await (await request(path, "GET", undefined, cookieB)).json()).toEqual(
+    { rows: [], version: 0 },
+  );
+  expect((await request(path, "POST", { version: 1, rows: [] })).status).toBe(
+    409,
+  );
+  expect(
+    (await request(path, "POST", { version: 1, rows: [], clear: true })).status,
+  ).toBe(200);
+});

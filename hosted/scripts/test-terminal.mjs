@@ -366,3 +366,83 @@ import {
     "Fractional crypto and metal simulation, spread, stale quotes, cost basis, oversell and cash checks passed",
   );
 }
+import {
+  importSeries,
+  venue,
+  alphaRows,
+  adjusted,
+  canadianBars,
+} from "../public/terminal/markets.mjs";
+import { relation } from "../public/terminal/history.mjs";
+{
+  assert.deepEqual(venue("RY.TO"), { tv: "TSX:RY", av: "RY.TRT" });
+  assert.equal(venue("ABC.V").tv, "TSXV:ABC");
+  assert.throws(() => venue("RY.TO/"));
+  const d = importSeries(
+    "date,close,dividend\n2025-01-02,100,0\n2025-02-03,98,2\n2025-03-03,100,0",
+  );
+  assert.equal(change(d.price), 0);
+  assert.ok(Math.abs(change(d.total) - (100 * 2) / 98) < 1e-9);
+  assert.ok(
+    Math.abs(simulate(d.total, 100).value - ((10000 / 98) * 2 + 100)) < 1e-7,
+  );
+  assert.throws(() => adjusted(d.price, [{ date: "2025-01-25", amount: 1 }]));
+  assert.throws(() =>
+    importSeries("date,close,dividend,adjusted_close\n2025-01-01,1,2,3"),
+  );
+  assert.throws(() =>
+    importSeries("date,close,dividend\n2025-01-01,50,1\n2025-01-01,50,1"),
+  );
+  assert.equal(
+    importSeries("Date,Close,Adj Close\n2025-01-01,100,80\n2025-02-01,100,100")
+      .total[0].p,
+    80,
+  );
+  assert.equal(relation([1], [1]), "same");
+  assert.equal(relation([1], [1, 2]), "behind");
+  assert.equal(relation([1, 2], [1]), "ahead");
+  assert.equal(relation([1, 3], [1, 2]), "fork");
+  const result = {
+    "Meta Data": { "2. Symbol": "SHOP.TRT" },
+    "Time Series (Daily)": {
+      "2025-01-01": { "4. close": "100" },
+      "2025-01-02": { "4. close": "99" },
+    },
+  };
+  assert.throws(() => alphaRows(result, "TD.TO"));
+  const old = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) =>
+      Response.json(
+        String(url).includes("DIVIDENDS")
+          ? {
+              symbol: "SHOP.TRT",
+              data: [{ ex_dividend_date: "2025-01-02", amount: "1" }],
+            }
+          : result,
+      );
+    const bars = await canadianBars(
+      "SHOP.TO",
+      "fixture",
+      new AbortController().signal,
+    );
+    assert.ok(Math.abs(change(bars.total)) < 1e-9);
+  } finally {
+    globalThis.fetch = old;
+  }
+  for (let i = 1; i <= 1000; i++) {
+    const price = 50 + i,
+      distribution = i / 100;
+    const x = adjusted(
+      [
+        { d: "2025-01-01", p: price },
+        { d: "2025-01-02", p: price - distribution },
+      ],
+      [{ date: "2025-01-02", amount: distribution }],
+    );
+    assert.ok(Math.abs(change(x)) < 1e-9);
+  }
+  console.log(
+    "Exchange mapping, cash reinvestment, adjusted inputs, 1,000 ex-dividend scenarios and history conflict checks passed.",
+  );
+}

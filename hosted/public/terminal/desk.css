@@ -1744,3 +1744,83 @@ summary {
   width: 100%;
   margin-top: 5px;
 }
+#iv-panel [hidden] {
+  display: none !important;
+}
+#iv-panel .iv-tools,
+#hist-actions,
+#iv-panel #iv-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0;
+}
+#iv-panel .iv-tools span,
+#iv-track span {
+  font-size: 12px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+#iv-panel .iv-tools button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--wash);
+}
+#iv-ca {
+  padding-block: 0 16px;
+}
+#iv-panel a {
+  color: var(--accent);
+  font-size: 13px;
+}
+#iv-ca iframe {
+  width: 100%;
+  height: clamp(330px, 54vh, 600px);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  display: block;
+  margin-bottom: 9px;
+  background: #121722;
+}
+#iv-panel #hist-lines {
+  max-height: 210px;
+  overflow: auto;
+}
+#iv-panel #hist p {
+  font-size: 12px;
+  line-height: 1.5;
+}
+#iv-panel #hist button {
+  font-size: 12px;
+  padding: 6px 8px;
+  margin: 2px 0;
+}
+#iv-panel #hist select {
+  max-width: 100%;
+  width: 100%;
+}
+#iv-panel #hist-note {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+#iv-panel input[type="file"] {
+  max-width: 100%;
+}
+#iv-panel #iv-name {
+  min-width: 0;
+}
+#iv-panel #iv-unit {
+  margin-right: auto;
+}
+#iv-panel #iv-mode {
+  margin-bottom: 4px;
+}
+#iv-panel #iv-track button {
+  font-size: 12px;
+}
+
+#iv-best {
+  font: 500 13px/1.6 system-ui;
+  color: var(--accent);
+  margin: 4px 0;
+}

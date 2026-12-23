@@ -1,5 +1,5 @@
 import { cryptoPair, metal, request } from "./returns.mjs";
-const storageKey = "myfinance.holdings.v1",
+export const storageKey = "myfinance.holdings.v1",
   scale = 100000000n;
 const positive = (x) => Number.isSafeInteger(x) && x > 0;
 const quoteOk = (q) =>
@@ -94,7 +94,7 @@ export function holdingsView(load) {
  <div id="hold-info"></div><label>Amount · USD <input id="hold-size" inputmode="decimal" value="100"/></label>
  <div class="hold-actions"><button id="hold-buy">Paper buy</button><button id="hold-sell">Paper sell</button><button id="hold-exit">Sell all</button></div><p role="status" id="hold-note"></p>
  <details><summary>Holdings &amp; recent activity</summary><div id="hold-list"></div><p id="hold-log"></p><button id="hold-reset">Reset practice holdings</button></details>
- <details><summary>Pricing and assumptions</summary><p>Instant simulation at the displayed snapshot. Crypto buys use ask and sales use bid. Metals use an indicative price per troy ounce on both sides. Ignores size, slippage, taxes and fees. This practice book is shared between these five symbols in this browser only. Equity tickets use a different account.</p></details>`;
+ <details><summary>Pricing and assumptions</summary><p>Instant simulation at the displayed snapshot. Crypto buys use ask and sales use bid. Metals use an indicative price per troy ounce on both sides. Ignores size, slippage, taxes and fees. This practice book is shared between these five symbols on this device until exported or saved. Equity tickets use a different account.</p></details>`;
   document.getElementById("iv-lab").before(card);
   const read = () => JSON.parse(localStorage.getItem(storageKey) ?? "[]");
   function render() {
@@ -219,6 +219,9 @@ export function holdingsView(load) {
   }
   for (const side of ["buy", "sell", "exit", "reset"])
     $(side).onclick = () => trade(side);
+  window.addEventListener("practice-restored", () => {
+    if (active) render();
+  });
   window.addEventListener("storage", (e) => {
     if (active && e.key === storageKey) render();
   });

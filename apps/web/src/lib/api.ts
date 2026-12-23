@@ -3,6 +3,7 @@ import { z } from "zod";
 import { checkOrigin, requireUser } from "./auth";
 import { db } from "./db";
 import { ApiError } from "./errors";
+import { practice } from "./routes/practice";
 import { accounts } from "./routes/accounts";
 import { authentication } from "./routes/authentication";
 import { connections } from "./routes/connections";
@@ -22,6 +23,7 @@ export async function handle(req: Request, path: string[]): Promise<Response> {
     if (publicResponse) return publicResponse;
     const user = await requireUser(req);
     for (const handler of [
+      practice,
       accounts,
       connections,
       transactions,

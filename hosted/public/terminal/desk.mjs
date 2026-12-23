@@ -1379,6 +1379,10 @@ switchBook();
 install({
   auth: () => (live && feed === "IEX" && !conflict ? authHeaders : null),
   current: () => s,
+  desk: () => ({
+    book: (live ? "iex" : "demo") + $("book").selectedIndex,
+    rows: state.fills.map((x) => ({ ...x })),
+  }),
   privateDesk: true,
   add: (name) => {
     if (!equity(name) || !live || conflict || feed !== "IEX") return false;

@@ -1,4 +1,5 @@
 "use client";
+import { InvestmentTax } from "./investment-tax";
 import { useEffect, useRef, useState, useMemo } from "react";
 import {
   review,
@@ -416,6 +417,7 @@ export default function Review({
           </section>
         </div>
       </div>
+      {plan.currency === "CAD" && <InvestmentTax />}
       {plan.currency === "CAD" && (
         <section className="mx-panel">
           <h3>2026 contribution room</h3>

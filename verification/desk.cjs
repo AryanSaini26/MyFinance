@@ -17,9 +17,20 @@ const { outputFiles } = buildSync({
   },
 });
 async function checkStream(page) {
+  let synced = { version: 0, rows: [] };
   // Serve only the actual static bundle. No account or external network is needed.
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
+    if (
+      url.hostname === "terminal.test" &&
+      url.pathname === "/api/practice/fractional"
+    ) {
+      if (route.request().method() === "POST") {
+        const { rows, version } = route.request().postDataJSON();
+        synced = { rows, version: version + 1 };
+      }
+      return route.fulfill({ json: synced });
+    }
     if (
       [
         "paper-api.alpaca.markets",
@@ -81,7 +92,7 @@ async function checkStream(page) {
     }
     if (
       url.hostname !== "terminal.test" ||
-      !/^\/(index\.html|desk\.css|(desk|engine|feed|investor|returns|holdings)\.mjs)$/.test(
+      !/^\/(index\.html|desk\.css|(desk|engine|feed|investor|returns|holdings|markets|history)\.mjs)$/.test(
         url.pathname,
       )
     )
@@ -141,6 +152,24 @@ async function checkStream(page) {
   await page.click("#hold-exit");
   await page.getByText(/Simulated sale/).waitFor();
   assert.match(await page.textContent("#hold-info"), /9,999.00/);
+  await page.click("#hist summary");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.click("#hist-push");
+  await page.waitForFunction(() =>
+    document
+      .getElementById("hist-note")
+      .textContent.includes("Saved 2 entries"),
+  );
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.click("#hold-box details:first-of-type summary");
+  await page.click("#hold-reset");
+  await page.click("#hist-get");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.click("#hist-pull");
+  await page.waitForFunction(() =>
+    document.getElementById("hist-note").textContent.includes("Loaded"),
+  );
+  assert.match(await page.textContent("#hold-info"), /9,999.00/);
   await page.selectOption("#iv-compare", "ETH/USD");
   await page.getByText(/common dates/).waitFor();
   await page.getByText("Gold spot", { exact: true }).first().click();
@@ -148,6 +177,14 @@ async function checkStream(page) {
     .locator("#iv-price")
     .getByText(/3,000.00 . oz/)
     .waitFor();
+  await page
+    .locator("summary")
+    .filter({ hasText: "Use your own history" })
+    .click();
+  await page.click("#iv-example");
+  await page.click("#iv-adjust");
+  assert.match(await page.textContent("#iv-gap"), /Adjusted \+2.04%/);
+  assert.match(await page.textContent("#iv-unit"), /CAD/);
   await page.click("#iv-close");
   await page.click("#drill");
   await page.click("#step");

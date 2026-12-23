@@ -1,3 +1,4 @@
+import { books, preparePractice } from "./practice";
 import { z } from "zod/v4";
 import { deriveBudget, type FollowPlan } from "./ledger-plan";
 import type { Book } from "./bank";
@@ -285,6 +286,38 @@ export async function route(
     return res.meta.changes === 1;
   };
   try {
+    if (path.startsWith("practice/") && books.includes(path.slice(9))) {
+      const kind = path.slice(9);
+      const current = await query(
+        "SELECT version,data FROM records WHERE owner=? AND currency='USD' AND kind=?",
+        kind,
+      ).first<{ version: number; data: string }>();
+      const version = current?.version ?? 0,
+        rows = JSON.parse(current?.data ?? "[]");
+      if (m === "GET") return answer({ rows, version });
+      if (m !== "POST") return error("Method not allowed", 405);
+      const data = preparePractice(kind, body, version, rows);
+      if (data === "invalid") return error("Check history and input limits.");
+      if (data === "conflict") return stale();
+      if (data === "same") return answer({ version });
+      const payload = JSON.stringify(data);
+      const res = version
+        ? await db
+            .prepare(
+              "UPDATE records SET version=version+1,data=?,created=? WHERE owner=? AND currency='USD' AND kind=? AND version=?",
+            )
+            .bind(payload, timestamp, owner, kind, version)
+            .run()
+        : await query(
+            "INSERT OR IGNORE INTO records(owner,currency,kind,version,data,created) VALUES (?,'USD',?,1,?,?)",
+            kind,
+            payload,
+            timestamp,
+          ).run();
+      return res.meta.changes === 1
+        ? answer({ version: version + 1 })
+        : stale();
+    }
     if (path === "goals" && m === "GET") {
       const row = await query(
         "SELECT payload FROM versions WHERE owner=? AND currency='CAD' ORDER BY revision DESC LIMIT 1",
@@ -415,7 +448,7 @@ export async function route(
     }
     if (path === "storage" && m === "GET") {
       const rows = await query(
-        "SELECT kind,version,created FROM records WHERE owner=? AND currency='CAD'",
+        "SELECT kind,version,created FROM records WHERE owner=?",
       ).all();
       const versions = await query(
         "SELECT count(*) AS count,max(created) AS updated FROM versions WHERE owner=? AND currency='CAD'",

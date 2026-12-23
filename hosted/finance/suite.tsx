@@ -12,7 +12,7 @@ import { Goals, Jump } from "./shortcuts";
 import type { Ticket, Replay } from "./markets";
 import Wealth, { sample } from "./wealth";
 
-import { Dashboard, Debts, DataHealth, SymbolIcon } from "./cockpit";
+import { Dashboard, Debts, SymbolIcon } from "./cockpit";
 import { Storage } from "./cloud";
 import BankSync, { type Flow } from "./bank-sync";
 
@@ -327,11 +327,6 @@ export default function Suite({
     });
   };
   useEffect(() => {
-    const idx = tabs.findIndex(
-      (t) =>
-        t.toLowerCase().replace(/[^a-z]+/g, "-") === location.hash.slice(1),
-    );
-    if (idx >= 0) go(idx);
     const update = () => {
       const i = tabs.findIndex(
         (t) =>
@@ -340,7 +335,11 @@ export default function Suite({
       if (i >= 0) go(i);
     };
     window.addEventListener("hashchange", update);
-    return () => window.removeEventListener("hashchange", update);
+    const frame = requestAnimationFrame(update);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", update);
+    };
   }, []);
   const [manual, edit] = useState(() => sample(currency, start)),
     [epoch, reset] = useState(0);
@@ -402,7 +401,7 @@ export default function Suite({
       setGoals(facts);
       freeze(null);
       notify("");
-    } catch (e) {
+    } catch {
       setGoals([
         {
           id: "0",
@@ -444,8 +443,11 @@ export default function Suite({
     [offline, key, currency],
   );
   useEffect(() => {
-    void refresh();
-    void history();
+    const frame = requestAnimationFrame(() => {
+      void refresh();
+      void history();
+    });
+    return () => cancelAnimationFrame(frame);
   }, [refresh, history]);
   const calculate = useCallback(
     async (p: WealthInput) => solveWealth(p, goals ?? []),

@@ -68,10 +68,10 @@ const now = Date.parse(m.t);
 assert.equal(iex(m, now).key.slice(-9), "123456789");
 assert.equal(iex(m, now).asks, 5);
 assert.equal(iex(m, now + 15001), undefined);
-let socket;
+const sockets = [];
 class Fake {
   constructor(url) {
-    socket = this;
+    sockets.push(this);
     assert.equal(url, "wss://stream.data.alpaca.markets/v2/iex");
   }
   sent = [];
@@ -94,16 +94,16 @@ const end = stream(
   () => {},
   Fake,
 );
-socket.emit({ T: "success", msg: "connected" });
-socket.emit({ T: "success", msg: "authenticated" });
-socket.emit({ T: "subscription" });
-socket.emit({ ...m, t: new Date().toISOString() });
+sockets.at(-1).emit({ T: "success", msg: "connected" });
+sockets.at(-1).emit({ T: "success", msg: "authenticated" });
+sockets.at(-1).emit({ T: "subscription" });
+sockets.at(-1).emit({ ...m, t: new Date().toISOString() });
 assert.deepEqual(
-  socket.sent.map((x) => x.action),
+  sockets.at(-1).sent.map((x) => x.action),
   ["auth", "subscribe"],
 );
 end();
-socket.emit({ ...m, t: new Date().toISOString() });
+sockets.at(-1).emit({ ...m, t: new Date().toISOString() });
 assert.equal(received, 1);
 console.log(
   "Limit, stop, FIFO, cancellation, account isolation, stale quotes and mocked IEX handshake passed",

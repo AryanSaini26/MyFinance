@@ -13,16 +13,7 @@ import {
   type RiskInput,
 } from "@/lib/planning";
 import type { WealthInput, WealthResult } from "@/lib/wealth-plan";
-import {
-  Field,
-  Grid,
-  Metrics,
-  Plot,
-  attempt,
-  fmt,
-  pct,
-  download,
-} from "./instruments";
+import { Field, Grid, Metrics, Plot, fmt, pct, download } from "./instruments";
 type Model = { p: WealthInput; r: WealthResult };
 const initial = {
   salary: 105000,

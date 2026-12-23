@@ -112,7 +112,7 @@ export async function direct(
     "?feed=indicative&limit=1000&expiration_date_gte=" +
     day(now) +
     bounds;
-  let options: QuoteResponse["options"] = [];
+  const options: QuoteResponse["options"] = [];
   try {
     let cursor = "";
     for (let n = 0; n < 3; n++) {
@@ -156,7 +156,12 @@ export function listen(
 ) {
   if (!accepts(pair) || !/^[A-Z]{1,5}$/.test(symbol))
     throw Error("Check credentials and symbol.");
-  let done = false;
+  let done = false,
+    authenticated = false,
+    subscribed = false,
+    last = 0;
+  let stale: ReturnType<typeof setTimeout> | undefined;
+
   const ws = new WebSocket("wss://stream.data.alpaca.markets/v2/iex");
   report("Opening IEX stream…");
   const timer = setTimeout(() => {
@@ -177,9 +182,16 @@ export function listen(
               secret: pair.secret,
             }),
           );
-        if (event.T === "success" && event.msg === "authenticated")
+        if (event.T === "success" && event.msg === "authenticated") {
+          authenticated = true;
           ws.send(JSON.stringify({ action: "subscribe", trades: [symbol] }));
-        if (event.T === "subscription" && event.trades?.includes(symbol)) {
+        }
+        if (
+          authenticated &&
+          event.T === "subscription" &&
+          event.trades?.includes(symbol)
+        ) {
+          subscribed = true;
           clearTimeout(timer);
           report("IEX subscribed · waiting for a trade");
         }
@@ -188,12 +200,25 @@ export function listen(
           ws.close();
         }
         if (
+          subscribed &&
           event.T === "t" &&
           event.S === symbol &&
           Number.isFinite(event.p) &&
           event.p > 0 &&
-          Date.parse(event.t) <= Date.now() + 60000
+          typeof event.t === "string" &&
+          /(?:Z|[+-]\d\d:\d\d)$/i.test(event.t) &&
+          Date.parse(event.t) >= last &&
+          Date.parse(event.t) >= Date.now() - 15000 &&
+          Date.parse(event.t) <= Date.now() + 2000
         ) {
+          last = Date.parse(event.t);
+          clearTimeout(stale);
+          stale = setTimeout(
+            () => {
+              if (!done) report("No recent IEX trade · last price is stale");
+            },
+            Math.max(0, last + 15000 - Date.now()),
+          );
           update({ price: event.p, at: new Date(event.t).toISOString() });
           report("IEX trade received");
         }
@@ -203,12 +228,14 @@ export function listen(
     }
   };
   ws.onclose = () => {
+    clearTimeout(stale);
     clearTimeout(timer);
     if (!done)
       report("Stream closed. Snapshots remain available. Reconnect to retry.");
   };
   return () => {
     done = true;
+    clearTimeout(stale);
     clearTimeout(timer);
     ws.close();
   };

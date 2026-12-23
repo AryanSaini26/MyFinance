@@ -121,8 +121,8 @@ export function cashCalendar(
   rows: string,
 ) {
   const first = Date.parse(date.parse(start) + "T00:00:00Z");
+  const floor = cents(buffer);
   let balance = cents(opening),
-    floor = cents(buffer),
     lowest = balance;
   const items = rows.trim()
     ? rows

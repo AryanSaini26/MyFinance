@@ -69,8 +69,19 @@ export default function Review({
     [chat, reply] = useState<{ q: string; topic: Topic }[]>([]),
     [busy, wait] = useState(false);
   const [ai, mode] = useState("Checking on-device AI"),
-    session = useRef<any>(null),
-    model = (globalThis as any).LanguageModel;
+    session = useRef<
+      (Parameters<typeof classify>[1] & { destroy(): void }) | null
+    >(null),
+    model = (
+      globalThis as typeof globalThis & {
+        LanguageModel?: {
+          availability(): Promise<string>;
+          create(): Promise<
+            Parameters<typeof classify>[1] & { destroy(): void }
+          >;
+        };
+      }
+    ).LanguageModel;
   const result = useMemo(
     () => attempt(() => review(plan, goals, annual, cut)),
     [annual, cut, plan, goals],
@@ -147,6 +158,7 @@ export default function Review({
     }
     wait(true);
     try {
+      if (!model) throw Error("On-device model unavailable");
       session.current = await model.create();
       mode("On-device AI on");
     } catch {
@@ -324,7 +336,7 @@ export default function Review({
               {ai.includes("on-device") || ai.includes("AI on") ? (
                 <button disabled={busy} onClick={enable}>
                   {ai}
-                  {session.current ? " · Disable" : ""}
+                  {ai === "On-device AI on" ? " · Disable" : ""}
                 </button>
               ) : (
                 <small>{ai}</small>
@@ -398,7 +410,7 @@ export default function Review({
                 </div>
                 <progress max={Number(g.target)} value={Number(g.saved)} />
                 <small>
-                  {money(g.left)} left · {money(g.allocation)} from this month's
+                  {money(g.left)} left · {money(g.allocation)} from this month’s
                   surplus
                 </small>
               </div>

@@ -51,7 +51,14 @@ export type Contract = {
   underlying: number | null;
   last: number | null;
 };
-function contract(c: any): Contract[] {
+type Fields = Record<string, unknown>;
+type Snapshot = {
+  latestQuote?: Fields;
+  latestTrade?: Fields;
+  greeks?: Fields;
+  impliedVolatility?: unknown;
+};
+function contract(c: Fields): Contract[] {
   const bid = positive(c.bid),
     ask = positive(c.ask),
     at = stamp(c.at),
@@ -60,7 +67,8 @@ function contract(c: any): Contract[] {
     !at ||
     !strike ||
     !date.safeParse(c.expiry).success ||
-    !["call", "put"].includes(c.side) ||
+    typeof c.expiry !== "string" ||
+    (c.side !== "call" && c.side !== "put") ||
     !c.code ||
     (bid && ask && ask < bid)
   )
@@ -88,7 +96,28 @@ const required = <T>(rows: T[]) => {
   if (!rows.length) throw Error("No observations");
   return rows;
 };
-export function publicChain(x: any): Contract[] {
+export function publicChain(
+  x: {
+    s: string;
+    optionSymbol: string[];
+    expiration: number[];
+    side: string[];
+    updated: number[];
+    strike: number[];
+  } & Partial<
+    Record<
+      | "bid"
+      | "ask"
+      | "iv"
+      | "delta"
+      | "volume"
+      | "openInterest"
+      | "last"
+      | "underlyingPrice",
+      unknown[]
+    >
+  >,
+): Contract[] {
   if (x.s !== "ok" || !Array.isArray(x.optionSymbol))
     throw Error("Feed unavailable");
   return required(
@@ -111,9 +140,14 @@ export function publicChain(x: any): Contract[] {
     ),
   );
 }
-export function alpacaChain(x: any, spot: number | null) {
+export function alpacaChain(
+  x: { snapshots?: Record<string, unknown> | null },
+  spot: number | null,
+) {
   return required(
-    Object.entries(x.snapshots ?? {}).flatMap(([code, v]: [string, any]) => {
+    Object.entries(x.snapshots ?? {}).flatMap(([code, raw]) => {
+      if (!raw || typeof raw !== "object") return [];
+      const v = raw as Snapshot;
       const m = code.match(/^[A-Z.]+(\d{2})(\d{2})(\d{2})(C|P)(\d{8})$/);
       if (!m) return [];
       return contract({
@@ -132,9 +166,9 @@ export function alpacaChain(x: any, spot: number | null) {
     }),
   );
 }
-export function deribit(x: any): Contract[] {
+export function deribit(x: { result: Fields[] }): Contract[] {
   return required(
-    x.result.flatMap((v: any) => {
+    x.result.flatMap((v) => {
       const m = String(v.instrument_name).match(
         /^BTC-(\d{1,2})([A-Z]{3})(\d{2})-(\d+)-(C|P)$/,
       );
@@ -155,7 +189,7 @@ export function deribit(x: any): Contract[] {
         strike: m[4],
         bid: v.bid_price,
         ask: v.ask_price,
-        iv: v.mark_iv == null ? null : v.mark_iv / 100,
+        iv: v.mark_iv == null ? null : Number(v.mark_iv) / 100,
         interest: v.open_interest,
         last: v.last,
         underlying: v.underlying_price,
@@ -164,7 +198,7 @@ export function deribit(x: any): Contract[] {
     }),
   );
 }
-export function candles(rows: any[]): Candle[] {
+export function candles(rows: Fields[]): Candle[] {
   const result = new Map<string, Candle>();
   for (const x of rows) {
     const d = String(x.day),
@@ -193,7 +227,15 @@ export function candles(rows: any[]): Candle[] {
     [...result.values()].sort((a, b) => a.day.localeCompare(b.day)),
   ).slice(-250);
 }
-export function history(x: any) {
+export function history(x: {
+  s: string;
+  t: number[];
+  c: number[];
+  o?: number[];
+  h?: number[];
+  l?: number[];
+  v?: number[];
+}) {
   if (x.s !== "ok") throw Error("History missing");
   return candles(
     x.t.map((t: number, i: number) => ({
@@ -206,7 +248,17 @@ export function history(x: any) {
     })),
   );
 }
-export function filings(doc: any, cik: string) {
+export function filings(
+  doc: {
+    filings: {
+      recent: Record<
+        "primaryDocument" | "form" | "filingDate" | "accessionNumber",
+        string[]
+      >;
+    };
+  },
+  cik: string,
+) {
   const r = doc.filings.recent;
   return r.accessionNumber
     .flatMap((n: string, i: number) => {
@@ -264,7 +316,12 @@ async function read(
     clearTimeout(t);
   }
 }
-function dolt(table: "ohlcv" | "option_chain", ticker: string, where: string, budget?: number) {
+function dolt(
+  table: "ohlcv" | "option_chain",
+  ticker: string,
+  where: string,
+  budget?: number,
+) {
   if (!/^[A-Z]{1,5}$/.test(ticker)) throw Error();
   const repo = table === "ohlcv" ? "stocks" : "options";
   const q =
@@ -281,7 +338,7 @@ function dolt(table: "ohlcv" | "option_chain", ticker: string, where: string, bu
       encodeURIComponent(q).replaceAll("'", "%27"),
     {},
     budget ?? (table === "option_chain" ? 36000 : 29000),
-  ).then((x) => required<any>(x.rows));
+  ).then((x) => required<Fields>(x.rows));
 }
 async function report(sym: string) {
   const cik = companies[sym];
@@ -325,9 +382,17 @@ async function archive(sym: string, preview = false) {
   // Return a recent close promptly. Never let a one-bar preview fill
   // the history cache or prevent a later attempt on a holiday.
   if (preview) {
-    const rows = await dolt("ohlcv", sym, "date=" + dates[0] + " LIMIT 1", 4500);
-    return candles(rows.filter((v) => v.act_symbol === sym && "'" + v.date + "'" === dates[0])
-      .map((v) => ({ ...v, day: v.date })));
+    const rows = await dolt(
+      "ohlcv",
+      sym,
+      "date=" + dates[0] + " LIMIT 1",
+      4500,
+    );
+    return candles(
+      rows
+        .filter((v) => v.act_symbol === sym && "'" + v.date + "'" === dates[0])
+        .map((v) => ({ ...v, day: v.date })),
+    );
   }
   const rows = await dolt(
     "ohlcv",
@@ -396,11 +461,12 @@ async function get(
         "Deribit options unavailable here. The spot quote is independent.",
       );
   } else {
-    if (!stockOnly) tasks.push(
-      report(sym)
-        .then((x) => (out.filings = x))
-        .catch(() => out.warning.push("Filing service unavailable.")),
-    );
+    if (!stockOnly)
+      tasks.push(
+        report(sym)
+          .then((x) => (out.filings = x))
+          .catch(() => out.warning.push("Filing service unavailable.")),
+      );
     const since = day(Date.now() - 260 * 86400000);
     if (mode === "alpaca") {
       const api = (s: string) =>
@@ -421,7 +487,7 @@ async function get(
           .then(
             (x) =>
               (out.stock = candles(
-                x.bars.map((b: any) => ({
+                x.bars.map((b: Fields & { t: string }) => ({
                   day: b.t.slice(0, 10),
                   open: b.o,
                   high: b.h,

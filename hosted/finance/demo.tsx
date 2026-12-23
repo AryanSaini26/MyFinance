@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   replay,
   phases,
@@ -179,7 +179,7 @@ function Ledger({ h }: { h: Household }) {
             fmt(r.opening),
             fmt(r.expected),
             fmt(r.closing),
-            <span className={+r.difference ? "gold" : "jade"}>
+            <span key={r.account} className={+r.difference ? "gold" : "jade"}>
               {+r.difference ? fmt(r.difference) : "Balanced"}
             </span>,
           ])}
@@ -216,7 +216,10 @@ function Ledger({ h }: { h: Household }) {
               fmt(x.event.change),
               x.row ? date(x.row.day) : "—",
               x.row ? fmt(x.row.amount) : "—",
-              <span className={x.status === "Matched" ? "jade" : "gold"}>
+              <span
+                key={x.event.day + x.event.name}
+                className={x.status === "Matched" ? "jade" : "gold"}
+              >
                 {x.status}
               </span>,
             ])}
@@ -425,24 +428,23 @@ function Plan({
     </>
   );
 }
-export default function Demo() {
+export default function Demo({ children }: { children?: React.ReactNode }) {
   const [at, jump] = useState(4),
     [tab, open] = useState(0),
     [playing, play] = useState(false),
     [v, set] = useState(defaults);
-  const h = useMemo(() => replay(at), [at]),
-    model = useMemo(() => planFor(h, v), [h, v]);
+  const h = replay(at),
+    model = planFor(h, v);
   const select = (i: number) => {
     play(false);
     jump(i);
   };
   useEffect(() => {
     if (!playing) return;
-    if (at === phases.length - 1) {
-      play(false);
-      return;
-    }
-    const timer = setTimeout(() => jump(at + 1), 4000);
+    const timer = setTimeout(() => {
+      jump(at + 1);
+      if (at + 1 === phases.length - 1) play(false);
+    }, 4000);
     return () => clearTimeout(timer);
   }, [playing, at]);
   const p = h.portfolio,
@@ -467,7 +469,7 @@ export default function Demo() {
           </svg>
           MyFinance <span>Fictional demo</span>
         </div>
-        <a href="/">Open private workspace</a>
+        {children}
       </header>
       <div className="dRow dIntro">
         <div>
@@ -623,7 +625,7 @@ export default function Demo() {
                 Each update rebuilds the ledger from the original transactions.
                 Transfers and pending holds stay out of the surplus.
               </p>
-              {h.history.map((item, i) => (
+              {h.history.map((item) => (
                 <div className="dRow dRule" key={item.label}>
                   <span>{item.label}</span>
                   <strong>{fmt(item.net)}</strong>

@@ -87,7 +87,7 @@ const items = parseBankFile(
   "id,date,account,description,amount,category,status\na,2026-12-01,Main,Pay,3800,Income,posted\nb,2026-12-02,Main,Rent,-1250,Housing,posted\nc,2026-12-03,Main,Move,-300,Transfer,posted\nc,2026-12-04,Save,From chequing,300,Transfer,posted\ne,2026-12-05,Main,Café,-55,Dining,pending",
   "",
 );
-const [a, b, c, d, e] = items;
+const [a, b, c, , e] = items;
 const g = { ...e, id: "g", amount: "-60", prior: "e", pending: false };
 const split = parseBankFile(
   'Transaction ID,Transaction Date,Description,Debit,Credit\nx,2026/12/05,"Café, bar",50.99,',

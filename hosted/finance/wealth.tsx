@@ -173,7 +173,11 @@ export default function Wealth({
     input: WealthInput;
     result: WealthResult;
   } | null>(null);
-  const [error, fail] = useState("");
+  const [failure, fail] = useState("");
+  const parsed = wealthInput.safeParse(input);
+  const error = parsed.success
+    ? failure
+    : "Check the amounts and dates. Use a positive target and up to two decimal places. The extra cost must fall inside the plan.";
   const [retry, setRetry] = useState(0);
   const [inflation, showInflation] = useState(!!initial?.inflationBps);
   const update = (v: Partial<WealthInput>) => {
@@ -186,12 +190,7 @@ export default function Wealth({
   useEffect(() => {
     let active = true;
     const parsed = wealthInput.safeParse(input);
-    if (!parsed.success) {
-      fail(
-        "Check the amounts and dates. Use a positive target and up to two decimal places. The extra cost must fall inside the plan.",
-      );
-      return;
-    }
+    if (!parsed.success) return;
     const timer = setTimeout(() => {
       calculate(parsed.data)
         .then((r) => {

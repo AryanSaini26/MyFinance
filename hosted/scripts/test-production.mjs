@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { crc32 } from "node:zlib";
 import {
   account,
+  freeShares,
+  totals,
   quote,
   submit,
   cancel,
@@ -120,11 +122,11 @@ for (const invalid of [
   { t: "bad" },
 ])
   assert.equal(iex({ ...m, ...invalid }, time), undefined);
-let ws;
+const sockets = [];
 class Socket {
   sent = [];
   constructor() {
-    ws = this;
+    sockets.push(this);
   }
   send(s) {
     this.sent.push(JSON.parse(s));
@@ -147,21 +149,21 @@ const seen = [],
     Socket,
   );
 const current = { ...m, t: new Date().toISOString() };
-ws.emit(current);
+sockets.at(-1).emit(current);
 assert.equal(seen.length, 0);
-ws.emit({ T: "success", msg: "authenticated" });
-ws.emit(current);
-ws.emit(current);
-ws.emit({ ...current, bs: 0 });
+sockets.at(-1).emit({ T: "success", msg: "authenticated" });
+sockets.at(-1).emit(current);
+sockets.at(-1).emit(current);
+sockets.at(-1).emit({ ...current, bs: 0 });
 assert.equal(seen.length, 2);
 assert(seen[1].invalid);
 symbols[0] = "B";
 stop.sync();
 assert.deepEqual(
-  ws.sent.map((x) => x.action),
+  sockets.at(-1).sent.map((x) => x.action),
   ["subscribe", "unsubscribe", "subscribe"],
 );
-ws.emit(current);
+sockets.at(-1).emit(current);
 stop();
 assert.equal(seen.length, 2);
 console.log(
@@ -212,15 +214,110 @@ for (let i = 1; i <= 15100; i++)
 const abort = new AbortController(),
   frames = [];
 stream(s, abort.signal, (msg, b) => frames.push(b), Socket);
-ws.onopen();
-assert.equal(ws.sent[0].params.depth, 10);
-ws.onmessage({ data: snapshot });
+sockets.at(-1).onopen();
+assert.equal(sockets.at(-1).sent[0].params.depth, 10);
+sockets.at(-1).onmessage({ data: snapshot });
 await new Promise((r) => setTimeout(r, 210));
 assert(frames.at(-1));
-ws.onmessage({ data: '{"channel":"heartbeat"}' });
-ws.onmessage({ data: snapshot.replace("0.50000000", "0.5") });
+sockets.at(-1).onmessage({ data: '{"channel":"heartbeat"}' });
+sockets.at(-1).onmessage({ data: snapshot.replace("0.50000000", "0.5") });
 assert.equal(frames.at(-1), null);
 abort.abort();
 console.log(
   "Live depth CRC, snapshot recovery, stale/oversize rejection, exits and 15,100 depth amounts passed",
 );
+// Reproducible mixed-symbol orders, gaps, duplicate quotes, expiry and partial exits.
+let seed = 61387;
+const pick = (max) => {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return Math.floor((seed * max) / 4294967296);
+};
+let accepted = 0,
+  declined = 0,
+  fills = 0,
+  edited = 0,
+  checks = 0;
+for (let run = 0; run < 50; run++) {
+  const a = account("stress"),
+    syms = ["A", "B", "C"];
+  let now = 1700000000000;
+  function next(symbol) {
+    now++;
+    const ask = 200 + pick(10000);
+    const q = {
+      symbol,
+      time: now,
+      key: String(now),
+      ask,
+      bid: ask - 1,
+      asks: 1 + pick(60),
+      bids: 1 + pick(60),
+    };
+    const start = a.fills.length;
+    assert(quote(a, q));
+    assert(!quote(a, q));
+    const filled = a.fills.slice(start);
+    for (const side of ["buy", "sell"]) {
+      assert(
+        filled
+          .filter((f) => f.side === side)
+          .reduce((sum, f) => sum + f.qty, 0) <=
+          (side === "buy" ? q.asks : q.bids),
+      );
+    }
+  }
+  syms.forEach(next);
+  for (let i = 0; i < 1000; i++) {
+    const symbol = syms[pick(3)];
+    const flag = pick(10);
+    try {
+      if (flag < 5) next(symbol);
+      else if (flag < 8) {
+        const kind = ["limit", "market", "stop", "stop-limit"][pick(4)],
+          side = pick(2) ? "buy" : "sell",
+          trigger = 200 + pick(11000);
+        const tif = pick(2) ? "day" : "gtc";
+        submit(
+          a,
+          {
+            kind,
+            side,
+            symbol,
+            trigger,
+            limit: trigger + 50,
+            qty: 1 + pick(200),
+            exits:
+              side === "buy" && pick(4) === 0
+                ? { target: 13000, stop: 100 }
+                : null,
+            tif,
+            expires: now + 10,
+            fee: pick(11),
+            slip: pick(10),
+          },
+          now,
+        );
+        accepted++;
+      } else {
+        const open = a.orders.filter((o) => o.status === "open"),
+          o = open[pick(open.length)];
+        if (o && flag === 8) cancel(a, o.id);
+        else if (o?.kind === "limit" && !o.peer) {
+          replace(a, o.id, o.left, 1 + pick(101), 200 + pick(10001), now);
+          edited++;
+        }
+      }
+    } catch (e) {
+      if (!/Insufficient|Buy stops|above the entry/.test(e.message)) throw e;
+      declined++;
+    }
+    expire(a, now);
+    assert(a.cash >= reserved(a));
+    for (const sym of syms) assert(freeShares(a, sym) >= 0);
+    const x = totals(a);
+    assert.equal(a.opening + a.realized + x.open, x.equity);
+    checks++;
+  }
+  fills += a.fills.length;
+}
+console.log({ accepted, declined, edited, fills, checks });

@@ -120,7 +120,15 @@ export function intent(q: string): Topic {
   return "other";
 }
 // A local model can only choose an existing calculator. No model-generated amounts.
-export async function classify(question: string, model: any): Promise<Topic> {
+export async function classify(
+  question: string,
+  model: {
+    prompt(
+      text: string,
+      options: { responseConstraint: object },
+    ): Promise<string>;
+  },
+): Promise<Topic> {
   const schema = {
     type: "object",
     properties: { topic: { type: "string", enum: [...topics] } },

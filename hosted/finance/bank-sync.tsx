@@ -192,8 +192,11 @@ export default function BankSync({
     }
   }
   useEffect(() => {
-    allow(!!(window as Picker).showOpenFilePicker);
-    void load();
+    const frame = requestAnimationFrame(() => {
+      allow(!!(window as Picker).showOpenFilePicker);
+      void load();
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
   function example() {
     reset();
@@ -1035,7 +1038,7 @@ export default function BankSync({
                     p.account,
                     p.to,
                     fmt(p.closing),
-                    <button onClick={() => change(p)}>
+                    <button key={p.account + p.to} onClick={() => change(p)}>
                       {!check.count
                         ? "Missing entries"
                         : Number(check.difference)
@@ -1130,7 +1133,10 @@ export default function BankSync({
                   {r.pending && <small> · Pending</small>}
                 </>,
                 r.account,
-                <span className={Number(r.amount) > 0 ? "matched" : ""}>
+                <span
+                  key={r.uid}
+                  className={Number(r.amount) > 0 ? "matched" : ""}
+                >
                   {fmt(r.amount)}
                 </span>,
                 r.paired ? (

@@ -69,13 +69,13 @@ for (const status of [401, 403, 429, 500]) {
     (error) => !String(error).includes(pair.secret),
   );
 }
-let socket,
-  sent = [],
+const sockets = [];
+let sent = [],
   ticks = [];
 global.WebSocket = class {
   constructor(url) {
     assert.equal(url, "wss://stream.data.alpaca.markets/v2/iex");
-    socket = this;
+    sockets.push(this);
   }
   send(data) {
     sent.push(JSON.parse(data));
@@ -90,14 +90,18 @@ const stop = listen(
   () => {},
   (t) => ticks.push(t),
 );
-const give = (event) => socket.onmessage({ data: JSON.stringify([event]) });
+const give = (event) =>
+  sockets.at(-1).onmessage({ data: JSON.stringify([event]) });
+give({ T: "t", S: "AAPL", p: 500, t: new Date().toISOString() });
 give({ T: "success", msg: "connected" });
 give({ T: "success", msg: "authenticated" });
 give({ T: "subscription", trades: ["AAPL"] });
 assert.equal(sent[0].action, "auth");
 assert.deepEqual(sent[1], { action: "subscribe", trades: ["AAPL"] });
-const event = { T: "t", S: "AAPL", p: 321, t: "2026-12-18T19:00:10Z" };
+const event = { T: "t", S: "AAPL", p: 321, t: new Date().toISOString() };
 give({ ...event, S: "MSFT" });
+give({ ...event, t: new Date(Date.now() - 30000).toISOString() });
+give({ ...event, t: new Date(Date.now() + 10000).toISOString() });
 give(event);
 stop();
 give(event);

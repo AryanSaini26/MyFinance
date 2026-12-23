@@ -116,6 +116,23 @@ async function protect(
     await crypto.subtle.decrypt(params, key, content),
   );
 }
+type PlaidEntry = Record<string, unknown> & {
+  personal_finance_category?: { primary?: string };
+};
+type PlaidResponse = {
+  error_code?: string;
+  link_sessions?: {
+    results?: { item_add_results?: { public_token?: string }[] };
+  }[];
+  access_token?: string;
+  hosted_link_url?: string;
+  link_token?: string;
+  added?: PlaidEntry[];
+  modified?: PlaidEntry[];
+  removed?: { transaction_id: string }[];
+  next_cursor?: string;
+  has_more?: boolean;
+};
 async function plaid(
   env: Setup,
   path: string,
@@ -136,7 +153,7 @@ async function plaid(
     redirect: "manual",
     signal: AbortSignal.timeout(12500),
   });
-  const d = (await r.json()) as any;
+  const d = (await r.json()) as PlaidResponse;
   if (d.error_code === "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION")
     throw new Mutation();
   if (!r.ok || d.error_code)
@@ -147,7 +164,7 @@ async function plaid(
     );
   return d;
 }
-function normalize(v: any): Entry {
+function normalize(v: PlaidEntry): Entry {
   if (v.iso_currency_code !== "CAD")
     throw new ProviderError(
       "Only CAD transactions are supported. Choose CAD accounts.",
@@ -377,7 +394,7 @@ export async function bankService(
         hosted_link: {},
         transactions: { days_requested: 90 },
       });
-      const location = new URL(data.hosted_link_url);
+      const location = new URL(data.hosted_link_url ?? "");
       if (location.origin !== "https://secure.plaid.com" || !data.link_token)
         return err("Unexpected provider response.", 502);
       await save({
@@ -395,8 +412,8 @@ export async function bankService(
         link_token: await protect(state.link, env, owner, false),
       });
       const token = details.link_sessions
-        ?.flatMap((s: any) => s.results?.item_add_results ?? [])
-        .find((i: any) => i.public_token)?.public_token;
+        ?.flatMap((s) => s.results?.item_add_results ?? [])
+        .find((i) => i.public_token)?.public_token;
       if (!token)
         return err(
           "No completed connection yet. Finish in Plaid or cancel setup.",

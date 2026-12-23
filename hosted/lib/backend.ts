@@ -6,7 +6,7 @@ import { bankService } from "./bank-service";
 import { simulate } from "./planning";
 import { savePlan, snapshot } from "./revisions";
 import { statement } from "./statement";
-import { feed, fetchFeed } from "./sources";
+import { feed } from "./sources";
 const amount = z.number().min(0).max(1e16);
 const input = z
   .strictObject({
@@ -101,7 +101,9 @@ export async function route(
       };
       const write = (await invoke("goals/versions", draft)).status;
       const retry = (await invoke("goals/versions", draft)).status;
-      const rows = (await (await invoke("goals/versions")).json()) as any[];
+      const rows = (await (await invoke("goals/versions")).json()) as {
+        result?: { takeHome?: string };
+      }[];
       const p = {
         start: 10000,
         monthly: 2500,
@@ -115,8 +117,14 @@ export async function route(
         due: Array(216).fill(0),
         seed: 234,
       };
-      const one = (await (await invoke("goals/risk", p)).json()) as any;
-      const two = (await (await invoke("goals/risk", p)).json()) as any;
+      const one = (await (await invoke("goals/risk", p)).json()) as {
+        paths?: unknown[];
+        resumed?: boolean;
+      };
+      const two = (await (await invoke("goals/risk", p)).json()) as {
+        paths?: unknown[];
+        resumed?: boolean;
+      };
       const sync = async (body?: unknown) => {
         const response = await bankService(
           new Request(u.origin + "/api/bank", {
@@ -353,7 +361,13 @@ export async function route(
         const rows = await query(
           "SELECT revision,payload,result,created,archived FROM versions WHERE owner=? AND currency='CAD' AND revision<? ORDER BY revision DESC LIMIT 20",
           before,
-        ).all<any>();
+        ).all<{
+          revision: number;
+          payload: string;
+          result: string;
+          created: string;
+          archived: number;
+        }>();
         return answer(
           rows.results.map((x) => ({
             ...x,
@@ -430,7 +444,11 @@ export async function route(
           return answer(
             statement(x.text, x.rules, x.limits)
               .rows.slice(0, 100)
-              .map(({ split, ...rest }) => rest),
+              .map((row) => {
+                const copy: Partial<typeof row> = { ...row };
+                delete copy.split;
+                return copy;
+              }),
           );
         }
         return answer(

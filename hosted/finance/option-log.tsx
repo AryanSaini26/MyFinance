@@ -8,11 +8,14 @@ export function usePaper() {
   const [data, set] = useState<Paper[]>([]),
     [message, notify] = useState("");
   useEffect(() => {
-    try {
-      set(papers.parse(JSON.parse(localStorage.getItem(key) ?? "[]")));
-    } catch {
-      notify("Could not read the paper journal. Check browser storage.");
-    }
+    const frame = requestAnimationFrame(() => {
+      try {
+        set(papers.parse(JSON.parse(localStorage.getItem(key) ?? "[]")));
+      } catch {
+        notify("Could not read the paper journal. Check browser storage.");
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
   function write(rows: Paper[]) {
     const parsed = papers.safeParse(rows);

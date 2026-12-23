@@ -282,6 +282,38 @@ assert.equal((await call(sim)).rows.length, 2);
 await call(sim, "POST", { version: 1, rows: [], clear: true }, 409);
 await call(sim, "POST", { version: 2, rows: [], clear: true });
 assert.deepEqual((await call(sim)).rows, []);
+const trade = {
+  q,
+  buy: true,
+  amount: 10050,
+  at: 1000,
+  depth: [
+    [100000000, 50000000],
+    [101000000, 100000000],
+  ],
+};
+const orderBook = { version: 0, rows: [trade] };
+await call(sim, "POST", orderBook, 200, "depth");
+await call(sim, "POST", orderBook, 200, "depth");
+assert.deepEqual((await call(sim, "GET", undefined, 200, "depth")).rows, [
+  trade,
+]);
+for (const depth of [
+  [],
+  trade.depth.slice().reverse(),
+  [[100000000, 1]],
+  [[100000000, 0]],
+  Array(11).fill(trade.depth[0]),
+]) {
+  await call(
+    sim,
+    "POST",
+    { version: 0, rows: [{ ...trade, depth }] },
+    400,
+    "reject-depth",
+  );
+}
+assert.deepEqual((await call(sim)).rows, []);
 await call("practice/demo0", "POST", {
   version: 0,
   rows: [

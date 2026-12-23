@@ -99,10 +99,12 @@ export function BudgetEditor({
           recalculation.
         </p>
         <div className="mx-fields">
-          {[
-            ["From", from, F],
-            ["To", to, T],
-          ].map(([label, v, change]: any) => (
+          {(
+            [
+              ["From", from, F],
+              ["To", to, T],
+            ] as const
+          ).map(([label, v, change]) => (
             <label key={label}>
               {label}
               <select value={v} onChange={(e) => change(e.target.value)}>

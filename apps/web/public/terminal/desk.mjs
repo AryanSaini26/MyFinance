@@ -281,8 +281,7 @@ function estimate() {
       : cents("price");
 }
 function ticket() {
-  const q = state.quotes[s],
-    qty = Number($("qty").value),
+  const qty = Number($("qty").value),
     kind = $("kind").value;
   $("ticketSymbol").textContent = s + "  /  USD";
   $("trigger").hidden = kind === "market";

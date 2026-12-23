@@ -29,10 +29,12 @@ async function bank(code: "V39079" | "FXUSDCAD") {
         (code === "V39079" ? 15 : 250),
     ),
   );
-  const obs = raw.observations.map((o: any) => ({
-    date: o.d,
-    value: Number(o[code]?.v ?? NaN),
-  }));
+  const obs = raw.observations.map(
+    (o: { d: string } & Record<string, unknown>) => ({
+      date: o.d,
+      value: Number((o[code] as { v?: unknown } | undefined)?.v ?? NaN),
+    }),
+  );
   return series(code, "Bank of Canada", obs);
 }
 function series(
@@ -63,8 +65,14 @@ async function fx() {
     "FXUSDCAD",
     "Frankfurter",
     rows
-      .filter((x: any) => x.base === "USD" && x.quote === "CAD")
-      .map((x: any) => ({ date: x.date, value: Number(x.rate) })),
+      .filter(
+        (x: { base: string; quote: string }) =>
+          x.base === "USD" && x.quote === "CAD",
+      )
+      .map((x: { date: string; rate: unknown }) => ({
+        date: x.date,
+        value: Number(x.rate),
+      })),
   );
 }
 function official(value: string) {

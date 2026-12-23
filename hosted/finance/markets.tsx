@@ -180,7 +180,7 @@ export default function Markets({
       vault.current = p;
       link(true);
       auto(true);
-      if (symbol === "BTC") useSymbol("AAPL");
+      if (symbol === "BTC") chooseSymbol("AAPL");
       set(null);
       feed("alpaca");
       expandConnect(false);
@@ -201,38 +201,56 @@ export default function Markets({
     }
   }
   useEffect(() => {
-    push(null);
     if (!linked || !active || !vault.current || mode !== "alpaca") return;
     let latest = 0;
     try {
-      return listen(vault.current, symbol, showWS, (t) => {
-        if (Date.parse(t.at) >= latest) {
-          latest = Date.parse(t.at);
-          push({ ...t, symbol });
-        }
-      });
+      return listen(
+        vault.current,
+        symbol,
+        (message) => {
+          showWS(message);
+          if (message !== "IEX trade received") push(null);
+        },
+        (t) => {
+          if (Date.parse(t.at) >= latest) {
+            latest = Date.parse(t.at);
+            push({ ...t, symbol });
+          }
+        },
+      );
     } catch {
-      showWS("Stream unavailable. Use a snapshot.");
+      const timer = setTimeout(
+        () => showWS("Stream unavailable. Use a snapshot."),
+        0,
+      );
+      return () => clearTimeout(timer);
     }
   }, [active, symbol, mode, linked, runWS]);
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("mf.watch") || "null");
-      if (Array.isArray(saved) && saved.every((x) => /^[A-Z]{1,5}$/.test(x)))
-        save(saved.slice(0, 12));
-    } catch {}
+    const frame = requestAnimationFrame(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem("mf.watch") || "null");
+        if (Array.isArray(saved) && saved.every((x) => /^[A-Z]{1,5}$/.test(x)))
+          save(saved.slice(0, 12));
+      } catch {}
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
-  useEffect(() => {
+  const [previous, setPrevious] = useState(initial);
+  if (previous !== initial) {
+    setPrevious(initial);
     setSymbol(initial);
     edit(initial);
     feed("public");
-  }, [initial]);
-  function useSymbol(s: string) {
+    push(null);
+  }
+  function chooseSymbol(s: string) {
     if (!/^[A-Z]{1,5}$/.test(s)) {
       warn("Enter one to five letters.");
       return;
     }
+    push(null);
     setSymbol(s);
     edit(s);
     select("");
@@ -243,8 +261,6 @@ export default function Markets({
   useEffect(() => {
     if (!active || restoring) return;
     const c = new AbortController();
-    spin(true);
-    warn("");
     const path = "market?symbol=" + symbol + "&term=" + term + "&mode=" + mode;
     const fetchBook = async () => {
       if (mode === "alpaca" && linked && vault.current)
@@ -266,12 +282,23 @@ export default function Markets({
       }
       return api<Book>(path, "GET", undefined, c.signal);
     };
-    fetchBook()
+    Promise.resolve()
+      .then(() => {
+        if (c.signal.aborted) throw new Error("Lookup cancelled");
+        spin(true);
+        warn("");
+        return fetchBook();
+      })
       .then((x) => {
         if (c.signal.aborted) return;
         set((prev) =>
-          mode === "public" && !x.stock.length && !x.price && !x.options.length &&
-          prev?.symbol === symbol && prev.mode === mode && prev.stock.length
+          mode === "public" &&
+          !x.stock.length &&
+          !x.price &&
+          !x.options.length &&
+          prev?.symbol === symbol &&
+          prev.mode === mode &&
+          prev.stock.length
             ? { ...prev, filings: x.filings, warning: x.warning }
             : x,
         );
@@ -310,7 +337,10 @@ export default function Markets({
     ? expiry
     : (dates.find(
         (d) =>
-          d >= new Date(Date.now() + 86400000 * 4).toISOString().slice(0, 10),
+          d >=
+          new Date(Date.parse(b?.fetched ?? "1970-01-01") + 86400000 * 4)
+            .toISOString()
+            .slice(0, 10),
       ) ?? dates[0]);
   const chain = contracts.filter((c) => c.expiry === expiryDate);
   const underlying =
@@ -384,7 +414,7 @@ export default function Markets({
           className="symbol"
           onSubmit={(e) => {
             e.preventDefault();
-            useSymbol(draft.trim().toUpperCase());
+            chooseSymbol(draft.trim().toUpperCase());
           }}
         >
           <input
@@ -517,7 +547,7 @@ export default function Markets({
           <button
             key={s}
             aria-pressed={s === symbol}
-            onClick={() => useSymbol(s)}
+            onClick={() => chooseSymbol(s)}
           >
             {s}
           </button>
@@ -596,7 +626,9 @@ export default function Markets({
                     <small className={bucket(last.close - anchor)}>
                       {series.length > 1
                         ? signed(100 * (last.close / anchor - 1)) + " in chart"
-                        : loading ? "Loading history…" : "One session available"}
+                        : loading
+                          ? "Loading history…"
+                          : "One session available"}
                     </small>
                   </h2>
                   <p>Price as of {iso(lastTrade?.at ?? b.at ?? last.day)}</p>

@@ -40,12 +40,17 @@
       <div class="headline">
         <h1>Paper trading</h1>
         <span class="dot"></span> <span id="clock"></span
-        ><span class="spacer"></span
+        ><span class="spacer"></span><button id="map-view">Market map</button
+        ><button id="practice-view">Blind replay</button
         ><button id="iv-open">Investor view ↗</button
         ><button id="drill">Run reconnect drill</button
         ><button id="reset">Reset book</button>
       </div>
-      <div id="metrics"></div>
+      <div class="balance-bar">
+        <div id="account-line"></div>
+        <button id="rewind-end" hidden>Replay last minute</button>
+        <div id="metrics"></div>
+      </div>
       <div class="workspace">
         <section class="left">
           <h2>
@@ -61,7 +66,7 @@
             <span>Symbol</span><span>Bid</span><span>Move %</span>
           </div>
           <div id="watch"></div>
-          <h2>Sector map <span>Session change</span></h2>
+          <h2>Sectors <span>Recent bids</span></h2>
           <div id="heat"></div>
         </section>
         <section class="center">

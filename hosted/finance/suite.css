@@ -1330,3 +1330,137 @@ body .mx {
 .mx .br-tax .br-legend span small:before {
   display: none;
 }
+
+/* Align the budget view with the terminal. */
+body .mx {
+  --mx-bg: #10151a;
+  --mx-line: #272f38;
+  --mx-dim: #b0bcc9;
+  --mx-mint: #63deb9;
+  background: #090d11;
+  border: 0;
+  padding: clamp(9px, 1.4vw, 20px);
+}
+.mx .mx-top {
+  background: transparent;
+  border-radius: 0;
+  border-bottom: 1px solid var(--mx-line);
+  padding: 4px 0 17px;
+}
+.mx .mx-top > span:first-child {
+  letter-spacing: -0.035em;
+  font-size: 18px;
+}
+.mx .mx-shell nav button[aria-pressed="true"] {
+  background: #132a29;
+  color: var(--mx-mint);
+  box-shadow: none;
+}
+.mx .mx-body .outlook h2 {
+  font-size: clamp(23px, 2.35vw, 34px);
+  line-height: 1.17;
+  letter-spacing: -0.044em;
+  margin: 6px 0;
+  font-weight: 520;
+}
+.mx .forecast {
+  background: linear-gradient(114deg, #102625, #101a20 50%, #0f151b);
+  border-color: #263938;
+  border-radius: 14px;
+}
+.mx .forecast .mx-big {
+  font-size: clamp(33px, 3.5vw, 48px);
+  font-weight: 520;
+  margin-bottom: 4px;
+}
+.mx .base-income {
+  color: var(--mx-mint);
+  font-size: 14px;
+}
+.mx .forecast p {
+  margin: 13px 0 0;
+}
+.mx .forecast .forecast-target {
+  margin: 12px 0 6px;
+}
+.mx .money-flow {
+  margin: 16px 0 19px;
+  padding: 2px 2px 6px;
+}
+.mx .money-flow h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.mx .money-flow .mx-choice {
+  gap: 2px;
+  background: var(--mx-bg);
+  border-radius: 8px;
+  padding: 3px;
+}
+.mx .money-flow button {
+  padding: 5px 10px;
+  color: var(--mx-dim);
+  font-size: 13px;
+  background: none;
+  border: none;
+}
+.mx .money-flow button[aria-pressed="true"]:enabled {
+  color: #edf3fa;
+  background: #28343f;
+}
+.mx .allocation {
+  position: relative;
+  display: flex;
+  border-radius: 5px;
+  overflow: hidden;
+  height: 12px;
+  background: var(--mx-bg);
+  margin: 12px 0;
+}
+.mx .allocation span {
+  height: 100%;
+  right: 0;
+}
+.mx .allocation span.unfunded {
+  opacity: 0.82;
+  background-image: repeating-linear-gradient(
+    125deg,
+    transparent 0 3px,
+    #070a0f55 3px 5px
+  );
+}
+.mx .alloc-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 28px;
+  margin: 0 0 5px;
+  color: var(--mx-dim);
+  font-size: 14px;
+}
+.mx .alloc-labels > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.mx .alloc-labels span span {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.mx .alloc-labels strong {
+  font-weight: 520;
+  color: white;
+}
+.mx .mx-body .mx-metrics strong {
+  font-weight: 520;
+  letter-spacing: -0.03em;
+}
+@container (max-width:540px) {
+  .mx .alloc-labels {
+    display: grid;
+    gap: 8px;
+  }
+  .mx .alloc-labels strong {
+    margin-left: auto;
+  }
+}

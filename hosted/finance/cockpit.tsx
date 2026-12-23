@@ -93,6 +93,26 @@ export function Dashboard({
       timeZone: "UTC",
     });
   const [choice, choose] = useState(0);
+  const [ratios, showRatios] = useState(false);
+  // Both views show the base plan. Preview income only changes the preview series.
+  const scale = Math.max(income, Number(r.takeHome));
+  const allocation = [
+    {
+      name: "Expenses covered",
+      amount: Math.min(income, Number(p.expenses)),
+      color: "#81adf6",
+    },
+    {
+      name: "Savings funded",
+      amount: Math.max(0, Math.min(surplus, Number(r.required))),
+      color: "#5ed9b6",
+    },
+    {
+      name: gap > 0 ? "Shortfall" : "Margin",
+      amount: Math.abs(gap),
+      color: gap > 0 ? "#ffbc81" : "#bba4fc",
+    },
+  ];
   const paths = [
     { name: "Required", values: r.path.map(Number) },
     ...(r.current.length
@@ -109,7 +129,13 @@ export function Dashboard({
           <small>
             {source} · {month(p.start)} – {month(r.end)}
           </small>
-          <h2>Your wealth plan</h2>
+          <h2>
+            {gap > 0
+              ? fmt(gap) + " short each month"
+              : gap < 0
+                ? fmt(-gap) + " left after your goals"
+                : "Your monthly plan is balanced"}
+          </h2>
         </div>
         <div className="mx-choice">
           <button onClick={() => go(16)}>Bank sync</button>
@@ -122,12 +148,8 @@ export function Dashboard({
         <section>
           <small>Monthly take-home needed</small>
           <div className="mx-big">{fmt(r.takeHome)}</div>
-          <div className={"mx-badge " + (gap > 0 ? "warning" : "")}>
-            {gap > 0
-              ? fmt(gap) + " monthly shortfall"
-              : gap === 0
-                ? "On target"
-                : fmt(-gap) + " monthly margin"}
+          <div className="base-income">
+            Current take-home · {fmt(p.takeHome)}
           </div>
           <p>
             {r.firstMiss
@@ -167,6 +189,52 @@ export function Dashboard({
           </details>
         </div>
       </div>
+      <section className="money-flow" aria-label="Monthly allocation">
+        <div className="mx-title">
+          <h3>Where your income goes</h3>
+          <div className="mx-choice">
+            <button aria-pressed={!ratios} onClick={() => showRatios(false)}>
+              {p.currency}
+            </button>
+            <button
+              aria-pressed={ratios}
+              onClick={() => showRatios(true)}
+              disabled={!income}
+            >
+              % of income
+            </button>
+          </div>
+        </div>
+        <div className="allocation" aria-hidden="true">
+          {allocation.map(({ amount, color, name }) => (
+            <span
+              key={name}
+              className={name === "Shortfall" ? "unfunded" : undefined}
+              style={{
+                width: (scale ? (100 * amount) / scale : 0) + "%",
+                backgroundColor: color,
+              }}
+            />
+          ))}
+        </div>
+        <div className="alloc-labels">
+          {allocation.map(({ name, color, amount }) => (
+            <span key={name}>
+              <span style={{ backgroundColor: color }} />
+              {name}{" "}
+              <strong>
+                {ratios && income ? pct(amount / income) : fmt(amount)}
+              </strong>
+            </span>
+          ))}
+        </div>
+        {gap > 0 && (
+          <small>
+            The bar shows the full plan. Stripes mark the gap between income and
+            the amount needed.
+          </small>
+        )}
+      </section>
       <Metrics
         rows={[
           ["Monthly surplus", fmt(surplus)],

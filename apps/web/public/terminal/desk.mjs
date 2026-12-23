@@ -1,3 +1,4 @@
+import { showMap, practice } from "./lens.mjs";
 import { install } from "./investor.mjs";
 import { equity } from "./returns.mjs";
 import { session, sampleEnd } from "./session.mjs";
@@ -1031,6 +1032,22 @@ function draw() {
     t = totals(a),
     q = a.quotes[s],
     h = history[s] || [];
+  const pnl = t.equity - a.opening;
+  const positions = Object.values(a.positions).filter((p) => p.qty).length;
+  const open = a.orders.filter((o) => o.status === "open").length;
+  const summary =
+    pnl === 0 ? "Flat" : (pnl > 0 ? "Up " : "Down ") + cash(Math.abs(pnl));
+  $("account-line").textContent =
+    summary +
+    " since opening · " +
+    positions +
+    " position" +
+    (positions === 1 ? "" : "s") +
+    " · " +
+    open +
+    " pending";
+  $("account-line").className = pnl ? tone(pnl) : "";
+  $("rewind-end").hidden = live || frame < 1800 || conflict;
   $("metrics").innerHTML = [
     ["Net equity", t.equity],
     ["Cash", a.cash],
@@ -1110,23 +1127,32 @@ function draw() {
         .querySelector('[data-name="' + focused + '"]')
         ?.focus({ preventScroll: true });
   }
-  $("heat").innerHTML = [...new Set(sectors)]
-    .map((sector) => {
-      const group = movers.filter((m) => sectors[m.i] === sector),
-        d = group.reduce((n, r) => n + r.d, 0) / group.length;
-      return (
-        '<button data-name="' +
-        group[0].n +
-        '" class="' +
-        tone(d) +
-        '">' +
-        sector +
-        " " +
-        pct(d) +
-        "</button>"
-      );
-    })
-    .join("");
+  // Keep sector buttons stable as quotes arrive, including keyboard focus.
+  const heat = $("heat");
+  const groups = [...new Set(sectors)];
+  if (heat.children.length !== groups.length)
+    heat.replaceChildren(...groups.map(() => document.createElement("button")));
+  groups.forEach((sector, i) => {
+    const b = heat.children[i];
+    const group = movers.filter(
+      (m) =>
+        sectors[m.i] === sector &&
+        history[m.n]?.length > 1 &&
+        (!live || (fresh[m.n] && m.p && Date.now() - m.p.time <= 15000)),
+    );
+    const d = group.length
+      ? group.reduce((n, r) => n + r.d, 0) / group.length
+      : 0;
+    b.disabled = !group.length;
+    b.textContent = sector + " " + (group.length ? pct(d) : "—");
+    b.className = d ? tone(d) : "";
+    const index = group.findIndex((m) => m.n === s);
+    const next = group[(index + 1) % group.length]?.n;
+    b.dataset.name = next || "";
+    b.title = next
+      ? "Mean bid move over up to 1,500 quotes · Open " + next
+      : "Waiting for quotes";
+  });
   $("instrument").textContent = s + "  " + (q ? cash(q.bid) : "—");
   const d = movers.find((m) => m.n === s).d;
   $("change").textContent = pct(d);
@@ -1186,6 +1212,25 @@ function advance() {
     );
   draw();
 }
+$("map-view").onclick = () =>
+  showMap({
+    tickers,
+    history,
+    live,
+    select,
+    ready: (n) => fresh[n] && !conflict,
+  });
+$("practice-view").onclick = () => practice();
+$("rewind-end").onclick = () => {
+  if (live || conflict || frame < 1800) return;
+  let steps = 0;
+  while (cursor > 0 && steps < 60)
+    if (events[--cursor].type === "tick") steps++;
+  build();
+  paused = false;
+  note("Replaying recorded events. Placing an order replaces later events.");
+  draw();
+};
 $("timeline").oninput = (e) => {
   paused = true;
   cursor = Number(e.target.value);
@@ -1485,7 +1530,7 @@ window.addEventListener("pagehide", () => stop?.());
 window.addEventListener("resize", repaint);
 setInterval(() => {
   if (live) draw();
-  else if (!paused) advance();
+  else if (!paused && !document.querySelector(".lens[open]")) advance();
 }, 1000);
 $("period").value = params.period;
 $("sort").value = params.sort;
@@ -1493,6 +1538,17 @@ $("width").value = params.width;
 document.documentElement.style.setProperty("--chart", $("width").value + "%");
 if (params.light) $("theme").click();
 switchBook();
+if (
+  location.hash === "#practice" ||
+  (!location.hash &&
+    new URLSearchParams(location.search).get("view") === "practice")
+)
+  practice();
+if (
+  location.hash === "#map" ||
+  (!location.hash && new URLSearchParams(location.search).get("view") === "map")
+)
+  $("map-view").click();
 
 install({
   auth: () => (live && feed === "IEX" && !conflict ? authHeaders : null),

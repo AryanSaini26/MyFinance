@@ -447,3 +447,31 @@ import { relation } from "../public/terminal/history.mjs";
   );
 }
 await import("./test-production.mjs");
+
+import { risk, round } from "../public/terminal/lens.mjs";
+{
+  const rows = [100, 120, 90, 110, 120, 105].map((p, d) => ({ p, d }));
+  const result = risk(rows);
+  assert.equal(result.worst, -25);
+  assert.equal(result.peak, 1);
+  assert.equal(result.trough, 2);
+  assert.equal(result.recovered, 4);
+  assert.equal(risk(rows.slice(0, 4)).recovered, -1);
+  assert.equal(risk(rows.slice(0, 2)).worst, 0);
+  assert.equal(risk([{ p: 0 }]), null);
+  assert.equal(round(rows), null);
+  const prices = Array.from({ length: 62 }, (_, i) => ({
+    p: i < 41 ? 100 : 200,
+    d: i,
+  }));
+  const first = round(prices, () => 0);
+  assert.equal(first.past.length, 40);
+  assert.equal(first.past.at(-1).d, 39);
+  assert.equal(first.after.change, 100);
+  assert.equal(round(prices, () => 0.999).after.change, 0);
+  const alternate = prices.map((x) => (x.d < 40 ? x : { ...x, p: 50 }));
+  assert.deepEqual(first.past, round(alternate, () => 0).past);
+  console.log(
+    "Drawdown, recovery dates, blind entry and hidden future checks passed",
+  );
+}

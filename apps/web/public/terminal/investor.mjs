@@ -1,3 +1,4 @@
+import { riskView } from "./lens.mjs";
 import { mountHistory } from "./history.mjs";
 import {
   canada,
@@ -182,7 +183,7 @@ export function install({ auth, current, add, privateDesk, desk }) {
  <svg id="iv-plot" tabindex="0" role="img" aria-label="Price return. Use left and right arrows to inspect daily values." viewBox="0 0 760 228" preserveAspectRatio="none"></svg>
  <div class="iv-head"><small id="iv-start"></small><small id="iv-end"></small></div>
  <div class="iv-head"><span id="iv-delta"></span><label>Compare <select id="iv-compare" aria-label="Compare with"></select></label></div>
- <small id="iv-compareNote"></small><p><span id="iv-basis"></span> Daily bars can include an unfinished session. Missing periods show a dash.</p>
+ <div id="iv-risk"></div><small id="iv-compareNote"></small><p><span id="iv-basis"></span> Daily bars can include an unfinished session. Missing periods show a dash.</p>
  </div>
  <details><summary>Use your own history</summary><p>Use date,close or add one column named dividend (cash per share on ex-date, zero otherwise) or adjusted_close. Use split-adjusted prices and consistent per-share dividends. Up to 10,000 days, kept in memory. The example is fictional.</p><div class="iv-tools"><select id="iv-currency" aria-label="File currency"><option>USD</option><option>CAD</option></select><button id="iv-example">Try dividend example</button></div><p></p><input type="file" accept=".csv" id="iv-csv" aria-label="Import daily prices"/></details></div>
  <div><section id="iv-lab"><h3>Monthly investing</h3><label>Contribution · <span id="iv-unit">USD</span><input id="iv-pay" type="number" min="1" max="1000000" step="1" value="250"/></label><div id="iv-model"></div>
@@ -502,6 +503,11 @@ export function install({ auth, current, add, privateDesk, desk }) {
       }),
     );
     lineChart(data, paired);
+    riskView(
+      $("risk"),
+      data,
+      $("symbol").textContent + (useTotal ? " · adjusted" : " · price"),
+    );
     set(
       "basis",
       useTotal

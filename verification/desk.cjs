@@ -92,7 +92,7 @@ async function checkStream(page) {
     }
     if (
       url.hostname !== "terminal.test" ||
-      !/^\/(index\.html|desk\.css|(desk|engine|feed|investor|returns|holdings|markets|history|session|depth)\.mjs)$/.test(
+      !/^\/(index\.html|desk\.css|(desk|engine|feed|investor|returns|holdings|markets|history|session|depth|lens)\.mjs)$/.test(
         url.pathname,
       )
     )
@@ -152,7 +152,26 @@ async function checkStream(page) {
     };
   });
   await page.goto("https://terminal.test/index.html");
+  await page.click("#map-view");
+  await page.click("#breadth button:has-text('300 quotes')");
+  await page.click("#breadth button:has-text('NVDA')");
+  assert.match(await page.textContent("#instrument"), /NVDA/);
+  await page.click("#practice-view");
+  assert.equal(
+    await page
+      .locator("#practice .blind-chart polyline")
+      .getAttribute("points")
+      .then((x) => x.split(" ").length),
+    40,
+  );
+  await page.click("#practice button:has-text('Hold cash')");
+  await page.getByText(/Worst drawdown/).waitFor();
+  await page.click("#practice button:has-text('Next round')");
+  await page.click("#practice button:has-text('Invest')");
+  await page.click("#practice button:has-text('Close')");
+  await page.click("#watch [data-name='AAPL']");
   await page.click("#iv-open");
+  await page.locator("#iv-risk strong").waitFor();
   await page.locator("#iv-body").waitFor();
   await page.locator("#iv-periods button").first().click();
   assert.match(await page.textContent("#iv-delta"), /22.22%/);

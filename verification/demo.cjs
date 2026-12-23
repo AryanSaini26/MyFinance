@@ -42,6 +42,13 @@ if (process.argv.includes("--compile")) process.exit(0);
           });
         if (u === root + "test.js")
           return route.fulfill({ contentType: "text/javascript", body: js });
+        if (u === root + "web-geist.woff2" || u === root + "favicon.svg") {
+          const filename = u.slice(root.length);
+          return route.fulfill({
+            path: path.resolve("hosted/public", filename),
+            contentType: filename.endsWith(".svg") ? "image/svg+xml" : "font/woff2",
+          });
+        }
         problems.push(route.request().resourceType());
         return route.abort();
       });

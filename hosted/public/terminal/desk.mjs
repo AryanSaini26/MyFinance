@@ -204,7 +204,7 @@ function transact(e) {
     note(
       e.type === "cancel"
         ? "Remainder cancelled."
-        : paused
+        : paused && !live
           ? "Accepted. Press Step to process the next quote."
           : "Accepted for the next quote.",
     );

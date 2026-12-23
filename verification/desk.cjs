@@ -16,6 +16,95 @@ const { outputFiles } = buildSync({
     resolveDir: root,
   },
 });
+async function checkStream(page) {
+  // Serve only the actual static bundle. No account or external network is needed.
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (
+      url.hostname !== "terminal.test" ||
+      !/^\/(index\.html|desk\.css|(desk|engine|feed)\.mjs)$/.test(url.pathname)
+    )
+      return route.abort();
+    const type = url.pathname.endsWith(".mjs")
+      ? "text/javascript"
+      : url.pathname.endsWith(".css")
+        ? "text/css"
+        : "text/html";
+    return route.fulfill({
+      path: root + "/public/terminal" + url.pathname,
+      contentType: type,
+    });
+  });
+  await page.addInitScript(() => {
+    window.WebSocket = class {
+      constructor() {
+        window.fixture = this;
+        setTimeout(() => this.emit({ T: "success", msg: "connected" }), 0);
+      }
+      emit(message) {
+        this.onmessage({ data: JSON.stringify([message]) });
+      }
+      send(payload) {
+        const { action } = JSON.parse(payload);
+        if (action === "auth")
+          this.emit({ T: "success", msg: "authenticated" });
+        else if (action === "subscribe") {
+          this.emit({ T: "subscription" });
+          this.tick();
+        } else throw Error("Unexpected outbound action");
+      }
+      tick(offset = 0) {
+        this.emit({
+          T: "q",
+          S: "AAPL",
+          t: new Date(Date.now() + offset).toISOString(),
+          bp: 99,
+          ap: 100,
+          bs: 1,
+          as: 1,
+        });
+      }
+      close() {
+        this.onclose();
+      }
+    };
+  });
+  await page.goto("https://terminal.test/index.html");
+  await page.click("#drill");
+  await page.click("#step");
+  await page.click('[data-tab="Positions"]');
+  const units = page.locator("tbody tr:first-child td:nth-child(2)");
+  assert.equal(await units.textContent(), "10");
+  await page.reload();
+  assert.equal(await units.textContent(), "10");
+  await page.click("#connect");
+  await page.fill("#key", "PKfixture12345");
+  await page.fill("#secret", "stream-fixture-12345");
+  await page.click("#login button");
+  await page.fill("#qty", "2");
+  await page.click("#place");
+  assert.equal(
+    await page.textContent("#insight"),
+    "Accepted for the next quote.",
+  );
+  await page.evaluate(() => window.fixture.tick(-30000));
+  await page.click('[data-tab="Positions"]');
+  assert.equal(await units.count(), 0);
+  await page.evaluate(() => window.fixture.tick(100));
+  assert.equal(await units.textContent(), "2");
+  assert.equal(
+    await page.evaluate(() => JSON.stringify(localStorage).includes("fixture")),
+    false,
+  );
+  await page.click("#connect");
+  assert.equal(await units.textContent(), "10");
+  assert(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+}
+
 async function run(engine) {
   const browser = await engine.launch();
   try {
@@ -49,34 +138,38 @@ async function run(engine) {
         .getByText(/Partial fill ·/)
         .first()
         .waitFor();
-      const contrast = await page.getByLabel("Trade thesis").evaluate((field) => {
-        const label = getComputedStyle(field, "::placeholder");
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d");
-        const luminance = () =>
-          [...ctx.getImageData(0, 0, 1, 1).data]
-            .slice(0, 3)
-            .reduce((sum, channel, i) => {
-              const v = channel / 255;
-              const linear = v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-              return sum + linear * [0.2126, 0.7152, 0.0722][i];
-            }, 0);
-        ctx.fillStyle = getComputedStyle(field).backgroundColor;
-        ctx.fillRect(0, 0, 1, 1);
-        const bg = luminance();
-        ctx.fillStyle = label.color;
-        ctx.globalAlpha = Number(label.opacity);
-        ctx.fillRect(0, 0, 1, 1);
-        const fg = luminance();
-        return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
-      });
+      const contrast = await page
+        .getByLabel("Trade thesis")
+        .evaluate((field) => {
+          const label = getComputedStyle(field, "::placeholder");
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+          const luminance = () =>
+            [...ctx.getImageData(0, 0, 1, 1).data]
+              .slice(0, 3)
+              .reduce((sum, channel, i) => {
+                const v = channel / 255;
+                const linear =
+                  v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+                return sum + linear * [0.2126, 0.7152, 0.0722][i];
+              }, 0);
+          ctx.fillStyle = getComputedStyle(field).backgroundColor;
+          ctx.fillRect(0, 0, 1, 1);
+          const bg = luminance();
+          ctx.fillStyle = label.color;
+          ctx.globalAlpha = Number(label.opacity);
+          ctx.fillRect(0, 0, 1, 1);
+          const fg = luminance();
+          return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+        });
       console.log(engine.name(), width, "trade thesis contrast", contrast);
       assert.ok(contrast >= 4.5);
+      await checkStream(page);
       assert.deepEqual(errors, []);
       console.log(
         engine.name(),
         width,
-        "gap, keyboard chart, reset and partial fill passed",
+        "gap, keyboard chart, reset, partial fill and streaming terminal passed",
       );
       await page.close();
     }

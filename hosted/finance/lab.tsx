@@ -1,11 +1,11 @@
 "use client";
 import { performanceStatement } from "@/lib/close";
 import { FxReplay } from "./cloud";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   bars,
   fixture,
-  replay,
+  labStudy,
   payoff,
   settlement,
   holdings,
@@ -212,6 +212,72 @@ export function Portfolio({ apply }: { apply: (v: string) => void }) {
     </>
   );
 }
+function RunSummary({
+  mode,
+  study,
+}: {
+  mode: Strategy;
+  study: ReturnType<typeof labStudy>;
+}) {
+  const {
+    a,
+    scenarios: [base],
+  } = study;
+  const points = useMemo(() => {
+    const lo = Math.min(...a.values),
+      span = Math.max(...a.values) - lo;
+    const n = Math.min(360, a.values.length);
+    return Array.from({ length: n }, (_, i) => {
+      const j = Math.round((i * (a.values.length - 1)) / (n - 1));
+      return (
+        (i ? "L" : "M") +
+        ((360 * i) / (n - 1)).toFixed(1) +
+        " " +
+        (span ? 70 - (62 * (a.values[j] - lo)) / span : 40).toFixed(1)
+      );
+    }).join("");
+  }, [a]);
+  return (
+    <section className="mx-run">
+      <div>
+        <small>HYPOTHETICAL · NEXT OPEN</small>
+        <h3>
+          {mode} returned {pct(base.change)}.
+        </h3>
+        <p>
+          Buy &amp; hold returned {pct(base.hold)}.{" "}
+          {Math.abs(base.gap) < 0.0005
+            ? "The two finished level to one decimal place."
+            : mode +
+              (base.gap > 0 ? " led by " : " trailed by ") +
+              (Math.abs(base.gap) * 100).toFixed(1) +
+              " percentage points."}
+        </p>
+        <p>
+          {a.worst
+            ? "The largest drop was " +
+              pct(a.drawdown) +
+              " on " +
+              a.worst.trough +
+              (a.worst.recovery
+                ? ". The account recovered on " + a.worst.recovery + "."
+                : " and the account ended below its prior peak.")
+            : "There was no decline from a previous peak."}
+        </p>
+      </div>
+      <svg viewBox="0 0 360 112" aria-hidden="true">
+        {Array.from({ length: 9 }, (_, i) => (
+          <path
+            key={i}
+            d={points}
+            transform={"translate(0 " + i * 5 + ")"}
+            opacity={i === 2 ? 1 : 0.36 - i * 0.04}
+          />
+        ))}
+      </svg>
+    </section>
+  );
+}
 export function Lab({ initial }: { initial?: import("./markets").Replay }) {
   const [mode, choose] = useState<Strategy>("Trend"),
     [csv, load] = useState(initial?.text ?? ""),
@@ -233,20 +299,10 @@ export function Lab({ initial }: { initial?: import("./markets").Replay }) {
       step={step}
     />
   );
-  const result = attempt(() => {
-    const data = csv ? bars(csv) : fixture();
-    const run = (s: Strategy) =>
-      replay(
-        data,
-        s,
-        mode === "Trend" ? v.fast : 1,
-        v.slow,
-        v.capital,
-        v.fee,
-        v.bps,
-      );
-    return { data, a: run(mode), b: run("Hold") };
-  });
+  const result = useMemo(
+    () => attempt(() => labStudy(csv ? bars(csv) : fixture(), mode, v)),
+    [csv, mode, v],
+  );
   const x = result.ok ? result.data : null;
   return (
     <>
@@ -261,6 +317,7 @@ export function Lab({ initial }: { initial?: import("./markets").Replay }) {
           : "Synthetic series · 360 bars"}{" "}
         · Long only
       </p>
+      {x && <RunSummary mode={mode} study={x} />}
       <div className="mx-split">
         <aside className="mx-panel">
           <h3>Trading rule</h3>
@@ -377,6 +434,43 @@ export function Lab({ initial }: { initial?: import("./markets").Replay }) {
       </div>
       {x && (
         <div className="mx-panel">
+          <h3>How sensitive is the result?</h3>
+          <Grid
+            head={[
+              "Scenario",
+              "First eligible open",
+              "Last close",
+              "Slippage",
+              mode,
+              "Buy & hold",
+              "Gap",
+              "Worst drop",
+              "Fills",
+            ]}
+            rows={x.scenarios.map((r) => [
+              r.title,
+              r.start,
+              r.end,
+              r.bps + " bps",
+              pct(r.change),
+              pct(r.hold),
+              (r.gap * 100).toFixed(2) + " pp",
+              pct(-r.drawdown),
+              String(r.fills),
+            ])}
+          />
+          <p>
+            Both runs use the same starting cash, fees and trading dates. The
+            gap is measured in percentage points.{" "}
+            {v.bps === 1000
+              ? "Slippage is already at the model limit."
+              : "The higher-cost run adds up to 10 basis points of slippage per fill."}{" "}
+            {x.scenarios.some((r) => r.title === "Last 30%")
+              ? "Each split starts in cash with the preceding " +
+                v.slow +
+                " bars for signals. These are slices of the same history, so they cannot establish future performance."
+              : "Use a shorter slow window or more prices to compare periods."}
+          </p>
           <h3>Worst decline and recovery</h3>
           <Grid
             head={[

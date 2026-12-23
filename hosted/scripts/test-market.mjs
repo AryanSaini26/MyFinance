@@ -549,8 +549,13 @@ assert.equal(drill.active, null);
 
 // Replay callers may supply bars directly, bypassing the CSV reader.
 for (const bad of [
-  { open: NaN }, { close: Infinity }, { open: 0 }, { low: undefined },
-  { high: 95 }, { low: -1 }, { close: "100" },
+  { open: NaN },
+  { close: Infinity },
+  { open: 0 },
+  { low: undefined },
+  { high: 95 },
+  { low: -1 },
+  { close: "100" },
 ]) {
   const broken = { ...sample(), ...bad };
   assert.throws(() => session([buy], broken), /Invalid revealed candle/);
@@ -570,7 +575,9 @@ assert.equal(line20[19], 10.5);
 assert.equal(line20[20], 11.5);
 assert.deepEqual(ema20(dataset).slice(0, 40), ema20(dataset.slice(0, 40)));
 assert.equal(ema20(Array(50).fill({ close: 8 })).at(-1), 8);
-console.log("Revealed price checks and EMA warmup, weighting and prefix invariance passed");
+console.log(
+  "Revealed price checks and EMA warmup, weighting and prefix invariance passed",
+);
 
 // Compare integer arithmetic with the public replay path, including half cents.
 for (let tick = 1; tick <= 30000; tick++) {
@@ -586,84 +593,164 @@ assert.equal(outcome([buy], ten, ten, ten, 4.999).price, 10);
 assert.equal(outcome([buy], ten, ten, ten, 5.001).price, 10.01);
 assert.equal(outcome([buy], sample(1.005, 2, 1, 1)).price, 1.01);
 assert.equal(practice(limited, [buy], 1000, 1.005, 0, 1).fees, 1.01);
-console.log("30,000 buy prices and fractional price, fee and slippage boundaries passed");
+console.log(
+  "30,000 buy prices and fractional price, fee and slippage boundaries passed",
+);
 
 // Every whole-dollar opening and enclosing daily range in [$95, $105].
 // Test both contract sizes with enough cash for a second purchase.
 {
-  const base={open:100,close:100,high:100,low:100,day:"2025-01-01"};
-  const ticket=(side, extra={})=>({side,note:"",units:10,...extra});
-  const enter=ticket("Buy");
-  let tests=0, filled=0, expired=0, both=0;
-  for(let open=95;open<=105;++open)
-  for(let low=95;low<=open;++low)
-  for(let high=open;high<=105;++high)
-  for(const close of new Set([low,open,high]))
-  for(const multiplier of [1,100]){
-   const bar={open,high,low,close,day:"2025-01-04"};
-   const data=[base,{...base,day:"2025-01-02"},{...base,day:"2025-01-03"},bar];
-   const starting=250000;
-   const checks=[
-    [ticket("Buy"),open],
-    [ticket("Sell"),open],
-    [ticket("Buy",{kind:"Limit",trigger:98}),low<=98?Math.min(98,open):null],
-    [ticket("Buy",{kind:"Stop",trigger:104}),high>=104?Math.max(104,open):null],
-    [ticket("Sell",{kind:"Limit",trigger:104}),high>=104?Math.max(104,open):null],
-    [ticket("Sell",{kind:"Stop",trigger:98}),low<=98?Math.min(98,open):null],
-    [ticket("Wait",{protect:{stop:98,target:104}}),
-     open>=104||open<=98?open:low<=98?98:high>=104?104:null]
-   ];
-   for(const [order,price] of checks){
-     const x=practice(data,[enter,order],starting,1,0,multiplier);
-     const last=x.audit.at(-1);
-     const signed=price===null?0:order.side==="Buy"?10:-10;
-     const cash=starting-100*10*multiplier-1-(price===null?0:price*signed*multiplier+1);
-     assert.equal(last.price,price);
-     assert.equal(x.units,10+signed);
-     assert.equal(x.cash,cash);
-     assert.equal(x.equity,cash+(10+signed)*close*multiplier);
-     assert.equal(x.profit,x.realized+x.unrealized);
-     if(price===null)expired++;else filled++;
-     if(order.protect&&open>98&&open<104&&low<=98&&high>=104){
-        assert.equal(last.reason,"Both touched · stop first"); both++;
-     }
-     tests++;
-   }
-  }
+  const base = {
+    open: 100,
+    close: 100,
+    high: 100,
+    low: 100,
+    day: "2025-01-01",
+  };
+  const ticket = (side, extra = {}) => ({
+    side,
+    note: "",
+    units: 10,
+    ...extra,
+  });
+  const enter = ticket("Buy");
+  let tests = 0,
+    filled = 0,
+    expired = 0,
+    both = 0;
+  for (let open = 95; open <= 105; ++open)
+    for (let low = 95; low <= open; ++low)
+      for (let high = open; high <= 105; ++high)
+        for (const close of new Set([low, open, high]))
+          for (const multiplier of [1, 100]) {
+            const bar = { open, high, low, close, day: "2025-01-04" };
+            const data = [
+              base,
+              { ...base, day: "2025-01-02" },
+              { ...base, day: "2025-01-03" },
+              bar,
+            ];
+            const starting = 250000;
+            const checks = [
+              [ticket("Buy"), open],
+              [ticket("Sell"), open],
+              [
+                ticket("Buy", { kind: "Limit", trigger: 98 }),
+                low <= 98 ? Math.min(98, open) : null,
+              ],
+              [
+                ticket("Buy", { kind: "Stop", trigger: 104 }),
+                high >= 104 ? Math.max(104, open) : null,
+              ],
+              [
+                ticket("Sell", { kind: "Limit", trigger: 104 }),
+                high >= 104 ? Math.max(104, open) : null,
+              ],
+              [
+                ticket("Sell", { kind: "Stop", trigger: 98 }),
+                low <= 98 ? Math.min(98, open) : null,
+              ],
+              [
+                ticket("Wait", { protect: { stop: 98, target: 104 } }),
+                open >= 104 || open <= 98
+                  ? open
+                  : low <= 98
+                    ? 98
+                    : high >= 104
+                      ? 104
+                      : null,
+              ],
+            ];
+            for (const [order, price] of checks) {
+              const x = practice(
+                data,
+                [enter, order],
+                starting,
+                1,
+                0,
+                multiplier,
+              );
+              const last = x.audit.at(-1);
+              const signed =
+                price === null ? 0 : order.side === "Buy" ? 10 : -10;
+              const cash =
+                starting -
+                100 * 10 * multiplier -
+                1 -
+                (price === null ? 0 : price * signed * multiplier + 1);
+              assert.equal(last.price, price);
+              assert.equal(x.units, 10 + signed);
+              assert.equal(x.cash, cash);
+              assert.equal(x.equity, cash + (10 + signed) * close * multiplier);
+              assert.equal(x.profit, x.realized + x.unrealized);
+              if (price === null) expired++;
+              else filled++;
+              if (
+                order.protect &&
+                open > 98 &&
+                open < 104 &&
+                low <= 98 &&
+                high >= 104
+              ) {
+                assert.equal(last.reason, "Both touched · stop first");
+                both++;
+              }
+              tests++;
+            }
+          }
   assert.deepEqual([tests, filled, expired, both], [10164, 7610, 2554, 240]);
-  console.log("10,164 synthetic order scenarios passed, including 240 ambiguous exits");
+  console.log(
+    "10,164 synthetic order scenarios passed, including 240 ambiguous exits",
+  );
 }
 
 // Exercise paper fills independently of any live data.
 {
-  const data=Array.from({length:7},(_,i)=>({day:String(i),open:100,close:100,low:95,high:105}));
-  const trade=(side,extra={})=>({side,units:10,note:"",...extra});
-  const sim=(orders,capacity=4,halt=0,halfSpread=0)=>practice(data,orders,10000,1,0,1,{capacity,halt,halfSpread});
-  const b=trade("Buy"), s=trade("Sell"), w=trade("Wait",{protect:{stop:98,target:104}});
-  assert.equal(sim([b]).units,4);
-  assert.equal(sim([b]).cash,9599);
-  assert.equal(sim([b,s]).audit[1].status,"Insufficient units");
-  assert.equal(sim([b],4,1).cash,10000);
-  assert.equal(sim([b],4,0,10).cash,9598.6);
-  assert.equal(sim([b,b,w]).active.stop,98);
-  assert.equal(sim([b,b,w,trade("Wait")]).units,0);
-  assert.equal(sim([b,b,w,trade("Wait")]).realized,-20);
-  assert.equal(sim([b,b,w],4,3).units,8);
-  assert.equal(sim([b,b,w],4,3).active.target,104);
-  assert.throws(()=>sim([b],-1));
-  let checked=0;
-  for(let cap=1;cap<=20;cap++)for(let halt=0;halt<=2;halt++)for(let spread=0;spread<=50;spread++){
-    const qty=Math.min(cap,10);
-    const x=sim([b,trade("Sell",{units:qty})],cap,halt,spread);
-    const bought=halt!==1;
-    const sold=bought && halt!==2;
-    const cash=1000000-(bought?qty*(10000+spread)+100:0)+(sold?qty*(10000-spread)-100:0);
-    assert.equal(x.cash,cash/100);
-    assert.equal(x.units,bought&&!sold?qty:0);
-    assert.equal(Math.round(x.profit*100),Math.round((x.realized+x.unrealized)*100));
-    checked++;
-  }
-  console.log("Market conditions:",checked,"round trips checked");
+  const data = Array.from({ length: 7 }, (_, i) => ({
+    day: String(i),
+    open: 100,
+    close: 100,
+    low: 95,
+    high: 105,
+  }));
+  const trade = (side, extra = {}) => ({ side, units: 10, note: "", ...extra });
+  const sim = (orders, capacity = 4, halt = 0, halfSpread = 0) =>
+    practice(data, orders, 10000, 1, 0, 1, { capacity, halt, halfSpread });
+  const b = trade("Buy"),
+    s = trade("Sell"),
+    w = trade("Wait", { protect: { stop: 98, target: 104 } });
+  assert.equal(sim([b]).units, 4);
+  assert.equal(sim([b]).cash, 9599);
+  assert.equal(sim([b, s]).audit[1].status, "Insufficient units");
+  assert.equal(sim([b], 4, 1).cash, 10000);
+  assert.equal(sim([b], 4, 0, 10).cash, 9598.6);
+  assert.equal(sim([b, b, w]).active.stop, 98);
+  assert.equal(sim([b, b, w, trade("Wait")]).units, 0);
+  assert.equal(sim([b, b, w, trade("Wait")]).realized, -20);
+  assert.equal(sim([b, b, w], 4, 3).units, 8);
+  assert.equal(sim([b, b, w], 4, 3).active.target, 104);
+  assert.throws(() => sim([b], -1));
+  let checked = 0;
+  for (let cap = 1; cap <= 20; cap++)
+    for (let halt = 0; halt <= 2; halt++)
+      for (let spread = 0; spread <= 50; spread++) {
+        const qty = Math.min(cap, 10);
+        const x = sim([b, trade("Sell", { units: qty })], cap, halt, spread);
+        const bought = halt !== 1;
+        const sold = bought && halt !== 2;
+        const cash =
+          1000000 -
+          (bought ? qty * (10000 + spread) + 100 : 0) +
+          (sold ? qty * (10000 - spread) - 100 : 0);
+        assert.equal(x.cash, cash / 100);
+        assert.equal(x.units, bought && !sold ? qty : 0);
+        assert.equal(
+          Math.round(x.profit * 100),
+          Math.round((x.realized + x.unrealized) * 100),
+        );
+        checked++;
+      }
+  console.log("Market conditions:", checked, "round trips checked");
 }
 
 // A single-close preview is independent of the slow history/options query.
@@ -674,26 +761,95 @@ try {
     lookups.push(sql);
     const date = sql?.match(/date='([0-9-]+)'/)?.[1];
     if (date) {
-      return Response.json({ rows: [{act_symbol:"XTEST", date, open:11, close:12}] });
+      return Response.json({
+        rows: [{ act_symbol: "XTEST", date, open: 11, close: 12 }],
+      });
     }
     if (sql?.includes("date IN")) {
-      return Response.json({rows:["2024-02-01","2024-02-02"].map((date,i)=>({
-        act_symbol:"XTEST",date,open:10,close:10+i,
-      }))});
+      return Response.json({
+        rows: ["2024-02-01", "2024-02-02"].map((date, i) => ({
+          act_symbol: "XTEST",
+          date,
+          open: 10,
+          close: 10 + i,
+        })),
+      });
     }
-    return Response.json({rows:[]});
+    return Response.json({ rows: [] });
   };
-  const base="https://example.org/api/market?symbol=XTEST";
-  const peek=await (await market(new URL(base+"&part=stock"),{})).json();
-  assert.equal(peek.price,12);
-  assert.equal(lookups.length,1);
+  const base = "https://example.org/api/market?symbol=XTEST";
+  const peek = await (await market(new URL(base + "&part=stock"), {})).json();
+  assert.equal(peek.price, 12);
+  assert.equal(lookups.length, 1);
   assert.match(lookups[0], /LIMIT 1$/);
-  const historyResult=await (await market(new URL(base),{})).json();
-  assert.equal(historyResult.stock.length,2);
-  assert.equal(historyResult.price,11);
-  assert.ok(lookups.some(sql=>sql?.includes("date IN")));
-  assert.equal((await market(new URL(base.replace("XTEST","ZZZZZ")+"&part=stock"),{})).status,503);
-  console.log("Checked isolated archive preview, full history and wrong-symbol rejection.");
+  const historyResult = await (await market(new URL(base), {})).json();
+  assert.equal(historyResult.stock.length, 2);
+  assert.equal(historyResult.price, 11);
+  assert.ok(lookups.some((sql) => sql?.includes("date IN")));
+  assert.equal(
+    (await market(new URL(base.replace("XTEST", "ZZZZZ") + "&part=stock"), {}))
+      .status,
+    503,
+  );
+  console.log(
+    "Checked isolated archive preview, full history and wrong-symbol rejection.",
+  );
 } finally {
-  global.fetch=direct;
+  global.fetch = direct;
+}
+
+import { sampleSeries } from "../public/terminal/strategy.mjs";
+{
+  const { labStudy, replay } = req("../work/check/market.cjs");
+  const prices = fixture();
+  assert.deepEqual(
+    sampleSeries(),
+    prices.map(({ day, close }) => ({ d: day, p: close })),
+  );
+  const params = { fast: 12, slow: 36, capital: 10000, fee: 1, bps: 5 };
+  for (const name of ["Trend", "Momentum", "Reversal"]) {
+    const result = labStudy(prices, name, params);
+    assert.equal(result.scenarios.length, 4);
+    const [base, stress, early, late] = result.scenarios;
+    assert.equal(base.bps, 5);
+    assert.equal(stress.bps, 15);
+    const cut = Math.floor(prices.length * 0.7);
+    assert.equal(early.end, prices[cut - 1].day);
+    assert.equal(late.start, prices[cut].day);
+    assert.equal(
+      late.change,
+      replay(
+        prices.slice(cut - 36),
+        name,
+        name === "Trend" ? 12 : 1,
+        36,
+        10000,
+        1,
+        5,
+      ).profit / 10000,
+    );
+    assert.equal(
+      labStudy(prices.slice(0, 45), name, { ...params, bps: 1000 }).scenarios
+        .length,
+      1,
+    );
+    assert.equal(
+      labStudy(
+        prices.map((r) => ({ ...r, open: 100.1, close: 100.1 })),
+        name,
+        params,
+      ).a.trades.length,
+      0,
+    );
+  }
+  for (const extra of [
+    { fee: Infinity },
+    { capital: Infinity },
+    { fee: 1001 },
+    { bps: -1 },
+  ])
+    assert.throws(() => labStudy(prices, "Trend", { ...params, ...extra }));
+  console.log(
+    "Verified whole-share cost sensitivity, split alignment and shared sample history",
+  );
 }

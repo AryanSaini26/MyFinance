@@ -1464,3 +1464,75 @@ body .mx {
     margin-left: auto;
   }
 }
+
+.mx-run {
+  display: grid;
+  grid-template-columns: 1fr 31%;
+  gap: 1.2rem;
+  align-items: center;
+  border-block: 1px solid var(--mx-line);
+  padding: clamp(16px, 3cqw, 32px) 0;
+  margin: 16px 0;
+  background: radial-gradient(
+    ellipse 40% 120% at 85% 55%,
+    #19698030,
+    transparent
+  );
+}
+.mx .mx-run h3 {
+  font: 500 clamp(27px, 4cqw, 50px)/1.1 system-ui;
+  letter-spacing: -0.055em;
+  margin: 10px 0;
+}
+.mx .mx-run p {
+  font-size: clamp(14px, 1.6cqw, 18px);
+  margin: 6px 0 0;
+  line-height: 1.5;
+  letter-spacing: -0.015em;
+}
+.mx .mx-run small {
+  letter-spacing: 0.09em;
+  font-weight: 550;
+  color: var(--mx-mint);
+}
+.mx-run svg {
+  width: 100%;
+  stroke: var(--mx-mint);
+  stroke-width: 1.25;
+  fill: none;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 18%,
+    #000 90%,
+    transparent
+  );
+}
+@container (max-width:670px) {
+  .mx-run {
+    display: block;
+    position: relative;
+    isolation: isolate;
+  }
+  .mx-run svg {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 58%;
+    opacity: 0.15;
+    z-index: -1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes strategy-intro {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  .mx-run svg {
+    animation: strategy-intro 1.15s ease-out;
+  }
+}

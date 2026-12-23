@@ -18,6 +18,10 @@ A shared queue across two Go processes eliminated busy retries in two studies, f
 
 ## Paper trading terminal
 
+[Replay a strategy](https://aryansaini.dev/terminal/?view=strategy) · Choose Trend, Momentum or Reversal. Play through the first entry, the largest decline and the recovery. Raise the cost per switch and compare the last 30% with the full period. Export the observations, assumptions and trade log for reproduction.
+
+The opening example uses 360 synthetic closes. For a different history, open Investor view and choose **Compare strategies** on a range with at least 42 closes. Both lines start at 100 after 21 observations. Each signal changes fractional exposure at the following close. The private Strategy lab instead buys whole shares at the following open with configurable fees, slippage and windows. Neither model places real orders. The split periods reuse the same history and cannot demonstrate future performance.
+
 [Practice on live Kraken depth](https://aryansaini.dev/terminal/?lesson=depth#investor) · [Open the synthetic terminal](https://aryansaini.dev/terminal/) · [Read the execution model](hosted/README.md#streaming-terminal) · [Run the checks](hosted/scripts/test-terminal.mjs)
 
 Compare the estimated execution price for a small and large BTC, ETH or SOL order. The simulator checks Kraken’s book checksum, uses up to ten price levels and pauses on stale data. Stock orders reserve buying power, support DAY expiry and allow resting limits to be replaced.

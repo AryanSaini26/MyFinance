@@ -345,5 +345,66 @@ export function riskView(container, rows, basis) {
         "Choose a longer range for blind replay (61 prices minimum).",
       ),
     );
+  if (rows.length >= 42) {
+    const launch = node("button", "Compare strategies →");
+    launch.onclick = () => launchStudy(launch, rows, basis);
+    action.append(launch);
+  }
   container.append(detail, action);
+}
+
+// Keep the order ticket usable when the optional analysis chunk cannot load.
+let sheet;
+function loadStyle() {
+  if (sheet) return sheet;
+  sheet = new Promise((resolve, reject) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = new URL("./story.css", import.meta.url).href;
+    link.onload = resolve;
+    link.onerror = () => {
+      link.remove();
+      sheet = null;
+      reject(Error("Report styles unavailable."));
+    };
+    document.head.append(link);
+  });
+  return sheet;
+}
+export async function launchStudy(button, rows, label) {
+  if (button.disabled) return;
+  const title = button.dataset.studyTitle ?? button.textContent,
+    owner = button.closest("dialog");
+  button.dataset.studyTitle = title;
+  button.disabled = true;
+  button.textContent = "Loading…";
+  let timeout;
+  try {
+    const [mod] = await Promise.race([
+      Promise.all([import("./story.mjs"), loadStyle()]),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(Error("Study timed out")), 10000);
+      }),
+    ]);
+    button.textContent = title;
+    if (
+      !button.isConnected ||
+      (owner && !owner.open) ||
+      (!owner && document.querySelector("dialog[open]"))
+    )
+      return;
+    button.removeAttribute("title");
+    button.disabled = false;
+    button.focus({ preventScroll: true });
+    mod.openStory(rows, label);
+  } catch {
+    button.textContent = "Retry study";
+    button.title =
+      "The study could not load. Check connectivity and price history.";
+    return;
+  } finally {
+    clearTimeout(timeout);
+    button.disabled = false;
+  }
+  button.textContent = title;
 }

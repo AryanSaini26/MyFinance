@@ -92,7 +92,7 @@ async function checkStream(page) {
     }
     if (
       url.hostname !== "terminal.test" ||
-      !/^\/(index\.html|desk\.css|(desk|engine|feed|investor|returns|holdings|markets|history|session|depth|lens)\.mjs)$/.test(
+      !/^\/(index\.html|(desk|story)\.css|(desk|engine|feed|investor|returns|holdings|markets|history|session|depth|lens|story|strategy)\.mjs)$/.test(
         url.pathname,
       )
     )
@@ -152,6 +152,40 @@ async function checkStream(page) {
     };
   });
   await page.goto("https://terminal.test/index.html");
+
+  await page.click("#strategy-view");
+  await page.waitForSelector("#story[open]");
+  assert.match(await page.textContent("#st-title"), /Trend returned/);
+  assert.equal(await page.locator("#st-comparison tbody tr").count(), 4);
+  assert(
+    await page
+      .locator("#story")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  );
+  await page.click(".st-scenes button:has-text('Worst decline')");
+  assert.match(await page.textContent("#st-caption"), /Low point/);
+  await page.locator("#st-time").press("Home");
+  assert.equal(await page.inputValue("#st-time"), "0");
+  await page.click("#st-play");
+  await page.waitForFunction(
+    () => Number(document.querySelector("#st-time").value) > 0,
+  );
+  await page.click("#st-play");
+  await page.click('[data-chart="dips"]');
+  assert.match(await page.textContent("#st-current"), /%/);
+  await page.click('[data-rule="2"]');
+  await page.selectOption("#st-cost", "20");
+  await page.click('[data-window="late"]');
+  assert.match(await page.textContent("#st-title"), /Reversal returned/);
+  assert.match(await page.textContent("#st-insight"), /40 bps/);
+  await page.click("#st-journal");
+  await page.locator("#st-fills tbody tr").first().waitFor();
+  await page.emulateMedia({ media: "print" });
+  assert(await page.locator("#st-print").isHidden());
+  assert(await page.locator("#st-comparison").isVisible());
+  await page.emulateMedia({ media: "screen" });
+  await page.keyboard.press("Escape");
+  await page.locator("#story").waitFor({ state: "detached" });
   await page.click("#map-view");
   await page.click("#breadth button:has-text('300 quotes')");
   await page.click("#breadth button:has-text('NVDA')");

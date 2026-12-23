@@ -475,3 +475,94 @@ import { risk, round } from "../public/terminal/lens.mjs";
     "Drawdown, recovery dates, blind entry and hidden future checks passed",
   );
 }
+
+import {
+  study,
+  prepareStudy,
+  sampleSeries,
+  validateSeries,
+} from "../public/terminal/strategy.mjs";
+{
+  const prices = sampleSeries(),
+    run = prepareStudy(prices);
+  for (const rule of [0, 1, 2, 3]) {
+    const full = run(rule, 5, "full"),
+      later = run(rule, 5, "late"),
+      early = run(rule, 5, "early");
+    assert.equal(early.dates.at(-1), later.dates[0]);
+    assert.equal(later.values[0], 100);
+    assert.equal(full.dates.length, 340);
+    assert.ok(full.change <= run(rule, 0, "full").change);
+    const future = prices.map((r, i) => (i >= 180 ? { ...r, p: 80 } : r));
+    const changed = study(future, rule);
+    assert.deepEqual(changed.values.slice(0, 160), full.values.slice(0, 160));
+    assert.deepEqual(
+      changed.events.filter((e) => e.index <= 160).map((e) => e.side),
+      full.events.filter((e) => e.index <= 160).map((e) => e.side),
+    );
+    for (const e of full.events) {
+      assert.equal(full.dates[e.index - 1], e.signal);
+      assert.equal(full.dates[e.index], e.fill);
+    }
+  }
+  const flat = prices.map((r) => ({ ...r, p: 100.1 }));
+  for (const rule of [0, 1, 2])
+    assert.equal(study(flat, rule).events.length, 0);
+  const sample = prices
+    .slice(0, 42)
+    .map((r, i) => ({ ...r, p: i <= 21 ? 100 : i === 22 ? 80 : 110 }));
+  const held = study(sample, 3, 0);
+  assert.equal(held.trough, 2);
+  assert.equal(held.recovery, 3);
+  assert.equal(held.values[1], 100);
+  assert.ok(Math.abs(study(sample, 3, 50).values[1] - 99.5) < 1e-8);
+  const gap = prices.map((r, i) => ({ ...r, p: i < 21 ? i + 1 : 100 }));
+  assert.equal(study(gap, 0, 0).values[1], 100);
+  assert.equal(study(gap, 0, 0).events[0].index, 1);
+  assert.equal(study(flat, 3, 5).recovery, -1);
+  for (const bad of [
+    prices.slice(0, 41),
+    [...prices, prices.at(-1)],
+    [...prices].reverse(),
+    Array(10001).fill(prices[0]),
+    ...[
+      { d: "2024-02-30", p: 100 },
+      { d: "2025-01-01", p: Infinity },
+      { d: "2025-01-01", p: 0 },
+    ].map((r) => [...prices, r]),
+  ])
+    assert.throws(() => validateSeries(bad));
+  for (const args of [
+    [4, 5, "full"],
+    [0, 5, "unknown"],
+    [0, -1, "early"],
+  ])
+    assert.throws(() => run(...args));
+  console.log(
+    "Verified close-only signals, price gaps, chronological splits, recovery, costs and invalid inputs",
+  );
+  if (process.argv.includes("--bench")) {
+    const history = Array.from({ length: 10000 }, (_, i) => ({
+      d: new Date(Date.UTC(1990, 0, i + 1)).toISOString().slice(0, 10),
+      p: 90 + Math.sin(i / 23) + i / 1000,
+    }));
+    const elapsed = [];
+    for (let i = 0; i < 12; i++) {
+      const t = performance.now(),
+        execute = prepareStudy(history);
+      for (const j of [0, 1, 2, 3]) execute(j, 5, "full");
+      for (const j of [0, 3]) {
+        execute(j, 10, "full");
+        execute(j, 5, "early");
+        execute(j, 5, "late");
+      }
+      if (i >= 2) elapsed.push(performance.now() - t);
+    }
+    elapsed.sort((a, b) => a - b);
+    console.log(
+      "10,000 closes, validation + 10 model runs without rendering, median of 10:",
+      ((elapsed[4] + elapsed[5]) / 2).toFixed(1),
+      "ms",
+    );
+  }
+}

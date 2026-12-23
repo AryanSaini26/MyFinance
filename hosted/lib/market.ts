@@ -65,20 +65,22 @@ export function replay(
   fee: number,
   bps: number,
 ) {
-  if (
-    !(
-      fast >= 1 &&
-      fast < slow &&
-      slow < data.length &&
-      capital > 0 &&
-      fee >= 0 &&
-      bps >= 0 &&
-      bps <= 1000 &&
-      [fast, slow].every(Number.isInteger)
-    )
-  )
+  if (!(
+    fast >= 1 &&
+    fast < slow &&
+    slow < data.length &&
+    Number.isFinite(capital) &&
+    capital > 0 &&
+    capital <= 10000000 &&
+    Number.isFinite(fee) &&
+    fee >= 0 &&
+    fee <= 1000 &&
+    bps >= 0 &&
+    bps <= 1000 &&
+    [fast, slow].every(Number.isInteger)
+  ))
     throw Error(
-      "Use positive capital and whole windows with fast < slow < bar count",
+      "Use cash up to 10 million, fees and slippage from 0 to 1,000, and whole windows with fast < slow < bar count",
     );
   let cash = capital,
     shares = 0,
@@ -151,9 +153,9 @@ export function replay(
       signal =
         mode === "Hold" ||
         (mode === "Trend"
-          ? avg(fast) > avg(slow)
+          ? avg(fast) - avg(slow) > 1e-10
           : mode === "Reversal"
-            ? bar.close < avg(slow)
+            ? avg(slow) - bar.close > 1e-10
             : bar.close > data[i + 1 - slow].close);
   });
   return {
@@ -335,4 +337,50 @@ export function settlement(
     units: active ? (buying ? shares : -shares) : 0,
     amount: active ? round((buying ? -1 : 1) * shares * strike) : 0,
   };
+}
+
+// Compare like-for-like executions. Each period gets its own cash and warm-up.
+export function labStudy(
+  data: Bar[],
+  mode: Strategy,
+  v: { fast: number; slow: number; capital: number; fee: number; bps: number },
+) {
+  const fast = mode === "Trend" ? v.fast : 1;
+  const pair = (rows: Bar[], bps: number) => {
+    const run = (strategy: Strategy) =>
+      replay(rows, strategy, fast, v.slow, v.capital, v.fee, bps);
+    const a = run(mode),
+      b = run("Hold");
+    return {
+      a,
+      b,
+      summary: {
+        start: rows[v.slow].day,
+        end: rows[rows.length - 1].day,
+        bps,
+        change: a.profit / v.capital,
+        hold: b.profit / v.capital,
+        gap: (a.profit - b.profit) / v.capital,
+        drawdown: a.drawdown,
+        fills: a.trades.length,
+      },
+    };
+  };
+  const { a, b, summary } = pair(data, v.bps);
+  const stress = Math.min(1000, v.bps + 10),
+    cut = Math.floor(data.length * 0.7);
+  const scenarios = [{ title: "Full period", ...summary }];
+  if (stress > v.bps)
+    scenarios.push({ title: "More slippage", ...pair(data, stress).summary });
+  if (cut > v.slow) {
+    scenarios.push({
+      title: "First 70%",
+      ...pair(data.slice(0, cut), v.bps).summary,
+    });
+    scenarios.push({
+      title: "Last 30%",
+      ...pair(data.slice(cut - v.slow), v.bps).summary,
+    });
+  }
+  return { a, b, data, scenarios };
 }

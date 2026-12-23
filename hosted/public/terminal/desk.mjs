@@ -1,4 +1,4 @@
-import { showMap, practice } from "./lens.mjs";
+import { showMap, practice, launchStudy } from "./lens.mjs";
 import { install } from "./investor.mjs";
 import { equity } from "./returns.mjs";
 import { session, sampleEnd } from "./session.mjs";
@@ -1212,6 +1212,7 @@ function advance() {
     );
   draw();
 }
+$("strategy-view").onclick = () => launchStudy($("strategy-view"));
 $("map-view").onclick = () =>
   showMap({
     tickers,
@@ -1538,6 +1539,12 @@ $("width").value = params.width;
 document.documentElement.style.setProperty("--chart", $("width").value + "%");
 if (params.light) $("theme").click();
 switchBook();
+if (
+  location.hash === "#strategy" ||
+  (!location.hash &&
+    new URLSearchParams(location.search).get("view") === "strategy")
+)
+  $("strategy-view").click();
 if (
   location.hash === "#practice" ||
   (!location.hash &&

@@ -2375,3 +2375,67 @@ dialog.lens {
     min-width: 0;
   }
 }
+
+.headline #strategy-view {
+  color: var(--text);
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--accent) 14%, var(--panel)),
+    var(--panel)
+  );
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.headline #strategy-view:before {
+  content: "";
+  width: 16px;
+  height: 12px;
+  background: var(--accent);
+  clip-path: polygon(
+    0 85%,
+    32% 35%,
+    58% 55%,
+    100% 0,
+    100% 21%,
+    59% 76%,
+    34% 56%,
+    0 100%
+  );
+}
+#iv-risk button:last-child {
+  margin: 12px 0 0;
+}
+@media (max-width: 1060px) and (min-width: 731px) {
+  .headline #clock {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .headline .dot {
+    display: none;
+  }
+  .headline {
+    gap: 4px;
+  }
+  .headline button {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 730px) {
+  .headline h1 {
+    grid-column: 1/3;
+  }
+  .headline #strategy-view {
+    grid-column: 3;
+    grid-row: 1;
+    min-height: 38px;
+    min-width: 0;
+  }
+}
+@media (max-width: 380px) {
+  .headline #strategy-view:before {
+    display: none;
+  }
+}

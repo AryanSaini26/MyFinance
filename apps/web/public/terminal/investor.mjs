@@ -506,7 +506,15 @@ export function install({ auth, current, add, privateDesk, desk }) {
     riskView(
       $("risk"),
       data,
-      $("symbol").textContent + (useTotal ? " · adjusted" : " · price"),
+      [
+        $("symbol").textContent,
+        src,
+        currency,
+        useTotal ? "adjusted" : "price",
+        paired ? "common dates with " + paired : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
     );
     set(
       "basis",

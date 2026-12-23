@@ -2321,3 +2321,57 @@ dialog.lens {
   font-weight: 510;
   margin-top: 3px;
 }
+
+/* Keep the first paint aligned with the quote grid while the modules load. */
+.pending-ticker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 43px;
+  padding: 0 14px;
+  border-top: 1px solid var(--line);
+  font: 550 12px system-ui;
+  color: var(--mut);
+}
+.pending-ticker:after {
+  content: "";
+  width: 54%;
+  height: 8px;
+  background: var(--lift);
+  border-radius: 3px;
+}
+#heat:empty {
+  min-height: 144px;
+}
+#instrument {
+  min-width: 6.1em;
+}
+#change {
+  min-width: 5ch;
+}
+#index {
+  min-width: 10ch;
+  text-align: right;
+}
+@media (max-width: 1120px) {
+  #watch .pending-ticker {
+    flex: 1 0 95px;
+    align-items: start;
+    justify-content: space-between;
+    flex-direction: column;
+    height: 66px;
+    padding: 8px 12px;
+  }
+  #heat:empty {
+    min-height: 0;
+  }
+}
+@media (max-width: 730px) {
+  #watch .pending-ticker {
+    flex-basis: 82px;
+    padding-inline: 10px;
+  }
+  #instrument {
+    min-width: 0;
+  }
+}

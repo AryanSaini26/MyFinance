@@ -10,6 +10,12 @@
       content="Trade fictional shares, inspect partial fills and replay the ledger in Aryan Saini’s MyFinance paper trading terminal."
     />
     <link rel="stylesheet" href="./desk.css" />
+    <link rel="modulepreload" href="./desk.mjs" />
+    <link rel="modulepreload" href="./engine.mjs" />
+    <link rel="modulepreload" href="./investor.mjs" />
+    <link rel="modulepreload" href="./lens.mjs" />
+    <link rel="modulepreload" href="./returns.mjs" />
+    <link rel="modulepreload" href="./session.mjs" />
   </head>
   <body>
     <header>
@@ -39,7 +45,7 @@
     <main>
       <div class="headline">
         <h1>Paper trading</h1>
-        <span class="dot"></span> <span id="clock"></span
+        <span class="dot"></span> <span id="clock">Waiting for quotes</span
         ><span class="spacer"></span><button id="map-view">Market map</button
         ><button id="practice-view">Blind replay</button
         ><button id="iv-open">Investor view ↗</button
@@ -47,9 +53,15 @@
         ><button id="reset">Reset book</button>
       </div>
       <div class="balance-bar">
-        <div id="account-line"></div>
+        <div id="account-line">Loading paper account…</div>
         <button id="rewind-end" hidden>Replay last minute</button>
-        <div id="metrics"></div>
+        <div id="metrics">
+          <div><small>Net equity</small><b>—</b></div>
+          <div><small>Cash</small><b>—</b></div>
+          <div><small>Market value</small><b>—</b></div>
+          <div><small>Open P&amp;L</small><b>—</b></div>
+          <div><small>Realized P&amp;L</small><b>—</b></div>
+        </div>
       </div>
       <div class="workspace">
         <section class="left">
@@ -65,7 +77,16 @@
           <div class="watch-head">
             <span>Symbol</span><span>Bid</span><span>Move %</span>
           </div>
-          <div id="watch"></div>
+          <div id="watch">
+            <div class="pending-ticker" aria-hidden="true">AAPL</div>
+            <div class="pending-ticker" aria-hidden="true">NVDA</div>
+            <div class="pending-ticker" aria-hidden="true">MSFT</div>
+            <div class="pending-ticker" aria-hidden="true">AMZN</div>
+            <div class="pending-ticker" aria-hidden="true">JPM</div>
+            <div class="pending-ticker" aria-hidden="true">XOM</div>
+            <div class="pending-ticker" aria-hidden="true">GOOG</div>
+            <div class="pending-ticker" aria-hidden="true">TSLA</div>
+          </div>
           <h2>Sectors <span>Recent bids</span></h2>
           <div id="heat"></div>
         </section>
@@ -73,7 +94,7 @@
           <div class="row pad">
             <button aria-label="Pin symbol" title="Pin symbol" id="pin">
               ☆</button
-            ><b id="instrument"></b><span id="change"></span
+            ><b id="instrument">Loading…</b><span id="change">—</span
             ><span class="spacer"></span
             ><button id="alarm" title="Set a bid price alert">+ Alert</button
             ><select id="period" aria-label="Chart interval">
@@ -109,8 +130,9 @@
             aria-label="Quote midpoint chart. Use arrow keys to inspect bars, Enter for a price action."
           ></svg>
           <div class="row pad">
-            <span id="depth"></span><span class="spacer"></span
-            ><button id="pause">Pause</button><button id="step">Step →</button>
+            <span id="depth">Waiting for bid and ask</span
+            ><span class="spacer"></span><button id="pause">Pause</button
+            ><button id="step">Step →</button>
           </div>
           <div id="replay">
             <label for="timeline">Decision replay</label
@@ -120,9 +142,11 @@
               max="0"
               value="0"
               id="timeline"
-            /><output id="index"></output>
+            /><output id="index">— / —</output>
           </div>
-          <div id="insight" role="status"></div>
+          <div id="insight" role="status">
+            Preparing the paper trading simulator…
+          </div>
         </section>
         <section class="right">
           <h2>Order ticket <span id="ticketSymbol">Paper · USD</span></h2>
@@ -151,7 +175,7 @@
                 value="10"
                 required
             /></label>
-            <label id="trigger"
+            <label id="trigger" hidden
               >Limit price<input
                 id="price"
                 type="number"
@@ -226,8 +250,11 @@
                 /></label>
               </div>
             </details>
-            <div id="estimate"></div>
-            <button id="place" class="primary">Buy 10 shares</button
+            <div id="estimate">
+              <div><span>Est. value</span><b>—</b></div>
+              <div><span>Cash available</span><b>—</b></div>
+            </div>
+            <button id="place" class="primary" disabled>Loading ticket…</button
             ><small id="hint">Next fresh quote · Good until cancelled</small>
           </form>
           <div class="resize">

@@ -144,7 +144,10 @@ async function checkStream(page) {
   await page.selectOption("#iv-compare", "ETH/USD");
   await page.getByText(/common dates/).waitFor();
   await page.getByText("Gold spot", { exact: true }).first().click();
-  await page.getByText(/3,000.00 . oz/).waitFor();
+  await page
+    .locator("#iv-price")
+    .getByText(/3,000.00 . oz/)
+    .waitFor();
   await page.click("#iv-close");
   await page.click("#drill");
   await page.click("#step");

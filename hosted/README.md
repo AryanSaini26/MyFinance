@@ -77,3 +77,15 @@ Tests use synthetic provider responses and local SQLite. [Bank interruption](scr
 4. Select **Link plan**. The private link stores the scenario, goals, calendar and window. It recomputes take-home pay and spending from the ledger on reload and after each publication. Check **View plan**. Edit a copy to pause updates for this session. Unlink to remove the binding. Only an explicit save creates a history entry. The example never writes a link.
 
 The visible tab checks for changes and backs off after errors. Closing the tab stops checks. The separate Go scheduler works with its own PostgreSQL ledger. Neither path authorizes an institution for you. A provider may publish data less frequently than the check interval.
+
+## Monthly review and questions
+
+Open Monthly review or Ask MyFinance. Try a one-off cost, set an annual reserve, check upcoming goals or compare the latest worksheet with the plan. In Spending, edit category budgets or move part of one limit to another. Save the worksheet and plan separately. The 2026 room check requires user-verified room and does not file a return. The offer model distinguishes upfront cash from the tax reduction. [CRA rates](https://www.canada.ca/en/revenue-agency/services/tax/individuals/tax-rates-brackets/current-year.html)
+
+The optional [browser model](https://developer.chrome.com/docs/ai/prompt-api) is offered only when already available. It classifies a question into a permitted calculator. All amounts come from deterministic code. The local rules work without the model. Chat and room inputs are transient. They do not write to the bank ledger.
+
+## Investor view
+
+In the terminal, open Investor view. It requests daily BTC/USD, ETH/USD or SOL/USD bars directly from Alpaca and indicative gold or silver snapshots directly from Gold API. Spot prices and ETF shares are separate. A connected paper session unlocks US equity directory lookup, split-adjusted IEX bars and eligible headlines. News and spot quotes check every minute while visible. Reopen or refresh to update daily history. Use up to 30 active streaming equity symbols. Imported date,close files never leave the tab.
+
+Relative changes use the latest bar at or before the calendar cutoff, within seven days, or the previous observation for 1D. A comparison recomputes both curves on their shared dates. Monthly deposits buy fractional shares at each month's first observed close. These are price-only scenarios with no distributions, interest, trading costs or taxes. The live desk remains a separate whole-share equity simulation. No provider order API is called.

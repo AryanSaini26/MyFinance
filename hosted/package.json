@@ -13,7 +13,7 @@
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/test-bank.mjs && node scripts/test-sync-crash.mjs && node scripts/test-market.mjs && node scripts/test-direct.mjs && node scripts/test-crash.mjs && node scripts/check-finance.mjs && node scripts/test-terminal.mjs",
+    "test": "node scripts/test-bank.mjs && node scripts/test-sync-crash.mjs && node scripts/test-market.mjs && node scripts/test-direct.mjs && node scripts/test-crash.mjs && node scripts/check-finance.mjs && node scripts/test-terminal.mjs && node scripts/test-review.mjs",
     "benchmark": "node scripts/bench-recovery.mjs && node scripts/test-terminal.mjs --bench"
   },
   "dependencies": {

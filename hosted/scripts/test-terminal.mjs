@@ -247,3 +247,75 @@ console.log(
   assert.throws(() => submit(book, { ...order(), slip: 0.5 }, 1));
 }
 console.log("Fees, limit protection, slippage and realized P&L reconciled");
+
+import {
+  cleanBars,
+  csv,
+  windowOf,
+  change,
+  simulate,
+  intersect,
+  headlines,
+  assets,
+  pathOf,
+  request,
+} from "../public/terminal/returns.mjs";
+{
+  const d = csv(
+    "date,close\n2023-12-29,100\n2024-01-31,120\n2024-02-29,90\n2024-03-31,110",
+  );
+  assert.equal(windowOf(d, "1M")[0].d, "2024-02-29");
+  assert.equal(windowOf(d, "YTD")[0].d, "2023-12-29");
+  assert.equal(windowOf(d, "1Y"), null);
+  assert.equal(windowOf(d, "1D"), null);
+  assert.ok(Math.abs(change(d) - 10) < 1e-9);
+  const r = simulate(d, 100);
+  assert.equal(r.drawdown, -25);
+  assert.equal(r.cost, 400);
+  assert.equal(r.lump, 440);
+  assert.equal(r.missing, 0);
+  assert.equal(intersect(d, d.slice(1)).length, 3);
+  assert.throws(() => simulate(d, -1));
+  assert.throws(() => csv("date,close\n2024-02-30,50"));
+  assert.throws(() =>
+    cleanBars([
+      { t: "2024-01-01", c: 10 },
+      { t: "2024-01-01", c: 20 },
+    ]),
+  );
+  assert.equal(
+    assets([
+      { symbol: "ABC", class: "us_equity", name: "Test", status: "active" },
+      { symbol: "Z", class: "us_equity", name: "Other", status: "inactive" },
+    ]).length,
+    1,
+  );
+  assert.match(pathOf("BTC/USD"), /BTC%2FUSD/);
+  assert.match(pathOf("GLD"), /feed=iex/);
+  assert.throws(() => pathOf("../path"));
+  const item = {
+    id: 1,
+    headline: "Test",
+    created_at: "2025-01-01",
+    url: "https://example.com/",
+    symbols: ["MSFT"],
+  };
+  assert.equal(
+    headlines(
+      { news: [item, item, { ...item, id: 2, url: "javascript:alert(1)" }] },
+      "MSFT",
+    ).length,
+    1,
+  );
+  assert.equal(headlines({ news: [item] }, "TSLA").length, 0);
+  await assert.rejects(
+    request(
+      "https://api.gold-api.com/price/XAG",
+      new AbortController().signal,
+      {},
+    ),
+  );
+  console.log(
+    "Price performance, leap days, common sessions, monthly purchases, data boundaries and news passed.",
+  );
+}

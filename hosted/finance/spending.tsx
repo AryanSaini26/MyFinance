@@ -1,4 +1,5 @@
 "use client";
+import { BudgetEditor } from "./budget-editor";
 import { api } from "@/lib/client-api";
 import { useMemo, useState } from "react";
 import { statement, sampleStatement, template } from "@/lib/statement";
@@ -229,6 +230,15 @@ export default function Spending({
         </div>
       </details>
       {!result.ok && <p role="alert">{result.message}</p>}
+      {r && latest && (
+        <BudgetEditor
+          key={limits}
+          budgets={r.budgets}
+          set={set}
+          month={latest.month}
+          roll={roll}
+        />
+      )}
       {r && latest && (
         <>
           <Metrics

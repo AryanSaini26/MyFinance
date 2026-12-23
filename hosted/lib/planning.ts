@@ -72,6 +72,9 @@ export function ontario(gross: number, deductions = 0) {
     net: round(gross - cpp - ei - federal - provincial),
   };
 }
+export function deductionBenefit(gross: number, deduction: number) {
+  return round(ontario(gross, deduction).net - ontario(gross).net);
+}
 export function minimumSalary(net: number) {
   let lo = 0,
     hi = 10000000;

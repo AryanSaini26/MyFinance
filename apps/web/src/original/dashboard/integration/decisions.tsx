@@ -3,6 +3,7 @@ import { api } from "@/lib/client-api";
 import { useState, useEffect } from "react";
 import {
   ontario,
+  deductionBenefit,
   minimumSalary,
   simulate,
   recovery,
@@ -165,7 +166,7 @@ export function Offers({
     return <p>Switch to CAD to model Ontario employment.</p>;
   const saved =
     verified && rrsp + fhsa <= a.salary
-      ? ontario(a.salary).net - ontario(a.salary, rrsp + fhsa).net
+      ? deductionBenefit(a.salary, rrsp + fhsa)
       : null;
   return (
     <>
@@ -290,9 +291,14 @@ export function Offers({
             rows={[
               ["Reduction within horizon", fmt(delay <= years ? saved : 0)],
               [
-                "Cash cost today",
-                fmt(rrsp + fhsa + tfsa - (delay === 0 ? saved : 0)),
+                reuse
+                  ? "Net outlay with reinvestment"
+                  : "Outlay after tax benefit",
+                fmt(
+                  rrsp + fhsa + tfsa - (!reuse && delay <= years ? saved : 0),
+                ),
               ],
+              ["Cash cost today", fmt(rrsp + fhsa + tfsa)],
               [
                 "After assumed withdrawal tax",
                 fmt(

@@ -1182,3 +1182,122 @@ body .mx {
     font-size: 13px;
   }
 }
+.mx .br-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1.07fr 1fr;
+}
+.mx .br-hero {
+  background: linear-gradient(110deg, #142b32, #151d2b);
+  padding: clamp(16px, 3vw, 32px);
+  color: #eff7fb;
+}
+.mx .br-hero h2 {
+  font-size: clamp(32px, 4vw, 46px);
+  letter-spacing: -0.04em;
+  color: #74e5c9;
+  margin: 4px 0;
+}
+.mx .br-low,
+.mx .br-hero .br-low {
+  color: #ff9d99;
+}
+.mx .br-meter {
+  display: flex;
+  gap: 2px;
+  border-radius: 4px;
+  overflow: hidden;
+  height: 10px;
+  margin: 22px 0 14px;
+}
+.mx .br-meter i,
+.mx .br-legend span {
+  --chip: #8cbaff;
+}
+.mx .br-meter i:nth-child(2),
+.mx .br-legend span:nth-child(2) {
+  --chip: #f7be7d;
+}
+.mx .br-meter i:nth-child(3),
+.mx .br-legend span:nth-child(3) {
+  --chip: #bdacf7;
+}
+.mx .br-meter i:nth-child(4),
+.mx .br-legend span:nth-child(4) {
+  --chip: #65dabb;
+}
+.mx .br-meter i {
+  background: var(--chip);
+}
+.mx .br-legend {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.mx .br-legend small {
+  display: block;
+  color: #cad6df;
+}
+.mx .br-legend small:before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--chip);
+  margin-right: 7px;
+}
+.mx .br-legend b {
+  font-size: 18px;
+  font-weight: 550;
+}
+.mx .br-answer {
+  border-left: 2px solid var(--mx-mint);
+  padding-left: 12px;
+  margin-bottom: 12px;
+}
+.mx .br-form {
+  display: flex;
+  gap: 8px;
+  margin: 15px 0;
+}
+.mx .br-form input {
+  flex: 1;
+}
+.mx .br-form button {
+  color: #09271c;
+  background: var(--mx-mint);
+}
+.mx .br-review .mx-row {
+  margin-bottom: 10px;
+}
+.mx .br-goal {
+  margin: 18px 0;
+}
+.mx .br-goal progress {
+  accent-color: var(--mx-mint);
+  height: 9px;
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+}
+.mx .br-line {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--mx-line);
+}
+@container (max-width:970px) {
+  .mx .br-grid {
+    display: block;
+  }
+  .mx .br-legend,
+  .mx .br-line {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mx .br-line span {
+    grid-column: 1/-1;
+  }
+}

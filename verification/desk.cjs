@@ -21,8 +21,63 @@ async function checkStream(page) {
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (
+      [
+        "paper-api.alpaca.markets",
+        "data.alpaca.markets",
+        "api.gold-api.com",
+      ].includes(url.hostname)
+    ) {
+      const headers = {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "*",
+        "Access-Control-Allow-Methods": "GET, OPTIONS",
+      };
+      if (route.request().method() === "OPTIONS")
+        return route.fulfill({ headers, status: 204 });
+      const prices = [
+        { t: "2025-01-01", c: 100 },
+        { t: "2025-02-01", c: 90 },
+        { t: "2025-02-02", c: 110 },
+      ];
+      let json;
+      if (url.hostname === "api.gold-api.com")
+        json = {
+          symbol: "XAU",
+          currency: "USD",
+          price: 3000,
+          updatedAt: "2025-01-01",
+        };
+      else if (url.pathname.includes("/crypto/"))
+        json = { bars: { [url.searchParams.get("symbols")]: prices } };
+      else if (url.pathname.endsWith("/assets"))
+        json = [
+          {
+            name: "Demo stock",
+            status: "active",
+            symbol: "DEMO",
+            class: "us_equity",
+          },
+        ];
+      else if (url.pathname.endsWith("/news"))
+        json = {
+          news: [
+            {
+              id: 1,
+              url: "https://example.com/article",
+              headline: "Daily article",
+              created_at: "2025-01-02",
+              symbols: [url.searchParams.get("symbols")],
+            },
+          ],
+        };
+      else json = { bars: prices };
+      return route.fulfill({ headers, json });
+    }
+    if (
       url.hostname !== "terminal.test" ||
-      !/^\/(index\.html|desk\.css|(desk|engine|feed)\.mjs)$/.test(url.pathname)
+      !/^\/(index\.html|desk\.css|(desk|engine|feed|investor|returns)\.mjs)$/.test(
+        url.pathname,
+      )
     )
       return route.abort();
     const type = url.pathname.endsWith(".mjs")
@@ -70,6 +125,15 @@ async function checkStream(page) {
     };
   });
   await page.goto("https://terminal.test/index.html");
+  await page.click("#iv-open");
+  await page.locator("#iv-body").waitFor();
+  await page.locator("#iv-periods button").first().click();
+  assert.match(await page.textContent("#iv-delta"), /22.22%/);
+  await page.selectOption("#iv-compare", "ETH/USD");
+  await page.getByText(/common dates/).waitFor();
+  await page.getByText("Gold spot", { exact: true }).first().click();
+  await page.getByText(/3,000.00 . oz/).waitFor();
+  await page.click("#iv-close");
   await page.click("#drill");
   await page.click("#step");
   await page.click('[data-tab="Positions"]');
@@ -112,6 +176,18 @@ async function checkStream(page) {
   await page.fill("#key", "PKfixture12345");
   await page.fill("#secret", "stream-fixture-12345");
   await page.click("#login button");
+  await page.waitForFunction(
+    () => document.querySelector("#feed").textContent === "IEX",
+  );
+  await page.click("#iv-open");
+  await page.locator("#iv-news a").waitFor();
+  await page.fill("#iv-name", "DEMO");
+  await page.click(".iv-go");
+  await page.locator("#iv-add").waitFor();
+  await page.click("#iv-add");
+  assert.match(await page.textContent("#instrument"), /DEMO/);
+  await page.click('#watch [data-name="AAPL"]');
+  await page.evaluate(() => window.fixture.tick(0));
   await page.fill("#qty", "2");
   await page.click("#place");
   assert.equal(
@@ -121,7 +197,11 @@ async function checkStream(page) {
   await page.evaluate(() => window.fixture.tick(-30000));
   await page.click('[data-tab="Positions"]');
   assert.equal(await units.count(), 0);
-  await page.evaluate(() => window.fixture.tick(100));
+  await page.evaluate(() => window.fixture.tick(1000));
+  await page.waitForFunction(
+    () =>
+      document.querySelector("tbody tr td:nth-child(2)")?.textContent === "2",
+  );
   assert.equal(await units.textContent(), "2");
   assert.equal(
     await page.evaluate(() => JSON.stringify(localStorage).includes("fixture")),

@@ -1,3 +1,5 @@
+import { install } from "./investor.mjs";
+import { equity } from "./returns.mjs";
 import { account, totals, reduce, freeShares } from "./engine.mjs";
 const $ = (id) => document.getElementById(id),
   all = (q) => [...document.querySelectorAll(q)],
@@ -23,6 +25,8 @@ const tickers = ["AAPL", "NVDA", "MSFT", "AMZN", "JPM", "XOM", "GOOG", "TSLA"],
     "Auto",
   ],
   starts = [18600, 13950, 41500, 21200, 23200, 11450, 17500, 24100];
+const initialCount = tickers.length;
+let authHeaders = null;
 let s = tickers[0],
   side = "buy",
   tab = "Positions",
@@ -88,6 +92,12 @@ function build() {
   for (const e of events.slice(0, cursor)) apply(e);
 }
 function switchBook() {
+  if (!live) {
+    tickers.length = initialCount;
+    sectors.length = initialCount;
+    authHeaders = null;
+    if (!tickers.includes(s)) s = tickers[0];
+  }
   paused = live;
   $("fee").value = 0;
   $("slip").value = 0;
@@ -106,6 +116,12 @@ function switchBook() {
     state = saved;
     state.alerts ??= [];
     state.alertSeq ??= 0;
+    for (const name of state.subscriptions || [])
+      if (equity(name) && !tickers.includes(name) && tickers.length < 30) {
+        tickers.push(name);
+        sectors.push("Custom");
+        stop?.subscribe?.(name);
+      }
   }
   $("guard").checked = false;
   $("kind").value = "market";
@@ -1181,7 +1197,7 @@ document.onclick = (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.hasAttribute("data-close")) b.closest("dialog").close();
-  if (b.dataset.name) {
+  if (b.dataset.name && tickers.includes(b.dataset.name)) {
     $("picker").close();
     select(b.dataset.name);
   }
@@ -1283,8 +1299,10 @@ $("login").onsubmit = async (e) => {
   try {
     const { stream } = await import("./feed.mjs");
     stop?.();
+    stop = undefined;
     live = true;
     switchBook();
+    authHeaders = { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret };
     stop = stream(
       key,
       secret,
@@ -1329,6 +1347,7 @@ $("login").onsubmit = async (e) => {
       (msg) => {
         feed = msg;
         fresh = {};
+        if (msg.startsWith("Stream error")) authHeaders = null;
         note(
           msg === "IEX"
             ? "IEX only · Local fills at the next quote."
@@ -1356,3 +1375,22 @@ $("width").value = params.width;
 document.documentElement.style.setProperty("--chart", $("width").value + "%");
 if (params.light) $("theme").click();
 switchBook();
+
+install({
+  auth: () => (live && feed === "IEX" && !conflict ? authHeaders : null),
+  current: () => s,
+  privateDesk: true,
+  add: (name) => {
+    if (!equity(name) || !live || conflict || feed !== "IEX") return false;
+    if (!tickers.includes(name)) {
+      if (tickers.length >= 30) return false;
+      tickers.push(name);
+      sectors.push("Custom");
+      stop.subscribe(name);
+    }
+    state.subscriptions = tickers.slice(initialCount);
+    persist();
+    select(name);
+    return true;
+  },
+});

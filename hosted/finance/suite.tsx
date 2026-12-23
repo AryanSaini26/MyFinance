@@ -40,6 +40,7 @@ import { cents, decimal, type GoalInput } from "@/lib/goal-plan";
 import { solveWealth, wealthInput, type WealthInput } from "@/lib/wealth-plan";
 import { Metrics, fmt, download, attempt, Grid } from "./instruments";
 import "./suite.css";
+const Review = lazy(() => import("./review"));
 const Options = lazy(async () => ({
   default: (await import("./lab")).Options,
 }));
@@ -70,6 +71,7 @@ const tabs = [
   "Spending",
   "Markets",
   "Bank sync",
+  "Monthly review",
 ];
 type Props = {
   currency: WealthInput["currency"];
@@ -560,13 +562,19 @@ export default function Suite({
         </span>
         <div className="mx-row shortcuts">
           {!offline && (
-            <a className="demo-entry" href="/terminal/index.html" target="_blank" rel="noopener noreferrer">
+            <a
+              className="demo-entry"
+              href="/terminal/index.html"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               Paper terminal ↗
             </a>
           )}
           <a className="demo-entry" href="/demo">
             Fictional demo
           </a>
+          <button onClick={() => go(17)}>Ask MyFinance</button>
           <Jump tabs={tabs} go={go} offline={!!offline} />
           <button onClick={() => go(9)}>Saved plans</button>
         </div>
@@ -579,7 +587,7 @@ export default function Suite({
         <nav aria-label="Planning tools">
           {(
             [
-              ["My money", [11, 16, 14, 2, 12]],
+              ["My money", [11, 17, 16, 14, 2, 12]],
               ["Plan", [0, 1, 3, 4]],
               ["Investing", [15, 5, 6, 10, 7]],
               ["Records", offline ? [8, 9] : [8, 9, 13]],
@@ -606,6 +614,7 @@ export default function Suite({
             >
               {[
                 11,
+                17,
                 16,
                 15,
                 14,
@@ -630,7 +639,7 @@ export default function Suite({
             </select>
           </label>
           <div
-            hidden={tab === 15 || tab === 16 || tab === 11}
+            hidden={tab === 15 || tab === 16 || tab === 11 || tab === 17}
             className="mx-row mx-toolbar"
           >
             <div className="mx-row">
@@ -762,6 +771,37 @@ export default function Suite({
                   )}
                 </div>
               </div>
+            </div>
+          )}
+          {seen.includes(17) && (
+            <div hidden={tab !== 17}>
+              <Suspense fallback={<p>Reading your plan…</p>}>
+                {r && goals ? (
+                  <Review
+                    key={currency}
+                    plan={plan}
+                    goals={goals}
+                    observed={observed}
+                    sheet={following ? null : worksheet}
+                    go={go}
+                    apply={apply}
+                    source={
+                      following
+                        ? "Bank-linked plan"
+                        : worksheet
+                          ? "Worksheet plan"
+                          : JSON.stringify(plan) ===
+                              JSON.stringify(sample(currency, start))
+                            ? "Example budget"
+                            : "Current plan"
+                    }
+                  />
+                ) : (
+                  <button onClick={() => go(0)}>
+                    Check plan inputs and goals
+                  </button>
+                )}
+              </Suspense>
             </div>
           )}
           {tab === 11 && !r && goals && (

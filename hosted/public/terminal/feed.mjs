@@ -86,6 +86,12 @@ export function stream(
     socket?.close();
     key = secret = "";
   }
+  stop.subscribe = (name) => {
+    if (!closed && socket?.readyState === 1)
+      socket.send(
+        JSON.stringify({ action: "subscribe", quotes: [name], trades: [name] }),
+      );
+  };
   open();
   return stop;
 }

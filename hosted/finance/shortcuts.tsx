@@ -50,6 +50,7 @@ export function Jump({
     "imports transactions budgets",
     "stocks quotes prices options filings",
     "reconcile statement bank transfers ofx qfx plaid",
+    "ask AI coach budget goals savings tax RRSP TFSA FHSA",
   ];
   const items = tabs
     .map((name, id) => ({ name, id }))

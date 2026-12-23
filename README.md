@@ -16,6 +16,12 @@ A shared queue across two Go processes eliminated busy retries in two studies, f
 
 **[Retry a bank import after a lost reply](https://aryansaini.dev/demo/myfinance/?scenario=after&step=lost)** · The fictional ledger already has nine entries. Retry the same two purchases and check that the count stays at nine. [Try paper trading](https://aryansaini.dev/#try-myfinance).
 
+## Where did the extra $32 go?
+
+In **Spending**, select Dining or Groceries to see the purchases behind the totals. In the fictional December worksheet those categories are $38 over their limits, with $6 left in Subscriptions. The $120 pending debit stays separate. Turn off rollover to see why the gap grows to $124. Try moving $5 from Subscriptions to Dining in the draft and check which category would go over.
+
+[Budget calculations](hosted/lib/statement.ts) · [1,000 randomized carry histories](hosted/scripts/test-review.mjs)
+
 ## Paper trading terminal
 
 [Replay a strategy](https://aryansaini.dev/terminal/?view=strategy) · Choose Trend, Momentum or Reversal. Play through the first entry, the largest decline and the recovery. Raise the cost per switch and compare the last 30% with the full period. Export the observations, assumptions and trade log for reproduction.

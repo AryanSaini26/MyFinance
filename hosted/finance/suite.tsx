@@ -40,6 +40,7 @@ import { cents, decimal, type GoalInput } from "@/lib/goal-plan";
 import { solveWealth, wealthInput, type WealthInput } from "@/lib/wealth-plan";
 import { Metrics, fmt, download, attempt, Grid } from "./instruments";
 import "./suite.css";
+import "./balance.css";
 const Review = lazy(() => import("./review"));
 const Options = lazy(async () => ({
   default: (await import("./lab")).Options,

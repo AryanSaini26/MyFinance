@@ -1,4 +1,5 @@
 "use client";
+import { BudgetMap } from "./budget-map";
 import { BudgetEditor } from "./budget-editor";
 import { api } from "@/lib/client-api";
 import { useMemo, useState } from "react";
@@ -113,22 +114,37 @@ export default function Spending({
         </button>
       </div>
       <p>
-        Starts with fictional transactions. Load one currency at a time. This
-        worksheet stays in this tab unless you save the statement. Only monthly
-        totals you apply can become part of a saved plan.
+        {text === sampleStatement ? "Fictional transactions" : "Worksheet"} ·{" "}
+        {currency} · Changes stay in this tab until you save or apply them.
       </p>
-      <div className="cloud">
-        <button disabled={busy || !r} onClick={() => sync("save")}>
-          Save statement
-        </button>
-        <button disabled={busy} onClick={() => sync("read")}>
-          Load saved statement
-        </button>
-        <button disabled={busy} onClick={() => sync("delete")}>
-          Delete saved statement
-        </button>
-        <p role="status">{msg}</p>
-      </div>
+      {r && latest && (
+        <BudgetMap report={r} currency={currency} roll={roll} toggle={toggle} />
+      )}
+      {r && latest && (
+        <BudgetEditor
+          key={JSON.stringify([text, rules, limits])}
+          months={r.months}
+          budgets={r.budgets}
+          set={set}
+          month={latest.month}
+          roll={roll}
+        />
+      )}
+      <details>
+        <summary>Save or load a worksheet</summary>
+        <div className="cloud">
+          <button disabled={busy || !r} onClick={() => sync("save")}>
+            Save statement
+          </button>
+          <button disabled={busy} onClick={() => sync("read")}>
+            Load saved statement
+          </button>
+          <button disabled={busy} onClick={() => sync("delete")}>
+            Delete saved statement
+          </button>
+          <p role="status">{msg}</p>
+        </div>
+      </details>
       <details>
         <summary>Import or edit transactions</summary>
         <p>
@@ -231,15 +247,6 @@ export default function Spending({
       </details>
       {!result.ok && <p role="alert">{result.message}</p>}
       {r && latest && (
-        <BudgetEditor
-          key={limits}
-          budgets={r.budgets}
-          set={set}
-          month={latest.month}
-          roll={roll}
-        />
-      )}
-      {r && latest && (
         <>
           <Metrics
             rows={[
@@ -298,61 +305,6 @@ export default function Spending({
               available for recurring bill review. Reapply after edits. The
               source ledger stays unchanged.
             </p>
-          </div>
-          <div className="mx-panel">
-            <div className="mx-title">
-              <h3>Budget · {latest.month}</h3>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={roll}
-                  onChange={(e) => toggle(e.target.checked)}
-                />{" "}
-                Roll over unused limits
-              </label>
-            </div>
-            <p>
-              Unused limits carry across consecutive months in this statement. A
-              missing month resets the carry. Overages stay in their original
-              month.
-            </p>
-            {r.budgets.map((x) => {
-              const total =
-                x.limit === null
-                  ? null
-                  : cents(x.limit) + (roll ? cents(x.carry) : 0n);
-              const left = total === null ? null : total - cents(x.spent);
-              return (
-                <div className="mx-goal" key={x.category}>
-                  <div className="mx-title">
-                    <b>{x.category}</b>
-                    <span>{fmt(x.spent)} spent</span>
-                  </div>
-                  {total !== null && left !== null ? (
-                    <>
-                      <progress
-                        style={{
-                          width: "100%",
-                          accentColor: left < 0n ? "#ffbf7e" : "#73e2bd",
-                        }}
-                        max={Math.max(0.01, Number(total) / 100)}
-                        value={Number(x.spent)}
-                        aria-label={x.category + " spending"}
-                      />
-                      <small
-                        style={{ color: left < 0n ? "#ffbf7e" : undefined }}
-                      >
-                        {fmt(decimal(left < 0n ? -left : left))}{" "}
-                        {left < 0n ? "over" : "remaining"} · {fmt(x.limit!)}{" "}
-                        limit{roll && " + " + fmt(x.carry) + " carried"}
-                      </small>
-                    </>
-                  ) : (
-                    <small>No limit set</small>
-                  )}
-                </div>
-              );
-            })}
           </div>
           <div className="mx-panel">
             <h3>Statement review</h3>

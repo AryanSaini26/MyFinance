@@ -140,3 +140,69 @@ for (let n = 1; n <= 1000; n++) {
 console.log(
   "Ontario investment tax, FX, dividend and loss examples passed with 1,000 partial sale cost conservation checks.",
 );
+
+{
+  const { balances, purchaseIndex, budgetFor, template } = createRequire(
+    import.meta.url,
+  )("../work/review.cjs");
+  const limits = "Housing,1800\nGroceries,550\nDining,75\nSubscriptions,20";
+  const r = statement(sampleStatement, "", limits);
+  const m = balances(r.budgets, true);
+  assert.deepEqual(
+    [m.limits, m.carry, m.spent, m.over, m.remaining, m.net],
+    [244500n, 9200n, 256900n, 3800n, 600n, -3200n],
+  );
+  assert.equal(balances(r.budgets, false).net, -12400n);
+  assert.equal(purchaseIndex(r).pending, 12000n);
+  const other = statement(
+    template +
+      "\na,2026-02-01,X,Cafe,-90,Food:20|Home:50|Food:20,posted\nb,2026-02-02,X,Savings,-60,Transfer,posted\nc,2026-02-03,X,Store,-2.95,Food,pending\nd,2026-02-04,X,Payroll,10,Income,posted",
+    "",
+    "Food,0",
+  );
+  const idx = purchaseIndex(other);
+  assert.equal(idx.pending, 295n);
+  assert.equal(idx.groups.get("Food")[0].amount, 4000n);
+  assert.equal(idx.groups.size, 2);
+  assert.equal(balances(other.budgets, true).unassigned, 5000n);
+  const move = balances(
+    budgetFor(
+      r.months,
+      limits
+        .replace("Dining,75", "Dining,80")
+        .replace("Subscriptions,20", "Subscriptions,15"),
+    ),
+    true,
+  );
+  assert.equal(move.limits, m.limits);
+  assert.equal(
+    move.items.find((x) => x.category === "Subscriptions").left,
+    -300n,
+  );
+  let seed = 258,
+    cases = 0;
+  const next = (lim) =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % lim;
+  for (let i = 0; i < 1000; i++) {
+    const months = Array.from({ length: 36 }, (_, k) => ({
+      month: new Date(Date.UTC(2020, k, 1)).toISOString().slice(0, 7),
+      spent: new Map(next(3) ? [["Food", BigInt(next(23000))]] : []),
+    })).filter((_, k) => k === 35 || next(8));
+    let carry = 0n;
+    for (let j = 0; j < months.length - 1; j++) {
+      const end = carry + 10000n - (months[j].spent.get("Food") ?? 0n);
+      const days =
+        (Date.parse(months[j + 1].month + "-01") -
+          Date.parse(months[j].month + "-01")) /
+        86400000;
+      carry = days <= 31 && end > 0n ? end : 0n;
+    }
+    assert.equal(balances(budgetFor(months, "Food,100"), true).carry, carry);
+    cases++;
+  }
+  console.log(
+    "Budget balances, split charges, pending exclusions, draft transfer and",
+    cases,
+    "carry histories passed",
+  );
+}

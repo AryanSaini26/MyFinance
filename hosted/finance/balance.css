@@ -1,0 +1,328 @@
+/* A ledger uses one horizontal rhythm for accounts, controls and totals. */
+body .mx {
+  --mx-bg: #111821;
+  --mx-line: #293544;
+  --mx-dim: #b0c0d1;
+  --mx-mint: #82e3ce;
+  background: #0a1018;
+  color: #eff4fc;
+  font-size: 16px;
+  letter-spacing: -0.012em;
+  line-height: 1.5;
+}
+.mx .mx-top {
+  padding-block: 8px 18px;
+}
+.mx .mx-shell nav {
+  background: transparent;
+}
+.mx .mx-shell nav small {
+  font-size: 12px;
+  color: #a6b7ce;
+  padding: 14px 10px 7px;
+}
+.mx .mx-shell nav button {
+  font-size: 14px;
+  letter-spacing: -0.012em;
+  padding: 10px 8px;
+}
+.mx .mx-shell nav button[aria-pressed="true"] {
+  background: #162b32;
+  border: 1px solid #27474e;
+  box-shadow: inset 3px 0 var(--mx-mint);
+  color: #a1f4df;
+}
+.mx .mx-body button,
+.mx .mx-top button,
+.mx .mx-body :is(input, select, textarea, label) {
+  font-size: 14px;
+}
+.mx .mx-body p {
+  font-size: 16px;
+  line-height: 1.52;
+}
+.mx .mx-body small {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.mx .mx-body :is(button, select):not(.bm-row) {
+  min-height: 38px;
+}
+.mx .mx-body .mx-panel {
+  padding: clamp(14px, 2cqw, 24px);
+  border-radius: 14px;
+}
+.mx .mx-body h2 {
+  font-size: clamp(26px, 3.3cqw, 38px);
+  font-weight: 550;
+  letter-spacing: -0.045em;
+}
+.mx .mx-body h3 {
+  font-size: clamp(18px, 2cqw, 22px);
+}
+.mx .mx-body .mx-grid td,
+.mx .mx-body .mx-grid th {
+  padding: 12px 10px;
+  font-size: 14px;
+}
+.mx .mx-body .mx-grid tbody tr:hover {
+  background: #182430;
+}
+.mx .mx-body :is(button, summary, select, input, textarea, a):focus-visible {
+  outline: 2px solid #9adffe;
+  outline-offset: 3px;
+}
+.mx .mx-body .mx-toolbar {
+  padding-block: 13px;
+}
+.mx .mx-body select {
+  appearance: none;
+  padding-right: 32px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #b3c8d8 50%),
+    linear-gradient(135deg, #b3c8d8 50%, transparent 50%);
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  background-position:
+    right 17px center,
+    right 11px center;
+}
+.mx .bm {
+  margin: 15px 0 20px;
+  container-type: inline-size;
+  background: var(--mx-bg);
+  border-radius: 15px;
+  border: 1px solid var(--mx-line);
+  padding: clamp(15px, 2.5cqw, 30px);
+}
+.mx .bm-head,
+.mx .bm-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: clamp(18px, 4cqw, 48px);
+}
+.mx .bm-head {
+  align-items: center;
+  padding-bottom: 20px;
+}
+.mx .bm-head small {
+  color: var(--mx-mint);
+  font-size: 14px;
+}
+.mx .bm-head h3 {
+  margin: 10px 0;
+  font-size: clamp(29px, 5cqw, 50px);
+  line-height: 1.09;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+}
+.mx .bm p,
+.mx .bm-draft p {
+  margin: 6px 0 0;
+  color: var(--mx-dim);
+  font-size: 15px;
+}
+.mx .bm dl {
+  margin: 0;
+}
+.mx .bm dl div,
+.mx .bm-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  padding: 9px 0;
+}
+.mx .bm dl div + div {
+  border-top: 1px solid var(--mx-line);
+}
+.mx .bm dt {
+  color: var(--mx-dim);
+}
+.mx .bm dd {
+  margin: 0;
+  font-size: 17px;
+}
+.mx .bm-meta {
+  border-block: 1px solid var(--mx-line);
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+  color: var(--mx-dim);
+}
+.mx .bm-meta label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
+.mx .bm-meta input {
+  accent-color: var(--mx-mint);
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.mx .bm h4 {
+  font-size: 16px;
+  margin: 0 0 10px;
+}
+.mx .bm button.bm-row {
+  background: none;
+  color: var(--mx-dim);
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  text-align: left;
+  align-items: center;
+  gap: 5px 16px;
+  padding: 12px;
+  border: 1px solid transparent;
+  white-space: normal;
+}
+.mx .bm button.bm-row:hover {
+  background: #182331;
+}
+.mx .bm button.bm-row[aria-pressed="true"] {
+  border-color: #41605f;
+  background: #15292f;
+}
+.mx .bm-row span:first-child {
+  color: #eff4fc;
+  font-size: 16px;
+}
+.mx .bm-row small {
+  font-size: 13px;
+  text-align: right;
+}
+.mx .bm-rail {
+  height: 6px;
+  background: #2d3b49;
+  border-radius: 4px;
+  position: relative;
+}
+.mx .bm-rail i {
+  display: block;
+  border-radius: 4px;
+  height: 100%;
+}
+.mx .bm-rail em {
+  position: absolute;
+  top: -3px;
+  height: 12px;
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #111821;
+}
+.mx .bm .bm-amber,
+.mx .bm-draft .bm-amber {
+  color: #ffc092;
+}
+.mx #bm-detail {
+  padding-left: clamp(14px, 2.6cqw, 32px);
+  border-left: 1px solid var(--mx-line);
+}
+.mx #bm-detail strong {
+  display: block;
+  font-size: 25px;
+  font-weight: 510;
+  letter-spacing: -0.04em;
+}
+.mx #bm-detail p {
+  margin-bottom: 16px;
+}
+.mx .bm-tx {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 0;
+  font-size: 15px;
+  border-top: 1px solid var(--mx-line);
+}
+.mx .bm-tx b {
+  font-weight: 540;
+}
+.mx .bm details,
+.mx .bm-draft {
+  background: transparent;
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid var(--mx-line);
+  margin: 16px 0 0;
+}
+.mx .bm-draft {
+  margin-bottom: 16px;
+}
+.mx .bm summary {
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--mx-dim);
+}
+@container (max-width:645px) {
+  .mx .bm-head,
+  .mx .bm-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .mx .bm dl div {
+    padding-block: 4px;
+  }
+  .mx .bm button.bm-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    gap: 6px;
+    padding: 10px;
+  }
+  .mx .bm .bm-rail {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .mx .bm-row small {
+    grid-column: 1/-1;
+    text-align: left;
+  }
+  .mx #bm-detail {
+    padding: 18px 0 0;
+    border-left: none;
+    border-top: 1px solid var(--mx-line);
+  }
+}
+@media (max-width: 650px) {
+  .mx .mx-body :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  .mx .mx-body {
+    padding-inline: 5px;
+  }
+  .mx .mx-body .mx-grid :is(td, th) {
+    padding: 9px 7px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mx .bm-rail i {
+    transition: width 0.24s ease-out;
+  }
+  .mx button {
+    transition:
+      background-color 0.16s,
+      border-color 0.16s;
+  }
+}
+.mx .mx-run .bm-spread svg {
+  stroke: none;
+  mask-image: none;
+}
+.mx .mx-run .bm-spread {
+  text-align: center;
+  color: var(--mx-dim);
+}
+.mx .mx-run .bm-spread small {
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--mx-dim);
+  font-weight: 450;
+}
+@container (max-width:670px) {
+  .mx .bm-spread {
+    display: none;
+  }
+}

@@ -122,18 +122,21 @@ body.light #story {
   margin: 0;
   padding: 0;
 }
+#st-spread {
+  --lag: #f0af75;
+  display: grid;
+  text-align: center;
+  gap: 6px;
+  color: var(--mut);
+  font-size: 14px;
+}
+body.light #st-spread {
+  --lag: #aa5920;
+}
 #st-echo {
   display: block;
-  color: var(--st);
   width: 100%;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--st) 35%, transparent));
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 22%,
-    #000 88%,
-    transparent
-  );
+  color: var(--mut);
 }
 #st-echo path {
   fill: none;
@@ -634,5 +637,10 @@ body.light #story {
   #story details {
     padding: 6px;
     break-inside: avoid;
+  }
+}
+@media (max-width: 760px), print {
+  #st-spread {
+    display: none;
   }
 }

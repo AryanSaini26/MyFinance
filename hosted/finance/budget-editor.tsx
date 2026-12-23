@@ -1,14 +1,17 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { caps } from "@/lib/review";
 import { cents, decimal } from "@/lib/goal-plan";
-import { fmt } from "./instruments";
+import { balances, budgetFor, type Sheet } from "@/lib/statement";
+import { attempt, fmt } from "./instruments";
 export function BudgetEditor({
   budgets,
+  months,
   set,
   month,
   roll,
 }: {
+  months: Sheet["months"];
   budgets: {
     category: string;
     limit: string | null;
@@ -23,29 +26,53 @@ export function BudgetEditor({
       budgets.map((b) => ({ category: b.category, value: b.limit ?? "" })),
     ),
     [err, say] = useState("");
-  const posted = budgets.reduce((n, r) => n + cents(r.spent), 0n);
-  const uncovered = budgets.filter((r) => r.limit === null);
-  const total = budgets.reduce((n, r) => n + cents(r.limit ?? "0"), 0n);
+  const preview = useMemo(
+    () => attempt(() => balances(budgetFor(months, caps(rows)), roll)),
+    [months, rows, roll],
+  );
+  const draft = preview.ok ? preview.data : null;
+  const after = new Map(draft?.items.map((x) => [x.category, x]));
+  const before = balances(budgets, roll);
+  const gaps = before.items.filter((x) => {
+    const left = after.get(x.category)?.left;
+    return (
+      left !== null && left !== undefined && left < 0n && left < (x.left ?? 0n)
+    );
+  });
   const [from, F] = useState(""),
     [to, T] = useState(""),
     [sum, S] = useState("");
   return (
     <details className="mx-panel">
-      <summary>
-        Edit category budgets · {month} · {fmt(decimal(posted))} spent ·{" "}
-        {fmt(decimal(total))} budgeted
-      </summary>
+      <summary>Edit category budgets · {month}</summary>
       <p>
-        Set monthly limits for this worksheet. A blank amount removes a limit.{" "}
-        {uncovered.length} categories have no limit. Positive carry is{" "}
-        {roll ? "on" : "off"}. Remaining amounts update after applying.
+        Monthly limits apply to every month in this worksheet. Clear an amount
+        to remove its limit. Review the recalculated carry before you apply.
       </p>
+      <div role="status" className="bm-draft">
+        {!preview.ok ? (
+          <p>{preview.message}</p>
+        ) : (
+          draft && (
+            <>
+              <b>Draft limits · {fmt(decimal(draft.limits))}</b>
+              <p>
+                Overages before offsets change from {fmt(decimal(before.over))}{" "}
+                to {fmt(decimal(draft.over))}. {fmt(decimal(draft.unassigned))}{" "}
+                in purchases without a limit.
+              </p>
+              {gaps.length > 0 && (
+                <p className="bm-amber">
+                  Larger shortfall in {gaps.map((x) => x.category).join(", ")}.
+                </p>
+              )}
+            </>
+          )
+        )}
+      </div>
       {rows.map((row, i) => {
         const b = budgets[i],
-          balance =
-            b?.limit != null
-              ? cents(b.limit) + (roll ? cents(b.carry) : 0n) - cents(b.spent)
-              : null;
+          balance = after.get(row.category.trim())?.left ?? null;
         return (
           <div className="br-line" key={i}>
             <label>
@@ -81,9 +108,13 @@ export function BudgetEditor({
               {fmt(b?.spent ?? 0)} spent
               <br />
               <b className={balance !== null && balance < 0n ? "br-low" : ""}>
-                {balance === null
-                  ? "Unbudgeted"
-                  : fmt(decimal(balance)) + " left"}
+                {!draft
+                  ? "Check draft"
+                  : balance === null
+                    ? "No limit"
+                    : balance < 0n
+                      ? fmt(decimal(-balance)) + " over"
+                      : fmt(decimal(balance)) + " left"}
               </b>
             </span>
           </div>
@@ -163,6 +194,8 @@ export function BudgetEditor({
         </button>
       </details>
       <button
+        className="mx-go"
+        disabled={!draft}
         onClick={() => {
           try {
             set(caps(rows));
@@ -174,6 +207,22 @@ export function BudgetEditor({
       >
         Apply limits
       </button>{" "}
+      <button
+        onClick={() => {
+          edit(
+            budgets.map((b) => ({
+              category: b.category,
+              value: b.limit ?? "",
+            })),
+          );
+          F("");
+          T("");
+          S("");
+          say("Restored current limits.");
+        }}
+      >
+        Reset draft
+      </button>
       <span role="status">{err}</span>
       <p>
         Save the worksheet to keep these limits. Apply its totals to update the

@@ -223,20 +223,10 @@ function RunSummary({
     a,
     scenarios: [base],
   } = study;
-  const points = useMemo(() => {
-    const lo = Math.min(...a.values),
-      span = Math.max(...a.values) - lo;
-    const n = Math.min(360, a.values.length);
-    return Array.from({ length: n }, (_, i) => {
-      const j = Math.round((i * (a.values.length - 1)) / (n - 1));
-      return (
-        (i ? "L" : "M") +
-        ((360 * i) / (n - 1)).toFixed(1) +
-        " " +
-        (span ? 70 - (62 * (a.values[j] - lo)) / span : 40).toFixed(1)
-      );
-    }).join("");
-  }, [a]);
+  const gaps = a.values.map((v, i) => v - study.b.values[i]);
+  const extent = Math.max(0.01, ...gaps.map(Math.abs)),
+    count = Math.min(45, gaps.length),
+    width = 360 / count;
   return (
     <section className="mx-run">
       <div>
@@ -265,16 +255,27 @@ function RunSummary({
             : "There was no decline from a previous peak."}
         </p>
       </div>
-      <svg viewBox="0 0 360 112" aria-hidden="true">
-        {Array.from({ length: 9 }, (_, i) => (
-          <path
-            key={i}
-            d={points}
-            transform={"translate(0 " + i * 5 + ")"}
-            opacity={i === 2 ? 1 : 0.36 - i * 0.04}
-          />
-        ))}
-      </svg>
+      <div className="bm-spread">
+        <svg viewBox="0 0 360 112" aria-hidden="true">
+          <path d="M0 56H360" stroke="currentColor" />
+          {Array.from({ length: count }, (_, i) => {
+            const v = gaps[Math.round((i * (gaps.length - 1)) / (count - 1))],
+              h = (50 * Math.abs(v)) / extent;
+            return (
+              <rect
+                key={i}
+                x={i * width + 1}
+                width={width - 2}
+                y={v < 0 ? 56 : 56 - h}
+                height={h}
+                rx={1.5}
+                fill={v < 0 ? "#f0af75" : "var(--mx-mint)"}
+              />
+            );
+          })}
+        </svg>
+        <small>Gap to buy &amp; hold · above or below zero</small>
+      </div>
     </section>
   );
 }

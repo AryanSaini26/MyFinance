@@ -30,7 +30,7 @@ export const sampleStatement = [
   ]),
   "a12,2026-12-30,Everyday,Online store,-120,Shopping,pending",
 ].join("\n");
-function csv(line: string) {
+export function csv(line: string) {
   const out: string[] = [];
   let cell = "",
     quoted = false;
@@ -93,19 +93,6 @@ export function statement(s: string, ruleText: string, budgetText: string) {
       throw Error("Check merchant rule " + (i + 1));
     return { match: match.toLowerCase(), name };
   });
-  const limits = new Map<string, bigint>();
-  for (const [n, l] of lines(budgetText).entries()) {
-    const [name, amt, ...extra] = csv(l);
-    if (
-      !valid(name) ||
-      extra.length ||
-      !money.safeParse(amt).success ||
-      cents(amt) < 0n ||
-      limits.has(name)
-    )
-      throw Error("Check monthly limit " + (n + 1));
-    limits.set(name, cents(amt));
-  }
   const seen = new Map<string, string>();
   let skipped = 0;
   const rows = data
@@ -220,31 +207,7 @@ export function statement(s: string, ruleText: string, budgetText: string) {
   };
   const months = totals((x) => x.slice(0, 7)),
     weeks = totals(week);
-  const latest = months[months.length - 1];
-  const budgets = [...new Set([...limits.keys(), ...latest.spent.keys()])].map(
-    (category) => {
-      const limit = limits.get(category);
-      const spent = latest.spent.get(category) ?? 0n;
-      let carry = 0n;
-      if (limit !== undefined)
-        for (let i = 0; i < months.length - 1; i++) {
-          const m = months[i];
-          const next = new Date(m.month + "-01T00:00:00Z");
-          next.setUTCMonth(next.getUTCMonth() + 1);
-          const end = carry + limit - (m.spent.get(category) ?? 0n);
-          carry =
-            end > 0n && next.toISOString().slice(0, 7) === months[i + 1].month
-              ? end
-              : 0n;
-        }
-      return {
-        category,
-        limit: limit === undefined ? null : decimal(limit),
-        carry: decimal(carry),
-        spent: decimal(spent),
-      };
-    },
-  );
+  const budgets = budgetFor(months, budgetText);
   const observations = months
     .slice(-6)
     .map(({ month, income, expenses, count }) => ({
@@ -270,4 +233,129 @@ export function statement(s: string, ruleText: string, budgetText: string) {
     observations,
     excluded: rows.length - included.length,
   };
+}
+
+// Recalculate only allocations when editing a draft. Missing months break the chain.
+type Month = { month: string; spent: Map<string, bigint> };
+export function budgetFor(months: Month[], budgetText: string) {
+  const limits = new Map<string, bigint>();
+  for (const [n, l] of lines(budgetText).entries()) {
+    const [name, amt, ...extra] = csv(l);
+    if (
+      !valid(name) ||
+      extra.length ||
+      !money.safeParse(amt).success ||
+      cents(amt) < 0n ||
+      limits.has(name)
+    )
+      throw Error("Check monthly limit " + (n + 1));
+    limits.set(name, cents(amt));
+  }
+
+  const latest = months.at(-1);
+  if (!latest) return [];
+  const serial = (date: string) =>
+    Number(date.slice(0, 4)) * 12 + Number(date.slice(5));
+  let start = months.length - 1;
+  while (
+    start > 0 &&
+    serial(months[start].month) - serial(months[start - 1].month) === 1
+  )
+    start--;
+  // Visit only months with activity in each category. Quiet months add a full limit.
+  const history = new Map<string, { balance: bigint; next: number }>();
+  for (let i = start; i < months.length - 1; i++) {
+    for (const [name, spent] of months[i].spent) {
+      const limit = limits.get(name);
+      if (limit === undefined) continue;
+      const prev = history.get(name) ?? { balance: 0n, next: start };
+      const balance = prev.balance + BigInt(i + 1 - prev.next) * limit - spent;
+      history.set(name, { balance: balance > 0n ? balance : 0n, next: i + 1 });
+    }
+  }
+  return [...new Set([...limits.keys(), ...latest.spent.keys()])].map(
+    (category) => {
+      const limit = limits.get(category);
+      const prev = history.get(category) ?? { balance: 0n, next: start };
+      const carry =
+        prev.balance + BigInt(months.length - 1 - prev.next) * (limit ?? 0n);
+      return {
+        category,
+        limit: limit === undefined ? null : decimal(limit),
+        carry: decimal(carry),
+        spent: decimal(latest.spent.get(category) ?? 0n),
+      };
+    },
+  );
+}
+export type Sheet = ReturnType<typeof statement>;
+export function balances(budgets: Sheet["budgets"], roll: boolean) {
+  let limits = 0n,
+    carry = 0n,
+    unassigned = 0n,
+    spent = 0n,
+    over = 0n,
+    remaining = 0n,
+    count = 0;
+  const items = budgets.map((b) => {
+    const amount = cents(b.spent),
+      extra = roll ? cents(b.carry) : 0n;
+    const cap = b.limit === null ? null : cents(b.limit) + extra;
+    const left = cap === null ? null : cap - amount;
+    if (left === null) unassigned += amount;
+    else {
+      count++;
+      spent += amount;
+      limits += cents(b.limit!);
+      carry += extra;
+      if (left < 0n) over -= left;
+      else remaining += left;
+    }
+    return { ...b, amount, cap, left, extra };
+  });
+  return {
+    items,
+    limits,
+    carry,
+    spent,
+    remaining,
+    over,
+    unassigned,
+    net: remaining - over,
+    count,
+  };
+}
+export function purchaseIndex(report: Sheet) {
+  const month = report.months.at(-1)!.month;
+  const groups = new Map<
+    string,
+    { date: string; merchant: string; amount: bigint; split: boolean }[]
+  >();
+  let pending = 0n;
+  for (const row of report.rows) {
+    if (
+      !row.date.startsWith(month) ||
+      row.category_id === "transfer" ||
+      cents(row.amount) >= 0n
+    )
+      continue;
+    if (row.pending) {
+      pending -= cents(row.amount);
+      continue;
+    }
+    const parts = new Map<string, bigint>();
+    for (const piece of row.split)
+      parts.set(piece.name, (parts.get(piece.name) ?? 0n) + piece.amount);
+    for (const [key, amount] of parts) {
+      const list = groups.get(key) ?? [];
+      list.push({
+        date: row.date,
+        merchant: row.description,
+        amount,
+        split: parts.size > 1,
+      });
+      groups.set(key, list);
+    }
+  }
+  return { pending, groups };
 }

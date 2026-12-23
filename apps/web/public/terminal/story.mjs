@@ -61,7 +61,7 @@ export function openStory(series, source = "Synthetic · 360 daily bars") {
   <div id="st-source"></div>
   <div class="st-cover">
     <div><h2 id="st-title"></h2><p id="st-conclusion" aria-live="polite"></p></div>
-    <svg viewBox="0 0 390 114" aria-hidden="true" id="st-echo"></svg>
+    <div id="st-spread"><svg viewBox="0 0 390 104" aria-hidden="true" id="st-echo"></svg><small>Gap to buy &amp; hold · above or below zero</small></div>
   </div>
   <div class="st-options">
   <div class="st-switch" role="group" aria-label="Study period">
@@ -306,14 +306,17 @@ export function openStory(series, source = "Synthetic · 360 daily bars") {
       rules[rule].name + " returned " + pct(data.change) + ".";
     get("conclusion").textContent =
       `Buy & hold returned ${pct(hold.change)}. ${Math.abs(difference) < 0.005 ? "They finished level." : rules[rule].name + (difference > 0 ? " led by " : " trailed by ") + fixed(Math.abs(difference)) + " percentage points."}`;
-    const echo = mini(data.values);
+    const gap = data.values.map((v, i) => v - hold.values[i]);
+    const extent = Math.max(0.001, ...gap.map(Math.abs));
+    const count = Math.min(52, gap.length);
+    const width = 390 / count;
     get("echo").innerHTML =
-      `<defs><path id="st-wave" d="${echo}"/></defs>` +
-      Array.from(
-        { length: 11 },
-        (_, i) =>
-          `<use href="#st-wave" transform="translate(4 ${10 + 5 * i}) scale(2.1 1.4)" opacity="${i === 2 ? 0.95 : 0.29 - i * 0.023}"/>`,
-      ).join("");
+      '<path d="M0 52H390"/>' +
+      Array.from({ length: count }, (_, i) => {
+        const value = gap[Math.round((i * (gap.length - 1)) / (count - 1))];
+        const h = (48 * Math.abs(value)) / extent;
+        return `<rect x="${i * width + 1}" width="${width - 2}" y="${value < 0 ? 52 : 52 - h}" height="${h}" rx="1.5" fill="${value < 0 ? "var(--lag)" : "var(--st)"}"/>`;
+      }).join("");
     all("[data-rule]").forEach((b, i) => {
       b.querySelector("strong").textContent = pct(runs[i].change);
       b.querySelector("path").setAttribute("d", mini(runs[i].values));

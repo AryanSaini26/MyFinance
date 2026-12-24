@@ -734,3 +734,26 @@ body .studio .mx-body :is(.projection,.view-select) .switch button{min-height:38
 .studio .pay-link:hover,.studio .pay-link:focus-visible{color:white;text-decoration:underline;text-underline-offset:4px}
 .studio .tools-sheet{overscroll-behavior:contain;max-height:calc(100dvh - 44px);padding-bottom:max(20px,env(safe-area-inset-bottom))}
 .studio .account-notice[role=alert]{border-color:#977550;color:#ffdcad}
+
+/* Keep the scenario results next to the controls on wide screens. */
+body .studio .mx-body .delay-study,
+body .studio .mx-body .start-path {
+  margin: 18px 0 24px;
+  padding: clamp(16px, 2.5cqw, 28px);
+  background: color-mix(in srgb,var(--mx-mint) 5%,var(--mx-bg));
+  border: 1px solid var(--mx-line);
+  border-radius: 18px;
+}
+.delay-study, .start-choices {display:grid;gap:16px}
+.delay-study {grid-template-columns:1.3fr 1fr;align-items:center}
+.delay-study h3,.start-path h3 {font-size:clamp(20px,2.4cqw,28px);letter-spacing:-.04em;margin:5px 0}
+.delay-study small,.start-choices span {color:var(--mx-mint);font-size:13px}
+.lag-result {border-left:1px solid var(--mx-line);padding-left:24px;overflow-wrap:anywhere}
+.lag-result strong {display:block;font-size:clamp(28px,3cqw,42px);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.lag-buttons {display:flex;flex-wrap:wrap;gap:6px;margin-top:15px}
+body .studio .lag-buttons button {min-height:42px;padding:8px 12px}
+body .studio .lag-buttons button[aria-pressed=true] {background:#114d41;color:white}
+.start-choices {grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));margin-top:18px;gap:10px}
+body .studio .mx-body .start-choices button {display:grid;gap:7px;text-align:left;justify-items:start;justify-content:start;white-space:normal;padding:15px;line-height:1.35;height:auto;font-weight:570}
+body .studio .mx-body .start-choices button:hover {border-color:var(--mx-mint)}
+@media(max-width:920px){.delay-study {grid-template-columns:1fr}.lag-result{border-left:none;border-top:1px solid var(--mx-line);padding:15px 0 0}}

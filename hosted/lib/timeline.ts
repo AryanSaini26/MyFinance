@@ -138,7 +138,9 @@ export function payDay(d: string, closures: string[] = []) {
   }
   throw Error("No business day within the preceding month.");
 }
-export function timeline(input: Timeline) {
+export function timeline(input: Timeline, depositLag = 0) {
+  if (!Number.isInteger(depositLag) || depositLag < 0 || depositLag > 14)
+    throw new RangeError("Choose a deposit delay between 0 and 14 days.");
   const p = timing.parse(input);
   if (p.accounts.some((x) => x.asOf !== p.start))
     throw Error(
@@ -168,9 +170,11 @@ export function timeline(input: Timeline) {
       const actual = payDay(nominal, p.closures);
       if (actual < p.start || actual >= iso(stamp(p.start) + p.days * dayMS))
         continue;
-      const list = shifted.get(actual) ?? [];
+      // Apply the stress after the business-day adjustment, preserving recurrence.
+      const posted = iso(stamp(actual) + depositLag * dayMS);
+      const list = shifted.get(posted) ?? [];
       list.push(e);
-      shifted.set(actual, list);
+      shifted.set(posted, list);
     }
   }
   let inTransit = 0n;
@@ -192,7 +196,10 @@ export function timeline(input: Timeline) {
       });
     for (const e of p.events) {
       if (e.earlyPay) continue;
-      if (occurs(day, e.date, e.every))
+      // Opening balances already include deposits before the window.
+      // Transfers have their own settlement lag and must never move here.
+      const lag = e.to === null && cents(e.amount) > 0n ? depositLag : 0;
+      if (i >= lag && occurs(lag ? iso(now - lag * dayMS) : day, e.date, e.every))
         ops.push({
           name: e.name,
           index: e.from,

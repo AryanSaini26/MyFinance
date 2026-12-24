@@ -96,7 +96,7 @@ export function Dashboard({
   calendar: Timeline;
 }) {
   const showing = view === "Activity";
-  const [help, guide] = useState(false);
+  const [help, guide] = useState(true);
   const cash = attempt(() => timeline(calendar)),
     income = Number(p.takeHome),
     surplus = income - Number(p.expenses),
@@ -156,7 +156,7 @@ export function Dashboard({
                   aria-expanded={help}
                   onClick={() => guide(!help)}
                 >
-                  Get started
+                  {help ? "Hide quick start" : "Get started"}
                 </button>
               ) : activity.sheet ? (
                 "Posted purchases"
@@ -195,22 +195,21 @@ export function Dashboard({
         <>
           {activity.label === "Example statement" && help && (
             <section
-              className="surface guide-start"
+              className="surface guide-start start-path"
               aria-label="Getting started"
             >
               <div className="panel-heading">
-                <h3>Start with your numbers</h3>
+                <h3>What would you like to check?</h3>
                 <button onClick={() => guide(false)}>Close</button>
               </div>
               <p>
-                The example statement and plan are separate. Import transactions
-                to review spending, then apply averages when you want to update
-                your plan.
+                You’re exploring sample data. Try a scenario first, or import a statement. Spending only changes your plan when you apply the averages.
               </p>
-              <div className="mx-row">
-                <button onClick={() => go(14)}>Import a statement</button>
-                <button onClick={() => go(0)}>Enter monthly amounts</button>
-                <button onClick={() => go(18)}>Set savings goals</button>
+              <div className="start-choices">
+                <button onClick={() => go(2)}>Will rent clear? <span>Test a late deposit ↗</span></button>
+                <button onClick={() => go(14)}>Where did it go? <span>Import a statement ↗</span></button>
+                <button onClick={() => go(18)}>Can I afford it? <span>Set savings goals ↗</span></button>
+                <button onClick={() => go(6)}>Would my rule work? <span>Test a strategy ↗</span></button>
               </div>
             </section>
           )}

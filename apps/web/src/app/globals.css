@@ -120,3 +120,40 @@ header :is(a, button):focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+.sandbox-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #f1f8f5;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.045em;
+}
+header a.btn-sm.bg-purple-600 {
+  background: #83e5c0;
+  color: #0b3025;
+  border-radius: 10px;
+}
+header a.btn-sm.bg-purple-600:hover {
+  background: #a9efda;
+}
+.sandbox-content :is(button, input, select) {
+  border-radius: 10px;
+}
+.sandbox-content ::placeholder {
+  color: #99ada6;
+  opacity: 1;
+}
+.sandbox-content .chakra-card {
+  box-shadow: none;
+}
+.sandbox-content input[type="month"] {
+  color-scheme: dark;
+}
+.sandbox-content select option {
+  background: #182421;
+}
+.sandbox-content :is(h2, h3) {
+  text-wrap: balance;
+}

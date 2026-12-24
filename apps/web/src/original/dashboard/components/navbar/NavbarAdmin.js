@@ -1,35 +1,22 @@
 // Chakra Imports
-import {
-  Box,
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  Flex,
-  Link,
-  Text,
-  useColorModeValue,
-} from "@chakra-ui/react";
+import { Box, Flex, Text, useColorModeValue } from "@chakra-ui/react";
 import PropTypes from "prop-types";
 import React from "react";
-import NextLink from "next/link";
-import { usePathname } from "next/navigation";
 import AdminNavbarLinks from "@/original/dashboard/components/navbar/NavbarLinksAdmin";
 
 export default function AdminNavbar(props) {
-  const pathname = usePathname();
-
   const { secondary, message, brandText } = props;
 
   // Here are all the props that may change depending on navbar's type or state.(secondary, variant, scrolled)
   let mainText = useColorModeValue("navy.700", "white");
-  let secondaryText = useColorModeValue("gray.700", "white");
+
   let navbarPosition = "fixed";
   let navbarFilter = "none";
   let navbarBackdrop = "blur(20px)";
   let navbarShadow = "none";
   let navbarBg = useColorModeValue(
     "rgba(244, 247, 254, 0.2)",
-    "rgba(11,20,55,0.5)",
+    "rgba(16,22,21,0.93)",
   );
   let navbarBorder = "transparent";
   let secondaryMargin = "0px";
@@ -83,55 +70,26 @@ export default function AdminNavbar(props) {
       <Flex
         w="100%"
         flexDirection={{
-          sm: "column",
+          base: "column",
           md: "row",
         }}
         alignItems={{ xl: "center" }}
         mb={gap}
       >
         <Box mb={{ sm: "8px", md: "0px" }}>
-          <Breadcrumb>
-            <BreadcrumbItem color={secondaryText} fontSize="sm" mb="5px">
-              <BreadcrumbLink
-                as={NextLink}
-                href="/dashboard"
-                color={secondaryText}
-              >
-                Pages
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-
-            <BreadcrumbItem color={secondaryText} fontSize="sm">
-              <BreadcrumbLink
-                as={NextLink}
-                href={pathname}
-                color={secondaryText}
-              >
-                {brandText}
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-          </Breadcrumb>
-          {/* Here we create navbar brand, based on route name */}
-          <Link
+          <Text fontSize="sm" color="#92cfb8" mb="4px">
+            Sandbox · Simulated accounts
+          </Text>
+          <Text
+            as="h1"
+            fontSize={{ base: "27px", md: "32px" }}
+            fontWeight="600"
+            letterSpacing="-0.04em"
             color={mainText}
-            as={NextLink}
-            href={pathname}
-            bg="inherit"
-            borderRadius="inherit"
-            fontWeight="bold"
-            fontSize="34px"
-            _hover={{ color: mainText }}
-            _active={{
-              bg: "inherit",
-              transform: "none",
-              borderColor: "transparent",
-            }}
-            _focus={{
-              boxShadow: "none",
-            }}
+            lineHeight="1.15"
           >
             {brandText}
-          </Link>
+          </Text>
         </Box>
         <Box ms="auto" w={{ sm: "100%", md: "unset" }}>
           <AdminNavbarLinks

@@ -45,6 +45,24 @@ for (const width of [390, 1320]) {
       await expect(
         page.getByLabel("Reporting currency", { exact: true }),
       ).toBeVisible();
+      await expect(
+        page.getByRole("heading", { level: 1, name: section, exact: true }),
+      ).toBeVisible();
+      if (width > 1200)
+        await expect(
+          page.locator('a[aria-current="page"]:visible'),
+        ).toHaveCount(1);
+      if (section === "Budget") {
+        const form = page.getByRole("form", { name: "Save budget" });
+        await form.getByLabel("Monthly amount").fill("125.50");
+        await form.getByRole("button", { name: /Save budget for/ }).click();
+        await expect(
+          page.getByText("Remaining", { exact: true }),
+        ).toBeVisible();
+        await expect(
+          page.getByText("$0.00 / $125.50", { exact: true }),
+        ).toBeVisible();
+      }
       await fits(route);
     }
   });

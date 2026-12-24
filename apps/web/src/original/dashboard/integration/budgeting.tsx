@@ -11,39 +11,90 @@ import {
   Progress,
 } from "@chakra-ui/react";
 import Card from "../components/card/Card";
+import { cents, decimal } from "@/lib/goal-plan";
 import { api } from "@/lib/client-api";
 import { useWorkspace, formatMoney } from "./context";
 export default function Budgeting() {
   const w = useWorkspace();
+  const limits = w.budgets.filter(
+    (b) => b.month === w.month && b.currency === w.currency,
+  );
+  const cap = limits.reduce((n, b) => n + cents(b.amount), 0n);
+  const used = limits.reduce((n, b) => n + cents(b.spent), 0n);
+  const left = cap - used;
   return (
     <Card>
-      <Text fontSize="22px" fontWeight="700" mb="20px">
-        Budget Section
+      <Text as="h2" fontSize="22px" fontWeight="600" mb="8px">
+        Monthly limits
       </Text>
-      <Text color="secondaryGray.600" mb="20px">
-        Monthly spending by category and currency
-      </Text>
-      {w.budgets
-        .filter((b) => b.month === w.month && b.currency === w.currency)
-        .map((b) => (
-          <Box key={b.id} mb="24px">
-            <Flex justify="space-between">
-              <Text>{w.categoryName(b.category_id)}</Text>
-              <Text>
-                {formatMoney(b.spent, b.currency)} /{" "}
-                {formatMoney(b.amount, b.currency)}
-              </Text>
-            </Flex>
-            <Progress
-              mt="12px"
-              borderRadius="8px"
-              colorScheme={
-                Number(b.spent) > Number(b.amount) ? "red" : "brandScheme"
-              }
-              value={(Number(b.spent) / Number(b.amount)) * 100}
-            />
-          </Box>
-        ))}
+      {limits.length ? (
+        <>
+          <Text color="secondaryGray.600">
+            Only categories with a limit are included.
+          </Text>
+          <Flex wrap="wrap" gap="28px" my="22px">
+            {(
+              [
+                ["Budgeted", cap],
+                ["Spent", used],
+                [
+                  left < 0n ? "Over budget" : "Remaining",
+                  left < 0n ? -left : left,
+                ],
+              ] as const
+            ).map(([label, value], i) => (
+              <Box key={label}>
+                <Text color="secondaryGray.600" fontSize="sm">
+                  {label}
+                </Text>
+                <Text
+                  fontSize="2xl"
+                  fontWeight="600"
+                  color={
+                    i === 2 ? (left < 0n ? "#ffb39c" : "#78e0bc") : "white"
+                  }
+                >
+                  {formatMoney(decimal(value), w.currency)}
+                </Text>
+              </Box>
+            ))}
+          </Flex>
+        </>
+      ) : (
+        <Text color="secondaryGray.600" mb="24px">
+          Set your first {w.currency} limit for {w.month}. Pick a category to
+          compare posted spending with your target.
+        </Text>
+      )}
+      {limits.map((b) => (
+        <Box key={b.id} mb="24px">
+          <Flex justify="space-between">
+            <Text>{w.categoryName(b.category_id)}</Text>
+            <Text>
+              {formatMoney(b.spent, b.currency)} /{" "}
+              {formatMoney(b.amount, b.currency)}
+            </Text>
+          </Flex>
+          <Progress
+            aria-label={
+              w.categoryName(b.category_id) + " spending against budget"
+            }
+            mt="12px"
+            borderRadius="8px"
+            colorScheme={
+              Number(b.spent) > Number(b.amount) ? "red" : "brandScheme"
+            }
+            value={
+              Number(b.amount) > 0
+                ? Math.max(
+                    0,
+                    Math.min(100, (Number(b.spent) / Number(b.amount)) * 100),
+                  )
+                : 0
+            }
+          />
+        </Box>
+      ))}
       <Box
         as="form"
         aria-label="Save budget"
@@ -89,6 +140,8 @@ export default function Budgeting() {
           mt="20px"
           colorScheme="brandScheme"
           type="submit"
+          isLoading={w.busy}
+          loadingText="Saving…"
           isDisabled={w.busy}
         >
           Save budget for {w.month}

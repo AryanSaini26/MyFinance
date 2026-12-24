@@ -13,6 +13,7 @@ import { fmt, Grid, download } from "./instruments";
 import { cents, decimal } from "@/lib/goal-plan";
 
 const scenes = ["Overview", "Bank activity", "Plan & stress", "Portfolio"];
+const screenKeys = ["overview", "bank", "plan", "portfolio"];
 const monthLabel = ["January", "February", "March"];
 const labels = [
   "Opening month",
@@ -142,7 +143,7 @@ function Cash({ h }: { h: Household }) {
         aria-valuetext={date(path[at].day) + " " + fmt(path[at].cash)}
       />
       <div className="dRow">
-        <small>Drag to inspect each day</small>
+        <small>Drag or use the arrow keys to inspect each day</small>
         <small className="gold">Dashed line · $1,000 buffer</small>
       </div>
       <details>
@@ -230,7 +231,9 @@ function Ledger({ h }: { h: Household }) {
           <h2>Transaction history</h2>
           <input
             type="search"
-            placeholder="Merchant, account or date"
+            placeholder="Search by merchant, e.g. rent…"
+            name="merchant"
+            autoComplete="off"
             aria-label="Search transactions"
             value={q}
             onChange={(e) => find(e.target.value)}
@@ -433,6 +436,34 @@ export default function Demo({ children }: { children?: React.ReactNode }) {
     [tab, open] = useState(0),
     [playing, play] = useState(false),
     [v, set] = useState(defaults);
+  const [ready, sync] = useState(false);
+  useEffect(() => {
+    const restore = () => {
+      const q = new URLSearchParams(location.search);
+      const step = q.get("step");
+      open(Math.max(0, screenKeys.indexOf(q.get("scene") || "")));
+      jump(step && /^[0-5]$/.test(step) ? Number(step) : 4);
+      play(false);
+      sync(true);
+    };
+    const frame = requestAnimationFrame(restore);
+    window.addEventListener("popstate", restore);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("popstate", restore);
+    };
+  }, []);
+  useEffect(() => {
+    if (!ready || playing) return;
+    const url = new URL(location.href);
+    if (tab) url.searchParams.set("scene", screenKeys[tab]);
+    else url.searchParams.delete("scene");
+    if (at !== 4) url.searchParams.set("step", String(at));
+    else url.searchParams.delete("step");
+    if (url.href !== location.href)
+      history.replaceState(history.state, "", url);
+  }, [at, tab, ready, playing]);
+  const before = at === 5 ? replay(4) : null;
   const h = replay(at),
     model = planFor(h, v);
   const select = (i: number) => {
@@ -457,16 +488,6 @@ export default function Demo({ children }: { children?: React.ReactNode }) {
     <main className="demo7">
       <header className="dRow">
         <div className="dBrand">
-          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" rx="9" fill="#76e9c4" />
-            <path
-              d="M7 23V11l9 9 9-12v15"
-              stroke="#0b2829"
-              strokeWidth="3"
-              fill="none"
-              strokeLinejoin="round"
-            />
-          </svg>
           MyFinance <span>Fictional demo</span>
         </div>
         {children}
@@ -476,8 +497,8 @@ export default function Demo({ children }: { children?: React.ReactNode }) {
           <small>January – March 2027 · CAD</small>
           <h1>Jordan’s first 90 days</h1>
           <p>
-            Follow a new grad’s pay, bills and savings. Nothing here connects to
-            your bank or changes your saved plans.
+            Replay a new grad’s pay, bills and savings. No bank connection
+            needed.
           </p>
         </div>
         <div className="dControls">
@@ -501,6 +522,29 @@ export default function Demo({ children }: { children?: React.ReactNode }) {
           </button>
         </div>
       </div>
+      {tab === 0 && (
+        <Stats
+          rows={[
+            [
+              "Net worth",
+              fmt(h.worth),
+              h.cleared
+                ? "Cash and portfolio"
+                : "Provisional · check statement",
+            ],
+            [
+              "Monthly surplus",
+              fmt(h.window.net),
+              "Average through " + date(h.published),
+            ],
+            [
+              "Monthly goal gap",
+              fmt(Math.max(metric, 0)),
+              metric > 0 ? "To reach " + fmt(v.target) : "Target within reach",
+            ],
+          ]}
+        />
+      )}
       <section className="dTape" aria-label="Bank update timeline">
         {phases.map((s, i) => (
           <button key={s} aria-pressed={at === i} onClick={() => select(i)}>
@@ -518,6 +562,23 @@ export default function Demo({ children }: { children?: React.ReactNode }) {
           {at === 5 ? "Restart" : "Next update"}
         </button>
       </div>
+      {before && (
+        <details className="receipt" open>
+          <summary>Verify the repeated delivery</summary>
+          <Grid
+            head={["Measure", "First delivery", "Second delivery"]}
+            rows={[
+              ["Ledger entries", before.book.rows.length, h.book.rows.length],
+              ["Net worth", fmt(before.worth), fmt(h.worth)],
+              ["Monthly surplus", fmt(before.window.net), fmt(h.window.net)],
+            ]}
+          />
+          <p>
+            Compare the same batch sent twice. This example runs on fictional
+            data in your browser.
+          </p>
+        </details>
+      )}
       <nav aria-label="Fictional data views">
         {scenes.map((s, i) => (
           <button key={s} aria-pressed={tab === i} onClick={() => open(i)}>
@@ -527,29 +588,6 @@ export default function Demo({ children }: { children?: React.ReactNode }) {
       </nav>
       {tab === 0 && (
         <>
-          <Stats
-            rows={[
-              [
-                "Net worth",
-                fmt(h.worth),
-                h.cleared
-                  ? "Cash and portfolio"
-                  : "Provisional · check statement",
-              ],
-              [
-                "Monthly surplus",
-                fmt(h.window.net),
-                "Average through " + date(h.published),
-              ],
-              [
-                "Monthly goal gap",
-                fmt(Math.max(metric, 0)),
-                metric > 0
-                  ? "To reach " + fmt(v.target)
-                  : "Target within reach",
-              ],
-            ]}
-          />
           <div className="dTwo">
             <Cash key={h.m} h={h} />
             <article className="dGoals">

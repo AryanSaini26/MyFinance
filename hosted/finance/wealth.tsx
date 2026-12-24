@@ -162,6 +162,19 @@ export default function Wealth({
               {fmt(decimal(cents(input.takeHome) - cents(input.expenses)))}
             </strong>{" "}
             <span>of {money(r.required)} needed</span>
+            {Number(r.required) > 0 && (
+              <progress
+                aria-label="Monthly savings relative to target"
+                max={Number(r.required)}
+                value={Math.max(
+                  0,
+                  Math.min(
+                    Number(r.required),
+                    Number(input.takeHome) - Number(input.expenses),
+                  ),
+                )}
+              />
+            )}
           </div>
           <div>
             <b className={gap > 0n ? "up-spend" : "down-spend"}>

@@ -4,6 +4,10 @@
 
 MyFinance turns a transaction history into a dated cash-flow plan. See how much take-home pay your goals require, check that rent is covered and practice trades with virtual money.
 
+**[Try the 90-day replay](https://aryansaini.dev/household/)** · [Inspect a redelivery](https://aryansaini.dev/household/?step=5) · [Paper terminal](https://aryansaini.dev/terminal/) · [Release checks](verification/production/WORKSPACE.md)
+
+Start at **March preview**. A pending purchase changes ID and amount when it posts. Advance to the corrected statement, then replay the same delivery. Compare the entry count, net worth and monthly surplus. This runs entirely on fictional data. The separate PostgreSQL tests below exercise worker recovery.
+
 **[Can the ledger survive a second restore?](verification/soak/README.md)** I killed 12 workers mid-import, restored their checkpoints and finished all 12 imports. After another restore I replayed 24 payments. No duplicate transactions or ledger changes appeared. The drill also checks account ownership and stable IDs.
 
 **[Two-hour replay logs](verification/soak/README.md#two-hours-on-postgresql)** · 7,200 steady calls and 57,600 mixed deliveries on synthetic accounts. Mixed p99 was 13.810 ms from scheduled arrival. Recovery took 120.14 s including the lease. Both runs cleared their targets.

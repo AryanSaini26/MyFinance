@@ -452,6 +452,17 @@ export default function BankSync({
       <div role="status" aria-live="polite">
         {busy ? "Working…" : msg}
       </div>
+      {!sample && !saved && !busy && (
+        <section className="surface first-version">
+          <h3>See how a bank update changes your budget</h3>
+          <p>
+            Try the example, then sync once. A pending café purchase settles,
+            rent changes and a duplicate fee disappears. The example stays on
+            this device.
+          </p>
+          <a href="/demo">Explore a fictional household →</a>
+        </section>
+      )}
       {!sample && saved && (
         <div className="mx-panel sources">
           <small>

@@ -441,7 +441,7 @@ export function Debts({ p }: { p: WealthInput }) {
   const max = Math.max(a?.months ?? 0, b?.months ?? 0);
   return (
     <>
-      <h2>Balance sheet</h2>
+      <h2 className="page-label">Balance sheet</h2>
       <div className="cloud">
         <button
           onClick={async () => {

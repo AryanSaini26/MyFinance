@@ -7,7 +7,7 @@ async function register(page: Page) {
     .click();
   await expect(page).toHaveURL(/\/signup$/);
   await expect(
-    page.getByText("Or, register with your email", { exact: true }),
+    page.getByRole("heading", { name: "Create a test account", exact: true }),
   ).toBeVisible();
   await page
     .getByLabel("Email", { exact: true })

@@ -55,17 +55,16 @@ export default function Hero() {
               data-aos="fade-up"
               data-aos-delay="200"
             >
-              Welcome to MyFinance, a data visualization tool to simplify
-              financial tracking with transaction analytics and category
-              budgets.
+              Track spending, plan for a goal and see what happens when the bank
+              sends the same purchase twice.
             </p>
             <div className="max-w-xs mx-auto sm:max-w-none sm:flex sm:justify-center">
               <div data-aos="fade-up" data-aos-delay="400">
                 <a
                   className="btn text-white bg-purple-600 hover:bg-purple-700 w-full mb-4 sm:w-auto sm:mb-0"
-                  href="/dashboard"
+                  href="https://aryansaini.dev/household/"
                 >
-                  Demo App
+                  Try the 90-day demo
                 </a>
               </div>
               <div data-aos="fade-up" data-aos-delay="600">
@@ -75,7 +74,7 @@ export default function Hero() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Learn more
+                  View on GitHub
                 </a>
               </div>
             </div>

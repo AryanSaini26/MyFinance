@@ -16,15 +16,21 @@ export function HomeFrame({
   useEffect(() => {
     AOS.init({
       once: true,
-      disable: "phone",
+      disable: () =>
+        window.matchMedia(
+          "(prefers-reduced-motion: reduce), (max-width: 640px)",
+        ).matches,
       duration: 600,
       easing: "ease-out-sine",
     });
   }, []);
   return (
     <div className="font-inter antialiased bg-gray-900 text-gray-200 tracking-tight flex flex-col min-h-screen overflow-hidden">
+      <a className="sandbox-skip" href="#content">
+        Skip to content
+      </a>
       <Header />
-      <main className="grow">
+      <main id="content" tabIndex={-1} className="grow">
         <Illustration />
         {children}
       </main>

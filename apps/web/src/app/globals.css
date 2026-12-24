@@ -7,3 +7,116 @@
 body {
   margin: 0;
 }
+
+.sandbox-skip {
+  position: fixed;
+  z-index: 2000;
+  top: 12px;
+  left: 12px;
+  transform: translateY(-160%);
+  background: #dcfff1;
+  color: #0e392e;
+  border-radius: 10px;
+  padding: 12px 18px;
+}
+.sandbox-skip:focus {
+  transform: none;
+}
+#content :is(a, button, input):focus-visible,
+.sandbox-content :is(a, button, input, summary, select):focus-visible,
+header :is(a, button):focus-visible {
+  outline: 3px solid #6de4bd;
+  outline-offset: 3px;
+}
+#content h1 {
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+#content .btn,
+.sandbox-auth input {
+  border-radius: 11px;
+  min-height: 46px;
+}
+#content .btn.bg-purple-600 {
+  background: #77e1bb;
+  color: #0f3028;
+  font-weight: 600;
+}
+#content .btn.bg-purple-600:hover {
+  background: #9aeacc;
+}
+.sandbox-auth > div > div {
+  padding-top: clamp(100px, 14vh, 155px);
+}
+.sandbox-auth .max-w-3xl {
+  padding-bottom: 18px;
+}
+.sandbox-auth .h1 {
+  font-size: clamp(2rem, 4.3vw, 2.8rem);
+}
+.sandbox-auth .max-w-sm {
+  max-width: 440px;
+  background: #181f22;
+  border-radius: 20px;
+  border: 1px solid #30393e;
+  padding: clamp(18px, 4vw, 30px);
+}
+.sandbox-auth .sandbox-hint {
+  margin: 0 0 20px;
+  color: #beccc9;
+  line-height: 1.5;
+}
+.sandbox-auth input {
+  background: #111719;
+  border-color: #435156;
+  font-size: 16px;
+}
+.sandbox-auth :is(a, small) {
+  color: #93dfc8;
+}
+.sandbox-auth [role="alert"] {
+  color: #ffaf9b;
+}
+.sandbox-auth a:hover {
+  text-decoration: underline;
+}
+.sandbox-content {
+  font-variant-numeric: tabular-nums;
+}
+.sandbox-content :is(input, select, button, a, summary),
+#content :is(a, button) {
+  touch-action: manipulation;
+  scroll-margin-block: 160px 40px;
+}
+.sandbox-content select option {
+  background: #121e39;
+  color: #fff;
+}
+@media (max-width: 760px) {
+  .sandbox-content
+    :is(select, input:not([type="checkbox"], [type="radio"], [type="range"])) {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .sandbox-content button:not([hidden]),
+  header .hamburger {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .sandbox-content {
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body [data-aos] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  html body *,
+  html body *::before,
+  html body *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -71,6 +71,7 @@ if (process.argv.includes("--compile")) process.exit(0);
           "Horizontal overflow " + width,
         );
       await page.goto(root);
+      await page.locator('main[aria-busy="false"]').waitFor();
       await see("$36,064");
       await see("$2,254.67");
       await fits();

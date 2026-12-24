@@ -43,6 +43,9 @@ function Pages() {
   const selected = routes.find((r) => r.href === path) ?? routes[0];
   return (
     <Box>
+      <a className="sandbox-skip" href="#dashboard-content">
+        Skip to dashboard
+      </a>
       <Sidebar routes={routes} />
       <Box
         float="right"
@@ -54,6 +57,11 @@ function Pages() {
       >
         <Navbar brandText={selected.name} onOpen={() => {}} />
         <Box
+          as="main"
+          id="dashboard-content"
+          className="sandbox-content"
+          tabIndex={-1}
+          aria-label={selected.name}
           mx="auto"
           px={{ base: "20px", md: "30px" }}
           pe="20px"
@@ -66,17 +74,23 @@ function Pages() {
                 type="month"
                 min="0001-01"
                 max="9999-12"
+                name="month"
                 aria-label="Reporting month"
                 value={w.month}
                 onChange={(e) => e.target.value && w.setMonth(e.target.value)}
                 maxW="180px"
+                minW="0"
+                flex="1 1 148px"
                 color="white"
               />
               <Select
+                name="currency"
                 aria-label="Reporting currency"
                 value={w.currency}
                 onChange={(e) => w.setCurrency(e.target.value)}
                 maxW="100px"
+                minW="0"
+                flex="0 1 94px"
               >
                 <option>CAD</option>
                 <option>USD</option>

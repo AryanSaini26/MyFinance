@@ -485,7 +485,7 @@ export default function Demo({ children }: { children?: React.ReactNode }) {
     cents(latest.net) - cents(h.history[Math.max(at - 1, 0)].net),
   );
   return (
-    <main className="demo7">
+    <main className="demo7" inert={!ready} aria-busy={!ready}>
       <header className="dRow">
         <div className="dBrand">
           MyFinance <span>Fictional demo</span>

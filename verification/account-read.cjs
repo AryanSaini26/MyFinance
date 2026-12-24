@@ -36,7 +36,10 @@ module.exports = async function verify(browser, width) {
         url = new URL(request.url());
       if (request.method() !== "GET") {
         writes++;
-        return route.abort();
+        return route.fulfill({
+          status: 409,
+          json: { error: { message: "Revision conflict" } },
+        });
       }
       if (url.pathname === "/")
         return route.fulfill({
@@ -75,6 +78,22 @@ module.exports = async function verify(browser, width) {
     await warning.waitFor({ state: "hidden" });
     await page.locator(".mx-toolbar button.mx-go:enabled").waitFor();
     assert.equal(writes, 0);
+    await page.getByLabel("Scenario name").fill("Keep my draft");
+    await save.click();
+    const review = page.getByRole("button", { name: "Review versions" });
+    await review.waitFor();
+    assert.ok(await save.isDisabled());
+    assert.equal(
+      await page.getByLabel("Scenario name").inputValue(),
+      "Keep my draft",
+    );
+    await review.click();
+    await page.locator(".mx-toolbar button.mx-go:enabled").waitFor();
+    assert.equal(
+      await page.getByLabel("Scenario name").inputValue(),
+      "Keep my draft",
+    );
+    assert.equal(writes, 1);
     console.log("Account outage, retry and save gating passed at", width);
   } finally {
     await page.close();

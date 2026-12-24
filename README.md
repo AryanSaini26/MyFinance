@@ -4,6 +4,8 @@
 
 MyFinance turns a transaction history into a dated cash-flow plan. See how much take-home pay your goals require, check that rent is covered and practice trades with virtual money.
 
+**[Will rent clear before payday?](https://aryansaini.dev/payday/)** Change rent and take-home pay, then shift the pay schedule by seven days. In the example a $130 cushion turns into a $15 shortfall. No sign-up or bank link. Inputs stay in the tab unless you export a plain-text file. The public site counts aggregate actions without collecting field values.
+
 **[Try the 90-day replay](https://aryansaini.dev/household/)** · [Inspect a redelivery](https://aryansaini.dev/household/?step=5) · [Paper terminal](https://aryansaini.dev/terminal/) · [Release checks](verification/production/WORKSPACE.md)
 
 Start at **March preview**. A pending purchase changes ID and amount when it posts. Advance to the corrected statement, then replay the same delivery. Compare the entry count, net worth and monthly surplus. This runs entirely on fictional data. The separate PostgreSQL tests below exercise worker recovery.

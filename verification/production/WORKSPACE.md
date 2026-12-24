@@ -19,3 +19,11 @@ A timed-out write can still commit. Check the version history before retrying. A
 The hosted workspace and the Go/PostgreSQL service have different storage paths. The [worker recovery drill](../soak/README.md) measures the latter. The public replay, sample quote engine and simulated fills cannot establish live provider reliability or execution quality.
 
 Before broadening access, review account isolation and deletion, exercise backup restoration on the deployed store and establish alert ownership. Measure read and commit latency, conflicts, failed refreshes and time since the last successful sync per provider. Keep balances, transaction descriptions and tokens out of logs. If a provider falls behind, pause ingestion, show the last successful update and reconcile against the last committed cursor before resuming. Require fresh, permissioned data before presenting a live quote. Keep sample feeds and paper orders explicitly labeled.
+
+## First paycheque and plan recovery
+
+Run `npm test` in `hosted/`. The 56-day planner charges move-in costs once, rent on each first of the month and weekly spending from the start date. It assumes debits settle before deposits. A seven-day delay shifts the entire pay schedule. Its 2,000 deterministic schedules are checked against a separate cumulative model, including leap days and simultaneous bills. Use the lowest intraday balance to explain the gap. The closing balance can hide a shortfall on payday.
+
+The restore test runs the actual version route and SQL schema on two SQLite connections in a disposable directory. It interleaves saves, rejects stale parents and conflicting request reuse, backs up the database, restores into another file, compares all 26 rows and issues the next write. The browser test forces a 409 and checks that reviewing history preserves the draft without resubmitting it. This is a local rehearsal. A deployed D1 restore still requires its own isolated target and recovery measurement.
+
+The same planner files ship with both apps. Keep the copies identical and run `npm run test:e2e` from the root. The public portfolio adapts the asset paths and adds a disclosure about aggregate action counts.

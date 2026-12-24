@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en-CA"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b1414">
+<title>MyFinance · First Paycheque Planner | Aryan Saini</title>
+<meta name="description" content="Will rent clear before your first paycheque? Map eight weeks of cash in Canadian dollars, try a late payday and see the lowest balance. No login.">
+<link rel="canonical" href="https://aryansaini.dev/payday/"><meta property="og:url" content="https://aryansaini.dev/payday/">
+<meta property="og:title" content="Can you cover rent before payday?"><meta name="twitter:title" content="MyFinance · First Paycheque Planner | Aryan Saini">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"First Paycheque Planner","url":"https://aryansaini.dev/payday/"}</script>
+<link rel="icon" href="../favicon.svg"><link href="plan.css" rel="stylesheet"><script type="module" src="plan.mjs"></script></head>
+<body><a class="skip" href="#inputs">Edit your plan</a>
+<header><strong translate="no"><img src="../favicon.svg" alt="" width="30" height="30">MyFinance</strong><button id="share">Copy example link</button></header>
+<main><div class="intro"><p class="kicker">First paycheque planner · CAD</p><h1>Will rent clear before payday?</h1>
+<p>See your lowest balance over 8 weeks. Change the example to match your move or internship.</p></div>
+<noscript>Enable JavaScript to calculate the schedule in your browser.</noscript>
+<div class="layout">
+<section class="result" aria-label="Cash forecast">
+<div class="switch" role="group" aria-label="Pay schedule"><button id="normal" aria-pressed="true">On time</button><button id="late" aria-pressed="false">7 days late</button></div>
+<div id="status" role="status" aria-atomic="true"></div>
+<div id="view" hidden><svg id="chart" role="img" viewBox="0 0 600 208"></svg>
+<div class="totals" id="totals"></div>
+<details id="ledger"><summary>View balance by date</summary>
+<table><caption>Debits clear before deposits on the same day.</caption><thead><tr><th>Date</th><th>Activity</th><th>Change</th><th>Balance</th></tr></thead><tbody id="rows"></tbody></table></details></div>
+</section>
+<section id="inputs" aria-labelledby="fields"><div class="top"><h2 id="fields">Your numbers</h2><button id="reset">Reset example</button></div>
+<div class="fields" id="fieldsBody"></div>
+<p id="error" role="alert"></p><p class="fine">Rent is due on the 1st. Include any earlier rent or deposit in move-in costs. Weekly spending starts on day one. A delay moves all paydays.</p>
+<div class="actions"><button id="save" disabled>Download plan</button><button id="load">Open file</button><input type="file" name="planFile" id="upload" accept=".json" aria-label="Open saved plan" hidden></div>
+<p class="fine">Numbers stay in this tab. Save a plain-text JSON file to reopen your inputs on another device. Keep the file private.</p>
+</section></div>
+<div role="status" id="notice"></div>
+<footer><span>Estimate only · No bank connection</span><a href="mailto:aryan.26.saini@gmail.com?subject=First%20paycheque%20planner%20feedback" id="feedback">Give feedback ↗</a></footer>
+</main></body></html>

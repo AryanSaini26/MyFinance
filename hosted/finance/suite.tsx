@@ -28,7 +28,7 @@ import {
 } from "@/lib/timeline";
 import { Offers, Risk } from "./decisions";
 
-import { api } from "@/lib/client-api";
+import { api, RequestError } from "@/lib/client-api";
 import { alternatives, minimumSalary } from "@/lib/planning";
 import {
   explain,
@@ -515,6 +515,7 @@ export default function Suite({
   const [historyState, historyStatus] = useState<
     "pending" | "ready" | "failed"
   >("pending");
+  const [conflict, setConflict] = useState(false);
   const reads = useRef({ goals: 0, history: 0 });
   const refresh = useCallback(async () => {
     const token = ++reads.current.goals;
@@ -587,6 +588,7 @@ export default function Suite({
               ]
             : found,
         );
+        if (!before) setConflict(false);
         historyStatus("ready");
       } catch {
         if (token === reads.current.history) historyStatus("failed");
@@ -606,7 +608,8 @@ export default function Suite({
       current.history++;
     };
   }, [refresh, history]);
-  const accountReady = goalState === "ready" && historyState === "ready";
+  const accountReady =
+    !conflict && goalState === "ready" && historyState === "ready";
   const planning = [0, 1, 2, 3, 4, 9, 12, 18].includes(tab);
   useEffect(() => {
     document.title = tabs[tab] + " · MyFinance";
@@ -677,7 +680,10 @@ export default function Suite({
       notify("Saved v" + (version + 1) + " · Plan, calendar and goals");
       await history();
     } catch (e) {
-      message(e);
+      if (e instanceof RequestError && e.status === 409) {
+        setConflict(true);
+        notify("");
+      } else message(e);
     } finally {
       lock(false);
     }
@@ -912,6 +918,28 @@ export default function Suite({
                 </button>
               </div>
             )}
+          {planning && conflict && historyState !== "failed" && (
+            <div className="account-notice" role="alert">
+              <span>
+                Another version was saved. Your draft is intact. Check the
+                latest version before saving again.
+              </span>
+              <button
+                disabled={historyState === "pending"}
+                onClick={() => {
+                  go(9);
+                  void history();
+                }}
+              >
+                {historyState === "pending" ? "Loading…" : "Review versions"}
+              </button>
+            </div>
+          )}
+          {tab === 2 && !offline && (
+            <a className="pay-link" href="/payday/index.html">
+              Moving for work? Compare on-time and delayed pay over 8 weeks ↗
+            </a>
+          )}
           {goalsDirty && planning && (
             <div role="status" className="plan-note">
               <span>Apply or discard goal edits before saving.</span>

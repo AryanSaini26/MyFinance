@@ -729,3 +729,8 @@ body .studio .mx-body :is(.projection,.view-select) .switch button{min-height:38
  body .studio .mx-body :is(.wp-panel,.surface,.mx-panel,.bm){border-radius:14px}
 }
 @media(prefers-reduced-motion:reduce){.studio *,.studio *:before,.studio *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.studio .pay-link{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#8be6c7;min-height:44px;padding:10px 0;margin-bottom:12px;border-bottom:1px solid #30423f;text-decoration:none;font-weight:550;font-size:.93rem}
+.studio .pay-link:hover,.studio .pay-link:focus-visible{color:white;text-decoration:underline;text-underline-offset:4px}
+.studio .tools-sheet{overscroll-behavior:contain;max-height:calc(100dvh - 44px);padding-bottom:max(20px,env(safe-area-inset-bottom))}
+.studio .account-notice[role=alert]{border-color:#977550;color:#ffdcad}

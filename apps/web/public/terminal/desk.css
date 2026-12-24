@@ -2544,3 +2544,11 @@ body table{font-variant-numeric:tabular-nums}
   body main{padding-bottom:max(16px,env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){body *,body *::before,body *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+@media(max-width:760px){
+  body :is(main,header,dialog,.lens,.iv) :is(button,select,summary):not([hidden]){min-height:44px!important}
+  body :is(main,header,dialog) input[type=range]{min-height:34px}
+  body :is(main,header,dialog) :is(button,summary)[aria-pressed=true]{font-weight:580}
+  body .quick-jumps button{font-size:13px}
+  body .quick-jumps{margin-block:6px}
+}

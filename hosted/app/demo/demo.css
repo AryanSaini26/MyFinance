@@ -417,3 +417,13 @@ body:has(.demo7){background:#101615}
 .demo7 :is(button,summary,a,input){min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){.demo7 *{transition:none!important;animation:none!important}}
+
+.demo7 .receipt table{font-variant-numeric:tabular-nums}
+.demo7 .receipt :is(th,td):not(:first-child){text-align:right}
+.demo7 .receipt :is(th,td):last-child{padding-right:4px}
+@media(max-width:620px){
+  .demo7 .receipt{padding:8px 10px}
+  .demo7 .receipt :is(th,td){font-size:.82rem;padding:10px 4px;white-space:normal;overflow-wrap:normal}
+  .demo7 .receipt td:not(:first-child){white-space:nowrap}
+  .demo7 header a{font-size:.85rem}
+}

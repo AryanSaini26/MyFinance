@@ -253,7 +253,7 @@ function chooseTab(t) {
   const url=new URL(location.href);
   if(t==="Positions") url.searchParams.delete("panel");
   else url.searchParams.set("panel",t);
-  if (url.href!==location.href) history.replaceState(history.state,"",url);
+  if (url.href!==location.href) window.history.replaceState(window.history.state,"",url);
   draw();
 }
 function select(symbol) {

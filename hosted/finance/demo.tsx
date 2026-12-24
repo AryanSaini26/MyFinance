@@ -566,7 +566,7 @@ export default function Demo({ children }: { children?: React.ReactNode }) {
         <details className="receipt" open>
           <summary>Verify the repeated delivery</summary>
           <Grid
-            head={["Measure", "First delivery", "Second delivery"]}
+            head={["Measure", "First", "Repeat"]}
             rows={[
               ["Ledger entries", before.book.rows.length, h.book.rows.length],
               ["Net worth", fmt(before.worth), fmt(h.worth)],

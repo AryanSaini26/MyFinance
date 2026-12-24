@@ -666,7 +666,7 @@ body .studio .mx-body :is(.section-links button,.mx-go,.hub-actions button,.open
 body .studio .mx-body :is(.hub-heading p,.projection-sub,.panel-heading small,.mx-toolbar small){color:var(--mx-dim);font-size:.875rem}
 body .studio .mx-body .surface .panel-heading h3 {font-size:1.08rem;font-weight:560;letter-spacing:-.026em}
 body .studio .mx-body .account-notice {display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--fade);color:var(--warn);font-size:14px;padding:6px 14px;border-radius:12px;margin:0 0 18px}
-body .studio .mx-body .account-notice button{background:none;color:inherit;border:0;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+body .studio .mx-body .account-notice button{flex:none;white-space:nowrap;min-width:58px;overflow-wrap:normal;background:none;color:inherit;border:0;text-decoration:underline;text-underline-offset:3px;min-height:44px}
 body .studio .mx-body .first-version{margin-top:18px;max-width:48rem;padding:clamp(20px,3vw,36px);background:linear-gradient(118deg,var(--mx-bg) 35%,color-mix(in srgb,var(--tint) 62%,var(--mx-bg)));border:1px solid var(--mx-line)}
 body .studio .first-version p{max-width:57ch;color:var(--second);line-height:1.62;margin:.5rem 0 .85rem}
 body .studio .first-version a{display:inline-flex;align-items:center;min-height:44px;color:var(--mx-mint);text-underline-offset:4px}
@@ -699,9 +699,11 @@ body .studio .mx-body :is(.projection,.view-select) .switch button{min-height:38
  body .mx.studio .app-bar :is(.bar-mode,.bar-trade,.app-search,.wordmark){min-height:44px}
  body .mx.studio .app-bar :is(.bar-mode,.app-search){min-width:44px}
  body .studio .mx-body :is(.view-select,.projection) .switch button,body .studio .mx-body .period-nav button,body .studio .mx-body .mobile-demo,body .studio .mx-body .wp-check{min-height:44px}
- body .studio .mx-body .period-nav button{min-width:40px}
+ body .mx.studio .mx-body .activity-grid .period-nav button{min-width:44px;min-height:44px}
  body .mx.studio .mx-body :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){font-size:16px;min-height:44px}
- body .mx.studio .mx-body .wp-cash input{min-height:36px}
+ body .mx.studio .mx-body .wp .wp-fields .wp-cash input:not([type=checkbox],[type=radio],[type=range]){min-height:42px}
+ body .mx.studio .mx-body .wp .wp-fields .wp-cash{padding-block:0;min-height:44px}
+ body .mx.studio .mx-body .wp .wp-range input[type=range]{min-height:44px}
  body .studio .mx-body .wp-range input{min-height:38px}
  body .studio .mx-body .mobile-demo{display:inline-flex;align-items:center}
  body .studio .mx-body .hub-heading{margin-bottom:14px;gap:10px}

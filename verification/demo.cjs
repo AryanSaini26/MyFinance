@@ -1,3 +1,4 @@
+const accountRead = require("./account-read.cjs");
 // Render the actual component with synthetic data in a fresh browser context.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -25,6 +26,7 @@ if (process.argv.includes("--compile")) process.exit(0);
   const browser = await require("@playwright/test").chromium.launch();
   try {
     for (const width of [1366, 390]) {
+      await accountRead(browser, width);
       const page = await browser.newPage({ viewport: { width, height: 844 } });
       page.setDefaultTimeout(9000);
       const problems = [];

@@ -6,7 +6,7 @@ export default function DemoPage() {
   return (
     <Demo>
       <Link href="/" prefetch={false}>
-        Open private workspace
+        Workspace ↗
       </Link>
     </Demo>
   );

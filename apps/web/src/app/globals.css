@@ -157,3 +157,117 @@ header a.btn-sm.bg-purple-600:hover {
 .sandbox-content :is(h2, h3) {
   text-wrap: balance;
 }
+
+.start-demo {
+  max-width: 1160px;
+  margin: auto;
+  padding: clamp(108px, 13vw, 162px) 24px 54px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 86px);
+  position: relative;
+}
+.start-demo .eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #83e5c0;
+}
+.start-demo h1 {
+  font-size: clamp(42px, 6.2vw, 82px);
+  letter-spacing: -0.06em;
+  line-height: 1.1;
+  font-weight: 600;
+  margin: 12px 0 20px;
+}
+.start-demo p {
+  font-size: 18px;
+  line-height: 1.6;
+  color: #b7c9c3;
+}
+.start-demo .launch {
+  display: inline-flex;
+  padding: 14px 19px;
+  margin-top: 24px;
+  border-radius: 10px;
+  color: #09221c;
+  background: #83e5c0;
+  font-weight: 600;
+}
+.start-demo a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.start-demo .more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 21px;
+  font-size: 14px;
+  margin-top: 15px;
+}
+.start-demo .more a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+}
+.start-demo aside {
+  border-radius: 20px;
+  background: #122421;
+  border: 1px solid #304542;
+  padding: clamp(17px, 3vw, 36px);
+}
+.start-demo h2 {
+  font-size: clamp(20px, 2vw, 28px);
+  letter-spacing: -0.03em;
+  font-weight: 600;
+  margin: 10px 0 16px;
+}
+.start-demo aside p:last-child {
+  font-size: 14px;
+  margin-top: 16px;
+}
+.start-demo dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid #304542;
+}
+.start-demo dd {
+  white-space: nowrap;
+  margin: 0;
+  font-weight: 600;
+}
+.start-demo dl div:nth-last-child(2) {
+  color: #83e5c0;
+}
+.start-demo dl div:last-child {
+  color: #ffbd98;
+}
+@media (max-width: 800px) {
+  .start-demo {
+    grid-template-columns: 1fr;
+    padding-inline: 18px;
+    gap: 18px;
+  }
+  .start-demo p {
+    font-size: 16px;
+  }
+  .start-demo aside {
+    font-size: 14px;
+  }
+  .sandbox-content .mx .mx-top span:first-child {
+    display: none;
+  }
+  .sandbox-content .mx .mx-top {
+    padding: 2px 0 9px;
+  }
+  .sandbox-content .mx .mx-body .mx-toolbar {
+    padding-block: 10px;
+  }
+  .sandbox-content .mx .mx-mobile {
+    margin-bottom: 6px;
+  }
+}

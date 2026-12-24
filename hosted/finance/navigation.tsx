@@ -85,6 +85,9 @@ export function Navigation({
       <nav className="rail" aria-label="Main navigation">
         <div>{items(false)}</div>
         <div className="sidebar-bottom">
+          <a href="/payday/index.html">
+            Paycheque planner <ArrowUpRight aria-hidden="true" size={15} />
+          </a>
           <a href="/demo">
             Fictional demo <ArrowUpRight size={15} />
           </a>
@@ -124,6 +127,9 @@ export function Navigation({
             <X size={19} />
           </button>
         </div>
+        <a className="pay-link" href="/payday/index.html">
+          First paycheque planner <ArrowUpRight size={16} aria-hidden="true" />
+        </a>
         <div className="tool-sections">
           {groups.map(({ name, items }) => (
             <section key={name}>

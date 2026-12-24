@@ -41,6 +41,8 @@ export default function Calendar({
     [editing, edit] = useState<number | null>(null);
   const patch = (p: Partial<Timeline>) => set({ ...v, ...p });
   const result = useMemo(() => attempt(() => timeline(v)), [v]);
+  const [lag, setLag] = useState(7);
+  const delayed = useMemo(() => attempt(() => timeline(v, lag)), [v, lag]);
   const a = result.ok ? result.data : null;
   const at = Math.min(selected, v.accounts.length - 1);
   const update = (p: Partial<Event>) => change({ ...draft, ...p });
@@ -96,6 +98,25 @@ export default function Calendar({
         Transfers in transit are unavailable. Amounts already in flight on day
         one need an explicit incoming entry.
       </p>
+      {a && delayed.ok && (
+        <section className="delay-study" aria-label="Deposit stress test">
+          <div>
+            <small>Cash calendar · {v.days} days · {currency}</small>
+            <h3>What if deposits arrive late?</h3>
+            <p>Shift incoming payments after business-day adjustments. Bills, transfers and saved dates stay fixed.</p>
+            <div className="lag-buttons" role="group" aria-label="Delay incoming deposits">
+              {[0, 3, 7, 14].map(n => <button key={n} type="button"
+                aria-pressed={n === lag} onClick={() => setLag(n)}>{n ? "+" + n + " days" : "On time"}</button>)}
+            </div>
+          </div>
+          <div className="lag-result" role="status">
+            <small>Opening cash needed above plan</small>
+            <strong>{fmt(delayed.data.needed)}</strong>
+            <p>On time {fmt(a.needed)} · {delayed.data.first ? "First breach " + delayed.data.first : "No reserve breach"}</p>
+            <p>Closing cash {fmt(delayed.data.daily.at(-1)!.total)}. Deposits past the last day are excluded.</p>
+          </div>
+        </section>
+      )}
       {ledger && a && (
         <details>
           <summary>Compare scheduled payments with linked activity</summary>

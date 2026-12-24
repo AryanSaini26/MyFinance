@@ -4,6 +4,8 @@
 
 MyFinance turns a transaction history into a dated cash-flow plan. See how much take-home pay your goals require, check that rent is covered and practice trades with virtual money.
 
+**[Compare deposit dates in the live lab](https://aryansaini.dev/lab/?project=myfinance)** · Use the example without an account, share a scenario, or sign in to save the settings. The full cash calendar supports 0, 3, 7 and 14-day delays after business-day adjustments. Transfers keep their own settlement dates. Run `node scripts/test-deposit.mjs` from `hosted/` after installing dependencies.
+
 **[Will rent clear before payday?](https://aryansaini.dev/payday/)** Change rent and take-home pay, then shift the pay schedule by seven days. In the example a $130 cushion turns into a $15 shortfall. No sign-up or bank link. Inputs stay in the tab unless you export a plain-text file. The public site counts aggregate actions without collecting field values.
 
 **[Try the 90-day replay](https://aryansaini.dev/household/)** · [Inspect a redelivery](https://aryansaini.dev/household/?step=5) · [Paper terminal](https://aryansaini.dev/terminal/) · [Release checks](verification/production/WORKSPACE.md)

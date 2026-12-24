@@ -12,10 +12,7 @@ export default function Zigzag() {
         <div className="py-12 md:py-20 border-t border-gray-800">
           {/* Section header */}
           <div className="max-w-3xl mx-auto text-center pb-12 md:pb-16">
-            <div className="inline-flex text-sm font-semibold py-1 px-3 m-2 text-green-600 bg-green-200 rounded-full mb-4">
-              Reach goals that matter
-            </div>
-            <h1 className="h2 mb-4">One idea, unlimited results</h1>
+            <h2 className="h2 mb-4">From a purchase to a monthly budget</h2>
             <p className="text-xl text-gray-400">
               Connect simulated accounts with Plaid Sandbox or import CSV
               transactions. Explore spending, review explainable category
@@ -33,11 +30,11 @@ export default function Zigzag() {
                 data-aos="fade-up"
               >
                 <Image
-                  className="max-w-full mx-auto md:max-w-none h-auto"
+                  className="max-w-full mx-auto h-auto"
                   src={DashboardImage}
                   width={540}
                   height={405}
-                  alt="Features 01"
+                  alt="Dashboard with monthly cash flow and category totals"
                 />
               </div>
               {/* Content */}
@@ -46,37 +43,40 @@ export default function Zigzag() {
                 data-aos="fade-right"
               >
                 <div className="md:pr-4 lg:pr-12 xl:pr-16">
-                  <h3 className="h3 mb-3">Stay Organized</h3>
+                  <h3 className="h3 mb-3">Review monthly cash flow</h3>
                   <ul className="text-lg text-gray-400 -mb-2">
                     <li className="flex items-center mb-2">
                       <svg
+                        aria-hidden="true"
                         className="w-3 h-3 fill-current text-green-500 mr-2 shrink-0"
                         viewBox="0 0 12 12"
                         xmlns="http://www.w3.org/2000/svg"
                       >
                         <path d="M10.28 2.28L3.989 8.575 1.695 6.28A1 1 0 00.28 7.695l3 3a1 1 0 001.414 0l7-7A1 1 0 0010.28 2.28z" />
                       </svg>
-                      <span>User-Friendly Interface</span>
+                      <span>Compare monthly income and spending</span>
                     </li>
                     <li className="flex items-center mb-2">
                       <svg
+                        aria-hidden="true"
                         className="w-3 h-3 fill-current text-green-500 mr-2 shrink-0"
                         viewBox="0 0 12 12"
                         xmlns="http://www.w3.org/2000/svg"
                       >
                         <path d="M10.28 2.28L3.989 8.575 1.695 6.28A1 1 0 00.28 7.695l3 3a1 1 0 001.414 0l7-7A1 1 0 0010.28 2.28z" />
                       </svg>
-                      <span>Simplified Financial Tracking</span>
+                      <span>Check totals for each category</span>
                     </li>
                     <li className="flex items-center">
                       <svg
+                        aria-hidden="true"
                         className="w-3 h-3 fill-current text-green-500 mr-2 shrink-0"
                         viewBox="0 0 12 12"
                         xmlns="http://www.w3.org/2000/svg"
                       >
                         <path d="M10.28 2.28L3.989 8.575 1.695 6.28A1 1 0 00.28 7.695l3 3a1 1 0 001.414 0l7-7A1 1 0 0010.28 2.28z" />
                       </svg>
-                      <span>Clean and Intuitive Design</span>
+                      <span>Switch between CAD and USD reports</span>
                     </li>
                   </ul>
                 </div>
@@ -91,11 +91,11 @@ export default function Zigzag() {
                 data-aos="fade-up"
               >
                 <Image
-                  className="max-w-full mx-auto md:max-w-none h-auto"
+                  className="max-w-full mx-auto h-auto"
                   src={TransactionImage}
                   width={540}
                   height={405}
-                  alt="Features 02"
+                  alt="Transactions table with category controls"
                 />
               </div>
               {/* Content */}
@@ -104,39 +104,40 @@ export default function Zigzag() {
                 data-aos="fade-left"
               >
                 <div className="md:pl-4 lg:pl-12 xl:pl-16">
-                  <h3 className="h3 mb-3">Edit and View Transactions</h3>
+                  <h3 className="h3 mb-3">Check a transaction</h3>
                   <ul className="text-lg text-gray-400 -mb-2">
                     <li className="flex items-center mb-2">
                       <svg
+                        aria-hidden="true"
                         className="w-3 h-3 fill-current text-green-500 mr-2 shrink-0"
                         viewBox="0 0 12 12"
                         xmlns="http://www.w3.org/2000/svg"
                       >
                         <path d="M10.28 2.28L3.989 8.575 1.695 6.28A1 1 0 00.28 7.695l3 3a1 1 0 001.414 0l7-7A1 1 0 0010.28 2.28z" />
                       </svg>
-                      <span>Intuitively Manage Your Transactions</span>
+                      <span>Add a purchase or import a CSV</span>
                     </li>
                     <li className="flex items-center mb-2">
                       <svg
+                        aria-hidden="true"
                         className="w-3 h-3 fill-current text-green-500 mr-2 shrink-0"
                         viewBox="0 0 12 12"
                         xmlns="http://www.w3.org/2000/svg"
                       >
                         <path d="M10.28 2.28L3.989 8.575 1.695 6.28A1 1 0 00.28 7.695l3 3a1 1 0 001.414 0l7-7A1 1 0 0010.28 2.28z" />
                       </svg>
-                      <span>Seamless Transaction Viewing</span>
+                      <span>Correct a suggested category</span>
                     </li>
                     <li className="flex items-center">
                       <svg
+                        aria-hidden="true"
                         className="w-3 h-3 fill-current text-green-500 mr-2 shrink-0"
                         viewBox="0 0 12 12"
                         xmlns="http://www.w3.org/2000/svg"
                       >
                         <path d="M10.28 2.28L3.989 8.575 1.695 6.28A1 1 0 00.28 7.695l3 3a1 1 0 001.414 0l7-7A1 1 0 0010.28 2.28z" />
                       </svg>
-                      <span>
-                        Quickly access and review your financial activity
-                      </span>
+                      <span>Review the updated budget</span>
                     </li>
                   </ul>
                 </div>
@@ -151,11 +152,11 @@ export default function Zigzag() {
                 data-aos="fade-up"
               >
                 <Image
-                  className="max-w-full mx-auto md:max-w-none h-auto"
+                  className="max-w-full mx-auto h-auto"
                   src={SidebarImage}
                   width={540}
                   height={405}
-                  alt="Features 03"
+                  alt="Navigation for the dashboard, transactions and budget"
                 />
               </div>
               {/* Content */}
@@ -167,20 +168,22 @@ export default function Zigzag() {
                   <div className="font-architects-daughter text-xl text-purple-600 mb-2">
                     More speed. Less spend
                   </div>
-                  <h3 className="h3 mb-3">Simple</h3>
+                  <h3 className="h3 mb-3">Follow a purchase</h3>
                   <ul className="text-lg text-gray-400 -mb-2">
                     <li className="flex items-center mb-2">
                       <svg
+                        aria-hidden="true"
                         className="w-3 h-3 fill-current text-green-500 mr-2 shrink-0"
                         viewBox="0 0 12 12"
                         xmlns="http://www.w3.org/2000/svg"
                       >
                         <path d="M10.28 2.28L3.989 8.575 1.695 6.28A1 1 0 00.28 7.695l3 3a1 1 0 001.414 0l7-7A1 1 0 0010.28 2.28z" />
                       </svg>
-                      <span>Dashsboard</span>
+                      <span>Dashboard</span>
                     </li>
                     <li className="flex items-center mb-2">
                       <svg
+                        aria-hidden="true"
                         className="w-3 h-3 fill-current text-green-500 mr-2 shrink-0"
                         viewBox="0 0 12 12"
                         xmlns="http://www.w3.org/2000/svg"
@@ -191,6 +194,7 @@ export default function Zigzag() {
                     </li>
                     <li className="flex items-center">
                       <svg
+                        aria-hidden="true"
                         className="w-3 h-3 fill-current text-green-500 mr-2 shrink-0"
                         viewBox="0 0 12 12"
                         xmlns="http://www.w3.org/2000/svg"

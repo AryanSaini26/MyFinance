@@ -35,6 +35,8 @@ export function SearchBar(props) {
           <IconButton
             type="submit"
             aria-label="Search transactions"
+            name="transaction-search"
+            autoComplete="off"
             bg="inherit"
             borderRadius="inherit"
             _hover="none"
@@ -53,6 +55,8 @@ export function SearchBar(props) {
       <Input
         maxLength={100}
         aria-label="Search transactions"
+        name="transaction-search"
+        autoComplete="off"
         value={workspace.search}
         onChange={(e) => workspace.setSearch(e.target.value)}
         variant="search"
@@ -62,7 +66,7 @@ export function SearchBar(props) {
         fontWeight="500"
         _placeholder={{ color: "gray.400", fontSize: "14px" }}
         borderRadius={borderRadius ? borderRadius : "30px"}
-        placeholder={placeholder ? placeholder : "Search..."}
+        placeholder={placeholder ? placeholder : "Search…"}
       />
     </InputGroup>
   );

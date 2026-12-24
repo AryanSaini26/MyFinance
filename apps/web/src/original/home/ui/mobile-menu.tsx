@@ -29,6 +29,7 @@ export default function MobileMenu() {
   useEffect(() => {
     const keyHandler = ({ key }: KeyboardEvent): void => {
       if (!mobileNavOpen || key !== "Escape") return;
+      trigger.current?.focus();
       setMobileNavOpen(false);
     };
     document.addEventListener("keydown", keyHandler);
@@ -62,12 +63,8 @@ export default function MobileMenu() {
         id="mobile-nav"
         inert={!mobileNavOpen}
         ref={mobileNav}
-        className="absolute top-full z-20 left-0 w-full px-4 sm:px-6 overflow-hidden transition-all duration-300 ease-in-out"
-        style={
-          mobileNavOpen
-            ? { maxHeight: mobileNav.current?.scrollHeight, opacity: 1 }
-            : { maxHeight: 0, opacity: 0.8 }
-        }
+        className="absolute top-full z-20 left-0 w-full px-4 sm:px-6 overflow-hidden transition-opacity duration-150 ease-in-out"
+        hidden={!mobileNavOpen}
       >
         <ul className="bg-gray-800 px-4 py-2">
           <li>

@@ -82,7 +82,7 @@ test("original homepage, register, connect, sync twice, override, budget, import
     }),
   ).toBeVisible();
   // Navbar search from the overview opens the matching transaction results.
-  await page.getByRole("link", { name: "Pages", exact: true }).click();
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page
     .getByRole("textbox", { name: "Search transactions", exact: true })

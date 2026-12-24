@@ -30,7 +30,10 @@ export default function Transactions() {
   const manual = w.accounts.filter((a) => !a.item_id && a.active);
   return (
     <Grid
-      templateColumns={{ base: "1fr", xl: "60% 40%" }}
+      templateColumns={{
+        base: "minmax(0, 1fr)",
+        xl: "minmax(0, 3fr) minmax(0, 2fr)",
+      }}
       gap="20px"
       maxW="100%"
     >

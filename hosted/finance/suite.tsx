@@ -508,11 +508,21 @@ export default function Suite({
   const request = useRef({ body: "", id: "" });
   const message = (e: unknown) =>
     notify(e instanceof Error ? e.message : "Could not load data");
+  // A failed account read must never make example goals eligible for a private save.
+  const [goalState, goalStatus] = useState<
+    "pending" | "ready" | "sample" | "stale"
+  >(offline ? "ready" : "pending");
+  const [historyState, historyStatus] = useState<
+    "pending" | "ready" | "failed"
+  >("pending");
+  const reads = useRef({ goals: 0, history: 0 });
   const refresh = useCallback(async () => {
+    const token = ++reads.current.goals;
     load(true);
     try {
       const facts =
         offline ?? (await api<GoalInput[]>("goals?currency=" + currency));
+      if (token !== reads.current.goals) return;
       setCalendar((old) =>
         old.funding
           ? {
@@ -525,33 +535,39 @@ export default function Suite({
       );
       setGoals(facts);
       freeze(null);
-      notify("");
+      goalStatus("ready");
     } catch {
-      setGoals([
-        {
-          id: "0",
-          name: "Travel",
-          target: "4800",
-          saved: "1200",
-          due_month: "2027-08",
-        },
-        {
-          id: "1",
-          name: "Home deposit",
-          target: "50000",
-          saved: "15000",
-          due_month: "2031-12",
-        },
-      ]);
-      notify(
-        "Showing example goals. Sign in on the hosted link for private storage.",
+      if (token !== reads.current.goals) return;
+      setGoals(
+        (previous) =>
+          previous ?? [
+            {
+              id: "0",
+              name: "Travel",
+              target: "4800",
+              saved: "1200",
+              due_month: "2027-08",
+            },
+            {
+              id: "1",
+              name: "Home deposit",
+              target: "50000",
+              saved: "15000",
+              due_month: "2031-12",
+            },
+          ],
+      );
+      goalStatus((previous) =>
+        previous === "pending" || previous === "sample" ? "sample" : "stale",
       );
     } finally {
-      load(false);
+      if (token === reads.current.goals) load(false);
     }
   }, [offline, currency]);
   const history = useCallback(
     async (before?: number) => {
+      const token = ++reads.current.history;
+      historyStatus("pending");
       try {
         const found = offline
           ? localRows(key)
@@ -560,9 +576,20 @@ export default function Suite({
                 currency +
                 (before ? "&before=" + before : ""),
             );
-        list((old) => (before ? [...old, ...found] : found));
-      } catch (e) {
-        message(e);
+        if (token !== reads.current.history) return;
+        list((old) =>
+          before
+            ? [
+                ...old,
+                ...found.filter(
+                  (x) => !old.some((y) => x.revision === y.revision),
+                ),
+              ]
+            : found,
+        );
+        historyStatus("ready");
+      } catch {
+        if (token === reads.current.history) historyStatus("failed");
       }
     },
     [offline, key, currency],
@@ -572,8 +599,27 @@ export default function Suite({
       void refresh();
       void history();
     });
-    return () => cancelAnimationFrame(frame);
+    const current = reads.current;
+    return () => {
+      cancelAnimationFrame(frame);
+      current.goals++;
+      current.history++;
+    };
   }, [refresh, history]);
+  const accountReady = goalState === "ready" && historyState === "ready";
+  const planning = [0, 1, 2, 3, 4, 9, 12, 18].includes(tab);
+  useEffect(() => {
+    document.title = tabs[tab] + " · MyFinance";
+  }, [tab]);
+  useEffect(() => {
+    if (!goalsDirty && !busy) return;
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [goalsDirty, busy]);
   const valid = wealthInput.safeParse(plan).success && goals !== null;
   const r = useMemo(
     () => (valid ? solveWealth(plan, goals ?? []) : null),
@@ -593,7 +639,17 @@ export default function Suite({
     go(0);
   };
   const save = async () => {
-    if (!valid || !goals || goalsDirty || busy) return;
+    if (
+      !valid ||
+      !goals ||
+      goalsDirty ||
+      busy ||
+      !accountReady ||
+      loading ||
+      following?.demo ||
+      following?.error
+    )
+      return;
     lock(true);
     try {
       const input = {
@@ -681,6 +737,16 @@ export default function Suite({
       data-scheme={dark ? "dark" : "light"}
       aria-label="Finance workspace"
     >
+      <a
+        className="skip-workspace"
+        href="#workspace"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("workspace")?.focus();
+        }}
+      >
+        Skip to workspace
+      </a>
       <header className="app-bar">
         <button
           className="wordmark"
@@ -749,7 +815,16 @@ export default function Suite({
             (frozen !== null ? "Goals v" + frozen : "Scenario")
           }
         />
-        <div className="mx-body" tabIndex={-1}>
+        <main
+          className="mx-body"
+          id="workspace"
+          aria-label={tabs[tab]}
+          tabIndex={-1}
+          data-page={tab}
+        >
+          {tab !== 11 && tab !== 14 && (
+            <h1 className="page-label">{tabs[tab]}</h1>
+          )}
           <SectionLinks tab={tab} go={go} offline={!!offline} />
           <div
             hidden={![0, 1, 2, 3, 4, 9, 12, 18].includes(tab)}
@@ -778,6 +853,8 @@ export default function Suite({
             <div className="mx-row">
               <input
                 aria-label="Scenario name"
+                name="scenario"
+                autoComplete="off"
                 maxLength={60}
                 value={name}
                 onChange={(e) => {
@@ -787,6 +864,7 @@ export default function Suite({
               />
               <button
                 disabled={
+                  !accountReady ||
                   !valid ||
                   goalsDirty ||
                   !!following?.demo ||
@@ -799,11 +877,42 @@ export default function Suite({
                 className="mx-go"
                 onClick={save}
               >
-                Save plan
+                {busy ? "Saving…" : "Save plan"}
               </button>
             </div>
           </div>
-          {goalsDirty && [0, 1, 2, 3, 4, 9, 12, 18].includes(tab) && (
+          {planning &&
+            (goalState === "sample" ||
+              goalState === "stale" ||
+              historyState === "failed") && (
+              <div className="account-notice" role="status">
+                <span>
+                  {goalState === "sample"
+                    ? "Example goals · Private goals unavailable. Saving is paused."
+                    : goalState === "stale"
+                      ? "Goal refresh failed. Your draft is unchanged. Saving is paused."
+                      : "History unavailable. Saving is paused until versions reload."}
+                </span>
+                <button
+                  disabled={loading || busy || historyState === "pending"}
+                  onClick={() => {
+                    if (goalState !== "ready") {
+                      if (
+                        !window.confirm(
+                          "Reload your account goals? This replaces the goals in this draft.",
+                        )
+                      )
+                        return;
+                      void refresh();
+                    }
+                    void history();
+                  }}
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+          {goalsDirty && planning && (
             <div role="status" className="plan-note">
               <span>Apply or discard goal edits before saving.</span>
               {tab !== 18 && (
@@ -997,6 +1106,7 @@ export default function Suite({
               <BankSync
                 base={
                   valid &&
+                  goalState === "ready" &&
                   goals &&
                   currency === "CAD" &&
                   name.trim() &&
@@ -1277,7 +1387,7 @@ export default function Suite({
           )}
           {tab === 9 && (
             <>
-              <h2>Scenario history</h2>
+              <h2 className="page-label">Scenario history</h2>
               <details>
                 <summary>Restore an exported scenario</summary>
                 <p>
@@ -1390,7 +1500,25 @@ export default function Suite({
                   goals={goals!}
                 />
               )}
-              {!rows.length && <p>No saved scenarios yet.</p>}
+              {historyState === "ready" && !rows.length && (
+                <section className="surface first-version">
+                  <h3>No saved scenarios yet.</h3>
+                  <p>
+                    Adjust your monthly spending, then save the plan to compare
+                    two versions side by side.
+                  </p>
+                  <button onClick={() => go(0)}>Open plan</button>
+                </section>
+              )}
+              {historyState === "ready" &&
+                !archived &&
+                rows.length > 0 &&
+                !recent && (
+                  <p>
+                    All versions are archived. Choose Include archived to see
+                    them.
+                  </p>
+                )}
               {rows
                 .filter((x) => !x.archived || archived)
                 .map((x) => (
@@ -1448,7 +1576,7 @@ export default function Suite({
             plan includes the plan, goals, calendar and monthly totals. Other
             tools are temporary.
           </footer>
-        </div>
+        </main>
       </div>
     </section>
   );

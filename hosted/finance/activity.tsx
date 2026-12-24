@@ -269,6 +269,7 @@ function Monthly({
   );
   const spent = total.now.totals[total.days],
     income = total.now.income;
+  const pendingTotal = total.pending.reduce((a, r) => a - cents(r.amount), 0n);
   const matches = data.purchases.filter((row) =>
     [row.description, row.category_id, row.account_id].some((field) =>
       field.toLowerCase().includes(search.trim().toLowerCase()),
@@ -281,6 +282,25 @@ function Monthly({
   };
   return (
     <>
+      <dl
+        className="cash-strip"
+        aria-label="All categories, posted transactions"
+      >
+        <div>
+          <dt>Money in</dt>
+          <dd>{money(income)}</dd>
+        </div>
+        <div>
+          <dt>Money out</dt>
+          <dd>{money(spent)}</dd>
+        </div>
+        <div>
+          <dt>Net cash flow</dt>
+          <dd className={income >= spent ? "down-spend" : "up-spend"}>
+            {money(income - spent)}
+          </dd>
+        </div>
+      </dl>
       <div className="overview-grid activity-grid">
         <section className="surface projection">
           <div className="panel-heading">
@@ -372,7 +392,9 @@ function Monthly({
               <input
                 type="search"
                 aria-label="Search purchases"
-                placeholder="Search purchases"
+                name="purchase"
+                autoComplete="off"
+                placeholder="Search purchases…"
                 value={search}
                 onChange={(e) => {
                   query(e.target.value);
@@ -437,31 +459,28 @@ function Monthly({
           )}
         </section>
         <section className="surface statement-flow">
-          <h3>Cash flow</h3>
-          <p>
-            All categories through {monthName(month)} {data.days}
-          </p>
+          <h3>After pending purchases</h3>
+          <p>All categories · {monthName(month)}</p>
           <div>
-            Money in <b>{money(income)}</b>
+            Posted net <b>{money(income - spent)}</b>
           </div>
           <div>
-            Money out <b>{money(spent)}</b>
+            Pending debits <b>{money(pendingTotal)}</b>
           </div>
           <div>
-            Net cash flow{" "}
-            <b className={income >= spent ? "down-spend" : "up-spend"}>
-              {money(income - spent)}
+            If all settle{" "}
+            <b
+              className={
+                income - spent >= pendingTotal ? "down-spend" : "up-spend"
+              }
+            >
+              {money(income - spent - pendingTotal)}
             </b>
           </div>
-          <p>
-            Based on imported rows. Transfers and pending items are excluded.
-          </p>
+          <p>Holds can change. Only posted purchases count toward spending.</p>
           {total.pending.length > 0 && (
             <details>
-              <summary>
-                {money(total.pending.reduce((a, r) => a - cents(r.amount), 0n))}{" "}
-                pending
-              </summary>
+              <summary>{money(pendingTotal)} pending</summary>
               {total.pending.map((r) => (
                 <div key={r.id}>
                   {r.description} · {money(-cents(r.amount))}

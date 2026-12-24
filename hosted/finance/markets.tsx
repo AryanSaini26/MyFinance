@@ -607,6 +607,16 @@ export default function Markets({
         </p>
       )}
       {msg && <p role="alert">{msg}</p>}
+      {!loading && !b && msg && (
+        <section className="surface first-version">
+          <h3>Practice without a quote feed</h3>
+          <p>
+            Replay a synthetic trading day, inspect fills and compare the result
+            with buy and hold. No account connection needed.
+          </p>
+          <a href="/terminal/index.html?view=practice">Open blind replay →</a>
+        </section>
+      )}
       {loading && !b && (
         <div className="mx-panel waiting" role="status">
           Checking {symbol} prices and contract availability…

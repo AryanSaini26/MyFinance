@@ -41,7 +41,13 @@ export default function Profile() {
   const w = useWorkspace(),
     [link, setLink] = useState("");
   return (
-    <Grid templateColumns={{ base: "1fr", lg: "1.1fr 1.8fr" }} gap="20px">
+    <Grid
+      templateColumns={{
+        base: "minmax(0, 1fr)",
+        lg: "minmax(0, 1.1fr) minmax(0, 1.8fr)",
+      }}
+      gap="20px"
+    >
       <Banner
         banner="/original/dashboard/banner.png"
         avatar={undefined}
@@ -49,7 +55,13 @@ export default function Profile() {
         job={w.user?.name ? w.user.email : "MyFinance User"}
       />
       <Card>
-        <Flex justify="space-between" align="center" mb="20px">
+        <Flex
+          justify="space-between"
+          wrap="wrap"
+          gap="12px"
+          align="center"
+          mb="20px"
+        >
           <Text fontSize="22px" fontWeight="700">
             Accounts & connections
           </Text>

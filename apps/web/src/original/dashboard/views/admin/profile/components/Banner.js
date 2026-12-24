@@ -4,18 +4,18 @@ import Card from "@/original/dashboard/components/card/Card.js";
 import React from "react";
 
 export default function Banner(props) {
-  const { banner, avatar, name, job } = props;
+  const { avatar, name, job } = props;
   // Chakra Color Mode
   const textColorPrimary = useColorModeValue("secondaryGray.900", "white");
   const textColorSecondary = "gray.400";
   const borderColor = useColorModeValue(
     "white !important",
-    "#111C44 !important",
+    "#17201f !important",
   );
   return (
     <Card mb={{ base: "0px", lg: "20px" }} align="center">
       <Box
-        bg={`url(${banner})`}
+        bg="linear-gradient(108deg, #145c4c, #254940 55%, #426c62)"
         bgSize="cover"
         borderRadius="16px"
         h="131px"
@@ -23,6 +23,8 @@ export default function Banner(props) {
       />
       <Avatar
         mx="auto"
+        bg="#75e1b9"
+        color="#142924"
         src={avatar}
         name={name}
         h="87px"

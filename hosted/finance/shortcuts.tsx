@@ -82,6 +82,8 @@ export function Jump({
           <input
             placeholder="Try stock, tax or debt"
             aria-label="Search tools"
+            name="tool"
+            spellCheck={false}
             autoComplete="off"
             value={query}
             onChange={(e) => {

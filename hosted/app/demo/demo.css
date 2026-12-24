@@ -381,3 +381,49 @@ body:has(.demo7){background:#101615}
 .demo7 :is(h1,h2,h3){font-weight:560;letter-spacing:-.035em}
 .demo7 button{border-radius:9px;font-weight:500}
 .demo7 :is(article,.dStats>div){background: #181f1f;border-color:var(--line)}
+
+.demo7 :is(button,summary,a,input){touch-action:manipulation;min-height:42px}
+.demo7 :is(summary,a){display:inline-flex;align-items:center;cursor:pointer}
+.demo7 summary:before{content:"+";margin-right:8px;color:var(--accent)}
+.demo7 details[open]>summary:before{content:"−"}
+.demo7 :focus-visible{outline:3px solid #92ecd3;outline-offset:2px}
+.demo7 h1,.demo7 h2{text-wrap:balance}
+.demo7 button:hover,.demo7 a:hover,.demo7 summary:hover{color:#fff;background-color:#27443a}
+.demo7 .dStats{gap:0;border:1px solid var(--line);border-radius:16px;background:#17201e}
+.demo7 .dStats>div{border:none;border-radius:0;background:none;padding:18px 24px}
+.demo7 .dStats>div:first-child{background:none}
+.demo7 .dStats>div:first-child strong{color:var(--accent);font-weight:550}
+.demo7 .dStats>div+div{border-left:1px solid var(--line)}
+.demo7 .dStats strong{font-weight:510}
+.demo7 .receipt{margin:0 0 20px;padding:10px 16px;border-left:2px solid var(--accent);background:#162622}
+.demo7 .receipt summary{font-weight:560}
+.demo7 .dIntro small{font-weight:450}
+.demo7 .dTape button{min-height:48px}
+.demo7 input[type=search]{font-size:1rem;max-width:100%}
+@media(max-width:620px){
+.demo7{padding:0 16px max(16px,env(safe-area-inset-bottom))}
+.demo7 header{padding:10px 0;gap:4px}
+.demo7 .dBrand{font-size:1.05rem;gap:6px}
+.demo7 .dBrand span{font-size:.75rem;padding:4px 6px}
+.demo7 .dIntro{margin:14px 0;gap:7px}
+.demo7 .dIntro p{font-size:.94rem}
+.demo7 .dStats>div{padding:12px}
+.demo7 .dStats>div:first-child{border-bottom:1px solid var(--line)}
+.demo7 .dStats>div:nth-child(2){border:0}
+.demo7 .dStats>div:first-child strong{font-size:2rem}
+.demo7 .dStats strong{font-size:clamp(1.13rem,5vw,1.4rem)}
+.demo7 .dStats :is(small,span){font-size:.82rem}
+.demo7 .dTape button{padding:6px 2px}
+.demo7 :is(button,summary,a,input){min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){.demo7 *{transition:none!important;animation:none!important}}
+
+.demo7 .receipt table{font-variant-numeric:tabular-nums}
+.demo7 .receipt :is(th,td):not(:first-child){text-align:right}
+.demo7 .receipt :is(th,td):last-child{padding-right:4px}
+@media(max-width:620px){
+  .demo7 .receipt{padding:8px 10px}
+  .demo7 .receipt :is(th,td){font-size:.82rem;padding:10px 4px;white-space:normal;overflow-wrap:normal}
+  .demo7 .receipt td:not(:first-child){white-space:nowrap}
+  .demo7 header a{font-size:.85rem}
+}

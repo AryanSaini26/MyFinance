@@ -1,3 +1,4 @@
+const accountRead = require("./account-read.cjs");
 // Render the actual component with synthetic data in a fresh browser context.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -25,6 +26,7 @@ if (process.argv.includes("--compile")) process.exit(0);
   const browser = await require("@playwright/test").chromium.launch();
   try {
     for (const width of [1366, 390]) {
+      await accountRead(browser, width);
       const page = await browser.newPage({ viewport: { width, height: 844 } });
       page.setDefaultTimeout(9000);
       const problems = [];
@@ -32,7 +34,10 @@ if (process.argv.includes("--compile")) process.exit(0);
       const root = "https://example.test/";
       await page.route("**/*", (route) => {
         const u = route.request().url();
-        if (u === root)
+        if (
+          new URL(u).pathname === "/" &&
+          new URL(u).origin === new URL(root).origin
+        )
           return route.fulfill({
             contentType: "text/html",
             body:
@@ -46,7 +51,9 @@ if (process.argv.includes("--compile")) process.exit(0);
           const filename = u.slice(root.length);
           return route.fulfill({
             path: path.resolve("hosted/public", filename),
-            contentType: filename.endsWith(".svg") ? "image/svg+xml" : "font/woff2",
+            contentType: filename.endsWith(".svg")
+              ? "image/svg+xml"
+              : "font/woff2",
           });
         }
         problems.push(route.request().resourceType());
@@ -64,6 +71,7 @@ if (process.argv.includes("--compile")) process.exit(0);
           "Horizontal overflow " + width,
         );
       await page.goto(root);
+      await page.locator('main[aria-busy="false"]').waitFor();
       await see("$36,064");
       await see("$2,254.67");
       await fits();
@@ -75,7 +83,22 @@ if (process.argv.includes("--compile")) process.exit(0);
       await see("All three accounts balance");
       await tap("Redelivery");
       await see("$36,064");
+      const receipt = page.locator(".receipt");
+      await receipt.getByText("Verify the repeated delivery").waitFor();
+      const comparisons = await receipt.locator("tbody tr").allTextContents();
+      assert.equal(comparisons.length, 3);
+      for (const row of await receipt.locator("tbody tr").all()) {
+        const [, before, after] = await row.locator("td").allTextContents();
+        assert.ok(before);
+        assert.equal(before, after);
+      }
       await tap("Bank activity");
+      await page.waitForURL(
+        (url) =>
+          url.searchParams.get("scene") === "bank" &&
+          url.searchParams.get("step") === "5",
+      );
+      await page.reload();
       await see("Match the closing balances");
       await fits();
       await page.getByLabel("Search transactions").fill("Orchard");

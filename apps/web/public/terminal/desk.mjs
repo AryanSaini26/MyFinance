@@ -41,7 +41,7 @@ const initialCount = tickers.length;
 let authHeaders = null;
 let s = tickers[0],
   side = "buy",
-  tab = "Positions",
+  tab = all("[data-tab]").find(b=>b.dataset.tab===new URLSearchParams(location.search).get("panel"))?.dataset.tab || "Positions",
   live = false,
   stop,
   paused = false,
@@ -241,8 +241,19 @@ function tick(save = true) {
   }
   append({ type: "tick" }, save);
 }
+for (const button of all("[data-jump]")) {
+  button.addEventListener("click",()=>{
+    const dest=document.querySelector("section."+button.dataset.jump);
+    dest.focus({preventScroll:true});
+    dest.scrollIntoView({block:"start"});
+  });
+}
 function chooseTab(t) {
   tab = t;
+  const url=new URL(location.href);
+  if(t==="Positions") url.searchParams.delete("panel");
+  else url.searchParams.set("panel",t);
+  if (url.href!==location.href) window.history.replaceState(window.history.state,"",url);
   draw();
 }
 function select(symbol) {
@@ -1003,8 +1014,11 @@ function table() {
     Quotes: "Waiting for quotes for " + s + ".",
     Alerts: "Choose + Alert or click the chart to watch a bid price.",
   };
-  for (const b of all("[data-tab]"))
-    b.classList.toggle("chosen", tab === b.dataset.tab);
+  for (const b of all("[data-tab]")) {
+    const active=tab===b.dataset.tab;
+    b.classList.toggle("chosen", active);
+    b.setAttribute("aria-pressed",String(active));
+  }
   const grid = $("grid"),
     html =
       "<table><thead><tr>" +

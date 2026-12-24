@@ -69,6 +69,11 @@
           <div><small>Realized P&amp;L</small><b>—</b></div>
         </div>
       </div>
+      <div class="quick-jumps" role="navigation" aria-label="Terminal shortcuts">
+        <button type="button" data-jump="center">Chart</button>
+        <button type="button" data-jump="right">Order ticket</button>
+        <button type="button" data-jump="bottom">Activity</button>
+      </div>
       <div class="workspace">
         <section class="left">
           <h2>
@@ -96,7 +101,7 @@
           <h2>Sectors <span>Recent bids</span></h2>
           <div id="heat"></div>
         </section>
-        <section class="center">
+        <section class="center" tabindex="-1" aria-label="Chart">
           <div class="row pad">
             <button aria-label="Pin symbol" title="Pin symbol" id="pin">
               ☆</button
@@ -156,7 +161,7 @@
             Preparing the paper trading simulator…
           </div>
         </section>
-        <section class="right">
+        <section class="right" tabindex="-1" aria-label="Order ticket">
           <h2>Order ticket <span id="ticketSymbol">Paper · USD</span></h2>
           <form id="ticket">
             <div class="pair">
@@ -273,7 +278,7 @@
           </div>
         </section>
       </div>
-      <section class="bottom">
+      <section class="bottom" tabindex="-1" aria-label="Activity">
         <nav>
           <button data-tab="Positions">Positions</button
           ><button data-tab="Orders">Orders</button

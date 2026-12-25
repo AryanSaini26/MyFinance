@@ -21,7 +21,7 @@ func TestWorkerProcessResume(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 	if item := os.Getenv("MF_TEST_CHILD_ITEM"); item != "" {
-		db, err := sql.Open("postgres", os.Getenv("TEST_DATABASE_URL"))
+		db, err := sql.Open("pgx", os.Getenv("TEST_DATABASE_URL"))
 		if err != nil {
 			t.Fatal(err)
 		}

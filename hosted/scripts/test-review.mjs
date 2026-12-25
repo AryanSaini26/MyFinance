@@ -2,16 +2,19 @@ import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
-mkdirSync("work", { recursive: true });
+import { fileURLToPath } from "node:url";
+const root = fileURLToPath(new URL("../", import.meta.url));
+const output = fileURLToPath(new URL("../work/review.cjs", import.meta.url));
+mkdirSync(new URL("../work/", import.meta.url), { recursive: true });
 buildSync({
   stdin: {
     contents:
       'export * from "./lib/investment-tax";export * from "./lib/review"; export * from "./lib/planning";export * from "./lib/statement"; export * from "./lib/activity";export * from "./lib/wealth-plan"',
-    resolveDir: process.cwd(),
+    resolveDir: root,
   },
   bundle: true,
   platform: "node",
-  outfile: "work/review.cjs",
+  outfile: output,
 });
 const {
   deductionBenefit,

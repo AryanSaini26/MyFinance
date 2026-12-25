@@ -16,11 +16,12 @@ const ui = buildSync({
   jsx: "automatic",
   define: { "process.env.NODE_ENV": '"production"' },
   stdin: {
-    resolveDir: process.cwd(),
+    // Resolve React and its renderer from the same installation as the component.
+    resolveDir: path.resolve("hosted"),
     loader: "tsx",
     contents: `
 import {createRoot} from "react-dom/client"
-import Bank from "./hosted/finance/bank-sync"
+import Bank from "./finance/bank-sync"
 const base={name:"Test",plan:{currency:"CAD",start:"2027-01",target:"500000",invested:"10000",takeHome:"6000",expenses:"3500",years:15,returnBps:500,inflationBps:0,cost:"0",costMonth:12,includeGoals:true},goals:[]}
 window.showOpenFilePicker=async()=>[{getFile:async()=>new File([window.fixture],"test.csv")}]
 createRoot(document.getElementById("root")).render(<Bank send={()=>{}} base={base} openPlan={()=>{}} onFlow={v=>window.result=v}/>)

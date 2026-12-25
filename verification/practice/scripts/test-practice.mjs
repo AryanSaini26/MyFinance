@@ -80,11 +80,14 @@ const login = async (sub) => {
   await req("google", 409, c.cookie, data);
   return res.cookie;
 };
+assert.equal((await req("session", 200)).signedIn, false);
+await req("classic0", 401);
 await req("replay", 401);
 await req("challenge", 403, "", {}, "new", "POST", "https://example.org");
 const a = await login("guest-a"),
   b = await login("guest-b"),
   a2 = await login("guest-a");
+assert.equal((await req("session", 200, a)).signedIn, true);
 const put = (c, s, n, t = "new") => req("replay", n, c, s, t, "PUT");
 for (const state of [
   [7, 1, 5],
@@ -229,3 +232,5 @@ await watchTests(db);
 import "./test-strategies.mjs";
 await import("./test-outlook.mjs");
 await import("./check-chart-edge.mjs");
+
+await import("./test-book-session.mjs");

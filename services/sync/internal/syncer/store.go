@@ -73,6 +73,21 @@ func Amount(value string, invert bool) (string, error) {
 	}
 	return r.FloatString(2), nil
 }
+
+// Requeue only a stopped item whose owner and failed lease fence still match.
+// Retrying an old operator request must not revive a later failure.
+func (s *Service) Requeue(ctx context.Context, item, user string, fence int64) (bool, error) {
+	result, err := s.DB.ExecContext(ctx, `UPDATE sync_state AS s
+ SET requested=true, retry_at=now(), failures=0, dead_lettered_at=NULL, last_error=NULL
+ FROM plaid_items AS i WHERE i.id=s.item_id AND i.id=$1 AND i.user_id=$2 AND i.status='active'
+ AND s.fence=$3 AND s.dead_lettered_at IS NOT NULL AND s.lease_until IS NULL AND NOT s.requested`, item, user, fence)
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	return n == 1, err
+}
+
 func (s *Service) Sync(ctx context.Context, item, user string) (Result, error) {
 	// Serialize with claims before deciding whether the pending bit is enough.
 	// A trigger after a worker takes the bit must queue one new follow-up.
@@ -83,7 +98,7 @@ func (s *Service) Sync(ctx context.Context, item, user string) (Result, error) {
  WHERE i.id=$1 AND i.user_id=$2 AND i.status='active'
  FOR NO KEY UPDATE OF s
  ), queued AS (
- UPDATE sync_state s SET requested=true,retry_at=now(),failures=0
+ UPDATE sync_state s SET requested=true,retry_at=now(),failures=0,dead_lettered_at=NULL
  FROM locked l WHERE s.item_id=l.item_id
  AND (NOT l.requested OR l.failures>0 OR l.retry_at>now())
  RETURNING s.item_id
@@ -131,7 +146,7 @@ func (s *Service) runClaim(ctx context.Context, recovery bool, item, user string
 		}()
 	}
 	const due = `i.status='active' AND (s.requested OR s.lease_until IS NOT NULL)
- AND (s.lease_until IS NULL OR s.lease_until<=now()) AND s.retry_at<=now() AND s.failures<5`
+ AND (s.lease_until IS NULL OR s.lease_until<=now()) AND s.retry_at<=now() AND s.failures<5 AND s.dead_lettered_at IS NULL`
 	const take = `UPDATE sync_state s SET requested=false,lease_until=now()+interval '2 minutes',fence=s.fence+1
  FROM plaid_items i WHERE s.item_id=i.id AND `
 	const fields = ` RETURNING i.id,i.user_id,i.access_token_encrypted,s.cursor,s.fence`
@@ -171,9 +186,42 @@ func (s *Service) runClaim(ctx context.Context, recovery bool, item, user string
 	if err != nil {
 		reportCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
-		_, _ = s.DB.ExecContext(reportCtx, `UPDATE sync_state SET lease_until=NULL,last_error='SYNC_FAILED',requested=true,failures=failures+1,retry_at=now()+interval '15 seconds' * power(2,least(failures,4))+random()*interval '750 milliseconds' WHERE item_id=$1 AND fence=$2 AND lease_until IS NOT NULL`, item, fence)
+		if releaseErr := s.releaseFailed(reportCtx, item, fence, err, errors.Is(ctx.Err(), context.Canceled)); releaseErr != nil {
+			return Result{}, errors.Join(err, releaseErr)
+		}
 	}
 	return result, err
+}
+
+// Late workers must never modify the new lease. A cancelled worker leaves the
+// original checkpoints intact and gives its queued work back without a penalty.
+func (s *Service) releaseFailed(ctx context.Context, item string, fence int64, cause error, cancelled bool) error {
+	if cancelled || errors.Is(cause, context.Canceled) {
+		_, err := s.DB.ExecContext(ctx, `UPDATE sync_state SET lease_until=NULL,requested=true,retry_at=now()
+        WHERE item_id=$1 AND fence=$2 AND lease_until IS NOT NULL`, item, fence)
+		return err
+	}
+	var api *APIError
+	label := "SYNC_FAILED"
+	permanent := false
+	var delay time.Duration
+	if errors.As(cause, &api) {
+		permanent = !api.Retryable
+		delay = api.RetryAfter
+		if api.Code == "ITEM_LOGIN_REQUIRED" || api.Code == "REAUTH_REQUIRED" {
+			label = "REAUTH_REQUIRED"
+		}
+	}
+	if errors.Is(cause, ErrBatchLimit) {
+		permanent = true
+		label = "BATCH_LIMIT"
+	}
+	_, err := s.DB.ExecContext(ctx, `UPDATE sync_state SET lease_until=NULL,last_error=$3,failures=failures+1,
+       requested=NOT ($4 OR failures>=4),
+       dead_lettered_at=CASE WHEN $4 OR failures>=4 THEN now() END,
+       retry_at=now()+greatest($5::double precision,15*power(2,least(failures,4))*random())*interval '1 second'
+       WHERE item_id=$1 AND fence=$2 AND lease_until IS NOT NULL`, item, fence, label, permanent, delay.Seconds())
+	return err
 }
 
 func (s *Service) fetchAndPublish(ctx context.Context, item, user, encrypted, start string, fence int64) (published Result, publishErr error) {
@@ -306,7 +354,7 @@ func (s *Service) fetchAndPublish(ctx context.Context, item, user, encrypted, st
 			return Result{}, err
 		}
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE sync_state SET cursor=$1,last_synced_at=now(),last_error=NULL,lease_until=NULL,failures=0 WHERE item_id=$2`, cursor, item)
+	_, err = tx.ExecContext(ctx, `UPDATE sync_state SET cursor=$1,last_synced_at=now(),last_error=NULL,lease_until=NULL,failures=0,dead_lettered_at=NULL WHERE item_id=$2`, cursor, item)
 	if err != nil {
 		return Result{}, err
 	}

@@ -1,5 +1,5 @@
 import {synthetic} from "./ticks.mjs";
-import {connectBooks} from "./sync.mjs?v=29";
+import {connectBooks} from "./sync.mjs?v=37";
 import { showMap, practice, launchStudy } from "./lens.mjs";
 import { install } from "./investor.mjs";
 import { equity } from "./returns.mjs";
@@ -421,7 +421,7 @@ $("account-toggle").onclick = () => {
   const toggle = $("account-toggle");
   const open = toggle.getAttribute("aria-expanded") !== "true";
   toggle.setAttribute("aria-expanded", String(open));
-  toggle.textContent = open ? "Account ↑" : "Account ↓";
+  toggle.textContent = open ? "Summary ↑" : "Summary ↓";
 };
 for (const button of all("[data-bars]")) {
   button.onclick = () => {

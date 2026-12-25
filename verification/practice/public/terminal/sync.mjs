@@ -6,7 +6,7 @@ export function connectBooks({ snapshot, pause, load }) {
   panel.className = "sync-books";
   panel.setAttribute("aria-labelledby", "cloud-title");
   panel.innerHTML =
-    '<div class="row"><h2 id="cloud-title">MyFinance account</h2><button id="closeCloud">Close</button></div><p id="cloud-info" role="status"></p><p>Synthetic books have their own balance. Restoring replaces the local copy, which stays on this device after sign-out.</p><div class="row"><button id="pushBook">Save book</button><button id="pullBook">Restore book</button><button id="eraseBook">Delete cloud copy</button></div><p><a href="/myfinance/#classic" target="_top">Account &amp; sign-in ↗</a> · <a href="/myfinance/#markets" target="_top">Live markets ↗</a></p>';
+    '<div class="row"><h2 id="cloud-title">MyFinance account</h2><button id="closeCloud">Close</button></div><p id="cloud-info" role="status"></p><p>Synthetic books have their own balance. Restoring replaces the local copy, which stays on this device after sign-out.</p><div class="row"><button id="pushBook">Save book</button><button id="pullBook">Restore book</button><button id="eraseBook">Delete cloud copy</button></div><p><a href="https://aryansaini.dev/myfinance/#classic" target="_top">Account &amp; sign-in ↗</a> · <a href="/myfinance/#markets" target="_top">Live markets ↗</a></p>';
   panel.insertAdjacentHTML(
     "beforeend",
     '<div id="cloud-confirm" hidden><button id="cloud-yes">Confirm</button> <button id="cloud-no">Cancel</button></div>',
@@ -27,6 +27,16 @@ export function connectBooks({ snapshot, pause, load }) {
     buttons(false);
     info("Checking account…");
     try {
+      const signal = AbortSignal.timeout(12000);
+      if (method === "GET") {
+        const status = await fetch("/api/practice/session", { cache: "no-store", signal });
+        if (!status.ok) throw status.status;
+        if (!(await status.json()).signedIn) {
+          info("Sign in to MyFinance to save or restore a practice book.");
+          return;
+        }
+        if (!panel.open || picker.selectedIndex !== slot) return;
+      }
       const r = await fetch("/api/practice/classic" + slot, {
         method,
         headers: {
@@ -36,7 +46,7 @@ export function connectBooks({ snapshot, pause, load }) {
         },
         cache: "no-store",
         body: method === "PUT" ? JSON.stringify(snapshot()) : undefined,
-        signal: AbortSignal.timeout(12000),
+        signal,
       });
       if (!r.ok) throw r.status;
       const data = await r.json();
@@ -70,6 +80,7 @@ export function connectBooks({ snapshot, pause, load }) {
       busy = false;
     }
   }
+  open.disabled = false;
   open.onclick = () => {
     if (busy) return;
     pause();

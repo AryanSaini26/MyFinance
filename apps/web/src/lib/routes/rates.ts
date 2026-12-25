@@ -89,10 +89,11 @@ export async function rates() {
     until = Date.now() + 900000;
     flight = read();
   }
+  const request = flight;
   try {
-    return ok(await flight);
+    return ok(await request);
   } catch {
-    until = Math.min(until, Date.now() + 60000);
+    if (flight === request) flight = undefined;
     throw new ApiError(
       503,
       "UPSTREAM",

@@ -53,7 +53,7 @@ func TestColdRestore(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 190*time.Second)
 	defer cancel()
-	db, e := sql.Open("postgres", os.Getenv("TEST_DATABASE_URL"))
+	db, e := sql.Open("pgx", os.Getenv("TEST_DATABASE_URL"))
 	if e != nil {
 		t.Fatal(e)
 	}

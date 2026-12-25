@@ -26,6 +26,11 @@ body {
 .wrap {
   width: min(1240px, 94%);
 }
+/* Reserve the workspace before the module mounts, keeping the footer below it. */
+#main > #desk:not([hidden]) {
+  display: flow-root;
+  min-block-size: calc(100svh - 56px);
+}
 #desk,
 header {
   font-size: 15px;

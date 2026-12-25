@@ -6,7 +6,23 @@ import {
   scrypt as rawScrypt,
   timingSafeEqual,
 } from "node:crypto";
-const scrypt = (password: string, salt: string): Promise<Buffer> =>
+import { ApiError } from "./errors";
+let running = 0;
+async function scrypt(password: string, salt: string): Promise<Buffer> {
+  if (running >= 4)
+    throw new ApiError(
+      429,
+      "RATE_LIMITED",
+      "Sign-in is busy. Try again shortly.",
+    );
+  running++;
+  try {
+    return await derive(password, salt);
+  } finally {
+    running--;
+  }
+}
+const derive = (password: string, salt: string): Promise<Buffer> =>
   new Promise((resolve, reject) => {
     rawScrypt(
       password,
@@ -58,6 +74,7 @@ export function encryptToken(token: string) {
 }
 export function decryptToken(value: string) {
   const b = Buffer.from(value, "base64");
+  if (b.length < 28) throw Error("Invalid encrypted token");
   const d = createDecipheriv("aes-256-gcm", encryptionKey(), b.subarray(0, 12));
   d.setAuthTag(b.subarray(-16));
   return Buffer.concat([d.update(b.subarray(12, -16)), d.final()]).toString(

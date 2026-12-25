@@ -36,7 +36,7 @@ func TestProcessTakeover(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 170*time.Second)
 	defer cancel()
 	if dir := os.Getenv("MF_PARKED_WORKER"); dir != "" {
-		db, err := sql.Open("postgres", os.Getenv("TEST_DATABASE_URL"))
+		db, err := sql.Open("pgx", os.Getenv("TEST_DATABASE_URL"))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -48,12 +48,31 @@ with sync_playwright() as pw:
               });
             }""")
             assert complete, (w, 'clipped watchlist')
+        private = []
+        p.on("request", lambda r: private.append(r.url) if "/api/practice/classic" in r.url else None)
         f.locator('#book-account').click()
-        f.get_by_text("Sign in to MyFinance first.",exact=False).wait_for()
+        f.get_by_text("Sign in to MyFinance to save or restore a practice book.",exact=False).wait_for()
+        assert not private, private
         verify('classic')
         f.locator('#closeCloud').click()
         click('status')
         p.get_by_text('Status unavailable.',exact=False).wait_for()
+        # Cover the unavailable path above, then verify a populated status view.
+        def probe(route):
+            now=int(time.time()*1000)
+            routes=[dict(route=name,requests=71,errors=0,slow=1,meanMs=82,samples=67,p95UpperMs=200)
+                    for name in ['books','markets','account','smoke_books']]
+            route.fulfill(json=dict(at=now,watch=dict(status="healthy",beat=now),
+                                    routes=routes,replayOK=True,revision='a'*40))
+        p.route("**/api/practice-health",probe)
+        click('markets')
+        click('status')
+        p.locator("#probe").wait_for()
+        assert p.get_by_text("1 entry after 2 imports",exact=False).count()==1
+        assert p.locator("#panel .row").get_by_text("p95 ≤ 200 ms",exact=False).count()==4
+        assert p.locator("#panel .row").first.evaluate(
+            'r=>r.children.length===4 && (innerWidth<900 || r.children[1].offsetTop===r.lastChild.offsetTop)')
+        verify('health')
         click('markets')
         p.get_by_role("link",name="US stocks").click()
         p.locator('#widget iframe').wait_for()

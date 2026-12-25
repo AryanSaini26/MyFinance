@@ -39,7 +39,7 @@ func TestMixedRecovery(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), duration+60*time.Second)
 	defer cancel()
 	if path := os.Getenv("MF_MIX_SIGNAL"); path != "" {
-		db, err := sql.Open("postgres", os.Getenv("TEST_DATABASE_URL"))
+		db, err := sql.Open("pgx", os.Getenv("TEST_DATABASE_URL"))
 		if err != nil {
 			t.Fatal(err)
 		}

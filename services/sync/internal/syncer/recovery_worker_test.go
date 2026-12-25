@@ -36,7 +36,7 @@ func TestAutomaticRestart(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 165*time.Second)
 	defer cancel()
 	if phase := os.Getenv("MF_AUTO_CHILD"); phase != "" {
-		db, err := sql.Open("postgres", os.Getenv("TEST_DATABASE_URL"))
+		db, err := sql.Open("pgx", os.Getenv("TEST_DATABASE_URL"))
 		if err != nil {
 			t.Fatal(err)
 		}

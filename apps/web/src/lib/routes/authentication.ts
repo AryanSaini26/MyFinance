@@ -15,7 +15,7 @@ export async function authentication(req: Request, path: string[]) {
     method === "POST"
   ) {
     const input = credentials.parse(await json(req));
-    await limitAuth(input.email);
+    await limitAuth(input.email, req);
     let user: string;
     if (route === "auth/register") {
       const hash = await hashPassword(input.password);

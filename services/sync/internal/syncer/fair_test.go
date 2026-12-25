@@ -75,7 +75,7 @@ func TestFairProcess(t *testing.T) {
 	if os.Getenv("MF_FAIR_CHILD") != "1" {
 		t.Skip("child only")
 	}
-	db, err := sql.Open("postgres", os.Getenv("TEST_DATABASE_URL"))
+	db, err := sql.Open("pgx", os.Getenv("TEST_DATABASE_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}

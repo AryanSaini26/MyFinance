@@ -87,6 +87,8 @@ def account(browser,width):
     writes=[]
     def handle(r):
         url=r.request.url
+        if url.endswith("/api/practice/session"):
+            return r.fulfill(json={"signedIn":True})
         if url.endswith("/api/practice/replay"):
             return r.fulfill(json={"revision":None,"state":None})
         if not url.endswith("/api/practice/account"): return serve(r)

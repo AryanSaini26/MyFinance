@@ -128,10 +128,20 @@ export async function statusPanel() {
       signal: AbortSignal.timeout(8000),
     });
     if (!r.ok) throw Error();
-    const { routes, at, watch } = await r.json();
+    const { routes, at, watch, replayOK, revision } = await r.json();
+    const probes = routes.filter((t) => t.route.startsWith("smoke_"));
+    const total = probes.reduce((sum, t) => sum + t.requests, 0);
+    const errors = probes.reduce((sum, t) => sum + t.errors, 0);
+    const build = /^[0-9a-f]{40}$/.test(revision)
+      ? ` · <a href="https://github.com/AryanSaini26/MyFinance/commit/${revision}">Practice source ${revision.slice(0, 8)}</a>`
+      : "";
     view.innerHTML =
       '<div class="line"><h2>Storage reachable</h2><button id="probe">Refresh status</button></div><p class="caption">Rolling day · Updated ' +
       new Date(at).toLocaleString() +
+      build + "</p><p>" +
+      (total ? `${total - errors} of ${total} monitor requests returned without a server error` : "Waiting for monitor requests") +
+      " · Budget retry test · " +
+      (replayOK === true ? "1 entry after 2 imports" : replayOK === false ? "Check failed" : "No result") +
       "</p><p>Background checks · " +
       watch.status +
       " · " +
@@ -175,19 +185,18 @@ export async function statusPanel() {
             (t
               ? "<span>" +
                 t.requests.toLocaleString() +
-                " requests</span><span>" +
-                t.errors +
-                " server errors</span><span>" +
-                t.slow +
-                " over 2s · " +
-                t.meanMs +
-                " ms avg</span>"
+                (t.requests === 1 ? " request<br>" : " requests<br>") + t.errors + (t.errors === 1 ? " server error" : " server errors") + "</span><span>" +
+                t.meanMs + " ms avg<br>" + t.slow + " over 2s</span><span>" +
+                (t.samples
+                  ? "p95 " + (t.p95UpperMs ? "≤ " + t.p95UpperMs : "&gt; 10000") +
+                    " ms<br>" + t.samples.toLocaleString() + (t.samples === 1 ? " sample" : " samples")
+                  : "Waiting for p95 samples") + "</span>"
               : "<span>No requests yet</span>") +
             "</div>"
           );
         })
         .join("") +
-      '<p class="caption">Server requests only. Empty periods have no samples. Counts exclude direct WebSocket and TradingView traffic. Client validation and expired sign-ins are excluded from the server error count.</p>';
+      '<p class="caption">API p95 shows the upper edge of a latency bucket. Monitor requests sample availability. The retry test uses an isolated example budget. Empty periods have no samples. Counts exclude direct WebSocket and TradingView traffic. Client validation and expired sign-ins are excluded from the server error count.</p>';
     if (view.isConnected)
       $("probe").onclick = () => {
         view.remove();

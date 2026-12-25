@@ -383,6 +383,13 @@ async function request(endpoint, method = "GET", data, version) {
 }
 async function refresh(after = false) {
   try {
+    if (!after && !(await request("session")).signedIn) {
+      remote = null;
+      signed = false;
+      account();
+      await desk.session(false, false);
+      return;
+    }
     remote = await request("replay");
     signed = true;
     show(
@@ -404,6 +411,12 @@ async function refresh(after = false) {
   await desk.session(signed, after);
 }
 async function signIn(saveAfter) {
+  if (location.hostname === "myfinance.aryansaini.dev") {
+    ask("Continue to your account",
+      "Sign-in stays on aryansaini.dev. Your guest budget and trades stay on this device at this address. Export them first if you want a copy.",
+      "Continue to sign-in", () => location.assign("https://aryansaini.dev/myfinance/?account=signin" + location.hash));
+    return;
+  }
   ask(
     "Sign in to MyFinance",
     "Sign in for 24 hours to load your budget and paper portfolio. This replaces guest data. Export your month and history first. You can restore a budget CSV to an empty month after signing in.",
@@ -578,6 +591,11 @@ draw();
 busy = true;
 account();
 refresh().finally(() => {
+  if (!signed && location.origin === "https://aryansaini.dev" &&
+      new URLSearchParams(location.search).get("account") === "signin") {
+    history.replaceState(null, "", location.pathname + location.hash);
+    signIn(false);
+  }
   busy = false;
   account();
 });

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { health, measure } from "../worker/health.js";
 import { sweep, watchStatus } from "../worker/watch.js";
 import { blank, quote, apply } from "../public/myfinance/ledger.mjs";
 export async function watchTests(db) {
@@ -13,6 +14,38 @@ export async function watchTests(db) {
       }),
     },
   };
+  // The order tests share this in-memory fixture and leave monitor rows behind.
+  db.exec("SAVEPOINT histogram; DELETE FROM practice_health");
+  const probe = () => health(new Request("https://example.org/api/practice-health"), env);
+  const empty = await (await probe()).json();
+  assert.equal(empty.replayOK, true);
+  assert.equal(empty.routes.length, 0);
+  const writes = [];
+  const reply = await measure("account", () => new Response("ok"), env, {
+    waitUntil: (p) => writes.push(p),
+  });
+  await Promise.all(writes);
+  assert.equal(reply.status, 200);
+  const live = await (await probe()).json();
+  assert.equal(live.routes.length, 1);
+  assert.equal(live.routes[0].samples, 1);
+  assert.equal(live.routes[0].requests, 1);
+  const bucket = Math.floor(Date.now() / 900000);
+  const seed = db.prepare("INSERT INTO practice_health VALUES (?,?,?,0,0,0)");
+  seed.run(bucket, "books", 24); // Four requests predate the histogram.
+  seed.run(bucket, "ms:books:1", 19);
+  seed.run(bucket, "ms:books:10", 1);
+  seed.run(bucket - 97, "ms:books:10", 4);
+  const books = (await (await probe()).json()).routes.find((r) => r.route === "books");
+  assert.equal(books.p95UpperMs, 50);
+  assert.equal(books.samples, 20);
+  assert.equal(books.requests, 24);
+  seed.run(bucket, "markets", 1);
+  seed.run(bucket, "ms:markets:10", 1);
+  const market = (await (await probe()).json()).routes.find((r) => r.route === "markets");
+  assert.equal(market.p95UpperMs, null);
+  assert.equal(market.samples, 1);
+  db.exec("ROLLBACK TO histogram; RELEASE histogram");
   let t = Date.now(),
     calls = 0;
   const book = async () => {

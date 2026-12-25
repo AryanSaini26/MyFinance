@@ -18,6 +18,20 @@ import (
 	"time"
 )
 
+// HTTP shutdown waits for handlers but does not cancel them. Stop direct claims
+// alongside recovery workers so they have time to return their fenced leases.
+func syncContext(request, worker context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(request, 90*time.Second)
+	stop := context.AfterFunc(worker, cancel)
+	if worker.Err() != nil {
+		cancel()
+	}
+	return ctx, func() {
+		stop()
+		cancel()
+	}
+}
+
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
 	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
@@ -158,7 +172,7 @@ func main() {
 			http.Error(w, "invalid input", 400)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+		ctx, cancel := syncContext(r.Context(), worker)
 		defer cancel()
 		ctx, finish := syncer.Trace(ctx, endpoint)
 		start := time.Now()

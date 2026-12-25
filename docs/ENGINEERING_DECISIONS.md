@@ -36,9 +36,9 @@ An environment key is practical for local development, but offers no KMS isolati
 
 The cursor means “all changes through this point are stored.” Therefore advancing it outside the transaction writes would risk silently skipping data after a database error. All pages are collected first and applied within the same Item-locked transaction. Mutation errors discard the collection and restart from the saved cursor. Unique `(item_id,plaid_transaction_id)` supports replay and duplicate events. Tombstones retain user overrides and make removals inspectable while keeping them out of normal reads.
 
-A durable staging table, short lock transactions and a lease/version fence could avoid holding a DB transaction over network I/O. That scales better but adds recovery states. This local app uses one bounded transaction instead: simpler correctness, but one connection/lock is held during network latency. At most 100 pages per attempt are allowed. There is no automatic database deadlock/serialization retry; a failed manual sync is safe to retry.
+An expiring lease lets the worker release row locks before provider calls. It stages encrypted intermediate pages so a replacement can resume. Before publication, the worker locks the rows again and checks the owner, connection, cursor, lease and fencing token. A worker that has lost its claim cannot advance the cursor.
 
-Retries are bounded rather than infinite. Backoff is deterministic and currently has no jitter or Retry-After handling, suitable for a small manual-triggered Sandbox app. A large polling fleet would need both, plus scheduling and provider-aware rate limits. An API success never bypasses checking Exec/RowsAffected/Commit errors.
+Short retries use full jitter and respect the provider’s retry delay. Longer delays return work to the durable queue so another account can use the slot. A fifth failed claim stops automatic recovery. See [retry limits](ARCHITECTURE.md#synchronization-algorithm) and [operator recovery](operations.md#operator-retry).
 
 ## 7. Request-local, all-or-nothing CSV imports
 

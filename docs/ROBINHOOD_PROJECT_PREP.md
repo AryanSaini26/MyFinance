@@ -26,11 +26,11 @@ Find it in `apps/web/src/lib/api.ts`, `auth.ts`, `routes/transactions.ts`, `vali
 
 ## Trace a synchronization failure
 
-The web handler verifies Item ownership and calls the internal Go service with a service secret. Go starts a database transaction, obtains a nonblocking advisory lock for the Item, locks its Item/sync rows and reads the last persisted cursor. It decrypts the token, fetches all pages, retries appropriate network/provider errors with bounded backoff, and restarts the whole page sequence from the original cursor after a pagination-mutation error.
+The web handler verifies Item ownership and calls the internal Go service. Go claims a two-minute lease, increments the fencing token and reads the persisted cursor. It fetches pages outside the transaction, stages intermediate pages and restarts from the committed cursor if pagination changes.
 
 Only after collecting a complete sequence does it upsert added/modified transactions and mark removed records. Overrides remain intact. The final cursor update occurs in the **same database transaction**. If any SQL operation or commit fails, the sync does not report success. The next attempt starts from the last committed cursor and unique provider IDs prevent duplicate rows.
 
-Holding the lock across network calls makes this design simple but ties up a database connection. Requests have deadlines and pagination limits. At larger scale, a lease/queue design could shorten database transactions, but it would require fencing, failure recovery and additional operational machinery. This implementation deliberately uses one small sync service and one database.
+The trade-off is recovery complexity. After a crash, another worker can take over when the lease expires. Publication checks the fence under row locks, so the older worker cannot overwrite its replacement’s work. A graceful shutdown returns unfinished work to the queue without consuming a retry.
 
 ## Concrete engineering decisions to discuss
 
@@ -38,11 +38,11 @@ Holding the lock across network calls makes this design simple but ties up a dat
 | --------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------- |
 | Next.js route handlers                  | Same-origin UI/API, shared TypeScript validation, straightforward sessions     | UI and app API share a deployment                          |
 | Small dedicated Go service              | Isolates provider pagination/retries and synchronization lifecycle             | A second runtime and authenticated internal HTTP hop       |
-| PostgreSQL constraints and transactions | Ownership, uniqueness and data/cursor atomicity hold at persistence boundaries | A sync holds locks/connections while awaiting Plaid        |
+| PostgreSQL constraints and transactions | Ownership, uniqueness and data/cursor atomicity hold at persistence boundaries | Publication time grows with the size of the batch          |
 | Opaque database-backed sessions         | Revocation is explicit; raw session tokens are not stored                      | Every authenticated request needs a session lookup         |
 | AES-GCM for access tokens               | Tokens must be recoverable for Plaid calls and tampering must be detected      | Encryption-key rotation/recovery needs an operational plan |
 | Synthetic Naive Bayes model             | Small, deterministic, explainable baseline; shared artifacts across languages  | Limited vocabulary and no representative accuracy estimate |
-| Manual sync                             | Easy to demonstrate and reason about without background infrastructure         | No webhook-driven freshness or automatic scheduling        |
+| Optional scheduled refresh              | A due account can sync without a manual request                                 | More polling costs provider capacity                       |
 
 ## Behavioural prompts grounded in observable work
 

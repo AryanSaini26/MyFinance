@@ -5,8 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"strconv"
 	"strings"
@@ -143,6 +143,11 @@ func (b *batchBudget) add(page Page) error {
 
 type SleepFunc func(context.Context, time.Duration) error
 
+func retryWait(attempt int, minimum time.Duration) time.Duration {
+	// Full jitter across the exponential window, with Retry-After as a floor.
+	return max(minimum, rand.N((100*time.Millisecond)<<attempt))
+}
+
 func sleep(ctx context.Context, d time.Duration) error {
 	timer := time.NewTimer(d)
 	defer timer.Stop()
@@ -159,36 +164,39 @@ func Collect(ctx context.Context, p Provider, token, start string, pause SleepFu
 	if pause == nil {
 		pause = sleep
 	}
-	for restart := 0; restart < 3; restart++ {
+	for restart := 0; ; restart++ {
 		cursor := start
 		pages := []Page{}
 		var budget batchBudget
 		seen := map[string]bool{start: true}
-		mutated := false
+		var mutation *APIError
 		for count := 0; count < 100; count++ {
 			var page Page
 			var err error
 			for attempt := 0; attempt < 4; attempt++ {
+				if err := ctx.Err(); err != nil {
+					return nil, start, err
+				}
 				page, err = p.Fetch(ctx, token, cursor)
 				if err == nil {
 					break
 				}
 				var api *APIError
-				if !errors.As(err, &api) || !api.Retryable || attempt == 3 {
+				if !errors.As(err, &api) || api.Code == MutationCode || !api.Retryable || attempt == 3 {
 					break
 				}
 				// Defer long waits to the durable scheduler instead of holding a worker.
 				if api.RetryAfter > 5*time.Second {
 					break
 				}
-				if err = pause(ctx, max(api.RetryAfter, time.Duration(1<<attempt)*100*time.Millisecond)); err != nil {
+				if err = pause(ctx, retryWait(attempt, api.RetryAfter)); err != nil {
 					return nil, start, err
 				}
 			}
 			if err != nil {
 				var api *APIError
 				if errors.As(err, &api) && api.Code == MutationCode {
-					mutated = true
+					mutation = api
 					break
 				}
 				return nil, start, err
@@ -209,12 +217,15 @@ func Collect(ctx context.Context, p Provider, token, start string, pause SleepFu
 			seen[page.NextCursor] = true
 			cursor = page.NextCursor
 		}
-		if !mutated {
+		if mutation == nil {
 			return nil, start, errors.New("pagination exceeds 100 pages")
 		}
-		if err := pause(ctx, time.Duration(restart+1)*100*time.Millisecond); err != nil {
+		// A mutation invalidates the page sequence. Only retry the whole batch.
+		if restart >= 2 || mutation.RetryAfter > 5*time.Second {
+			return nil, start, &APIError{Code: MutationCode, Retryable: true, RetryAfter: mutation.RetryAfter}
+		}
+		if err := pause(ctx, retryWait(restart, mutation.RetryAfter)); err != nil {
 			return nil, start, err
 		}
 	}
-	return nil, start, fmt.Errorf("pagination mutation restart limit reached")
 }

@@ -107,6 +107,7 @@ const two = await put(a2, [2, 3, 0], 200, one.revision);
 await put(a, [2, 0, 0], 412, one.revision);
 await req("replay", 412, b, undefined, two.revision, "DELETE");
 await req("replay", 200, a, undefined, two.revision, "DELETE");
+import "./test-statement.mjs";
 import { checkMonthAPI } from "./test-month-review.mjs";
 await checkMonthAPI(req, await login("month-review"));
 // Two independent devices for the same synthetic owner, using real account actions.

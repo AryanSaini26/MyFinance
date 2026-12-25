@@ -22,6 +22,12 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Verify the public budget, order ledger and interrupted writes
         run: npm test
+      - name: Exercise guest CSV replay and signed-in conflict handling in Chromium
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps --only-shell chromium
+          python scripts/review-ui.py
+          python scripts/advanced-ui.py
   hosted:
     runs-on: ubuntu-latest
     timeout-minutes: 15

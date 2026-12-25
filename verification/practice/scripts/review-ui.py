@@ -71,6 +71,34 @@ def guest(browser,width):
         p.click("#budgetCSV")
     assert back.value.path().read_bytes()==original
     fits("restored")
+    requests=[]
+    p.on("request",lambda r:requests.append(r.url) if r.method != "GET" or "/api/practice/account" in r.url else None)
+    def compare():
+        p.click(".statement summary")
+        p.click("#sampleCSV")
+        assert p.inner_text("#postCSV")=="Add 2 · $41.25"
+        p.click("#cancelCSV")
+        assert p.locator("[data-remove]").count()==1
+        data=f'Date,Description,Amount,Category\n{month}-02,"Shop, ON",-4.50,Dining\n{month}-02,Cafe,-4.50,Dining\n{month}-03,Payroll,90,Income'
+        p.set_input_files("#statementFile", {"name":"test.csv","mimeType":"text/csv","buffer":data.encode()})
+        p.locator(".statement-rows label").first.wait_for()
+        assert "Shop" not in p.inner_text(".statement")
+    compare()
+    assert p.inner_text("#postCSV")=="Add 2 · $9.00"
+    fits("statement")
+    p.click("#postCSV")
+    assert p.inner_text("#available")=="$2,483.60"
+    p.click(".statement summary")
+    p.locator("#chooseCSV:enabled").wait_for()
+    p.set_input_files("#statementFile", {"name":"second.csv","mimeType":"text/csv",
+        "buffer":f"Date,Amount\n{month}-02,-4.50\n{month}-02,-4.50".encode()})
+    p.get_by_text("2 possible matches",exact=False).wait_for()
+    assert p.is_disabled("#postCSV") and p.locator("[data-remove]").count()==3
+    p.locator(".statement-rows label").first.click()
+    assert p.inner_text("#postCSV")=="Add 1 · $4.50"
+    p.click("#cancelCSV")
+    assert not requests,requests
+    fits("matched")
     p.close()
 
 def account(browser,width):
@@ -105,6 +133,7 @@ def account(browser,width):
         saved["revision"]="committed"
         r.abort()
     p,fits=page_for(browser,width,handle)
+    assert not p.locator("#statementFile").count()
     p.fill("#amount","14.65")
     p.click("#add [data-write]")
     p.click("#reviewChanges")

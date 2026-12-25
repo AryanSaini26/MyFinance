@@ -1,6 +1,6 @@
 # Verify MyFinance Practice
 
-[Run the simulation](https://aryansaini.dev/myfinance/) · [Read the privacy policy](https://aryansaini.dev/myfinance/privacy/)
+[Run the simulation](https://myfinance.aryansaini.dev/) · [Read the privacy policy](https://myfinance.aryansaini.dev/myfinance/privacy/)
 
 This is a reproducible snapshot of the public UI, ledger, quote adapter, Google identity handler and SQLite schema. The client ID is a fixture. The production deployment lives separately from this snapshot and from the private budgeting workspace. This package has no Google account requirement, deployment credentials, real financial data or broker connection.
 
@@ -13,15 +13,21 @@ npm test
 
 ## Calendar, portfolio and reliability
 
-[Overview](https://aryansaini.dev/myfinance/) runs a reversible late-pay example. A saved budget can include opening cash, income dates, rent, weekly costs and savings transfers. The end-of-month allocation and minimum dated cash balance are distinct. Scheduled savings fund the monthly target. The forecast uses the anchor month’s schedule and posted entries and bills in the covered months. Other schedules are independent scenarios. Monthly exports include the schedule. Import only into an empty month. The combined entry limit is 360, including no more than 60 unpaid bills.
+[Overview](https://myfinance.aryansaini.dev/) runs a reversible late-pay example. A saved budget can include opening cash, income dates, rent, weekly costs and savings transfers. The end-of-month allocation and minimum dated cash balance are distinct. Scheduled savings fund the monthly target. The forecast uses the anchor month’s schedule and posted entries and bills in the covered months. Other schedules are independent scenarios. Monthly exports include the schedule. Import only into an empty month. The combined entry limit is 360, including no more than 60 unpaid bills.
 
-[Performance](https://aryansaini.dev/myfinance/#performance) marks the account at closed candles and current bids from the actual reference instruments. It compares the selected period against investing the initial value in the first asset. A missing price leaves a gap. The simulator does not silently replace a perpetual with spot. Order size must fit the remaining best level. A new observation can replenish size. Local reasons and reflections are saved as plain text with the simulated fills. Do not enter real account information.
+[Performance](https://myfinance.aryansaini.dev/#performance) marks the account at closed candles and current bids from the actual reference instruments. It compares the selected period against investing the initial value in the first asset. A missing price leaves a gap. The simulator does not silently replace a perpetual with spot. Order size must fit the remaining best level. A new observation can replenish size. Local reasons and reflections are saved as plain text with the simulated fills. Do not enter real account information.
 
 Run `npm test` for the release contracts and `python scripts/outlook-ui.py` for the offline browser flows. [Measurement details, operations and recovery](RELIABILITY.md).
 
+## Compare a bank CSV in a guest budget
+
+In [Budget](https://myfinance.aryansaini.dev/#budget), choose **Try a sample month**, save the plan and open **Compare a bank CSV**. Try the sample, add both expenses and repeat. The second pass should preselect zero rows. A possible match reserves one existing expense with the same day and amount. Check each selection because two real purchases can have identical values. You can edit the category after adding a row.
+
+Use a CAD CSV with a header, ISO dates and one record per line. Use `Date,Amount` (negative for spending) or `Date,Debit,Credit` (positive in one column). Optional `Category` values outside the six budget categories go to Other. The comparison skips credits, other months and rows marked pending in `Status`. It accepts up to 5,000 rows, 512,000 bytes and 300 expenses in the selected month. Only confirmed dates, categories and amounts enter the in-memory guest plan. Reloading or signing in clears it. The file stays in the browser.
+
 ## Reproduce the public budget and trade review
 
-Run `npm test` to check 1,000 generated monthly CSV round trips, paid bill transitions, a maximum-size import into disposable SQLite, corrections and stale revisions. The worker validates each item and persists the entire plan in one conditional write. An invalid final item rejects the month. Import accepts only a MyFinance monthly export and never replaces a saved month.
+Run `npm test` to check 1,000 generated monthly CSV round trips, paid bill transitions, a maximum-size import into disposable SQLite, corrections and stale revisions. The worker validates each item and persists the entire plan in one conditional write. An invalid final item rejects the month. Restore accepts only a MyFinance monthly export and never replaces a saved month.
 
 With Python Playwright and Chromium installed, run `python scripts/review-ui.py`. Set `CHROMIUM_PATH` if using a local browser executable. The test exercises guest import, two simulated devices, a dropped response after a committed write, and filtered trade history at five viewport widths. It supplies fixtures for all requests. No sign-in or financial information is needed.
 
@@ -31,7 +37,7 @@ The History chart accumulates realized USD outcomes per sale, including partial 
 
 ## Compare a trading rule with holding
 
-[Open the strategy lab](https://aryansaini.dev/myfinance/#strategies/BTC/trend/120/5) to inspect the rule and benchmark at each close. Switch to drawdown to compare both with their own high-water marks, including the initial cash before fees. Dates shifts the full period by 0, 7, 14 and 21 days. These windows overlap. Fees varies the cost on each side using the same dates. Download the daily CSV to check the calculations. This is a historical simulation with no automatic orders.
+[Open the strategy lab](https://myfinance.aryansaini.dev/#strategies/BTC/trend/120/5) to inspect the rule and benchmark at each close. Switch to drawdown to compare both with their own high-water marks, including the initial cash before fees. Dates shifts the full period by 0, 7, 14 and 21 days. These windows overlap. Fees varies the cost on each side using the same dates. Download the daily CSV to check the calculations. This is a historical simulation with no automatic orders.
 
 Run `node scripts/test-strategies.mjs` for 576 date and fee comparisons. The guest budget page also has a reversible sample. It fills an empty form and only saves when requested.
 
@@ -44,7 +50,7 @@ Run `node scripts/test-strategies.mjs` for 576 date and fee comparisons. The gue
 
 ## Live paper account
 
-[Markets](https://aryansaini.dev/myfinance/#markets) · [Budget](https://aryansaini.dev/myfinance/#budget) · [History](https://aryansaini.dev/myfinance/#history) · [Replay](https://aryansaini.dev/myfinance/#replay)
+[Markets](https://myfinance.aryansaini.dev/#markets) · [Budget](https://myfinance.aryansaini.dev/#budget) · [History](https://myfinance.aryansaini.dev/#history) · [Replay](https://myfinance.aryansaini.dev/#replay)
 
 The worker passes authenticated requests under `/api/practice/` to `practice`, market snapshots under `/api/markets/` to `marketData` and daily replay prices under `/api/closes/` to `dailyCloses`. This directory is a verification package. The site router, fonts, hosting and production credentials live separately.
 
@@ -58,14 +64,14 @@ For the responsive browser suite install Python Playwright with Chromium and run
 
 ## Advanced orders, classic books and market research
 
-[US shares](https://aryansaini.dev/myfinance/#stocks/AAPL) · [Equity perpetuals](https://aryansaini.dev/myfinance/#markets/AAPL/1D) · [Classic](https://aryansaini.dev/myfinance/#classic) · [Service health](https://aryansaini.dev/myfinance/#status)
+[US shares](https://myfinance.aryansaini.dev/#stocks/AAPL) · [Equity perpetuals](https://myfinance.aryansaini.dev/#markets/AAPL/1D) · [Classic](https://myfinance.aryansaini.dev/#classic) · [Service health](https://myfinance.aryansaini.dev/#status)
 
 - TradingView displays the stock and exchange delay. During release testing the public share chart reported a 15-minute delay. The optional read-only IEX helper uses your own Alpaca access locally. Download the source from the Stocks view and follow the instructions there. MyFinance never receives an API key. Run `python scripts/test-iex.py` for the offline file adapter tests.
 - For AAPL, NVDA, TSLA, MSFT and AMZN, simulated orders use the separate trade[XYZ] perpetual book. Prices can differ from share prices. This model omits leverage, funding, dividends and corporate actions.
 - Market, limit, stop market and stop limit orders share the paper ledger. Conditional orders reserve cash or units, expire after 24 hours and are checked in sequence while Markets or History is open and periodically on the server for new signed-in orders. Crossing between samples can be missed. State changes use the account revision. A gap beyond a buy stop can cause rejection for insufficient funds.
 - Classic saves two independent synthetic replay tapes on demand through the same session. The server replays up to 1,800 ticks and 300 actions before accepting a checkpoint. Restoring replaces a local book only after confirmation.
 - The monthly plan supports up to 60 outstanding bills. Recording a payment moves its amount from reserved to spent without reducing the available amount twice.
-- The hosted router measures account, market, daily and book requests through the aggregate monitor. Its public health endpoint summarizes traffic, HTTP 5xx responses and latency over 96 quarter-hour buckets. Latency uses a fixed histogram with one extra aggregate per request. The status view reports the upper edge of the p95 bucket and the number of timed samples, which can be smaller than the request count during rollout. The replay check applies the same example expense twice to a new in-memory budget and verifies that one row remains. It cannot certify customer data or bank sync. Third-party embeds are outside these checks.
+- The hosted router measures account, market, daily and book requests through the aggregate monitor. Its public health endpoint summarizes traffic, HTTP 5xx responses and latency over 96 quarter-hour buckets. Latency uses a fixed histogram with one extra aggregate per request. The sampled percentage counts monitor requests without an HTTP 5xx response. The page flags any route missing from both the current and previous 15-minute buckets. It cannot infer uptime during gaps. The status view reports the upper edge of the p95 bucket and the number of timed samples, which can be smaller than the request count during rollout. The replay check applies the same example expense twice to a new in-memory budget and verifies that one row remains. It cannot certify customer data or bank sync. Third-party embeds are outside these checks.
 - Run `python scripts/advanced-ui.py` for mobile and desktop order tickets, planned bills, classic account controls and quote outages. The browser fixtures test the stock frame container without requesting provider data.
 
 ## Strategy comparison and background orders
@@ -74,4 +80,4 @@ For the responsive browser suite install Python Playwright with Chromium and run
 - 60 US symbols are available to the local IEX adapter. It samples every five seconds using personal Alpaca access. Availability varies by exchange activity and permissions. Public widgets can be delayed. Never submit Alpaca keys to the site.
 - The deployed router calls `onTraffic(env,ctx)` on market, account and health requests. This schedules a bounded D1 scan after the response. A database lease limits starts to one per minute. Each scan examines up to 24 due accounts in a minute, with bounded catch-up up to 100 after a gap, reuses book observations per venue and symbol, and commits with an account revision check. A concurrent edit wins. Guests stay in memory. Pre-migration accounts enter the queue on their next account write. No historical or inferred fills. Expiry is evaluated even when a quote fails.
 - [Production smoke checks](../../.github/workflows/myfinance-smoke.yml) validate the deployed application, database heartbeat, BTC book and completed candle series on relevant main pushes, manual dispatch and a five-minute schedule. Only public read endpoints are used. No access to identities, portfolio values, or order IDs. This is opportunistic processing. Traffic lulls, job delays, disabled schedules and queue pressure can extend intervals. There is no always-running exchange engine or uptime guarantee.
-- Two consecutive failed scans or sustained backlog mark the service degraded. A successful scan records recovery. A heartbeat older than 30 minutes is delayed. Check [status](https://aryansaini.dev/myfinance/#status) and Actions logs on an alert. Verify market data availability and database access before re-running. Do not replay user actions. Workflow failures use GitHub Actions notification preferences. There is no separate pager.
+- Two consecutive failed scans or sustained backlog mark the service degraded. A successful scan records recovery. A heartbeat older than 30 minutes is delayed. Check [status](https://myfinance.aryansaini.dev/#status) and Actions logs on an alert. Verify market data availability and database access before re-running. Do not replay user actions. Workflow failures use GitHub Actions notification preferences. There is no separate pager.

@@ -132,6 +132,12 @@ export async function statusPanel() {
     const probes = routes.filter((t) => t.route.startsWith("smoke_"));
     const total = probes.reduce((sum, t) => sum + t.requests, 0);
     const errors = probes.reduce((sum, t) => sum + t.errors, 0);
+    const recent = ["smoke_books", "smoke_markets", "smoke_history"].every(
+      key => probes.some(t => t.route === key && t.latest >= Math.floor(at / 900000) - 1),
+    );
+    const monitor = total
+      ? `${((total - errors) * 100 / total).toFixed(2)}% of monitored requests avoided server errors (${total - errors} of ${total}). ${recent ? "All three routes sampled in the last two intervals." : "Recent coverage incomplete."}`
+      : "Waiting for monitor requests.";
     const build = /^[0-9a-f]{40}$/.test(revision)
       ? ` · <a href="https://github.com/AryanSaini26/MyFinance/commit/${revision}">Practice source ${revision.slice(0, 8)}</a>`
       : "";
@@ -139,7 +145,7 @@ export async function statusPanel() {
       '<div class="line"><h2>Storage reachable</h2><button id="probe">Refresh status</button></div><p class="caption">Rolling day · Updated ' +
       new Date(at).toLocaleString() +
       build + "</p><p>" +
-      (total ? `${total - errors} of ${total} monitor requests returned without a server error` : "Waiting for monitor requests") +
+      monitor +
       " · Budget retry test · " +
       (replayOK === true ? "1 entry after 2 imports" : replayOK === false ? "Check failed" : "No result") +
       "</p><p>Background checks · " +
@@ -196,7 +202,7 @@ export async function statusPanel() {
           );
         })
         .join("") +
-      '<p class="caption">API p95 shows the upper edge of a latency bucket. Monitor requests sample availability. The retry test uses an isolated example budget. Empty periods have no samples. Counts exclude direct WebSocket and TradingView traffic. Client validation and expired sign-ins are excluded from the server error count.</p>';
+      '<p class="caption">API p95 shows the upper edge of a latency bucket. Monitor percentages cover sampled requests in 15-minute intervals. They do not measure continuous uptime. The retry test uses an isolated example budget. Empty periods have no samples. Counts exclude direct WebSocket and TradingView traffic. Client validation and expired sign-ins are excluded from the server error count.</p>';
     if (view.isConnected)
       $("probe").onclick = () => {
         view.remove();

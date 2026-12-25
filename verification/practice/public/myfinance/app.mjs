@@ -1,4 +1,4 @@
-import { mountDesk } from "./desk.mjs?v=36";
+import { mountDesk } from "./desk.mjs?v=39";
 import { trendChoices } from "./closes.mjs";
 import { validateSeries } from "../terminal/strategy.mjs";
 import { initial, replay, tape } from "./replay.mjs";
@@ -413,7 +413,7 @@ async function refresh(after = false) {
 async function signIn(saveAfter) {
   if (location.hostname === "myfinance.aryansaini.dev") {
     ask("Continue to your account",
-      "Sign-in stays on aryansaini.dev. Your guest budget and trades stay on this device at this address. Export them first if you want a copy.",
+      "Sign-in stays on aryansaini.dev. Leaving this page clears guest budgets and trades. Export them first if you want a copy.",
       "Continue to sign-in", () => location.assign("https://aryansaini.dev/myfinance/?account=signin" + location.hash));
     return;
   }

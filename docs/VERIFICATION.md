@@ -73,7 +73,7 @@ The first attempt failed at Link-token creation with the app's sanitized 500 err
 
 ## Follow-up audit and browser demo
 
-The follow-up audit fixed workspace-state privacy, stale filter results, category/calendar validation and sanitized provider errors. Re-execution passed 20 unit tests, 11 Node/PostgreSQL integration tests, 18 Go tests with race detection and Go vet, and 3 browser workflows against the optimized application. Build, typecheck, formatting and dependency audit also passed. See FOLLOW_UP_AUDIT.md for findings and exact scope.
+See [recovery decisions](adr/002-recovery.md) and [verification workflows](../.github/workflows) for current evidence.
 
 The private Site at https://myfinance-aryan-demo.calmluck3.chatgpt.site hosts the same dashboard with a separate synthetic browser adapter, not the Node/Go/PostgreSQL backend. Its build and local browser interaction/mobile checks passed, and the native private deployment succeeded. The cloud browser reached its expected ChatGPT sign-in wall; access requires the owner's session. No real financial data or Plaid credentials are in that preview.
 
@@ -92,3 +92,11 @@ These local results supersede earlier test counts. The earlier successful remote
 ## Branding and navigation follow-up
 
 Updated Aryan Saini branding/social links, preview identity, metadata/favicon and homepage copy. The new overview-to-Transactions search regression initially exposed a workspace remount that cleared filters. Moving the dashboard into its shared Next.js layout fixed it. The subsequent optimized build, typecheck and all 3 browser workflows passed, including search navigation, delayed-next-user isolation and stale-filter protection. Formatting and whitespace checks passed. No backend schema, authentication, provider or sync algorithm changes were made in this follow-up.
+
+## Market failures and recovery
+
+The practice status page reports 15-minute windows that include every monitored market route, alongside counts and latency buckets. Separate monitor and visitor rows before interpreting errors. A partial window, a quiet period or a lack of recorded failures cannot establish availability. The current deployment revision identifies the code serving the page. Aggregates may straddle releases.
+
+A timed-out book request may recover on a different venue only for an unpinned crypto instrument. Held positions, stock perpetuals and their order checks require the original instrument. Reject expired books at execution even if a chart is visible. A completed window cached in the browser can be inspected for one additional interval with its original end time. Never turn a delayed close into a fill, a current mark or a substitute benchmark.
+
+Run `npm test` from `verification/practice` to exercise a missed candle boundary, a throttled primary, a failed alternative, duplicate order checks and expired data. The injected failures are fixtures. Provider cause counters begin at deployment and cannot reconstruct earlier transient failures.

@@ -21,6 +21,7 @@ function replayCheck() {
 function summarize(rows) {
   const histograms = new Map(), routes = [];
   for (const row of rows) {
+    if (row.route.startsWith("diag:")) continue;
     if (!row.route.startsWith("ms:")) {
       routes.push(row);
       continue;
@@ -60,6 +61,14 @@ export async function measure(route, work, env, ctx) {
       )
         .bind(bucket, route, +(response.status >= 500), +(ms >= 2000), ms, bucket, bin)
         .run();
+      // Only a fixed vocabulary reaches the counters. Never collect raw provider messages.
+      for (const [label, header] of [["failed", "Reason"], ["recovered", "Recovery"], ["primary", "Primary"]]) {
+        const cause = response.headers.get("X-Market-" + header);
+        if (!/^(timeout|throttled|provider|network|upstream|invalid|window|deadline|stale)$/.test(cause)) continue;
+        const key = ["diag", route, label, cause].join(":");
+        await env.DB.prepare("INSERT INTO practice_health(bucket,route,hits,failures,slow,elapsed) VALUES (?,?,1,0,0,0) ON CONFLICT(bucket,route) DO UPDATE SET hits=hits+1")
+          .bind(bucket, key).run();
+      }
       if (Math.random() < 0.03)
         await env.DB.prepare("DELETE FROM practice_health WHERE bucket<?")
           .bind(bucket - 96)
@@ -87,6 +96,13 @@ export async function health(r, env, revision = null) {
       {
         watch: await watchStatus(env),
         routes: summarize(results),
+        diagnostics: results.filter(r => r.route.startsWith("diag:")).map(row => {
+          const [, route, outcome, cause] = row.route.split(":");
+          return { route, outcome, cause, count: row.requests };
+        }),
+        coverage: (await env.DB.prepare(
+          "SELECT COUNT(*) AS intervals FROM (SELECT bucket FROM practice_health WHERE bucket BETWEEN ? AND ? AND route IN ('smoke_books','smoke_history','smoke_markets') AND hits>0 GROUP BY bucket HAVING COUNT(DISTINCT route)=3)",
+        ).bind(bucket - 95, bucket).all()).results[0].intervals,
         revision,
         replayOK: replayCheck(),
         at: Date.now(),

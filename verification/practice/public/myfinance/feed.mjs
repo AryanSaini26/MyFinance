@@ -33,7 +33,7 @@ export function stream(symbol, period, render, history, venue) {
   }
   async function candles() {
     try {
-      const data = await chartHistory(symbol, period, controller.signal);
+      const data = await chartHistory(symbol, period, controller.signal, Date.now(), venue);
       if (active) history(data);
     } catch {
       if (active) history(null);

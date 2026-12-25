@@ -104,7 +104,7 @@ async function checkStream(page) {
     }
     if (
       url.hostname !== "terminal.test" ||
-      !/^\/(index\.html|(desk|story)\.css|(desk|engine|feed|investor|returns|holdings|markets|history|session|depth|lens|story|strategy)\.mjs)$/.test(
+      !/^\/(index\.html|(desk|story)\.css|(desk|engine|feed|investor|returns|holdings|markets|history|session|depth|lens|story|strategy|range-measure)\.mjs)$/.test(
         url.pathname,
       )
     )
@@ -166,6 +166,13 @@ async function checkStream(page) {
   await page.goto("https://terminal.test/index.html");
 
   await page.click("#strategy-view");
+  await page.waitForSelector("#story[open]");
+  const range = page.locator("#st-chart");
+  await range.press("Shift+ArrowLeft");
+  assert.match(await page.innerText("#story .range-measure"), /Drawdown/);
+  assert.equal(await range.locator("[data-range]").count(), 1);
+  await range.press("Escape");
+  assert.equal(await range.locator("[data-range]").count(), 0);
   await page.waitForSelector("#story[open]");
   assert.match(await page.textContent("#st-title"), /Trend returned/);
   assert.equal(await page.locator("#st-comparison tbody tr").count(), 4);

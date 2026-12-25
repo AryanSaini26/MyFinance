@@ -1198,7 +1198,7 @@ export function mountDesk({ ask, expire }) {
       button.id = "tryPlan";
       button.type = "button";
       button.textContent = "Try a sample month";
-      $("plan").querySelector(".fields").before(button);
+      $("edit").after(button);
       button.onclick = () => {
         if (dirty && !example) return;
         example = !example;

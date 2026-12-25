@@ -1,4 +1,5 @@
-import { attachIex } from "./iex.mjs";
+import { listings } from "./universe.mjs";
+import { attachIex } from "./iex.mjs?v=30";
 import { stocks, isStock } from "./ledger.mjs";
 import { open, styles } from "./orders.mjs";
 export const $ = (id) => document.getElementById(id);
@@ -16,40 +17,58 @@ export function switcher(s) {
   );
 }
 export function stockPanel(s) {
-  const dark = matchMedia("(prefers-color-scheme:dark)").matches;
-  const name = stocks[s];
-  const link = "https://www.tradingview.com/symbols/NASDAQ-" + s + "/";
+  const dark = true;
+  const [exchange, name] = listings[s];
+  const link =
+    "https://www.tradingview.com/symbols/" + exchange + "-" + s + "/";
   $("panel").innerHTML =
     '<div class="switches"><a href="#markets">Crypto</a><a href="#stocks/' +
     s +
     '" aria-current="true">US stocks</a><a href="#markets/' +
-    s +
-    '/1D">Equity perps</a></div><div class="assets">' +
-    Object.entries(stocks)
-      .map(
-        ([sym, n]) =>
-          '<a href="#stocks/' +
-          sym +
-          '" ' +
-          (sym === s ? 'aria-current="true"' : "") +
-          "><b>" +
-          sym +
-          "</b><span>" +
-          n +
-          "</span></a>",
-      )
-      .join("") +
-    '</div><section class="sheet"><div class="line"><h2>' +
+    (isStock(s) ? s : "AAPL") +
+    '/1D">Equity perps</a></div><section class="sheet"><div class="lookup"><label>Find a stock or ETF<input type="search" name="ticker" id="lookup" placeholder="Symbol or company…" autocomplete="off" spellcheck="false"></label><label>US listings<select name="listing" id="listing"></select></label></div><div class="line"><h2>' +
     name +
     " · " +
     s +
     '</h2><a href="' +
     link +
-    '" target="_blank" rel="noopener noreferrer">Open on TradingView ↗</a></div><p class="caption">US shares · USD · The public feed can be delayed by 15 minutes. Check the chart for session and data delay. Prices may differ from the primary exchange.</p><div id="widget"></div><p class="caption">Stock charts are for research. The paper desk uses a separate equity perpetual contract that can trade outside US hours. Its price can differ from the share price.</p><a class="proceed" href="#markets/' +
-    s +
-    '/1D">Practice with ' +
-    s +
-    " perpetual prices →</a></section>";
+    '" target="_blank" rel="noopener noreferrer">Open on TradingView ↗</a></div><p class="caption">US shares · USD · The public feed can be delayed by 15 minutes. Check the chart for session and data delay. Prices may differ from the primary exchange.</p><div id="widget"></div><p class="caption">Stock charts are for research. The paper desk uses a separate equity perpetual contract that can trade outside US hours. Its price can differ from the share price.</p>' +
+    (isStock(s)
+      ? '<a class="proceed" href="#markets/' +
+        s +
+        '/1D">Practice with ' +
+        s +
+        " perpetual prices →</a>"
+      : "") +
+    "</section>";
+  const picker = $("listing"),
+    search = $("lookup");
+  function filter() {
+    const results = Object.entries(listings).filter(([sym, [, n]]) =>
+      (sym + " " + n).toLowerCase().includes(search.value.trim().toLowerCase()),
+    );
+    picker.replaceChildren(
+      ...results.map(
+        ([sym, [, n]]) => new Option(sym + " · " + n, sym, false, sym === s),
+      ),
+    );
+    if (!results.length) picker.add(new Option("No matches", ""));
+    else if (search.value)
+      picker.insertBefore(
+        new Option("Choose a match…", "", true, true),
+        picker.firstChild,
+      );
+    picker.disabled = !results.length;
+  }
+  filter();
+  search.oninput = filter;
+  picker.onchange = () => {
+    if (picker.value) location.hash = "#stocks/" + picker.value;
+  };
+  search.onkeydown = (e) => {
+    if (e.key === "Enter" && picker.options[1])
+      location.hash = "#stocks/" + picker.options[1].value;
+  };
   const frame = document.createElement("iframe");
   frame.title = s + " stock chart from TradingView";
   frame.referrerPolicy = "strict-origin-when-cross-origin";
@@ -57,7 +76,7 @@ export function stockPanel(s) {
     "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox";
   const conf = {
     autosize: true,
-    symbol: "NASDAQ:" + s,
+    symbol: exchange + ":" + s,
     interval: "15",
     timezone: "America/New_York",
     theme: dark ? "dark" : "light",
@@ -109,10 +128,21 @@ export async function statusPanel() {
       signal: AbortSignal.timeout(8000),
     });
     if (!r.ok) throw Error();
-    const { routes, at } = await r.json();
+    const { routes, at, watch } = await r.json();
     view.innerHTML =
       '<div class="line"><h2>Storage reachable</h2><button id="probe">Refresh status</button></div><p class="caption">Rolling day · Updated ' +
       new Date(at).toLocaleString() +
+      "</p><p>Background checks · " +
+      watch.status +
+      " · " +
+      (watch.beat
+        ? new Date(watch.beat).toLocaleString()
+        : "Waiting for the first check") +
+      (watch.incident
+        ? " · Incident since " + new Date(watch.incident).toLocaleString()
+        : watch.recovered
+          ? " · Recovered " + new Date(watch.recovered).toLocaleString()
+          : "") +
       "</p>" +
       ["books", "markets", "history", "account"]
         .map((key, i) => {
@@ -197,7 +227,7 @@ export function pendingOrders(
           "</div>",
       )
       .join("") +
-    '<p class="caption">Orders expire after 24 hours. Prices are checked while Markets or History is visible. Gaps between checks can miss crossings. Stops use the next observed quote and can slip. All fills require the full quantity at the best level.</p>';
+    '<p class="caption">Orders expire after 24 hours. Signed-in orders also get periodic background checks. Guests need Markets or History open. Gaps between checks can miss crossings. Stops use the next observed quote and can slip. All fills require the full quantity at the best level.</p>';
   if (!list.some(open)) $("orderHealth").hidden = true;
   for (const b of box.querySelectorAll("[data-drop]"))
     b.onclick = () =>

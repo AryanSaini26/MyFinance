@@ -10,7 +10,7 @@ from time import sleep
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
 
-SYMBOLS = ('AAPL', 'NVDA', 'MSFT', 'TSLA', 'AMZN')
+SYMBOLS = ('AAPL', 'NVDA', 'MSFT', 'TSLA', 'AMZN', 'META', 'GOOGL', 'AMD', 'AVGO', 'MU', 'QCOM', 'INTC', 'ARM', 'ASML', 'NFLX', 'COIN', 'MSTR', 'PLTR', 'COST', 'SHOP', 'ADBE', 'CSCO', 'AMAT', 'AMGN', 'SBUX', 'PANW', 'CRWD', 'DDOG', 'HOOD', 'QQQ', 'JPM', 'BAC', 'GS', 'V', 'MA', 'AXP', 'RY', 'TD', 'TSM', 'BABA', 'CRM', 'ORCL', 'IBM', 'UBER', 'DIS', 'KO', 'NKE', 'MCD', 'HD', 'CAT', 'BA', 'UNH', 'LLY', 'JNJ', 'XOM', 'CVX', 'SPY', 'IWM', 'GLD', 'SLV')
 URL = 'https://data.alpaca.markets/v2/stocks/quotes/latest?feed=iex&symbols=' + ','.join(SYMBOLS)
 OUTPUT = Path('myfinance-iex.json')
 

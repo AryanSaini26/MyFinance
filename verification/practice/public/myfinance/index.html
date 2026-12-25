@@ -4,15 +4,15 @@
 <title>MyFinance Practice | Investing simulator by Aryan Saini</title>
 <meta name="description" content="Plan a monthly budget in CAD, practice trading with live market data and track every simulated trade in one account.">
 <link rel="canonical" href="https://aryansaini.dev/myfinance/"><meta property="og:url" content="https://aryansaini.dev/myfinance/"><meta name="twitter:title" content="MyFinance Practice | Investing simulator by Aryan Saini">
-<meta name="theme-color" content="#f6f7f3"><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"MyFinance","url":"https://aryansaini.dev/myfinance/"}</script>
+<meta name="theme-color" content="#090c12"><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"MyFinance","url":"https://aryansaini.dev/myfinance/"}</script>
 <link rel="preload" href="/assets/web-geist.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./app.css?account=29"><script type="module" src="./app.mjs?account=29"></script></head>
+<link rel="stylesheet" href="./app.css?account=31"><link rel="stylesheet" href="./studio.css?v=30"><script type="module" src="./app.mjs?account=31"></script></head>
 <body>
 <a class="skip" href="#main">Skip to workspace</a>
-<header><div class="wrap"><a class="logo" href="/myfinance/"><img src="/terminal/mark.svg" width="29" height="29" alt="">MyFinance</a>
-<nav aria-label="Workspaces"><a id="markets" href="#markets">Markets</a><a id="budget" href="#budget">Budget</a><a id="history" href="#history">History</a><a id="replay" href="#replay">Replay</a><a id="classic" href="#classic">Classic</a></nav>
+<header><div class="wrap"><a class="logo" href="/myfinance/"><svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true"><path fill="#adf8cf" d="M2 27V14L14 2v13L2 27Zm10 6V20L24 8v13L12 33Z"/><path fill="#9889ff" d="M22 34V25L34 13v9L22 34Z"/></svg>MyFinance</a>
+<nav aria-label="Workspaces"><a id="markets" href="#markets">Markets</a><a id="strategies" href="#strategies">Strategies</a><a id="budget" href="#budget">Budget</a><a id="history" href="#history">History</a><a id="replay" href="#replay">Replay</a><a id="classic" href="#classic">Classic</a></nav>
 <button id="signin">Sign in</button><button id="logout" hidden>Sign out</button></div></header>
-<main class="wrap" id="main"><div id="desk"></div><div id="replaybody" hidden><div class="top"><div><small id="mode">Investing practice &nbsp; / &nbsp; Simulated prices</small>
+<main class="wrap" id="main"><a href="#status" id="incident" aria-live="polite" hidden></a><div id="desk"></div><div id="replaybody" hidden><div class="top"><div><small id="mode">Investing practice &nbsp; / &nbsp; Simulated prices</small>
 <h1 id="title">Six decisions. One portfolio.</h1><p id="subtitle">Start with $10,000 in paper money. Choose a position, then see the next 20 days.</p></div>
 <button id="save">Save progress</button></div>
 <div class="line account"><span id="message" role="status">Guest session · No broker or deposit required.</span><button id="restore" hidden>Load saved run</button><button id="remove" hidden>Delete saved run</button></div>

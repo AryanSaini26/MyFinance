@@ -1,3 +1,4 @@
+import { due } from "./watch.js";
 import { apply, duplicate, blank } from "../public/myfinance/ledger.mjs";
 import { book } from "./market.js";
 export async function accountAction({ r, owner, db, reply, readBody }) {
@@ -35,17 +36,19 @@ export async function accountAction({ r, owner, db, reply, readBody }) {
   if (data.length > 1400000) return reply(413);
   const saved = prior
     ? await db(
-        "UPDATE practice_accounts SET revision=?,state=? WHERE owner=? AND revision=? RETURNING revision",
+        "UPDATE practice_accounts SET revision=?,state=?,next_check=? WHERE owner=? AND revision=? RETURNING revision",
         v,
         data,
+        due(next),
         owner,
         revision,
       ).first()
     : await db(
-        "INSERT INTO practice_accounts (owner,revision,state) VALUES (?,?,?) ON CONFLICT DO NOTHING RETURNING revision",
+        "INSERT INTO practice_accounts (owner,revision,state,next_check) VALUES (?,?,?,?) ON CONFLICT DO NOTHING RETURNING revision",
         owner,
         v,
         data,
+        due(next),
       ).first();
   return saved ? reply(200, { revision: v, state: next }) : reply(412);
 }

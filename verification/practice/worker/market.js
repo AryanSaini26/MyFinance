@@ -86,10 +86,10 @@ async function candles(symbol, period, source) {
     });
     points = arr
       .filter((x) => x.s === instrument(symbol) && x.i === i)
-      .map((x) => [x.t, +x.c]);
+      .map((x) => [x.t, +x.c, +x.o, +x.h, +x.l, +x.v]);
   } else {
     const arr = await kraken(symbol, "OHLC", "interval=" + min);
-    points = arr.map((x) => [x[0] * 1000, +x[4]]);
+    points = arr.map((x) => [x[0] * 1000, +x[4], +x[1], +x[2], +x[3], +x[6]]);
   }
   points = points.filter(([t]) => t >= start && t < end);
   if (
@@ -99,7 +99,18 @@ async function candles(symbol, period, source) {
     )
   )
     throw Error();
-  return { source, points: points.map(([t, p]) => [t + step, p]) };
+  return {
+    source,
+    points: points.map(([t, p, o, h, l, v]) =>
+      l > 0 &&
+      h >= Math.max(p, o) &&
+      l <= Math.min(p, o) &&
+      v >= 0 &&
+      [h, v].every(Number.isFinite)
+        ? [t + step, p, o, h, l, v]
+        : [t + step, p],
+    ),
+  };
 }
 export async function marketData(r, path) {
   const [symbol, period, ...extra] = path.split("/");

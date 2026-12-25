@@ -1,0 +1,53 @@
+name: MyFinance production smoke
+on:
+  schedule:
+    - cron: "7,17,27,37,47,57 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "verification/practice/**"
+      - ".github/workflows/myfinance-smoke.yml"
+permissions: {}
+concurrency:
+  group: myfinance-production-smoke
+  cancel-in-progress: false
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check deployed UI, storage, order monitor and market contracts
+        run: |
+          python3 - <<'PY'
+          import json, math, time, urllib.request
+          from datetime import datetime, timezone, timedelta
+          def read(path):
+              with urllib.request.urlopen('https://aryansaini.dev' + path, timeout=10) as r:
+                  assert r.status == 200
+                  data = r.read(350000)
+                  return json.loads(data) if path.startswith('/api/') else data.decode()
+          def check():
+              assert 'id="strategies"' in read('/myfinance/'), 'missing strategy route'
+              health = read('/api/practice-health')
+              assert health['store'] == 'reachable', 'storage'
+              watch = health['watch']
+              assert watch['status'] == 'healthy', 'order monitor is ' + watch['status']
+              assert abs(time.time() - watch['beat']/1000) < 1800, 'heartbeat delayed'
+              book = read('/api/markets/BTC/book')
+              assert book['symbol'] == 'BTC' and 0 < book['bid'] < book['ask'], 'invalid spread'
+              assert abs(time.time() - book['at']/1000) < 20, 'stale BTC quote'
+              rows = read('/api/closes/BTC')['rows']
+              assert len(rows) == 204 and all(math.isfinite(r['p']) and r['p'] > 0 for r in rows), 'bad series'
+              assert rows[-1]['d'] == str(datetime.now(timezone.utc).date()-timedelta(days=1)), 'missing daily close'
+          try:
+              check()
+          except Exception:
+              time.sleep(15)
+              try:
+                  check()
+              except Exception:
+                  print('::error::MyFinance production incident. Review https://aryansaini.dev/myfinance/#status')
+                  raise
+          print('Production contract passed.')
+          PY

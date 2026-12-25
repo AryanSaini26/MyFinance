@@ -1,3 +1,4 @@
+import { watchStatus } from "./watch.js";
 const block = 900000;
 // Bounded route labels only. No IP, URL, ticker, owner or request payload.
 export async function measure(route, work, env, ctx) {
@@ -44,7 +45,12 @@ export async function health(r, env) {
       .bind(bucket - 95)
       .all();
     return Response.json(
-      { routes: results, at: Date.now(), store: "reachable" },
+      {
+        watch: await watchStatus(env),
+        routes: results,
+        at: Date.now(),
+        store: "reachable",
+      },
       { headers },
     );
   } catch {

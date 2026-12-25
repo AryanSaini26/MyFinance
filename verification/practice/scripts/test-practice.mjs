@@ -174,3 +174,6 @@ assert.equal((await dailyCloses({ method: "GET" }, "junk")).status, 404);
 console.log(
   "Daily history excludes unfinished bars and rejects stale, gapped and malformed prices.",
 );
+import { watchTests } from "./test-watch.mjs";
+await watchTests(db);
+import "./test-strategies.mjs";

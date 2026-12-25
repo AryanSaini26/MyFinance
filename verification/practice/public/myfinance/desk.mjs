@@ -1,3 +1,16 @@
+import { explore } from "./strategies.mjs";
+import { listings } from "./universe.mjs";
+import {
+  coin,
+  ribbons,
+  drawTape,
+  tape,
+  visualize,
+  incident,
+} from "./studio.mjs";
+incident();
+setInterval(incident, 120000);
+let chartMode = "candles";
 import { open, free, styles } from "./orders.mjs";
 import {
   switcher,
@@ -5,7 +18,7 @@ import {
   classicPanel,
   statusPanel,
   pendingOrders,
-} from "./panels.mjs?v=29";
+} from "./panels.mjs?v=30";
 import { planTools } from "./plans.mjs";
 import { isStock } from "./ledger.mjs";
 import {
@@ -69,19 +82,7 @@ function csv(name, lines) {
   setTimeout(() => URL.revokeObjectURL(el.href), 2000);
 }
 function graph(series) {
-  const a = series.points.map((x) => x[1]),
-    lo = Math.min(...a),
-    hi = Math.max(...a),
-    span = hi - lo || 1;
-  const pts = a.map(
-    (v, i) =>
-      ((i * 680) / (a.length - 1)).toFixed(1) +
-      "," +
-      (184 - (170 * (v - lo)) / span).toFixed(1),
-  );
-  const d = "M" + pts.join(" L"),
-    tone = a.at(-1) >= a[0] ? "#84edc7" : "#ffc192";
-  const pct = (a.at(-1) / a[0] - 1) * 100;
+  const a = series.points.map((x) => x[1]);
   const date = (t) =>
     new Date(t).toLocaleString(
       [],
@@ -89,38 +90,16 @@ function graph(series) {
         ? { hour: "numeric", minute: "2-digit" }
         : { month: "short", day: "numeric" },
     );
-  $("movement").textContent =
-    (pct >= 0 ? "+" : "") + pct.toFixed(2) + "% · closed candles";
-  $("movement").style.color = tone;
-  $("plot").innerHTML =
-    '<svg viewBox="0 0 680 198" preserveAspectRatio="none" role="img" aria-label="Closed prices from ' +
-    usd.format(a[0]) +
-    " to " +
-    usd.format(a.at(-1)) +
-    ". High " +
-    usd.format(hi) +
-    ", low " +
-    usd.format(lo) +
-    '"><defs><linearGradient id="area" x2="0" y2="1"><stop stop-color="' +
-    tone +
-    '" stop-opacity=".32"/><stop offset="1" stop-color="' +
-    tone +
-    '" stop-opacity="0"/></linearGradient></defs>' +
-    [15, 58, 101, 144, 187]
-      .map(
-        (y) =>
-          '<path d="M0 ' +
-          y +
-          'H680" stroke="#35534f" stroke-dasharray="3 5"/>',
-      )
-      .join("") +
-    '<path d="' +
-    d +
-    ' L680 198H0Z" fill="url(#area)"/><path d="' +
-    d +
-    '" fill="none" stroke="' +
-    tone +
-    '" stroke-width="2.3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
+  $("lineMode").disabled = false;
+  visualize(series, chartMode);
+  $("candles").onclick = () => {
+    chartMode = "candles";
+    graph(series);
+  };
+  $("lineMode").onclick = () => {
+    chartMode = "line";
+    graph(series);
+  };
   const view = $("plot");
   const cursor = document.createElement("div");
   cursor.className = "cursor";
@@ -143,12 +122,27 @@ function graph(series) {
         minute: "2-digit",
       }) +
       " · " +
-      price(v * 1e6);
+      price(v * 1e6) +
+      (series.points[index].length === 6
+        ? " · O " +
+          usd.format(series.points[index][2]) +
+          " H " +
+          usd.format(series.points[index][3]) +
+          " L " +
+          usd.format(series.points[index][4])
+        : "");
     view.setAttribute("aria-valuenow", index + 1);
     view.setAttribute("aria-valuetext", description);
     cursor.hidden = !visible;
-    cursor.style.left = (100 * index) / (a.length - 1) + "%";
-    put("atPrice", visible ? description : "");
+    cursor.style.left = (100 * (index + 0.5)) / a.length + "%";
+    put(
+      "atPrice",
+      visible
+        ? description
+        : "Completed intervals · " +
+            (series.points[0].length === 6 ? "Volume below · " : "") +
+            "Drag to inspect",
+    );
   }
   inspect(index, document.activeElement === view);
   view.onpointermove = view.onpointerdown = (e) => {
@@ -366,6 +360,7 @@ export function mountDesk({ ask, expire }) {
       "budget",
       "classic",
       "stocks",
+      "strategies",
       "status",
     ].includes(tab)
       ? tab
@@ -392,7 +387,9 @@ export function mountDesk({ ask, expire }) {
     $("desk").hidden = page === "replay";
     $("desk").replaceChildren();
     if (page === "replay") return;
+    $("desk").dataset.page = page;
     const title = {
+      strategies: "Strategy lab",
       markets: "Paper trading",
       classic: "Classic terminal",
       stocks: "US stocks",
@@ -431,8 +428,11 @@ export function mountDesk({ ask, expire }) {
       const p = portfolio(state.fills);
       if (page === "classic") classicPanel();
       else if (page === "status") statusPanel();
-      else if (page === "stocks") stockPanel(isStock(symbol) ? symbol : "AAPL");
-      else if (page === "budget") budget();
+      else if (page === "strategies") explore($("panel"), location.hash);
+      else if (page === "stocks") {
+        const sym = location.hash.split("/")[1];
+        stockPanel(Object.hasOwn(listings, sym) ? sym : "AAPL");
+      } else if (page === "budget") budget();
       else if (page === "markets") markets(p);
       else historyPanel(p);
     } else
@@ -440,6 +440,11 @@ export function mountDesk({ ask, expire }) {
         "panel",
         locked ? "Loading account…" : "Refresh to load your saved data.",
       );
+    if (page === "markets" && $("panel").querySelector(".switches")) {
+      $("panel")
+        .querySelector(".switches")
+        .append($("desk").querySelector(".syncbox"));
+    }
     if ($("resting")) {
       pendingOrders(state, { units, price, ask, commit }, page === "history");
       watchOrders();
@@ -554,15 +559,21 @@ export function mountDesk({ ask, expire }) {
             s +
             "/" +
             period +
-            '"><b>' +
+            '">' +
+            coin(s) +
+            "<div><b>" +
             s +
             "</b><span>" +
             n +
-            "</span></a>",
+            '</span></div><div class="spark" id="mini' +
+            s +
+            '"></div></a>',
         )
         .join("") +
       "</div>" +
       '<div class="workspace"><section class="chart"><div class="line"><strong>' +
+      coin(symbol) +
+      " " +
       names[symbol] +
       (isStock(symbol) ? " · Perp" : "") +
       ' / USD</strong><div class="toggle">' +
@@ -581,7 +592,11 @@ export function mountDesk({ ask, expire }) {
         )
         .join("") +
       "</div></div>" +
-      '<div class="mid"><span id="mark" class="big">—</span><span id="movement"></span></div><div id="atPrice"></div><div id="plot">Loading price history…</div><div class="line axis" id="ticks"></div><div class="line key"><span id="venue">Connecting…</span><span id="seriesname"></span></div></section>' +
+      '<div class="mid"><span id="mark" class="big">—</span><span id="movement"></span><div class="toggle modes"><button id="lineMode" aria-label="Line chart" title="Line chart"><svg width="21" height="18" viewBox="0 0 22 18" aria-hidden="true"><path d="M1 15 8 7l5 4 8-9" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><button id="candles" aria-label="Candlestick chart" title="Candlestick chart"><svg width="21" height="18" viewBox="0 0 22 18" stroke="currentColor" aria-hidden="true"><path d="M5 4v14m6-18v14m6-11v14"/><path stroke-width="4" d="M5 7v8m6-12v7m6-4v7"/></svg></button></div></div><div id="atPrice"></div><div class="field"><div id="plot">Loading price history…</div><div id="scale" aria-hidden="true"></div></div><div class="line axis" id="ticks"></div><div class="line key"><span id="venue">Connecting…</span><span id="seriesname"></span></div><a class="launch" href="#strategies/' +
+      (symbol === "ETH" ? "ETH" : "BTC") +
+      '">' +
+      ribbons() +
+      '<div><small>Strategy lab</small><b>Test six rules against buy &amp; hold</b></div><span aria-hidden="true">→</span></a></section>' +
       '<aside><div class="line"><h2>Order ticket</h2><small>Paper</small></div><div class="sides"><button id="buy">Buy</button><button id="sell">Sell</button></div><div class="line prices"><span>Bid <b id="bid">—</b></span><span>Ask <b id="ask">—</b></span></div>' +
       '<select name="orderType" id="orderType" aria-label="Order type"><option value="market">Market</option><option value="limit">Limit</option><option value="stop">Stop market</option><option value="stop-limit">Stop limit</option></select><div class="thresholds"><label hidden id="stLabel">Stop · USD<input type="number" inputmode="decimal" name="stopPx" id="stopPx" min="0.000001" step="0.000001"></label><label hidden id="liLabel">Limit · USD<input type="number" inputmode="decimal" name="limitPx" id="limitPx" min="0.000001" step="0.000001"></label></div>' +
       '<label for="qty">Quantity · ' +
@@ -753,7 +768,10 @@ export function mountDesk({ ask, expire }) {
           (o.limit ? " · Limit " + price(o.limit) : "") +
           ". " +
           o.source +
-          ". Checked on observed quotes while Markets or History is open. Expires in 24 hours. Stop prices are not guaranteed.";
+          (signed
+            ? ". Saved orders can fill while you’re away, even after sign-out. Background checks are periodic and may miss price changes."
+            : ". Leave Markets or History open for guest orders.") +
+          " Expires in 24 hours. Stop prices are not guaranteed.";
         return ask("Place paper order?", info, "Place order", async () => {
           let latest = current;
           if (!fresh(latest)) {
@@ -879,6 +897,7 @@ export function mountDesk({ ask, expire }) {
     const refreshMarks = setInterval(markOthers, 8000);
     function paint(q) {
       current = q;
+      if ($("venue")) $("venue").dataset.live = String(!!q);
       put("mark", q ? price((q.ask + q.bid) / 2) : "—");
       put("bid", q ? price(q.bid) : "—");
       put("ask", q ? price(q.ask) : "—");
@@ -893,14 +912,19 @@ export function mountDesk({ ask, expire }) {
       ticket();
     }
     ticket();
+    const stopTape = tape(symbol, period);
     const start = () =>
       stream(symbol, period, paint, (data) => {
-        if (data) graph(data);
-        else {
+        if (data) {
+          graph(data);
+          drawTape(symbol, data.points);
+        } else {
           const empty = document.createElement("div");
           empty.id = "plot";
           $("plot").replaceWith(empty);
           put("atPrice", "");
+          put("scale", "");
+          $("candles").disabled = $("lineMode").disabled = true;
           put("plot", "Price history unavailable. Retrying…");
           for (const id of ["movement", "seriesname", "ticks"]) put(id, "");
         }
@@ -915,6 +939,7 @@ export function mountDesk({ ask, expire }) {
     document.addEventListener("visibilitychange", visibility);
     stop = () => {
       retired = true;
+      stopTape();
       clearInterval(refreshMarks);
       cancel?.();
       document.removeEventListener("visibilitychange", visibility);

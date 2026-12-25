@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -70,7 +72,35 @@ func category(err error) string {
 	}
 }
 
+// Exact nearest rank on the most recent successful foreground operations.
+// The sample window is bounded and resets when this process restarts.
+type latencyWindow struct {
+	mu      sync.Mutex
+	values  [128]time.Duration
+	n, next int
+}
+
+func (w *latencyWindow) add(d time.Duration) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.values[w.next] = d
+	w.next = (w.next + 1) % len(w.values)
+	w.n = min(w.n+1, len(w.values))
+}
+
+func (w *latencyWindow) p95() (int64, int) {
+	w.mu.Lock()
+	values, n := w.values, w.n
+	w.mu.Unlock()
+	if n == 0 {
+		return 0, 0
+	}
+	slices.Sort(values[:n])
+	return values[(95*n-1)/100].Milliseconds(), n
+}
+
 type observations struct {
+	latency   latencyWindow
 	completed atomic.Uint64
 	failed    atomic.Uint64
 	elapsed   atomic.Uint64
@@ -87,6 +117,8 @@ func (m *observations) record(start time.Time, err error) {
 	if err != nil {
 		m.failed.Add(1)
 		slog.Warn("sync failed", "category", category(err), "duration_ms", d.Milliseconds())
+	} else {
+		m.latency.add(d)
 	}
 	m.completed.Add(1)
 }
@@ -111,6 +143,9 @@ func (m *observations) metrics(stats func() sql.DBStats, count func(context.Cont
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 		fmt.Fprintf(w, "# TYPE myfinance_sync_dead_letter_items gauge\nmyfinance_sync_dead_letter_items %d\n", n)
 		fmt.Fprintf(w, "# TYPE myfinance_sync_duration_seconds summary\nmyfinance_sync_duration_seconds_count %d\nmyfinance_sync_duration_seconds_sum %.9f\n", m.completed.Load(), float64(m.elapsed.Load())/1e9)
+		if ms, n := m.latency.p95(); n > 0 {
+			fmt.Fprintf(w, "# TYPE myfinance_sync_recent_success_p95_seconds gauge\nmyfinance_sync_recent_success_p95_seconds %.3f\n# TYPE myfinance_sync_recent_success_samples gauge\nmyfinance_sync_recent_success_samples %d\n", float64(ms)/1000, n)
+		}
 		fmt.Fprintf(w, "# TYPE myfinance_sync_errors_total counter\nmyfinance_sync_errors_total %d\n", m.failed.Load())
 		fmt.Fprintf(w, "# TYPE myfinance_recovery_errors_total counter\nmyfinance_recovery_errors_total %d\n", m.recovery.Load())
 		fmt.Fprintf(w, "# TYPE myfinance_scheduler_errors_total counter\nmyfinance_scheduler_errors_total %d\n", m.scheduler.Load())

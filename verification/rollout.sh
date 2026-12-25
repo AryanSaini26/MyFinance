@@ -60,17 +60,19 @@ kubectl wait --for=condition=Ready pod/load --timeout=120s
 kubectl exec load -- wget -qO- http://sync:8080/health
 kubectl exec load -- sh -c 'while true; do if wget -T 2 -qO- http://sync:8080/health >/dev/null; then echo ok; else echo miss; fi; sleep 0.2; done' >"$work/load" &
 load_pid=$!
-start=$(date +%s%3N)
+# Wall clocks can step backwards during a runner clock correction.
+monotonic_ms() { python3 -c 'import time; print(time.monotonic_ns() // 1_000_000)'; }
+start=$(monotonic_ms)
 kubectl patch deployment sync --type=json -p='[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/missing"}]'
 for i in {1..60}; do
   if kubectl get events --field-selector reason=Unhealthy -o jsonpath='{.items[*].message}' | grep -q '404'; then break; fi
   sleep 1
 done
 kubectl get events --field-selector reason=Unhealthy -o jsonpath='{.items[*].message}' | grep -q '404'
-detected=$(date +%s%3N)
+detected=$(monotonic_ms)
 kubectl rollout undo deployment/sync
 kubectl rollout status deployment/sync --timeout=120s
-rolled=$(date +%s%3N)
+rolled=$(monotonic_ms)
 test "$(kubectl get deployment sync -o jsonpath='{.spec.template.spec.containers[0].readinessProbe.httpGet.path}')" = /health
 kubectl exec load -- wget -qO- http://sync:8080/health
 kill "$load_pid"

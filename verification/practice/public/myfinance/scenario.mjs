@@ -28,7 +28,7 @@ function settle(date, delay, holiday) {
 // Integer CAD cents. The hypothetical transfer converts US$1,000 at a rate
 // in Canadian cents per dollar, then takes a C$10 fee. Posted cash is fixed.
 export function scenario(base, { delay = 0, holiday = "", rate = 135, cut = false,
-  rent = false, extra = 0, when = base.start, buffer = 10000 } = {}) {
+  rent = false, extra = 0, when = base.start, buffer = 10000, skipIfShort = false } = {}) {
   const { start, opening } = base, end = dateAt(start, 89);
   if (!Number.isInteger(delay) || delay < 0 || delay > 31 ||
       ![130, 135, 140].includes(rate) || (holiday && !dayOK(holiday)) ||
@@ -53,6 +53,7 @@ export function scenario(base, { delay = 0, holiday = "", rate = 135, cut = fals
     let minimum = balance;
     while (events[index]?.date === date) {
       const e = events[index++];
+      if (skipIfShort && e.label === "Savings transfer" && balance + e.amount < 0) continue;
       balance += e.amount;
       entries.push({ ...e, balance });
       minimum = Math.min(minimum, balance);
@@ -99,6 +100,7 @@ export function mountScenario(element, month, plan, months, guest = false) {
         <label id="scenarioRate">CAD per US$1<select name="rate"><option value="135">1.35</option><option value="130">1.30</option><option value="140">1.40</option></select></label>
         <label id="scenarioPay">Net pay<select name="cut"><option value="">As planned</option><option value="cut">20% less</option></select></label>
         <label>Scheduled rent<select name="rent"><option value="">As planned</option><option value="raise">C$250 more</option></select></label>
+        <label id="scenarioFunding">Savings transfers<select name="funding"><option value="planned">As scheduled</option><option value="skip">Skip if short</option></select></label>
         <label>Extra cost · CAD<input type="number" min="0" max="10000000" step="0.01" inputmode="decimal" name="extra" value="0"></label>
         <label>Cost date<input type="date" name="when" required></label>
       </div>
@@ -120,6 +122,8 @@ export function mountScenario(element, month, plan, months, guest = false) {
     const base = current(), fx = base.events.some(e => e.label === wire);
     find("#scenarioRate").hidden = !fx;
     find("#scenarioPay").hidden = fx;
+    find("#scenarioFunding").hidden = !base.events.some(e => e.label === "Savings transfer");
+    f.funding.value = "planned";
     f.rent.disabled = !base.events.some(e => e.label === "Rent");
     f.delay.disabled = !base.events.some(e => [wire, "Paycheque"].includes(e.label));
     f.when.min = f.when.value = base.start;
@@ -138,17 +142,24 @@ export function mountScenario(element, month, plan, months, guest = false) {
       const base = current(), buffer = amount(f.buffer), rate = +f.rate.value;
       const a = scenario(base, { buffer });
       const settings = { buffer, rate, cut: !!f.cut.value, rent: !!f.rent.value, extra: amount(f.extra),
-        when: f.when.value, holiday: f.holiday.value, delay: +f.delay.value };
+        when: f.when.value, holiday: f.holiday.value, delay: +f.delay.value, skipIfShort: f.funding.value === "skip" };
       const b = scenario(base, settings);
-      const first = b.days.find(d => d.date === b.first) ?? b.days.find(d => d.minimum === b.low);
+      const first = b.days.find(d => d.minimum === b.low);
+      const lowEvent = first.entries.find(e => e.balance === b.low)?.label ?? "Opening cash";
+      const saving = e => e.label === "Savings transfer";
+      const transfers = b.days.flatMap(d => d.entries.filter(saving));
+      const skipped = base.events.filter(saving).length - transfers.length;
+      const funding = skipped ? "Skipped " + skipped + " savings transfer" + (skipped === 1 ? "" : "s") + " for insufficient cash." :
+        transfers.some(e => e.balance < 0) ? "At least one savings transfer needs funding. Try “Skip if short”." : "";
       const transfer = base.events.find(e => e.label === wire);
       const summary = (label, key, format = money) => `<div><span>${label}</span><strong>${format(b[key])}</strong><span>Base ${format(a[key])}</span></div>`;
-      const focus = b.first ? `${money(-first.minimum)} short on ${day(first.date)}` : `No shortfall · lowest on ${day(first.date)}`;
+      const focus = `${lowEvent} · low of ${money(first.minimum)} on ${day(first.date)} · close ${money(first.balance)}`;
       const explain = transfer ? `US$1,000 at a fictional ${(rate / 100).toFixed(2)} CAD per USD, less a C$10 fee. ${money(1000 * rate - 1000)} arrives ${day(settle(transfer.date, settings.delay, settings.holiday))}${settings.delay ? " instead of May 4" : ""}.` : "Uses dated bills, expenses and your cash calendar. A rent increase applies only to scheduled rent.";
       const friday = a.days[4].balance === b.days[4].balance ? `Both schedules end May 7 at ${money(b.days[4].balance)}.` : `May 7 close ${money(b.days[4].balance)} · Base ${money(a.days[4].balance)}.`;
       result.innerHTML = `<p>${day(base.start)} – ${day(f.when.max)} · Opening cash ${money(base.opening)}</p>
         <div class="cf-summary">${summary("Lowest", "low")}${summary("Closing", "balance")}${summary("Days below", "below", String)}${summary("First shortfall", "first", value => value ? day(value) : "None")}</div>
         <details class="thesis"><summary>${focus} · See entries</summary><div id="scenarioEvents"></div><p>${explain}</p></details>
+        ${funding ? "<p>" + funding + "</p>" : ""}
         <p>${transfer ? friday : ""} ${b.low < buffer ? `Add ${money(buffer - b.low)} at the start to keep at least ${money(buffer)} throughout.` : `Cash stays at or above ${money(buffer)}.`} Days below include the opening balance. Payments clear before deposits. Delays skip weekends and the holiday you choose.</p>
         <label>Inspect a day<input type="date" min="${base.start}" max="${f.when.max}" value="${first.date}"></label>
         <div id="scenarioDay"></div>`;

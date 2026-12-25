@@ -196,14 +196,32 @@ export function reflected(state, action) {
   const same = (row) =>
     row.id === action.id &&
     ["amount", "day", "kind"].every((k) => row[k] === action[k]);
+  const samePlan = () =>
+    !!m &&
+    m.income === action.income &&
+    m.goal === action.goal &&
+    m.limits.length === action.limits.length &&
+    m.limits.every((v, i) => v === action.limits[i]);
+  const sameFlow = () => {
+    if (!m) return false;
+    if (!m.flow || !action.flow) return !m.flow && !action.flow;
+    return Object.entries(validateFlow(action.flow, action.month)).every(
+      ([k, v]) => m.flow[k] === v,
+    );
+  };
   switch (action.type) {
     case "plan":
-      return (
-        !!m &&
-        m.income === action.income &&
-        m.goal === action.goal &&
-        m.limits.every((v, i) => v === action.limits[i])
-      );
+      return samePlan();
+    case "restoreMonth":
+      // The worker generates new IDs. Compare the ordered CSV entries,
+      // including repeated purchases and their exact amounts in cents.
+      return samePlan() && sameFlow() && ["expenses", "bills"].every((key) => {
+        const rows = m[key] || [];
+        return rows.length === action[key].length && rows.every((row, i) => {
+          const [day, kind, amount] = action[key][i];
+          return row.day === day && row.kind === kind && row.amount === amount;
+        });
+      });
     case "expense":
       return !!m?.expenses.some(same);
     case "bill":
@@ -218,13 +236,7 @@ export function reflected(state, action) {
           row.id === action.id && (!action.paidOn || row.day === action.paidOn),
       );
     case "schedule":
-      return (
-        !!m &&
-        JSON.stringify(m.flow ?? null) ===
-          JSON.stringify(
-            action.flow ? validateFlow(action.flow, action.month) : null,
-          )
-      );
+      return sameFlow();
     case "note":
       return state.fills.some(
         (f) => f.id === action.id && f.note === action.note.trim(),

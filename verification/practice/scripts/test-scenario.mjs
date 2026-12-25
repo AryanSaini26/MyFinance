@@ -11,6 +11,27 @@ function compare(base, settings = {}) {
   return result;
 }
 const original = structuredClone(may);
+const sameDay = { ...example, opening: 0, moving: 0, weekly: 0, rent: 130000,
+  payday: "2027-05-01", pay: 350000, every: 0 };
+const bridged = project("2027-05", sameDay);
+assert.equal(bridged.low.label, "Rent");
+assert.equal(bridged.low.balance, -130000);
+assert.deepEqual(bridged.days[0], { date: "2027-05-01", minimum: -130000, balance: 220000 });
+const noCash = { ...sameDay, rent: 0, pay: 0, transfer: 60000, target: 60000 };
+const nominal = project("2027-05", noCash);
+assert.equal(nominal.balance, -60000);
+assert.equal(nominal.savings, 60000);
+assert.equal(nominal.reached, null);
+assert.equal(nominal.unfunded[0].date, "2027-05-28");
+const skip = project("2027-05", noCash, {}, 30, 0, 0, "2027-05-01", { skipIfShort: true });
+assert.deepEqual([skip.balance, skip.savings, skip.reached, skip.skipped.length], [0, 0, null, 1]);
+const covered = project("2027-05", { ...noCash, opening: 60000 });
+assert.equal(covered.reached, "2027-05-28");
+assert.equal(covered.unfunded.length, 0);
+const shortSchedule = snapshot("2027-05", { flow: noCash, expenses: [] });
+assert.equal(scenario(shortSchedule).low, -180000);
+assert.equal(scenario(shortSchedule, { skipIfShort: true }).low, 0);
+assert.equal(scenario(shortSchedule, { skipIfShort: true }).balance, 0);
 const onTime = compare(may), late = compare(may, { delay: 2 });
 assert.deepEqual(onTime.days.slice(0, 5).map(d => d.balance), [105000, 239000, 109000, 109000, 89000]);
 assert.deepEqual(late.days.slice(0, 5).map(d => d.balance), [105000, 105000, -25000, 109000, 89000]);

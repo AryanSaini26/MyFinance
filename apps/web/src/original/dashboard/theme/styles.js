@@ -40,7 +40,7 @@ export const globalStyles = {
       300: "#F4F7FE",
       400: "#E9EDF7",
       500: "#a2b6b1",
-      600: "#b2c4bf",
+      600: "#A7B7C2",
       700: "#70938b",
       800: "#70938b",
       900: "#172925",
@@ -70,9 +70,9 @@ export const globalStyles = {
       400: "#3652ba",
       500: "#1b3bbb",
       600: "#354943",
-      700: "#222e2c",
-      800: "#17201f",
-      900: "#101615",
+      700: "#1D2A33",
+      800: "#141D24",
+      900: "#0D1318",
     },
     gray: {
       100: "#FAFCFE",
@@ -82,14 +82,14 @@ export const globalStyles = {
     global: (props) => ({
       body: {
         bg: mode("secondaryGray.300", "navy.900")(props),
-        fontFamily: "DM Sans",
-        letterSpacing: "-0.5px",
+        fontFamily: "Geist, system-ui, sans-serif",
+        letterSpacing: "-0.01em",
       },
       input: {
-        color: "gray.700",
+        color: mode("gray.700", "white")(props),
       },
       html: {
-        fontFamily: "DM Sans",
+        fontFamily: "Geist, system-ui, sans-serif",
       },
     }),
   },

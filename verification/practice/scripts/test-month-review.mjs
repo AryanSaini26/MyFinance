@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { apply, blank, portfolio } from "../public/myfinance/ledger.mjs";
 import { pace } from "../public/myfinance/plans.mjs";
+import { example as calendar } from "../public/myfinance/cashflow.mjs";
 import {
   breakdown,
   parseMonth,
@@ -56,6 +57,30 @@ assert.equal(
   360,
 );
 assert.throws(() => apply({ months: { [month]: plan }, fills: [] }, data));
+// After a lost response the read-back IDs differ from the local preview.
+// Repeated purchases, a single changed cent and the calendar all matter.
+const restore = parseMonth(csv({
+  ...plan,
+  expenses: [row(250), row(250)],
+  bills: [row(600)],
+  flow: { ...calendar, payday: month + "-10" },
+})).data;
+const restored = apply(blank(), restore);
+assert.ok(reflected(restored, restore));
+assert.ok(!reflected(blank(), restore));
+assert.ok(!reflected(restored, { ...restore, flow: null }));
+for (const change of [
+  (m) => m.expenses.pop(),
+  (m) => m.expenses[1].amount++,
+  (m) => m.bills[0].kind++,
+  (m) => m.limits[0]++,
+  (m) => m.flow.opening--,
+  (m) => m.flow.every = 7,
+]) {
+  const different = structuredClone(restored);
+  change(different.months[month]);
+  assert.ok(!reflected(different, restore));
+}
 for (let i = 1; i <= 1000; i++) {
   const p = {
     ...plan,
@@ -123,6 +148,7 @@ export async function checkMonthAPI(req, session) {
   assert.deepEqual((await req("account", 200, session)).state, blank());
   const a = await save(data, "new");
   assert.equal(csv(a.state.months[month]), csv(large));
+  assert.ok(reflected(a.state, data));
   await save(data, "new", 412);
   await save(data, a.revision, 422);
   const update = {

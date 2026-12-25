@@ -1,33 +1,58 @@
 import {showReplay} from "./receipt.mjs";
 import { listings } from "./universe.mjs";
 import { attachIex } from "./iex.mjs?v=30";
-import { stocks, isStock } from "./ledger.mjs";
+import { names, stocks, isStock } from "./ledger.mjs";
 import { open, styles } from "./orders.mjs";
 export const $ = (id) => document.getElementById(id);
-export function switcher(s) {
-  return (
-    '<div class="switches"><a href="#markets" ' +
-    (!isStock(s) ? 'aria-current="true"' : "") +
-    '>Crypto</a><a href="#stocks/' +
-    (isStock(s) ? s : "AAPL") +
-    '">US stocks</a><a href="#markets/' +
-    (isStock(s) ? s : "AAPL") +
-    '/1D" ' +
-    (isStock(s) ? 'aria-current="true"' : "") +
-    ">Equity perps</a></div>"
-  );
+export function switcher(s, period) {
+  const equity = isStock(s);
+  const stock = equity ? s : "AAPL";
+  const crypto = equity ? "BTC" : s;
+  return `<div class="switches">
+    <a href="#markets/${crypto}/${period}" ${equity ? "" : 'aria-current="true"'}>Crypto</a>
+    <a href="#stocks/${stock}">US stocks</a>
+    <a href="#markets/${stock}/${period}" ${equity ? 'aria-current="true"' : ""}>Equity perps</a>
+  </div>`;
+}
+export function unavailableMarket(s, period, shares) {
+  const listing = Object.hasOwn(listings, s);
+  const desk = Object.hasOwn(names, s);
+  const alternative = listing
+    ? `<a class="cta" href="#stocks/${s}">Research ${s} shares</a>`
+    : desk ? `<a class="cta" href="#markets/${s}/${period}">Open the ${s} paper desk</a>` : "";
+  const choices = stock => Object.keys(names).filter(t => isStock(t) === stock)
+    .map(t => `<a href="#markets/${t}/${period}">${t}</a>`).join("");
+  $("panel").innerHTML = `<section class="sheet" id="unavailableMarket">
+    <h2>${shares ? "US listing" : "Paper contract"} unavailable</h2>
+    <p role="status"></p>${alternative}
+    <div class="contract-choices"><h3>Choose a paper market</h3>
+      <div class="toggle">${choices(false)}</div>
+      <div class="toggle">${choices(true)}</div>
+    </div>
+    <a href="#stocks">Browse US stocks and ETFs →</a>
+  </section>`;
+  $("unavailableMarket").querySelector("p").textContent =
+    (s === "UNAVAILABLE" ? "This symbol" : s) + " is not available " +
+    (shares ? "in the US listings." : "for paper trading.");
 }
 export function stockPanel(s) {
   const dark = true;
   const [exchange, name] = listings[s];
+  const contracts = isStock(s)
+    ? `<a href="#markets/${s}/1D">Equity perps</a></div>`
+    : `<button type="button" id="chooseContract" aria-expanded="false" aria-controls="contracts">Equity perps</button></div>
+       <div class="contract-choices" id="contracts" hidden>
+         <p class="caption">There’s no ${s} perpetual on this desk. Choose a paper contract or stay on the ${s} chart.</p>
+         <div class="toggle">${Object.keys(stocks).map(ticker =>
+           `<a href="#markets/${ticker}/1D">${ticker}</a>`).join("")}</div>
+       </div>`;
   const link =
     "https://www.tradingview.com/symbols/" + exchange + "-" + s + "/";
   $("panel").innerHTML =
     '<div class="switches"><a href="#markets">Crypto</a><a href="#stocks/' +
     s +
-    '" aria-current="true">US stocks</a><a href="#markets/' +
-    (isStock(s) ? s : "AAPL") +
-    '/1D">Equity perps</a></div><section class="sheet"><div class="lookup"><label>Find a stock or ETF<input type="search" name="ticker" id="lookup" placeholder="Symbol or company…" autocomplete="off" spellcheck="false"></label><label>US listings<select name="listing" id="listing"></select></label></div><div class="line"><h2>' +
+    '" aria-current="true">US stocks</a>' + contracts +
+    '<section class="sheet"><div class="lookup"><label>Find a stock or ETF<input type="search" name="ticker" id="lookup" placeholder="Symbol or company…" autocomplete="off" spellcheck="false"></label><label>US listings<select name="listing" id="listing"></select></label></div><div class="line"><h2>' +
     name +
     " · " +
     s +
@@ -42,6 +67,12 @@ export function stockPanel(s) {
         " perpetual prices →</a>"
       : "") +
     "</section>";
+  const chooser = $("chooseContract");
+  if (chooser) chooser.onclick = () => {
+    const options = $("contracts");
+    options.hidden = !options.hidden;
+    chooser.setAttribute("aria-expanded", String(!options.hidden));
+  };
   const picker = $("listing"),
     search = $("lookup");
   function filter() {
@@ -67,7 +98,7 @@ export function stockPanel(s) {
     if (picker.value) location.hash = "#stocks/" + picker.value;
   };
   search.onkeydown = (e) => {
-    if (e.key === "Enter" && picker.options[1])
+    if (e.key === "Enter" && search.value.trim() && picker.options[1]?.value)
       location.hash = "#stocks/" + picker.options[1].value;
   };
   const frame = document.createElement("iframe");
@@ -114,14 +145,19 @@ export function stockPanel(s) {
 }
 export function classicPanel() {
   $("panel").innerHTML =
-    '<div class="line"><p>Open <b>Account</b> inside the terminal to save or restore Practice A and B. Synthetic trades stay separate from the live paper balance.</p><a href="/terminal/">Full screen ↗</a></div><iframe class="classic-view" src="/terminal/" title="Classic paper trading terminal"></iframe>';
+    '<div class="line"><p>Open <b>Account</b> inside the terminal to save or restore Practice A and B. Synthetic trades stay separate from the live paper balance.</p><a href="/terminal/" target="_blank" rel="noopener">Full screen ↗</a></div><iframe class="classic-view" src="/terminal/" title="Classic paper trading terminal"></iframe>';
 }
 export async function statusPanel() {
   const panel = $("panel"),
+    checks = document.createElement("div"),
     view = document.createElement("section");
   view.className = "sheet";
   view.textContent = "Checking service health…";
-  panel.append(view);
+  checks.append(view);
+  panel.append(checks);
+  // The replay has its own datastore, deadline and historical fallback.
+  // Replacing the practice result must never erase a completed replay.
+  void showReplay(checks);
   try {
     const r = await fetch("/api/practice-health", {
       cache: "no-store",
@@ -140,7 +176,7 @@ export async function statusPanel() {
       ? `${((total - errors) * 100 / total).toFixed(2)}% of monitored requests avoided server errors (${total - errors} of ${total}). ${recent ? "All three routes sampled in the last two intervals." : "Recent coverage incomplete."}`
       : "Waiting for monitor requests.";
     const build = /^[0-9a-f]{40}$/.test(revision)
-      ? ` · <a href="https://github.com/AryanSaini26/MyFinance/commit/${revision}">Practice source ${revision.slice(0, 8)}</a>`
+      ? ` · <a href="https://github.com/AryanSaini26/MyFinance/commit/${revision}" target="_blank" rel="noopener">Practice source ${revision.slice(0, 8)}</a>`
       : "";
     view.innerHTML =
       '<div class="line"><h2>Storage reachable</h2><button id="probe">Refresh status</button></div><p class="caption">Rolling day · Updated ' +
@@ -208,15 +244,15 @@ export async function statusPanel() {
         })
         .join("") +
       '<p class="caption">API p95 shows the upper edge of a latency bucket. Monitor percentages cover sampled requests in 15-minute intervals. They do not measure continuous uptime. The retry test uses an isolated example budget. Empty periods have no samples. Counts exclude direct WebSocket and TradingView traffic. Client validation and expired sign-ins are excluded from the server error count.</p>';
-    if (view.isConnected) showReplay(view);
-    if (view.isConnected)
-      $("probe").onclick = () => {
-        view.remove();
-        statusPanel();
-      };
   } catch {
-    view.textContent = "Status unavailable. Reload to retry.";
+    view.innerHTML =
+      '<div class="line"><h2>Practice service</h2><button id="probe">Refresh status</button></div>' +
+      '<p role="status">Status unavailable. Storage, market and order checks could not be read.</p>';
   }
+  view.querySelector("#probe").onclick = () => {
+    checks.remove();
+    statusPanel();
+  };
 }
 export function pendingOrders(
   state,
@@ -248,7 +284,12 @@ export function pendingOrders(
           styles[o.kind] +
           " · " +
           units(o.units) +
-          " units</p></div><div>" +
+          " units</p>" +
+          (open(o) ? '<p class="order-reserve">Reserved ' +
+            (o.side === "buy" ? "US$" + (o.reserve / 100).toLocaleString("en-US", {
+              minimumFractionDigits: 2, maximumFractionDigits: 2,
+            }) : units(o.units) + " " + o.symbol) + "</p>" : "") +
+          "</div><div>" +
           (o.stop ? "Stop " + price(o.stop) : "") +
           (o.limit ? "<p>Limit " + price(o.limit) + "</p>" : "") +
           "</div><div>" +

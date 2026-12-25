@@ -874,3 +874,56 @@ body .mx {
     font-size: 13px;
   }
 }
+/* The same semantic roles are consumed by the standalone examples and adapters. */
+:root {
+  --mf-canvas: #0d1318;
+  --mf-surface: #141d24;
+  --mf-raised: #1d2a33;
+  --mf-line: #2b3842;
+  --mf-text: #f1f5f7;
+  --mf-muted: #a7b7c2;
+  --mf-action: #69dfc2;
+  --mf-select: #183934;
+  --mf-focus: #94bfff;
+  --mf-warn: #f1c378;
+  --mf-loss: #ff9099;
+  --mf-font: Geist, "Geist Sans", system-ui, sans-serif;
+  --mf-panel-radius: 12px;
+  --mf-control-radius: 8px;
+}
+body .mx {
+  --paper: var(--mf-canvas);
+  --mx-bg: var(--mf-surface);
+  --wash: var(--mf-raised);
+  --mx-line: var(--mf-line);
+  --ink: var(--mf-text);
+  --mx-dim: var(--mf-muted);
+  --jade: var(--mf-action);
+  --mx-mint: var(--mf-action);
+  --tint: var(--mf-select);
+  --on: var(--mf-canvas);
+  --border: #3a4b57;
+  --warn: var(--mf-warn);
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--mf-font);
+  font-variant-numeric: tabular-nums;
+}
+body .mx .mx-shell :is(.mx-panel, .surface, .mx-box) {
+  border-radius: var(--mf-panel-radius);
+  box-shadow: none;
+}
+body .mx .mx-shell nav button,
+body .mx :is(input, select, textarea) {
+  border-radius: var(--mf-control-radius);
+}
+body .mx .mx-shell nav button {
+  min-height: 44px;
+}
+body .mx :focus-visible {
+  outline: 3px solid var(--mf-focus);
+  outline-offset: 3px;
+}
+body .mx .mx-shell .mx-panel {
+  background: var(--mx-bg);
+}

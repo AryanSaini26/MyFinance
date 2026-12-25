@@ -117,6 +117,78 @@ def guest(browser,width):
     assert not requests,requests
     p.close()
 
+def match_rent(browser, width):
+    p, fits = page_for(browser, width, serve)
+    p.click("#tryPlan")
+    p.click("#plan [data-write]")
+    p.click("#dueList summary")
+    p.fill("#billAmount", "1300")
+    p.fill("#due", month + "-01")
+    p.select_option("#billKind", label="Housing")
+    p.click("#billForm [data-write]")
+    assert p.inner_text("#available") == "$1,600.00"
+    bill = p.locator("[data-pay]").get_attribute("data-pay")
+
+    def upload(text):
+        if not p.locator(".statement").evaluate("el => el.open"):
+            p.click(".statement summary")
+        p.locator("#chooseCSV:enabled").wait_for()
+        p.set_input_files("#statementFile", {"name":"fictional.csv", "mimeType":"text/csv", "buffer":text.encode()})
+        p.locator("#postCSV").wait_for()
+
+    statement = f"Date,Amount,Category\n{month}-01,-1300,Housing"
+    upload(statement)
+    decision = ".review-choice select"
+    assert p.is_disabled("#postCSV")
+    p.select_option(decision, "purchase")
+    assert "C$300.00" in p.inner_text("#csvImpact")
+    p.select_option(decision, bill)
+    assert "Available stays at C$1,600.00" in p.inner_text("#csvImpact")
+    fits("match-reserve")
+    p.click("#postCSV")
+    assert p.inner_text("#available") == "$1,600.00"
+    assert p.locator("[data-pay]").count() == 0
+    assert p.locator("[data-remove]").count() == 1
+    p.click(".statement summary")
+    p.locator("#csvReceipt").wait_for()
+    assert "from reserved to spent" in p.inner_text("#csvReceipt")
+    p.click("#undoCSV")
+    assert p.locator("[data-pay]").get_attribute("data-pay") == bill
+    assert p.locator("[data-remove]").count() == 0
+    p.click("[data-pay]")
+    p.click("#confirm")
+    upload(statement)
+    assert p.is_disabled("#postCSV")
+    assert "1 possible match" in p.inner_text(".statement")
+    assert p.inner_text("#available") == "$1,600.00"
+    p.click(".statement-rows label")
+    assert p.inner_text("#postCSV") == "Add 1 · $1,300.00"
+    p.click("#postCSV")
+    assert p.inner_text("#available") == "$300.00"
+    assert p.locator("[data-remove]").count() == 2
+    p.click(".statement summary")
+    p.click("#undoCSV")
+    assert p.inner_text("#available") == "$1,600.00"
+    assert p.locator("[data-remove]").count() == 1
+    upload(f"date,transaction,description,amount,balance,currency\n"
+           f"{month}-02,INTERNAL_TRANSFER_OUT,Account,-300,700,CAD\n"
+           f"{month}-03,TRANSFER_OUT,Account,-50,650,CAD\n"
+           f"{month}-04,CREDIT_CARD_PAYMENT,Payment,-50,600,CAD")
+    p.get_by_text("3 excluded", exact=False).first.wait_for()
+    assert p.is_disabled("#postCSV")
+    assert p.inner_text("#available") == "$1,600.00"
+    fits("excluded-transfers")
+    p.click("#cancelCSV")
+    upload(f"Date,Description,Amount\n{month}-05,E-transfer to merchant,-11")
+    assert p.is_disabled("#postCSV")
+    p.select_option(decision, "skip")
+    assert p.is_disabled("#postCSV")
+    p.select_option(decision, "purchase")
+    assert p.is_enabled("#postCSV")
+    p.click("#cancelCSV")
+    fits("held-transfer")
+    p.close()
+
 def account(browser,width):
     now=int(time.time()*1000)
     def trade(i, px, side, days):
@@ -185,10 +257,127 @@ def account(browser,width):
     assert p.locator("#trades .row").count()==2 and p.input_value("#horizon")=="7"
     p.close()
 
+def recovery(browser,width):
+    """A failed read-back, conflicting drafts and a lost restore response."""
+    plan=dict(income=350000,goal=60000,limits=[0]*6,expenses=[],bills=[])
+    saved=dict(revision="initial",state=dict(months={month:plan},fills=[]))
+    writes=[]
+    first_read=True
+    def handle(r):
+        nonlocal first_read
+        req=r.request
+        if req.url.endswith("/api/practice/session"): return r.fulfill(json={"signedIn":True})
+        if req.url.endswith("/api/practice/replay"): return r.fulfill(json={"revision":None,"state":None})
+        if not req.url.endswith("/api/practice/account"): return serve(r)
+        if req.method=="GET":
+            if writes and first_read:
+                first_read=False
+                return r.fulfill(status=503,json={})
+            return r.fulfill(json=saved)
+        assert req.headers["if-match"]=='"'+saved["revision"]+'"'
+        data=req.post_data_json
+        writes.append(data)
+        saved["revision"]="version-"+str(len(writes))
+        if len(writes) in (1,3,7):
+            plan["income"]+=10000
+            return r.fulfill(status=412,json={})
+        if data["type"]=="expense":
+            plan["expenses"].append({k:data[k] for k in ("id","day","kind","amount")})
+        elif data["type"]=="schedule":
+            plan["flow"]=data["flow"]
+        elif data["type"]=="clear":
+            del saved["state"]["months"][month]
+        else:
+            assert data["type"]=="restoreMonth"
+            # A successful import has worker-generated IDs, then the reply is lost.
+            plan["expenses"][0]["id"]="a69bb5b2-d444-485c-ab6f-ca1bc16f6349"
+            saved["state"]["months"][month]=plan
+            return r.abort()
+        r.fulfill(json=saved)
+    p,fits=page_for(browser,width,handle)
+    p.evaluate("location.hash='#activity/"+month+"'")
+    p.click("details:has(#add) > summary")
+    p.fill("#amount","14.65")
+    p.click("#add [data-write]")
+    p.get_by_role("button",name="Check again").click()
+    p.get_by_role("button",name="Review latest").wait_for()
+    p.fill("#amount","14.75")
+    p.click("#reviewChanges")
+    p.click("#confirm")
+    assert len(writes)==1 and p.is_visible("#amount") and p.input_value("#amount")=="14.75"
+    p.click("#add [data-write]")
+    p.wait_for_selector("[data-remove]")
+    assert writes[0]["id"]==writes[1]["id"] and writes[1]["amount"]==1475
+    p.evaluate("location.hash='#budget/"+month+"/schedule'")
+    p.fill("#cf-opening","-9.40")
+    p.select_option("#cf-every","14")
+    p.fill("#cf-payday",month+"-13")
+    p.click("#flowForm [data-write]")
+    p.click("#reviewChanges")
+    p.click("#confirm")
+    assert len(writes)==3 and p.is_visible("#cf-opening")
+    assert p.input_value("#cf-opening")=="-9.40" and p.input_value("#cf-every")=="14"
+    p.click("#flowForm [data-write]")
+    p.get_by_text("Cash calendar saved",exact=False).wait_for()
+    assert writes[2]==writes[3]
+    with p.expect_download() as exported: p.click("#budgetCSV")
+    p.click("#clearMonth")
+    p.click("#confirm")
+    p.set_input_files("#monthFile",{"name":"month.csv","mimeType":"text/csv",
+        "buffer":exported.value.path().read_bytes()})
+    p.click("#confirm")
+    p.get_by_text("Confirmed in the saved account",exact=False).wait_for()
+    assert len(writes)==6 and p.locator("[data-remove]").count()==1
+    p.click("[data-adjust=expense]")
+    p.fill("#amount","11.50")
+    p.click("#add [data-write]")
+    p.wait_for_selector("#reviewChanges")
+    p.locator("#add").get_by_role("button",name="Cancel edit").click()
+    assert not p.locator("#reviewChanges").count() and len(writes)==7
+    fits("recovery")
+    p.close()
+
+def delayed_check(browser,status):
+    """Keep an editor or modal opened after an order check has already begun."""
+    held=[]
+    order=dict(id="test",side="buy",symbol="ETH",kind="limit",units=1000,reserve=251,
+               limit=2500000000,source="Hyperliquid",status="waiting")
+    saved=dict(revision="initial",state=dict(months={},fills=[],orders=[order]))
+    def handle(r):
+        req=r.request
+        if req.url.endswith("/api/practice/session"): return r.fulfill(json={"signedIn":True})
+        if req.url.endswith("/api/practice/replay"): return r.fulfill(json={"revision":None,"state":None})
+        if not req.url.endswith("/api/practice/account"): return serve(r)
+        if req.method=="GET": return r.fulfill(json=saved)
+        assert req.post_data_json["type"]=="check"
+        held.append(r)
+    p,fits=page_for(browser,390,handle)
+    with p.expect_request(lambda r: r.method=="POST" and r.url.endswith("/api/practice/account")):
+        p.evaluate("location.hash='#markets'")
+    if status==200:
+        p.click("[data-drop]")
+    else:
+        p.select_option("#orderType","limit")
+        p.fill("#limitPx","87000")
+    saved["revision"]="newer"
+    order["status"]="cancelled"
+    held[0].fulfill(status=status,json=saved if status==200 else {})
+    p.locator("#orderHealth",has_text="Orders changed").wait_for()
+    if status==200: assert p.is_visible("#modal")
+    else: assert p.input_value("#limitPx")=="87000"
+    fits("delayed-order")
+    p.close()
+
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+    recovery(b,390)
+    recovery(b,1440)
+    delayed_check(b,200)
+    delayed_check(b,412)
+    print("Signed-in draft recovery, restore and delayed order responses passed.",flush=True)
     for width in (390,1440,320,768,1024):
         guest(b,width)
+        match_rent(b,width)
         account(b,width)
         print("Budget, CSV, conflict, lost response and history passed at",width,flush=True)
     b.close()

@@ -193,10 +193,21 @@ function bindChoice(panel, key, select) {
 }
 
 const link = (s, id, n, bps) => "#strategies/" + [s, id, n, bps].join("/");
+export function strategyChoices(ticker) {
+  const subject = /^[A-Z]{1,8}$/.test(ticker) ? ticker : "this symbol";
+  return `<div class="strategy-choices">
+    <p class="caption">Strategy tests support BTC and ETH on Kraken. Choose a market to leave ${subject}.</p>
+    <div class="toggle"><a href="#strategies/BTC">Test BTC</a><a href="#strategies/ETH">Test ETH</a></div>
+  </div>`;
+}
 export async function explore(panel, hash) {
   const [, ticker, key, h, c] = hash.slice(1).split("/");
-  const sym = ticker === "ETH" ? "ETH" : "BTC",
-    id = Object.hasOwn(rules, key) ? key : "trend",
+  const sym = ticker?.toUpperCase() || "BTC";
+  if (!["BTC", "ETH"].includes(sym)) {
+    panel.innerHTML = strategyChoices(sym);
+    return;
+  }
+  const id = Object.hasOwn(rules, key) ? key : "trend",
     days = [30, 60, 120].includes(+h) ? +h : 120,
     bps = [0, 5, 15, 30].includes(+c) ? +c : 5;
   panel.innerHTML = '<p role="status">Loading completed daily prices…</p>';

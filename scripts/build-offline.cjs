@@ -16,5 +16,5 @@ let licenses = ["react", "react-dom", "scheduler", "zod"]
   .join("\n");
 fs.writeFileSync(
   process.argv[2] ?? "MyFinance_Workspace.html",
-  `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MyFinance | Workspace</title><style>body{background:#0c151e;margin:0 auto;max-width:1240px;padding:clamp(6px,2vw,30px)}button,input{font:inherit}${output.find((x) => x.path.endsWith(".css")).text}</style><main><noscript>Enable JavaScript to use MyFinance.</noscript></main><script>${output.find((x) => x.path.endsWith(".js")).text.replaceAll("</script", "<\\/script")}</script><!--${licenses.replaceAll("--", "- -")}--></html>`,
+  `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MyFinance | Workspace</title><style>body{background:#0d1318;margin:0 auto;max-width:1240px;padding:clamp(6px,2vw,30px)}button,input{font:inherit}${output.find((x) => x.path.endsWith(".css")).text}</style><main><noscript>Enable JavaScript to use MyFinance.</noscript></main><script>${output.find((x) => x.path.endsWith(".js")).text.replaceAll("</script", "<\\/script")}</script><!--${licenses.replaceAll("--", "- -")}--></html>`,
 );

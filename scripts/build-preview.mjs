@@ -45,6 +45,9 @@ await build({
     {
       name: "preview-boundaries",
       setup(builder) {
+        builder.onResolve({ filter: /^\/web-geist\.woff2$/ }, () => ({
+          path: resolve("apps/web/public/web-geist.woff2"),
+        }));
         builder.onResolve({ filter: /^next\/navigation$/ }, () => ({
           path: resolve("preview/navigation.tsx"),
         }));

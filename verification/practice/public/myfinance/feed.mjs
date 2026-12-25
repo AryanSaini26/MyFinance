@@ -1,5 +1,5 @@
 import { chartHistory } from "./candles.mjs";
-import { instrument, fresh, fromBook } from "./ledger.mjs";
+import { instrument, fresh, fromBook, isStock, venues } from "./ledger.mjs";
 // Each visible market gets one stream. REST is used only at startup or on a gap.
 export function stream(symbol, period, render, history, venue) {
   let socket,
@@ -44,6 +44,10 @@ export function stream(symbol, period, render, history, venue) {
       !active ||
       !fresh(q) ||
       q.symbol !== symbol ||
+      !venues.includes(q.source) ||
+      isStock(symbol) !== (q.source === venues[2]) ||
+      ![q.bid, q.ask, q.buySize, q.sellSize].every(n => Number.isSafeInteger(n) && n > 0) ||
+      q.ask <= q.bid ||
       (venue && q.source !== venue)
     )
       return;

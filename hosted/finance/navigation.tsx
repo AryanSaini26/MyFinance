@@ -37,7 +37,7 @@ const highlight = (tab: number) =>
     ? 0
     : [2, 17].includes(tab)
       ? 14
-      : [15, 10, 6, 7].includes(tab)
+      : [15, 10, 6, 7, 5].includes(tab)
         ? 15
         : tab;
 export function Navigation({
@@ -53,7 +53,7 @@ export function Navigation({
     go(id);
   };
   function items(mobile: boolean) {
-    const ids = mobile ? everyday : [...everyday, 5, 12, 16, 9];
+    const ids = everyday;
     return (
       <>
         {ids.map((id) => (
@@ -65,17 +65,18 @@ export function Navigation({
             onClick={() => choose(id)}
           >
             <SymbolIcon i={id} />
-            {tabs[id]}
+            {id === 14 ? "Activity" : tabs[id]}
           </button>
         ))}
         <button
           type="button"
           aria-haspopup="dialog"
+          aria-label={mobile ? "More" : "All tools"}
           aria-pressed={!ids.includes(active)}
           onClick={() => modal.current?.showModal()}
         >
           <LayoutGrid size={18} strokeWidth={1.7} />
-          {mobile ? "More" : "All tools"}
+          More
         </button>
       </>
     );

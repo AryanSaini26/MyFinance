@@ -484,7 +484,7 @@ export default function Suite({
     <section className="mx" aria-label="Finance workspace">
       <div className="mx-top">
         <span>
-          MyFinance <i>/</i> Wealth studio
+          MyFinance <i>/</i> Planning
         </span>
         <span>
           {plan.start} · {currency} · {offline ? "Offline" : "Signed in"} ·{" "}
@@ -495,9 +495,11 @@ export default function Suite({
         <nav aria-label="Planning tools">
           {(
             [
-              ["Planning", [11, 14, 0, 1, 2, 3, 4]],
-              ["Investing", [12, 5, 6, 10, 7]],
-              ["Records", offline ? [8, 9] : [8, 9, 13]],
+              ["Overview", [11, 12]],
+              ["Activity", [14]],
+              ["Plan", [0, 1, 2, 3, 4]],
+              ["Markets", [5, 6, 10, 7]],
+              ["More", offline ? [8, 9] : [8, 9, 13]],
             ] as [string, number[]][]
           ).map(([title, links]) => (
             <div key={title}>

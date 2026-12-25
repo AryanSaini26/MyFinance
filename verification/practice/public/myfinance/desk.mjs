@@ -19,7 +19,20 @@ import {
   statusPanel,
   pendingOrders,
 } from "./panels.mjs?v=30";
-import { planTools } from "./plans.mjs";
+import { planTools } from "./plans.mjs?v=35";
+import {
+  reviewTrades,
+  orderRows,
+  monthRows,
+  reflected,
+} from "./review.mjs?v=35";
+import {
+  resultsPanel,
+  monthOverview,
+  categoryBars,
+  installImport,
+  wireEntry,
+} from "./workspace.mjs?v=35";
 import { isStock } from "./ledger.mjs";
 import {
   names,
@@ -197,6 +210,7 @@ export function mountDesk({ ask, expire }) {
     side = "buy",
     current = null,
     filter = "",
+    horizon = 0,
     pending = false,
     dirty = false;
   const ch =
@@ -204,6 +218,10 @@ export function mountDesk({ ask, expire }) {
       ? new BroadcastChannel("mf-practice")
       : null;
   function status(msg = "") {
+    if ($("panel")) {
+      $("panel").inert = locked;
+      $("panel").setAttribute("aria-busy", String(locked));
+    }
     put(
       "sync",
       locked
@@ -211,14 +229,18 @@ export function mountDesk({ ask, expire }) {
         : failed
           ? "Refresh required"
           : signed
-            ? "Saved to account"
-            : "Guest · tab only",
+            ? dirty
+              ? "Unsaved edits"
+              : "Saved to account"
+            : "Guest · until reload",
     );
     put("feedback", msg);
     if ($("feedback")) {
       $("feedback").hidden = !msg;
-      if (msg && window.scrollY > 230)
-        $("feedback").scrollIntoView({ block: "nearest" });
+      if (msg && window.scrollY > 230) {
+        if (page === "budget") window.scrollTo({ top: 0, behavior: "instant" });
+        else $("feedback").scrollIntoView({ block: "nearest" });
+      }
     }
     for (const el of document.querySelectorAll("#desk [data-write]"))
       el.disabled = locked || failed;
@@ -234,7 +256,14 @@ export function mountDesk({ ask, expire }) {
       signal: AbortSignal.timeout(13000),
       body: data ? JSON.stringify(data) : undefined,
     });
-    const b = await r.json();
+    const b = await r.json().catch(() => null);
+    if (
+      r.ok &&
+      (!b || typeof b.revision !== "string" || (!b.state && !b.unchanged))
+    )
+      throw new TypeError("Incomplete response.");
+    if (!b)
+      throw Object.assign(Error("Service unavailable."), { status: r.status });
     if (!r.ok) throw Object.assign(Error(b.error || ""), { status: r.status });
     return b;
   }
@@ -245,6 +274,7 @@ export function mountDesk({ ask, expire }) {
   }
   async function session(on, announce = false) {
     const n = ++epoch;
+    pending = false;
     if ($("modal").open) $("modal").close();
     stop();
     signed = on;
@@ -285,32 +315,164 @@ export function mountDesk({ ask, expire }) {
         const result = await api(action);
         if (n !== epoch) return;
         revision = result.revision;
-        state = result.state;
+        state = result.state ?? state;
         ch?.postMessage("changed");
       } else state = preview;
       dirty = false;
       locked = false;
-      render(success + (signed ? "" : " · Guest changes clear on reload."));
+      render(success);
     } catch (e) {
       if (n !== epoch) return;
       locked = false;
       if (e.status === 401) return logout();
-      if (e.status === 412) {
-        await session(true);
-        status(
-          "Changed in another tab. Check the latest values before retrying.",
-        );
-        return;
+      const uncertain =
+        !e.status && (e.name !== "Error" || e instanceof TypeError);
+      if (signed && (e.status === 412 || uncertain || e.status >= 500)) {
+        // A timed-out POST might have committed. Resolve it with a read, never
+        // with a second write. A conflict is reviewed against the new version.
+        locked = true;
+        status("Checking the saved account…");
+        try {
+          const latest = await api();
+          if (n !== epoch) return;
+          locked = false;
+          if (reflected(latest.state, action)) {
+            state = latest.state;
+            revision = latest.revision;
+            dirty = false;
+            pending = false;
+            render("Confirmed in the saved account. No second write was sent.");
+            return;
+          }
+          if (
+            action.month === month &&
+            page === "budget" &&
+            ["expense", "bill", "plan", "amend"].includes(action.type)
+          ) {
+            const target = action.target || action.type;
+            const live = latest.state.months[month];
+            const list = target === "bill" ? "bills" : "expenses";
+            if (
+              (live || target === "plan") &&
+              (action.type !== "amend" ||
+                live?.[list]?.some((r) => r.id === action.id))
+            ) {
+              const what = live
+                ? "The saved plan has " +
+                  money(live.income) +
+                  " income, " +
+                  money(live.goal) +
+                  " in savings and " +
+                  live.expenses.length +
+                  " expenses."
+                : "No plan is saved yet.";
+              const warning =
+                action.type === "amend"
+                  ? "The saved entry is " +
+                    money(live[list].find((r) => r.id === action.id).amount) +
+                    ". "
+                  : "";
+              const info =
+                e.status === 412
+                  ? "Another device changed your account."
+                  : "The last save could not be confirmed.";
+              status(info + " Your draft is still here.");
+              const review = document.createElement("button");
+              review.id = "reviewChanges";
+              review.textContent = "Review latest";
+              $("feedback").append(" ", review);
+              review.onclick = () =>
+                ask(
+                  "Review the latest month",
+                  what +
+                    " " +
+                    warning +
+                    "Open your draft against these values, then review before saving. Nothing will be sent now.",
+                  "Keep my draft",
+                  () => {
+                    if (n !== epoch || !review.isConnected || locked) return;
+                    revision = latest.revision;
+                    state = latest.state;
+                    pending = false;
+                    dirty = false;
+                    render(
+                      "Review your draft against the latest account before saving.",
+                    );
+                    if (target === "plan") {
+                      if ($("plan").hidden) $("edit").click();
+                      [action.income, action.goal, ...action.limits].forEach(
+                        (v, i) => {
+                          $(
+                            i === 0
+                              ? "income"
+                              : i === 1
+                                ? "goal"
+                                : "cap" + (i - 2),
+                          ).value = (v / 100).toFixed(2);
+                        },
+                      );
+                      $("plan").oninput();
+                      $("income").focus();
+                    } else {
+                      if (target === "bill") $("dueList").open = true;
+                      if (action.type === "amend")
+                        document
+                          .querySelector(
+                            '[data-adjust="' +
+                              target +
+                              '"][data-entry="' +
+                              action.id +
+                              '"]',
+                          )
+                          .click();
+                      const bill = target === "bill",
+                        form = $(bill ? "billForm" : "add");
+                      $(bill ? "billKind" : "kind").selectedIndex = action.kind;
+                      $(bill ? "due" : "day").value = action.day;
+                      const amount = $(bill ? "billAmount" : "amount");
+                      amount.value = (action.amount / 100).toFixed(2);
+                      if (action.type !== "amend")
+                        form.dataset.request = action.id;
+                      amount.dispatchEvent(
+                        new Event("input", { bubbles: true }),
+                      );
+                      amount.focus();
+                    }
+                  },
+                );
+              return;
+            }
+          }
+          if (dirty) {
+            status(
+              "Couldn’t reconcile this entry. The form is unchanged. Check your other device before refreshing.",
+            );
+            return;
+          }
+          revision = latest.revision;
+          state = latest.state;
+          render(
+            e.status === 412
+              ? "Account changed elsewhere. Review the latest values."
+              : e.message && e.status
+                ? e.message
+                : "Save unconfirmed. Check the latest history before trying again.",
+          );
+          return;
+        } catch (readError) {
+          if (n !== epoch) return;
+          if (readError.status === 401) return logout();
+          locked = false;
+          failed = true;
+        }
       }
-      if (signed && !e.status && (e.name !== "Error" || e instanceof TypeError))
-        failed = true;
       status(
         failed
           ? "Couldn’t confirm the save. Refresh and check your history before retrying."
           : e.message || "Couldn’t save. Check your connection and try again.",
       );
     } finally {
-      if (n === epoch && pending) {
+      if (n === epoch && pending && !$("reviewChanges") && !failed) {
         pending = false;
         status("Account changed elsewhere. Refresh before continuing.");
       }
@@ -324,6 +486,7 @@ export function mountDesk({ ask, expire }) {
         location.reload();
       } else if (signed) {
         if (locked) pending = true;
+        else if ($("reviewChanges")) return;
         else if (dirty || $("modal").open || $("qty")?.value)
           status("Another tab saved changes. Refresh before continuing.");
         else session(true);
@@ -369,6 +532,10 @@ export function mountDesk({ ask, expire }) {
     symbol = Object.hasOwn(names, asset) ? asset : "BTC";
     period = ["1D", "1W", "1M"].includes(range) ? range : "1D";
     filter = page === "history" && Object.hasOwn(names, asset) ? asset : "";
+    horizon =
+      page === "history" && ["7", "30", "90"].includes(range)
+        ? Number(range)
+        : 0;
     side = "buy";
     dirty = false;
     render();
@@ -446,7 +613,15 @@ export function mountDesk({ ask, expire }) {
         .append($("desk").querySelector(".syncbox"));
     }
     if ($("resting")) {
-      pendingOrders(state, { units, price, ask, commit }, page === "history");
+      const visible =
+        page === "history"
+          ? {
+              ...state,
+              orders: reviewTrades([], state.orders || [], filter, horizon)
+                .placed,
+            }
+          : state;
+      pendingOrders(visible, { units, price, ask, commit }, page === "history");
       watchOrders();
     }
     status(msg);
@@ -947,22 +1122,46 @@ export function mountDesk({ ask, expire }) {
   }
 
   function historyPanel(p) {
-    const rows = p.rows.filter((r) => !filter || r.symbol === filter).reverse();
-    $("panel").innerHTML =
-      metrics(p) +
-      '<div id="resting" hidden></div>' +
-      '<div class="line bar"><label>Show <select name="filter" id="filter"><option value="">All assets</option>' +
-      Object.keys(names)
-        .map((s) => "<option>" + s + "</option>")
-        .join("") +
-      '</select></label><div class="line"><button id="tradeCSV">Export CSV</button><button data-write id="wipe">Reset Portfolio</button></div></div><div id="trades" class="list"></div><button id="more" hidden>Show more</button><p class="caption">Times shown in your time zone. Realized P&L uses average cost including fees. Totals cover the full portfolio. Export covers the selected asset.</p>';
+    const result = reviewTrades(p.rows, state.orders || [], filter, horizon);
+    const rows = result.fills.slice().reverse();
+    $("panel").innerHTML = `
+      <div class="history-bar">
+        <label>Asset<select id="filter" name="filter"><option value="">All assets</option>
+        ${Object.keys(names)
+          .map((s) => "<option>" + s + "</option>")
+          .join("")}</select></label>
+        <label>Period<select id="horizon" name="horizon"><option value="0">All time</option>
+        ${[7, 30, 90].map((n) => '<option value="' + n + '">Last ' + n + " days</option>").join("")}</select></label>
+        <div class="exports"><button id="tradeCSV">Export fills</button><button id="orderCSV">Export orders</button></div>
+      </div>
+      ${resultsPanel(result, money)}
+      <div id="resting" hidden></div>
+      <div class="line"><h2>Fills</h2><a href="#markets">Practice a trade →</a></div>
+      <div id="trades" class="list"></div><button id="more" hidden>Show more</button>
+      <p class="caption">The realized result uses average cost across the full ledger, including fees. Each sale counts once, even a partial sale. Open positions are excluded. Dates use your time zone.</p>
+      <details class="scope"><summary>How the simulator works</summary>
+        <p>Filters use rolling 24-hour periods. The fills export uses execution time. The orders export covers retained limit and stop orders by placement time, including cancellations. Market orders appear only in fills. Running cash includes other assets.</p>
+        <p>Simulated orders require enough volume at the best observed price. The simulator cannot reproduce queue position, market impact or every price between checks. Performance here is hypothetical.</p>
+      </details>
+      <div class="line history-foot"><a href="#strategies">Explore strategies →</a><button data-write id="wipe">Reset portfolio</button></div>`;
     $("filter").value = filter;
-    $("filter").onchange = (e) => (location.hash = "history/" + e.target.value);
+    $("horizon").value = String(horizon);
+    $("filter").onchange = $("horizon").onchange = () => {
+      const period = Number($("horizon").value),
+        symbol = $("filter").value;
+      location.hash =
+        "history" +
+        (period || symbol ? "/" + (symbol || "all") : "") +
+        (period ? "/" + period : "");
+    };
     $("tradeCSV").disabled = !rows.length;
+    $("orderCSV").disabled = !result.placed.length;
+    $("orderCSV").onclick = () =>
+      csv("orders", orderRows(result.placed.slice().reverse()));
     $("wipe").hidden = !p.rows.length && !state.orders?.length;
     if (!rows.length)
       $("trades").innerHTML =
-        '<div class="empty">No fills here yet. <a href="#markets">Practice a trade →</a></div>';
+        '<div class="empty">No fills in this view. <a href="#history">Show all history</a></div>';
     let shown = 0;
     function more() {
       $("trades").insertAdjacentHTML(
@@ -1043,12 +1242,35 @@ export function mountDesk({ ask, expire }) {
   }
   function budget() {
     const plan = state.months[month],
-      expenses = plan?.expenses || [],
-      spent = (k) =>
-        expenses.reduce(
-          (v, e) => v + (k === undefined || e.kind === k ? e.amount : 0),
-          0,
+      expenses = plan?.expenses || [];
+    const iso = new Intl.NumberFormat("en-CA", {
+      style: "currency",
+      currency: "CAD",
+    });
+    const money = (cents) => iso.format(cents / 100);
+    const drafts = new Set();
+    const change = (type, on) => {
+      if (on) drafts.add(type);
+      else drafts.delete(type);
+      dirty = drafts.size > 0;
+      if ($("sync") && signed)
+        put("sync", dirty ? "Unsaved edits" : "Saved to account");
+      $("add").querySelector("fieldset").disabled =
+        !plan || drafts.has("bill") || !$("plan").hidden;
+      if ($("billForm"))
+        for (const field of $("billForm").querySelectorAll("input,select"))
+          field.disabled = drafts.has("expense") || drafts.has("plan");
+    };
+    const other = (type) => {
+      const different = [...drafts].find((k) => k !== type);
+      if (different)
+        status(
+          "Finish your " +
+            different +
+            " changes first. Your draft is still here.",
         );
+      return !!different;
+    };
     const limits = plan?.limits || kinds.map(() => 0);
     const today = localDay();
     const monthText = new Date(month + "-01T12:00").toLocaleDateString([], {
@@ -1078,13 +1300,8 @@ export function mountDesk({ ask, expire }) {
       list.map((m) => "<option>" + m + "</option>").join("") +
       "</select></div>" +
       (plan
-        ? "<dl>" +
-          stat("Income", money(plan.income)) +
-          stat("Spent", money(spent())) +
-          stat("Savings target", money(plan.goal)) +
-          stat("Left after target", money(plan.income - plan.goal - spent())) +
-          "</dl>"
-        : "") +
+        ? monthOverview(plan, month, today, money)
+        : '<div class="new-month"><div><b>Start a month</b><p>Enter a plan below or restore a MyFinance CSV. Use practice amounts only.</p></div><input hidden type="file" accept=".csv,text/csv" id="monthFile" name="monthFile" aria-label="Budget CSV"><button id="restoreMonth">Import CSV</button><span id="importResult" role="status"></span></div>') +
       '<div id="planTools"></div><div class="workspace budgetgrid"><section class="sheet"><div class="line"><h2>' +
       monthText +
       '</h2><button id="edit" ' +
@@ -1104,31 +1321,7 @@ export function mountDesk({ ask, expire }) {
       '<div id="progress" ' +
       (!plan ? "hidden" : "") +
       ">" +
-      kinds
-        .map((k, i) => {
-          const n = spent(i),
-            v = limits[i],
-            left = v - n;
-          return (
-            '<div class="pair"><b>' +
-            k +
-            '</b><span class="' +
-            (left < 0 ? "over" : "") +
-            '">' +
-            money(n) +
-            " / " +
-            money(v) +
-            (left < 0 ? " · " + money(-left) + " over" : "") +
-            '</span></div><progress aria-label="' +
-            k +
-            ' spent" max="' +
-            (v || 1) +
-            '" value="' +
-            Math.min(n, v || 1) +
-            '"></progress>'
-          );
-        })
-        .join("") +
+      (plan ? categoryBars(plan, money) : "") +
       "</div></section>" +
       '<aside><h2>Record spending</h2><form id="add"><fieldset ' +
       (!plan ? "disabled" : "") +
@@ -1156,15 +1349,41 @@ export function mountDesk({ ask, expire }) {
                 e.day +
                 "</span><span>" +
                 money(e.amount) +
-                '</span><button data-write data-remove="' +
+                '</span><div class="line"><button data-adjust="expense" data-entry="' +
                 e.id +
-                '">Remove</button></div>',
+                '">Edit</button><button data-write data-remove="' +
+                e.id +
+                '">Remove</button></div></div>',
             )
             .join("")
         : "<p>No expenses recorded for this month.</p>") +
       "</div>";
     planTools(state, month, today, { commit, ask, money, dirty: () => dirty });
+    if (!plan)
+      installImport({
+        state,
+        month,
+        today,
+        money,
+        commit,
+        ask,
+        signed,
+        dirty: () => dirty,
+        active: () => !locked && !failed,
+      });
+    else
+      wireEntry({
+        plan,
+        month,
+        today,
+        money,
+        commit,
+        ask,
+        dirty: other,
+        change,
+      });
     $("income").required = $("amount").required = true;
+    $("income").autocomplete = "off";
     $("income").min = $("amount").min = "0.01";
     for (const key of ["month", "saved"])
       $(key).onchange = (e) => {
@@ -1173,13 +1392,14 @@ export function mountDesk({ ask, expire }) {
       };
     $("edit").onclick = () => {
       if (dirty && $("plan").hidden) {
-        status("Add or clear your expense before editing the plan.");
+        status("Finish or clear your draft before editing the plan.");
         return;
       }
       $("plan").hidden = !$("plan").hidden;
       $("progress").hidden = !$("plan").hidden;
       $("add").querySelector("fieldset").disabled = !$("plan").hidden;
       put("edit", $("plan").hidden ? "Edit plan" : "Cancel");
+      if (!$("plan").hidden) change("plan", true);
       if ($("plan").hidden) {
         dirty = false;
         render();
@@ -1191,8 +1411,21 @@ export function mountDesk({ ask, expire }) {
     const bar = document.createElement("section");
     bar.className = "allocation";
     bar.setAttribute("aria-label", "Planned allocation");
-    bar.innerHTML = '<div class="allocation-track" aria-hidden="true"></div><div class="allocation-key"></div><p id="balanceHint" role="status"></p>';
-    $("buffer").parentElement.before(bar);
+    bar.innerHTML =
+      '<div class="allocation-track" aria-hidden="true"></div><div class="allocation-key"></div><p id="balanceHint" role="status"></p>';
+    if (plan) $("buffer").parentElement.before(bar);
+    else {
+      const preview = $("add").parentElement;
+      $("add").hidden = true;
+      preview.querySelector("h2").textContent = "Month preview";
+      const title = document.createElement("strong");
+      title.id = "allocationAmount";
+      preview.querySelector("h2").after(title, bar);
+      preview.querySelector(".caption").textContent =
+        "After you save, reserve bills here and record expenses against your limits. Practice trades use separate USD funds.";
+      $("budgetCSV").closest(".bar").hidden = true;
+      $("budgetCSV").closest(".bar").nextElementSibling.hidden = true;
+    }
     if (draft) {
       const button = document.createElement("button");
       button.id = "tryPlan";
@@ -1203,41 +1436,72 @@ export function mountDesk({ ask, expire }) {
         if (dirty && !example) return;
         example = !example;
         const sample = [3500, 600, 1300, 400, 150, 160, 310, 280];
-        ["income", "goal", ...kinds.map((_,i) => "cap"+i)].forEach((key,i) => {
-          $(key).value = example ? String(sample[i]) : "";
-        });
-        dirty = example;
+        ["income", "goal", ...kinds.map((_, i) => "cap" + i)].forEach(
+          (key, i) => {
+            $(key).value = example ? String(sample[i]) : "";
+          },
+        );
+        change("plan", example);
         button.textContent = example ? "Clear sample" : "Try a sample month";
         compute();
       };
     }
     function compute() {
-      const earnings = amt("income"), saving = amt("goal");
+      const earnings = amt("income"),
+        saving = amt("goal");
       const assigned = values().reduce((a, b) => a + b, 0);
       const left = earnings - saving - assigned;
       put("buffer", money(left));
+      if (!plan) {
+        put("allocationAmount", money(earnings - saving));
+        $("allocationAmount").classList.toggle("loss", earnings < saving);
+      }
       $("buffer").classList.toggle("over", left < 0);
-      const parts = [["Spending",assigned,"#8dbbff"],["Savings",saving,"var(--accent)"],["Buffer",Math.max(0,left),"#c7acf8"]];
-      const total = Math.max(1, earnings, saving+assigned);
-      bar.querySelector(".allocation-track").innerHTML = parts.map(([,value,hue]) =>
-        `<i style="width:${Math.max(0,100*value/total)}%;background:${hue}"></i>`).join("");
-      bar.querySelector(".allocation-key").innerHTML = parts.map(([label,value,hue]) =>
-        `<b style="--hue:${hue}">${label} ${money(value)}</b>`).join("");
-      put("balanceHint", left < 0 ? "Over income by " + money(-left) + ". Reduce limits or the savings target." :
-        earnings > 0 ? (example ? "Sample only. " : "") + (100*saving/earnings).toFixed(1) + "% of take-home pay goes to savings. " +
-          (left > 0 ? "The buffer covers unplanned expenses." : "Every dollar is assigned.") :
-          "Enter income to preview your savings rate.");
+      const parts = [
+        ["Spending", assigned, "#8dbbff"],
+        ["Savings", saving, "var(--accent)"],
+        ["Buffer", Math.max(0, left), "#c7acf8"],
+      ];
+      const total = Math.max(1, earnings, saving + assigned);
+      bar.querySelector(".allocation-track").innerHTML = parts
+        .map(
+          ([, value, hue]) =>
+            `<i style="width:${Math.max(0, (100 * value) / total)}%;background:${hue}"></i>`,
+        )
+        .join("");
+      bar.querySelector(".allocation-key").innerHTML = parts
+        .map(
+          ([label, value, hue]) =>
+            `<b style="--hue:${hue}">${label} ${money(value)}</b>`,
+        )
+        .join("");
+      put(
+        "balanceHint",
+        left < 0
+          ? "Over income by " +
+              money(-left) +
+              ". Reduce limits or the savings target."
+          : earnings > 0
+            ? (example ? "Sample only. " : "") +
+              ((100 * saving) / earnings).toFixed(1) +
+              "% of take-home pay goes to savings. " +
+              (left > 0
+                ? "The buffer covers unplanned expenses."
+                : "Every dollar is assigned.")
+            : "Enter income to preview your savings rate.",
+      );
     }
     compute();
     $("plan").oninput = () => {
       example = false;
       if ($("tryPlan")) $("tryPlan").hidden = true;
-      dirty = true;
+      change("plan", true);
       compute();
     };
-    $("add").oninput = () => (dirty = !!$("amount").value);
+
     $("plan").onsubmit = (e) => {
       e.preventDefault();
+      if (other("plan")) return;
       commit(
         {
           type: "plan",
@@ -1249,21 +1513,8 @@ export function mountDesk({ ask, expire }) {
         "Budget saved.",
       );
     };
-    $("add").onsubmit = (e) => {
-      e.preventDefault();
-      commit(
-        {
-          type: "expense",
-          id: crypto.randomUUID(),
-          month,
-          day: $("day").value,
-          kind: $("kind").selectedIndex,
-          amount: amt("amount"),
-        },
-        "Expense recorded.",
-      );
-    };
     $("clearMonth").onclick = () =>
+      !other("delete") &&
       ask(
         "Delete " + monthText + "?",
         "Permanently remove the monthly plan and all its expenses.",
@@ -1272,6 +1523,7 @@ export function mountDesk({ ask, expire }) {
       );
     for (const el of document.querySelectorAll("[data-remove]"))
       el.onclick = () =>
+        !other("delete") &&
         ask(
           "Remove expense?",
           "This will restore the amount to your remaining budget.",
@@ -1282,31 +1534,11 @@ export function mountDesk({ ask, expire }) {
               "Expense removed.",
             ),
         );
-    $("budgetCSV").onclick = () =>
-      csv(month, [
-        ["month", "type", "category", "date", "CAD"],
-        [month, "income", "", "", plan.income / 100],
-        [month, "target", "", "", plan.goal / 100],
-        ...kinds.map((k, i) => [month, "limit", k, "", limits[i] / 100]),
-        ...(plan.bills || []).map((b) => [
-          month,
-          "reserved",
-          kinds[b.kind],
-          b.day,
-          b.amount / 100,
-        ]),
-        ...expenses.map((e) => [
-          month,
-          "expense",
-          kinds[e.kind],
-          e.day,
-          e.amount / 100,
-        ]),
-      ]);
+    $("budgetCSV").onclick = () => csv(month, monthRows(month, plan));
   }
   // Revalidate after returning from another device without overwriting a draft.
   document.addEventListener("visibilitychange", async () => {
-    if (document.hidden || !signed || locked) return;
+    if (document.hidden || !signed || locked || $("reviewChanges")) return;
     const start = epoch,
       prior = revision;
     try {
@@ -1340,7 +1572,7 @@ export function mountDesk({ ask, expire }) {
     }
   });
   window.addEventListener("pageshow", (e) => {
-    if (e.persisted && signed) session(true);
+    if (e.persisted && signed && !dirty) session(true);
   });
   route();
   return { session };

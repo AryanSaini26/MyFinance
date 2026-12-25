@@ -6,6 +6,22 @@ on:
 permissions:
   contents: read
 jobs:
+  practice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: verification/practice
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: verification/practice/package-lock.json
+      - run: npm ci --ignore-scripts
+      - name: Verify the public budget, order ledger and interrupted writes
+        run: npm test
   hosted:
     runs-on: ubuntu-latest
     timeout-minutes: 15

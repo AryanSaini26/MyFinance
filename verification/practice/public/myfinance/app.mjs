@@ -1,4 +1,4 @@
-import { mountDesk } from "./desk.mjs?v=33";
+import { mountDesk } from "./desk.mjs?v=35";
 import { trendChoices } from "./closes.mjs";
 import { validateSeries } from "../terminal/strategy.mjs";
 import { initial, replay, tape } from "./replay.mjs";
@@ -406,7 +406,7 @@ async function refresh(after = false) {
 async function signIn(saveAfter) {
   ask(
     "Sign in to MyFinance",
-    "Sign in for 24 hours to load your budget and paper portfolio. Your guest budget and trades will be replaced.",
+    "Sign in for 24 hours to load your budget and paper portfolio. This replaces guest data. Export your month and history first. You can restore a budget CSV to an empty month after signing in.",
     "",
     null,
   );

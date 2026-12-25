@@ -6,6 +6,12 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 [Open MyFinance](https://aryansaini.dev/myfinance/) · [Compare six strategies](https://aryansaini.dev/myfinance/#strategies) · [Reproduce the payment replay](https://aryansaini.dev/work/myfinance/#measurements)
 
+## Try the public practice account
+
+[Set a monthly budget](https://aryansaini.dev/myfinance/#budget) and try the sample month. Reserve a bill, mark it paid and watch the category change without reducing the remaining budget a second time. Export the month as CSV to move a guest plan into an empty signed-in month.
+
+[Review paper fills](https://aryansaini.dev/myfinance/#history) by asset and period. The chart follows realized profit after fees. Filtering happens after the full ledger establishes cost basis, so a sale still includes its original purchase cost. These are practice balances. No trades reach a broker.
+
 ## Does a faster import make a customer wait longer?
 
 The [bank replay](verification/production/README.md) delivers 50,000 public payments twice. The [concurrency experiment](verification/production/latency.md) uses a separate synthetic workload and reports queue delay, time in sync, end-to-end completion and PostgreSQL activity for one versus four workers. It verifies the ledger after each phase.

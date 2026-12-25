@@ -27,6 +27,12 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-myfinance}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-myfinance}?sslmode=disable
     depends_on:
       migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "/sync", "healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
     # Internal network only. The browser never talks to this service.
     expose: ["8080"]
   web:
@@ -38,6 +44,6 @@ services:
     ports: ["127.0.0.1:3000:3000"]
     depends_on:
       migrate: { condition: service_completed_successfully }
-      sync: { condition: service_started }
+      sync: { condition: service_healthy }
 volumes:
   postgres_data:

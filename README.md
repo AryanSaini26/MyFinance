@@ -4,11 +4,24 @@
 
 MyFinance turns a transaction history into a dated cash-flow plan. See how much take-home pay your goals require, check that rent is covered and practice trades with virtual money.
 
-**[Open MyFinance](https://aryansaini.dev/myfinance/)** · Plan bills and daily spending in [CAD](https://aryansaini.dev/myfinance/#budget). Explore [US stock charts](https://aryansaini.dev/myfinance/#stocks/AAPL) and practice with live crypto and equity perpetual reference prices. Review market, limit, stop and stop-limit orders in [History](https://aryansaini.dev/myfinance/#history). Google sign-in saves budgets and simulated trades. [Classic](https://aryansaini.dev/myfinance/#classic) has two separate synthetic books. No real orders. [Service health](https://aryansaini.dev/myfinance/#status).
+[Open MyFinance](https://aryansaini.dev/myfinance/) · [Compare six strategies](https://aryansaini.dev/myfinance/#strategies) · [Reproduce the payment replay](https://aryansaini.dev/work/myfinance/#measurements)
 
-**[Compare six strategies](https://aryansaini.dev/myfinance/#strategies/BTC/trend/120/5)** · Change the time horizon and transaction cost, then inspect each daily decision and the trade log. The public desk distinguishes delayed US charts, a personal 60-symbol IEX monitor and perpetual reference prices. Signed-in conditional paper orders can execute between visits. Background checks are periodic and can miss crossings. [Testing and operations](verification/practice/README.md).
+## Choose a workflow
 
-**[Replay six investing decisions](https://aryansaini.dev/myfinance/#replay)** · Compare your results against buy and hold and a trend rule. [Reproduce all 2,667 replay states and verify the account, live-feed fallback and ledger tests](verification/practice/).
+| Goal | Start here | What runs |
+| --- | --- | --- |
+| Plan a month or place a paper order | [Practice](https://aryansaini.dev/myfinance/) | Browser plus an optional Google account. No deposits or brokerage access. |
+| Trace a duplicate bank delivery | [Bank simulator](https://aryansaini.dev/demo/myfinance/) | Reproducible example with a failed write and a retry. |
+| Run the bank sync stack | [Next.js](apps/web) and [Go](services/sync) | Docker Compose with PostgreSQL. Mock or Plaid Sandbox only. |
+| Inspect the public release | [Verification package](verification/practice) | Standalone tests for public paper orders, account state and strategy results. |
+
+The hosted build and static preview have distinct test targets. The classic trading simulator uses synthetic books. US share charts may be delayed. A local IEX feed is optional. Paper fills use independently checked reference books and can miss crossings between checks.
+
+## Sync operations
+
+The worker checks database connectivity before starting. Compose runs `/sync healthcheck` against its database-backed readiness route and waits for a healthy worker before starting the web service. The internal `GET /metrics` route requires the same bearer credential as sync stats. It reports foreground sync duration, errors, background recovery and scheduler errors, and pool usage. Counters reset on restart. Logs classify failures without recording payment data, provider response bodies or credentials.
+
+<details><summary>Additional demos and benchmark notes</summary>
 
 **[Compare deposit dates in the live lab](https://aryansaini.dev/lab/?project=myfinance)** · Use the example without an account, share a scenario, or sign in to save the settings. The full cash calendar supports 0, 3, 7 and 14-day delays after business-day adjustments. Transfers keep their own settlement dates. Run `node scripts/test-deposit.mjs` from `hosted/` after installing dependencies.
 
@@ -29,6 +42,9 @@ A shared queue across two Go processes eliminated busy retries in two studies, f
 **[Why did November go over budget?](https://aryansaini.dev/demo/myfinance/#replay)** A saved CAD 960 report becomes CAD 1,044 after three edits. Exclude each change to see which one matters. Decision Replay stores the original limit and reconstructs committed changes in Go and PostgreSQL. An independent Python model checked **10,000 revisions** across 100 synthetic histories. [Design, reproduction steps and measured write costs](verification/decision)
 
 **[Retry a bank import after a lost reply](https://aryansaini.dev/demo/myfinance/?scenario=after&step=lost)** · The fictional ledger already has nine entries. Retry the same two purchases and check that the count stays at nine. [Try paper trading](https://aryansaini.dev/#try-myfinance).
+
+
+</details>
 
 ## Where did the extra $32 go?
 

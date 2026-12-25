@@ -32,7 +32,9 @@ The standalone build saves to browser local storage if available. The repository
 
 ## Sync recovery
 
-Migration 003 adds per-item intent, fence, expiry, failure count and retry time. A claim consumes intent and grants two minutes. The provider request budget is 90 seconds. The worker stages pages in memory, then rechecks the owner, item status, token, starting cursor, fence and lease under row locks. Publication records, ledger writes and cursor advancement commit together. A worker that dies loses its uncommitted pages. The next worker starts from the durable cursor. A new request during an active lease coalesces into one follow-up. Recovery polls every 15 seconds, with exponential delays and five attempts before manual retry. This is a polling worker for existing sync requests. External webhooks and durable page-level checkpoints are outside this release.
+A two-minute lease gives each worker a 90-second claim budget. The worker stages encrypted intermediate pages and rechecks ownership, status, token, cursor, fence and lease under row locks before publication. Ledger writes and cursor advancement commit together. A replacement can resume valid checkpoints after a crash. A request during a live lease queues one follow-up.
+
+Recovery workers adapt their polling delay to available work. Optional scheduled refresh uses `SYNC_POLL_MINUTES`. The fifth transient failure stops automatic recovery. See [recovery and alerts](operations.md#sync-recovery-and-alerts).
 
 ## Reconciliation and reviews
 

@@ -64,13 +64,13 @@ Mock mode performs the same local encryption/persistence and synchronization flo
 Suppose Alice's Item has committed cursor `C0` and Plaid has two pages of changes.
 
 1. Alice clicks Sync. Node authenticates her and SELECTs the requested active Item with Alice's owner ID. Only then does it POST Item/user UUIDs to Go with an internal bearer secret. The browser never receives that secret.
-2. Go starts a database transaction, requests a transaction-scoped advisory lock for the Item and rejects a competing sync with 409. It rechecks active ownership and row-locks Item/sync state. It reads `C0` from the database rather than trusting a browser cursor.
+2. Go records a request and claims a two-minute lease, incrementing the Item’s fence and reading the committed cursor `C0`. A competing request can get HTTP 409 while its follow-up stays queued.
 3. Go decrypts the stored access token. For the first-ever sync the cursor is empty, so the provider request omits cursor entirely. Otherwise it sends `C0` to `/transactions/sync` with count 500.
 4. Page one returns added A, modified B, removed C, next cursor `C1` and has_more=true. These events are buffered. The database cursor remains `C0`.
 5. Page two uses `C1`, returns more changes and final cursor `C2` with has_more=false. The service now has a complete consistent batch.
 6. If page two instead returns TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION, Go discards page one's buffered events and restarts from `C0`. Restarting at `C1` would skip or mix changes from an invalid pagination window. There are at most three complete attempts.
-7. Transient network/429/server/PRODUCT_NOT_READY errors retry the same page, at most four attempts, with 100/200/400 ms waits. Permanent errors stop. The context bounds the entire sync to 90 seconds. Cursor cycles and more than 100 pages are errors.
-8. With complete pages available, Go upserts account metadata and processes each page's added/modified transactions, then removals. It uses provider transaction uniqueness, exact decimal sign inversion and owner/Item/account matching. Missing accounts cannot silently drop rows: RowsAffected must be one.
+7. The worker tries a page up to four times on transient failures. It randomizes delays within 100, 200 and 400 ms windows and respects `Retry-After`. Delays above five seconds return to the queue. The claim has a 90-second deadline and a 100-page limit.
+8. Before publishing, Go locks the Item and sync rows and checks ownership, active status, token, cursor, lease and fence. It then applies account metadata and transaction changes in page order. A missing account aborts publication.
 9. A modification updates the provider-owned fields and prediction while preserving the user's category override. A removal tombstones the row. Normal reads, budgets and summaries omit tombstones. A later added/modified event can restore a tombstoned provider ID.
 10. Go updates sync_state to `C2`, sets last_synced_at, clears last_error, and commits. All transaction changes and cursor movement become durable together. HTTP success happens after COMMIT.
 11. On any SQL/validation failure, rollback discards account changes, transactions and cursor movement. A best-effort safe last_error is recorded separately without exposing provider payloads; it avoids overwriting a later successful sync's timestamp. The next manual retry resumes from the actual committed database cursor.
@@ -83,7 +83,7 @@ Implemented: persist A and all other batch changes with final cursor C2 in one c
 
 ### Concurrent requests
 
-The PostgreSQL advisory lock works across multiple Go processes, unlike a process-local mutex. Disconnect acquires the same lock before marking the Item disconnecting. If a sync already holds it, disconnect waits subject to Node's database statement timeout. Once disconnect intent commits, new syncs reject the inactive lifecycle state. Provider revocation happens outside the DB transaction; its failures remain retryable locally. There is no claim that PostgreSQL can roll back a Plaid HTTP operation.
+A two-minute lease coordinates workers across processes. A new claim increments the fence. If the old worker resumes after takeover, its fence no longer matches. Disconnect and publication both update or lock the Item row. Once disconnect intent commits, a publisher must reject the inactive Item. Provider revocation happens outside the database transaction.
 
 ## 6. Boundaries and alternatives worth defending
 
@@ -93,7 +93,7 @@ The PostgreSQL advisory lock works across multiple Go processes, unlike a proces
 | Dedicated Go sync service      | Explicit context/locking and service boundary          | Node-only sync would be simpler operationally.                             |
 | Direct SQL                     | Visible queries and transaction boundaries             | ORM/query builder could improve typed results and reduce boilerplate.      |
 | Database sessions              | Immediate current-session revocation and simple expiry | DB lookup per request; signed tokens need separate revocation planning.    |
-| Item lock across network       | Easy-to-explain serial batch consistency               | Long transactions; staging plus leases/fencing would reduce lock duration. |
+| Expiring lease and fence       | Releases database locks during provider calls          | A failed worker can delay takeover until its lease expires.                |
 | Whole-batch buffer             | Restart safely on mutation; no partial committed pages | Memory and transaction duration grow with page count; capped here.         |
 | Tombstones                     | Keep audit context and user overrides                  | Retains removed data; a retention policy is still needed.                  |
 | Synthetic Naive Bayes          | Explainable and private training data                  | No representative real-world accuracy estimate.                            |
@@ -104,7 +104,7 @@ The PostgreSQL advisory lock works across multiple Go processes, unlike a proces
 
 - **Database unavailable at login:** no valid session can be created; return safe error. No “logged in” response before session storage completes.
 - **Repeated upload:** stable external IDs skip identical records. Conflicting records abort the entire import. Without stable IDs, identical purchases are ambiguous; the app requires IDs rather than guessing.
-- **Provider timeout after several pages:** bounded retries, then rollback/no cursor change. Earlier pages are not acknowledged as stored.
+- **Provider timeout after several pages.** The cursor stays put. A later claim can resume from valid encrypted intermediate pages.
 - **Provider permanently requires login:** no endless retries. The current UI supports disconnect/reconnect; Link update-mode remediation is not implemented.
 - **Server crashes while holding a lock:** PostgreSQL rolls back the uncommitted transaction and releases locks when the connection ends. The provider API call itself cannot be undone.
 - **COMMIT happened, acknowledgement was lost:** the caller may see failure despite durable work. Retry checks actual cursor state and unique keys. This avoids duplicate durable transactions but does not magically guarantee an exactly-once response.
@@ -147,11 +147,11 @@ The browser suite exercises the built app, real Node-to-Go HTTP, both services' 
 
 12. **Why not commit each page immediately?** That complicates rollback/restart when a later page invalidates the pagination window. Here the whole batch commits once. A more advanced staging/reconciliation design could safely reduce transaction duration, but isn't implemented.
 
-13. **What prevents two service instances syncing the same Item?** A PostgreSQL transaction-scoped advisory lock keyed by Item ID. A local mutex would only coordinate threads inside one process. Row locks add state protection after the advisory lock.
+13. **What prevents two instances publishing the same Item?** Only a worker with the current fence, matching starting cursor and a valid lease can enter the publication transaction. Row locks protect those checks.
 
-14. **What happens if a process dies holding the advisory lock?** When its connection ends, PostgreSQL rolls back the transaction and releases its transaction-scoped locks. It doesn't need an application cleanup callback to release a leaked process-local flag.
+14. **What if the process dies?** PostgreSQL rolls back an open transaction. The lease expires and a replacement can replay valid checkpoints. On graceful shutdown the worker returns the claim without spending a retry.
 
-15. **Could a hash collision in the lock key corrupt data?** It would make two unrelated Items contend for the same lock, reducing concurrency. It doesn't make their owner predicates or rows identical and therefore doesn't merge state.
+15. **Why check a fence as well as the cursor?** A replacement might own the lease but still have the same cursor. The older worker’s fence distinguishes those two claims.
 
 16. **What if Plaid succeeds but the database INSERT fails?** The SQL transaction rolls back. The cursor is unchanged, so the batch can be requested again. An HTTP provider success is only a fetch result, not persistence confirmation.
 
@@ -159,7 +159,7 @@ The browser suite exercises the built app, real Node-to-Go HTTP, both services' 
 
 18. **Which failures are retried and why bounded?** Transport errors, HTTP 429/5xx and PRODUCT_NOT_READY may be transient. They retry the same cursor up to four attempts. Permanent errors stop; mutation errors restart a separate bounded pagination loop. Limits prevent endless resource use and give the user a clear retry path.
 
-19. **What is missing from this backoff strategy at scale?** It doesn't honor Retry-After or add jitter, and there is no central scheduler/provider quota coordination. Many instances could retry together. Those are improvements for a larger deployment, not hidden capabilities here.
+19. **What still limits retries at scale?** Jitter spreads requests and `Retry-After` sets a minimum delay, but several replicas can share the same provider quota. Measure throttling across workers before adding shared quota coordination.
 
 20. **How do modifications preserve user intent?** Upserts update provider fields and predicted category, but never overwrite category_override_id. Queries use COALESCE(override,prediction). The user's explicit selection therefore remains effective.
 
@@ -173,7 +173,7 @@ The browser suite exercises the built app, real Node-to-Go HTTP, both services' 
 
 25. **What does the owner/date index do and not do?** It supports selecting and ordering a user's nonremoved transactions. It doesn't authorize access, guarantee every query avoids sorting, or establish a measured performance claim without an execution plan and benchmark.
 
-26. **What isolation level is used, and is it enough?** The code uses PostgreSQL's default READ COMMITTED. Per-Item advisory and row locks serialize the sync writer; constraints protect relationships and uniqueness. This is not SERIALIZABLE, and independent summary/spending requests need not represent one shared snapshot.
+26. **What isolation level is used?** PostgreSQL uses READ COMMITTED by default. Row locks serialize publication and constraints protect ownership and uniqueness. Separate summary requests may see different committed snapshots.
 
 27. **Why isn't disconnect one atomic transaction?** PostgreSQL cannot roll back a Plaid revocation. The app records disconnect intent, calls Plaid, then finalizes locally. Failures can leave a retryable intermediate state; durable reconciliation would be a separate feature.
 
@@ -181,7 +181,7 @@ The browser suite exercises the built app, real Node-to-Go HTTP, both services' 
 
 29. **Can the eleven evaluation cases justify a real-world accuracy percentage?** No. They are small synthetic regression fixtures with vocabulary overlap and no representative sampling. Real accuracy needs consented labeled data, a separated evaluation set, leakage checks, per-category metrics and uncertainty analysis.
 
-30. **How would you scale this design, and what would you measure first?** Measure request/sync latency, DB connection use, lock waits, page counts, retry rates and correctness failures with safe telemetry. Then consider scheduled jobs, short staging transactions, leases/fencing, least-privilege roles and cursor-based UI pagination. Don't add Kafka/Redis/Kubernetes before a measured need; no scaling results are claimed.
+30. **What would you measure before adding workers?** Compare queue delay, provider latency, pool waits, commit time, throttling and peak memory. Add capacity where the measurements show saturation. See [worker limits](adr/004-capacity.md).
 
 ## 10. Glossary
 
@@ -216,7 +216,7 @@ The browser suite exercises the built app, real Node-to-Go HTTP, both services' 
 | ACID                 | Atomicity, consistency, isolation and durability properties of database transactions.                     |
 | Atomicity            | Either every statement's changes commit, or none do.                                                      |
 | COMMIT / ROLLBACK    | Make a transaction durable / discard its uncommitted changes.                                             |
-| Advisory lock        | Application-selected database lock key used to coordinate Item sync operations.                           |
+| Fencing token        | A counter incremented on each claim so stale workers cannot publish after another worker takes over.      |
 | Deadlock             | Transactions wait in a cycle; PostgreSQL can abort one. The app doesn't automatically retry DB deadlocks. |
 | Idempotency          | Repeating an operation doesn't create additional unintended durable effects.                              |
 | Upsert               | Insert a row or update an existing row on a specified unique conflict.                                    |

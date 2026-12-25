@@ -67,6 +67,29 @@ func TestReleaseLifecycle(t *testing.T) {
 		t.Fatal("explicit resume", err)
 	}
 }
+func TestDirectClaimCancelledDuringRetry(t *testing.T) {
+	db := integrationDB(t)
+	user, item, key := fixture(t, db)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	p := &fake{fn: func(string, int) (Page, error) {
+		return Page{}, &APIError{Code: "NETWORK", Retryable: true}
+	}}
+	service := Service{DB: db, Key: key, Provider: p, Pause: func(context.Context, time.Duration) error {
+		cancel()
+		return nil // simulate a timer firing concurrently with shutdown
+	}}
+	if _, err := service.Sync(ctx, item, user); !errors.Is(err, context.Canceled) || len(p.cursors) != 1 {
+		t.Fatalf("unexpected retry after cancellation: %v, %v", err, p.cursors)
+	}
+	var released bool
+	err := db.QueryRow(`SELECT lease_until IS NULL AND requested AND failures=0 AND last_error IS NULL
+ AND cursor='persisted' AND dead_lettered_at IS NULL FROM sync_state WHERE item_id=$1`, item).Scan(&released)
+	if err != nil || !released {
+		t.Fatal("cancelled claim failed to return to queue intact", err)
+	}
+}
+
 func TestProviderDelaysAndBudget(t *testing.T) {
 	now := time.Unix(100000, 0).UTC()
 	for raw, want := range map[string]time.Duration{"22": 22 * time.Second, now.Add(time.Minute).Format(http.TimeFormat): time.Minute, "bad": 0, "-2": 0, "86401": 24 * time.Hour} {

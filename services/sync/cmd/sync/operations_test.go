@@ -14,6 +14,41 @@ import (
 	"time"
 )
 
+func TestSyncContextCancellation(t *testing.T) {
+	for _, cause := range []string{"disconnect", "shutdown", "already draining"} {
+		t.Run(cause, func(t *testing.T) {
+			request, disconnect := context.WithCancel(context.Background())
+			defer disconnect()
+			worker, shutdown := context.WithCancel(context.Background())
+			defer shutdown()
+			if cause == "already draining" {
+				shutdown()
+			}
+			ctx, cancel := syncContext(request, worker)
+			defer cancel()
+			if _, ok := ctx.Deadline(); !ok {
+				t.Fatal("unbounded claim")
+			}
+			if cause == "already draining" && ctx.Err() != context.Canceled {
+				t.Fatal("accepted a claim during shutdown")
+			}
+			if cause == "disconnect" {
+				disconnect()
+			} else {
+				shutdown()
+			}
+			select {
+			case <-ctx.Done():
+				if ctx.Err() != context.Canceled {
+					t.Fatal(ctx.Err())
+				}
+			case <-time.After(time.Second):
+				t.Fatal("claim outlived cancellation")
+			}
+		})
+	}
+}
+
 func TestReadinessProbe(t *testing.T) {
 	for _, test := range []struct {
 		status int

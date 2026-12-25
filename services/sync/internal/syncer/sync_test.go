@@ -58,8 +58,13 @@ func TestRetriesAndBoundedBackoff(t *testing.T) {
 		return Page{NextCursor: "done"}, nil
 	}}
 	_, _, err := Collect(context.Background(), p, "token", "", func(ctx context.Context, d time.Duration) error { delays = append(delays, d); return nil })
-	if err != nil || !reflect.DeepEqual(delays, []time.Duration{100 * time.Millisecond, 200 * time.Millisecond, 400 * time.Millisecond}) {
+	if err != nil || len(delays) != 3 {
 		t.Fatalf("unexpected retries %v %v", delays, err)
+	}
+	for attempt, delay := range delays {
+		if delay < 0 || delay >= (100*time.Millisecond)<<attempt {
+			t.Fatalf("attempt %d delay %s outside jitter window", attempt, delay)
+		}
 	}
 }
 func TestRetryExhaustionPreservesCursor(t *testing.T) {
@@ -78,9 +83,32 @@ func TestNonRetryableFailure(t *testing.T) {
 }
 func TestMutationBound(t *testing.T) {
 	p := &fake{fn: func(string, int) (Page, error) { return Page{}, &APIError{Code: MutationCode} }}
-	_, _, err := Collect(context.Background(), p, "", "", noWait)
-	if err == nil || len(p.cursors) != 3 {
-		t.Fatal("mutation not bounded")
+	var waits int
+	_, _, err := Collect(context.Background(), p, "", "", func(_ context.Context, delay time.Duration) error {
+		if delay < 0 || delay >= (100*time.Millisecond)<<waits {
+			t.Fatalf("restart %d delay %s outside jitter window", waits, delay)
+		}
+		waits++
+		return nil
+	})
+	if err == nil || len(p.cursors) != 3 || waits != 2 {
+		t.Fatalf("got %d attempts and %d waits", len(p.cursors), waits)
+	}
+}
+func TestMutationDefersLongWaitToQueue(t *testing.T) {
+	p := &fake{fn: func(_ string, n int) (Page, error) {
+		if n == 1 {
+			return Page{HasMore: true, NextCursor: "partial"}, nil
+		}
+		return Page{}, &APIError{Code: MutationCode, RetryAfter: time.Minute}
+	}}
+	pages, cursor, err := Collect(context.Background(), p, "", "original", func(context.Context, time.Duration) error {
+		t.Fatal("long wait occupied a worker")
+		return nil
+	})
+	var api *APIError
+	if len(pages) != 0 || cursor != "original" || !errors.As(err, &api) || !api.Retryable || api.RetryAfter != time.Minute {
+		t.Fatalf("lost retry state: %v, %s, %v", pages, cursor, err)
 	}
 }
 func TestCycleAndPageLimit(t *testing.T) {
@@ -117,6 +145,7 @@ func TestHTTPAdapter(t *testing.T) {
 			if _, ok := body["cursor"]; ok {
 				t.Error("initial cursor should be omitted")
 			}
+			w.Header().Set("Retry-After", "2")
 			w.WriteHeader(429)
 			w.Write([]byte(`{"error_code":"RATE_LIMIT_EXCEEDED"}`))
 			return
@@ -125,8 +154,12 @@ func TestHTTPAdapter(t *testing.T) {
 	}))
 	defer server.Close()
 	c := &Client{URL: server.URL, HTTP: server.Client()}
-	_, cursor, err := Collect(context.Background(), c, "token", "", noWait)
-	if err != nil || cursor != "next" || calls != 2 {
+	var delay time.Duration
+	_, cursor, err := Collect(context.Background(), c, "token", "", func(_ context.Context, d time.Duration) error {
+		delay = d
+		return nil
+	})
+	if err != nil || cursor != "next" || calls != 2 || delay != 2*time.Second {
 		t.Fatalf("HTTP adapter failed %v", err)
 	}
 }

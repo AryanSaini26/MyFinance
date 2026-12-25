@@ -3,6 +3,7 @@ WORKDIR /app
 COPY services/sync/go.* ./
 RUN go mod download
 COPY services/sync ./
+COPY database/migrations/*.sql /database/migrations/
 # TestDecision compares its synthetic export against the public fixture.
 COPY verification/decision/demo.json /verification/decision/demo.json
 ENV GOCACHE=/tmp/go-build HOME=/tmp

@@ -1,6 +1,9 @@
 @import "../original/home/css/style.css";
 @import "aos/dist/aos.css";
 :root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --control-accent: #5be2be;
+  --control-line: rgba(255, 255, 255, 0.16);
   --font-inter: "Inter";
   --font-architects-daughter: "Architects Daughter";
 }
@@ -26,7 +29,7 @@ body {
 .sandbox-content :is(a, button, input, summary, select):focus-visible,
 header :is(a, button):focus-visible {
   outline: 3px solid #6de4bd;
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 #content h1 {
   letter-spacing: -0.045em;
@@ -270,4 +273,90 @@ header a.btn-sm.bg-purple-600:hover {
   .sandbox-content .mx .mx-mobile {
     margin-bottom: 6px;
   }
+}
+
+.sandbox-content select:not(.chakra-select) {
+  background-color: #161e27;
+  color: #edf3f9;
+  appearance: none;
+  padding-inline-end: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23758b9c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 9px center;
+  background-size: 16px 16px;
+  background-repeat: no-repeat;
+}
+
+:is(h1, h2, h3, h4) {
+  text-wrap: balance;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button:enabled,
+  a.btn,
+  .sandbox-content summary {
+    transition:
+      transform 160ms var(--ease-out),
+      background-color 160ms var(--ease-out),
+      border-color 160ms var(--ease-out),
+      color 160ms var(--ease-out);
+  }
+  :is(button:enabled, a.btn, .sandbox-content summary):active {
+    transform: scale(0.97);
+  }
+  dialog[open] {
+    opacity: 1;
+    transform: scale(1);
+    transition:
+      opacity 160ms var(--ease-out),
+      transform 160ms var(--ease-out);
+  }
+  @starting-style {
+    dialog[open] {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+}
+.sandbox-content input[type="range"] {
+  appearance: none;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  min-height: 28px;
+  cursor: pointer;
+  accent-color: var(--control-accent);
+}
+.sandbox-content input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background-color: color-mix(
+    in srgb,
+    var(--control-accent) 32%,
+    var(--control-line)
+  );
+}
+.sandbox-content input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background-color: var(--control-accent);
+  margin-top: -5px;
+}
+.sandbox-content input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background-color: color-mix(
+    in srgb,
+    var(--control-accent) 32%,
+    var(--control-line)
+  );
+}
+.sandbox-content input[type="range"]::-moz-range-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background-color: var(--control-accent);
 }

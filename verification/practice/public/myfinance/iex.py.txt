@@ -1,0 +1,58 @@
+"""Personal read-only Alpaca IEX monitor for MyFinance. Python 3.10+, standard library.
+Run locally with APCA_API_KEY_ID and APCA_API_SECRET_KEY for your paper account.
+Only quotes are written. Select myfinance-iex.json on the US stocks screen.
+"""
+import json
+import os
+from pathlib import Path
+import tempfile
+from time import sleep
+from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.error import HTTPError, URLError
+
+SYMBOLS = ('AAPL', 'NVDA', 'MSFT', 'TSLA', 'AMZN')
+URL = 'https://data.alpaca.markets/v2/stocks/quotes/latest?feed=iex&symbols=' + ','.join(SYMBOLS)
+OUTPUT = Path('myfinance-iex.json')
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+def reduce_quotes(payload):
+    quotes = payload.get('quotes', {})
+    return {'feed': 'iex', 'quotes': {
+        sym: {k: quotes[sym][k] for k in ('t', 'bp', 'ap')}
+        for sym in SYMBOLS if sym in quotes
+    }}
+
+def save(payload, path=OUTPUT):
+    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as f:
+        json.dump(reduce_quotes(payload), f, allow_nan=False)
+    os.replace(f.name, path)
+
+def main():
+    key, secret = (os.environ.get(k) for k in ('APCA_API_KEY_ID', 'APCA_API_SECRET_KEY'))
+    if not key or not secret:
+        raise SystemExit('Set APCA_API_KEY_ID and APCA_API_SECRET_KEY locally using your Alpaca paper data access.')
+    api = build_opener(NoRedirect())
+    request = Request(URL, headers={'APCA-API-KEY-ID':key,'APCA-API-SECRET-KEY':secret})
+    print('Reading IEX quotes. Open myfinance-iex.json in MyFinance. Press Ctrl+C to stop.')
+    while True:
+        try:
+            with api.open(request, timeout=8) as response:
+                save(json.load(response))
+        except HTTPError as error:
+            if error.code in (401,403):
+                raise SystemExit('Alpaca rejected your data access. Check your paper account permissions.')
+            print('Price service unavailable. Retrying shortly.')
+            sleep(30)
+        except (URLError, OSError, KeyError, ValueError, TypeError):
+            print('Quote refresh failed. Check connection and folder permissions.')
+        sleep(5)
+
+if __name__ == '__main__':
+    try:
+        main()
+    except KeyboardInterrupt:
+        print('Stopped.')
+

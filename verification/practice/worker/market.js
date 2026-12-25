@@ -1,5 +1,7 @@
 import {
   names,
+  instrument,
+  isStock,
   venues,
   quote,
   fromBook,
@@ -47,8 +49,12 @@ export async function book(symbol, source) {
   )
     throw Error();
   let q;
-  if (source === venues[0]) {
-    q = fromBook(await hl({ type: "l2Book", coin: symbol }), symbol);
+  if (isStock(symbol) !== (source === venues[2])) throw Error();
+  if (source !== venues[1]) {
+    q = fromBook(
+      await hl({ type: "l2Book", coin: instrument(symbol) }),
+      symbol,
+    );
   } else {
     const at = Date.now(),
       {
@@ -67,13 +73,19 @@ async function candles(symbol, period, source) {
     end = Math.floor(now / step) * step,
     start = end - count * step;
   let points;
-  if (source === venues[0]) {
+  if (isStock(symbol) !== (source === venues[2])) throw Error();
+  if (source !== venues[1]) {
     const arr = await hl({
       type: "candleSnapshot",
-      req: { coin: symbol, interval: i, startTime: start, endTime: now },
+      req: {
+        coin: instrument(symbol),
+        interval: i,
+        startTime: start,
+        endTime: now,
+      },
     });
     points = arr
-      .filter((x) => x.s === symbol && x.i === i)
+      .filter((x) => x.s === instrument(symbol) && x.i === i)
       .map((x) => [x.t, +x.c]);
   } else {
     const arr = await kraken(symbol, "OHLC", "interval=" + min);
@@ -109,8 +121,8 @@ export async function marketData(r, path) {
           isBook ? book(symbol, src) : candles(symbol, period, src);
         pending.set(
           path,
-          fetchOne(venues[0])
-            .catch(() => fetchOne(venues[1]))
+          fetchOne(isStock(symbol) ? venues[2] : venues[0])
+            .catch(() => fetchOne(isStock(symbol) ? venues[2] : venues[1]))
             .then((value) =>
               cache.set(path, {
                 value,

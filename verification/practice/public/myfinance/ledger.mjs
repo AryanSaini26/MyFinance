@@ -1,4 +1,15 @@
+import { submit, match, cancel, free, open } from "./orders.mjs";
+export const stocks = {
+  AAPL: "Apple",
+  NVDA: "NVIDIA",
+  MSFT: "Microsoft",
+  TSLA: "Tesla",
+  AMZN: "Amazon",
+};
+export const isStock = (s) => Object.hasOwn(stocks, s);
+export const instrument = (s) => (isStock(s) ? "xyz:" + s : s);
 export const names = {
+  ...stocks,
   BTC: "Bitcoin",
   ETH: "Ethereum",
   SOL: "Solana",
@@ -14,7 +25,7 @@ export const kinds = [
   "Other",
 ];
 export const blank = () => ({ months: {}, fills: [] });
-export const venues = ["Hyperliquid", "Kraken"];
+export const venues = ["Hyperliquid", "Kraken", "trade[XYZ]"];
 const num = (x, min = 0, max = 1e9) =>
   Number.isSafeInteger(x) && x >= min && x <= max;
 function check(ok, msg = "Check the values and try again.") {
@@ -43,9 +54,17 @@ export function quote(symbol, source, at, bid, ask, bidSize, askSize) {
   return q;
 }
 export function fromBook(book, symbol) {
-  check(book?.coin === symbol);
+  check(book?.coin === instrument(symbol));
   const [[b], [a]] = book.levels;
-  return quote(symbol, venues[0], book.time, b.px, a.px, b.sz, a.sz);
+  return quote(
+    symbol,
+    isStock(symbol) ? venues[2] : venues[0],
+    book.time,
+    b.px,
+    a.px,
+    b.sz,
+    a.sz,
+  );
 }
 export const fresh = (q, now = Date.now()) =>
   !!q && q.at >= now - 12000 && q.at <= now + 3000;
@@ -84,17 +103,21 @@ export function portfolio(fills) {
 }
 export const validMonth = (m) =>
   typeof m === "string" && /^20\d\d-(0[1-9]|1[0-2])$/.test(m);
-const validId = (id) => typeof id === "string" && /^[0-9a-f-]{36}$/.test(id);
+export const validId = (id) =>
+  typeof id === "string" && /^[0-9a-f-]{36}$/.test(id);
 export const duplicate = (s, a) =>
-  a?.type === "trade"
-    ? s.fills.some((f) => f.id === a.id)
+  ["trade", "submit"].includes(a?.type)
+    ? s.fills.some((f) => f.id === a.id) || s.orders?.some((o) => o.id === a.id)
     : a?.type === "expense" &&
       validMonth(a.month) &&
       s.months[a.month]?.expenses.some((e) => e.id === a.id);
 export function apply(s, a, q, now = Date.now()) {
   check(a && typeof a === "object");
   if (duplicate(s, a)) return s;
-  if (a.type === "reset") return { ...s, fills: [] };
+  if (a.type === "reset") return { months: s.months, fills: [] };
+  if (a.type === "cancel") return cancel(s, a.id);
+  if (a.type === "check") return match(s, q, now);
+  if (a.type === "submit") return submit(s, a, q, now);
   if (a.type === "trade") {
     const { units, side, symbol, id, reference, source } = a;
     check(
@@ -106,7 +129,7 @@ export function apply(s, a, q, now = Date.now()) {
         num(reference, 1, 1e13),
     );
     check(
-      s.fills.length < 1000,
+      s.fills.length + (s.orders || []).filter(open).length < 1000,
       "Export your 1,000 fills before resetting the paper account.",
     );
     check(
@@ -124,10 +147,10 @@ export function apply(s, a, q, now = Date.now()) {
       "Quantity exceeds the best available level.",
     );
     const amount = gross(units, price),
-      p = portfolio(s.fills);
+      p = free(s, symbol);
     check(amount >= 1, "Trade value must reach one cent.");
     check(
-      buy ? amount + fee(amount) <= p.cash : units <= p.holdings[symbol].units,
+      buy ? amount + fee(amount) <= p.cash : units <= p.units,
       buy ? "Insufficient paper cash." : "Sell only units you hold.",
     );
     return {
@@ -163,10 +186,23 @@ export function apply(s, a, q, now = Date.now()) {
       goal + limits.reduce((t, n) => t + n, 0) <= income,
       "Savings and category limits exceed income.",
     );
-    months[m] = { income, goal, limits, expenses: old?.expenses || [] };
+    months[m] = { ...old, income, goal, limits, expenses: old?.expenses || [] };
   } else {
     check(old, "Save this month’s plan first.");
-    if (a.type === "expense") {
+    const bills = old.bills || [];
+    if (a.type === "pay" || a.type === "unbill") {
+      const b = bills.find((b) => b.id === a.id);
+      check(b, "Bill already removed or paid.");
+      check(
+        a.type !== "pay" || old.expenses.length < 300,
+        "Expense limit reached.",
+      );
+      months[m] = {
+        ...old,
+        bills: bills.filter((b) => b.id !== a.id),
+        expenses: a.type === "pay" ? [...old.expenses, b] : old.expenses,
+      };
+    } else if (a.type === "expense" || a.type === "bill") {
       const { id, day, kind, amount } = a;
       check(
         validId(id) &&
@@ -180,13 +216,18 @@ export function apply(s, a, q, now = Date.now()) {
         "Enter an amount and a date in this month.",
       );
       check(
-        old.expenses.length < 300,
-        "This month has reached its 300 entry limit.",
+        !bills.some((b) => b.id === id) &&
+          !old.expenses.some((e) => e.id === id) &&
+          (a.type === "bill" ? bills.length < 60 : old.expenses.length < 300),
+        "Check for a duplicate, 60 bills or 300 expenses.",
       );
-      months[m] = {
-        ...old,
-        expenses: [...old.expenses, { id, day, kind, amount }],
-      };
+      months[m] =
+        a.type === "bill"
+          ? { ...old, bills: [...bills, { id, day, kind, amount }] }
+          : {
+              ...old,
+              expenses: [...old.expenses, { id, day, kind, amount }],
+            };
     } else {
       check(
         a.type === "remove" &&
@@ -199,5 +240,5 @@ export function apply(s, a, q, now = Date.now()) {
       };
     }
   }
-  return { months, fills: s.fills };
+  return { ...s, months };
 }

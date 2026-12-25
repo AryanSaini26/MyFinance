@@ -1044,3 +1044,179 @@ dialog::backdrop {
 #desk .row:last-child {
   border-bottom: 0;
 }
+
+#desk .switches {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 17px;
+}
+.switches a {
+  font-size: 15px;
+  font-weight: 540;
+  padding: 7px 0 11px;
+  color: var(--sub);
+  border-bottom: 2px solid transparent;
+}
+.switches a:hover,
+.switches a[aria-current] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+#orderType {
+  display: block;
+  width: 100%;
+  margin: 14px 0;
+}
+.thresholds {
+  display: flex;
+  gap: 9px;
+}
+.thresholds label {
+  min-width: 0;
+  flex: 1;
+  display: block;
+  font-size: 13px;
+  margin-top: 0;
+}
+.thresholds input {
+  margin-top: 6px;
+}
+.tickerWarning {
+  font-size: 14px;
+  margin: 0 0 17px;
+}
+.tickerWarning a,
+.proceed {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.proceed {
+  display: inline-block;
+  margin-top: 12px;
+}
+#widget iframe,
+.classic-view {
+  width: 100%;
+  border: 0;
+  display: block;
+  margin: 16px 0;
+  border-radius: 12px;
+  height: clamp(440px, 65vh, 730px);
+}
+.classic-view {
+  height: 85vh;
+  min-height: 630px;
+}
+#resting {
+  margin: 24px 0;
+  padding: 22px 0;
+  border-block: 1px solid var(--line);
+}
+#orderHealth {
+  font-size: 14px;
+  color: var(--sub);
+}
+.runway {
+  background: #0d2926;
+  color: #c4e2d7;
+  border-radius: 17px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+  padding: 26px;
+  font-size: 14px;
+}
+.runway div {
+  display: grid;
+  gap: 5px;
+}
+.runway strong {
+  font-size: clamp(22px, 2.2vw, 32px);
+  color: #abf5da;
+  font-weight: 550;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+#planTools:not(:empty) {
+  margin: 18px 0;
+}
+#planTools details {
+  margin-top: 16px;
+}
+#billForm {
+  display: flex;
+  gap: 13px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+#billForm label {
+  display: grid;
+  gap: 5px;
+  flex: 1;
+  min-width: 130px;
+  margin-bottom: 0;
+}
+#billForm button {
+  min-height: 44px;
+}
+nav a[aria-current] {
+  color: var(--accent);
+}
+@media (max-width: 900px) {
+  #desk .switches {
+    gap: 17px;
+  }
+  .runway {
+    grid-template-columns: 1fr 1fr;
+    padding: 19px;
+    gap: 15px;
+  }
+  .runway div:first-child {
+    grid-column: 1/-1;
+  }
+  .runway div:first-child strong {
+    font-size: 30px;
+  }
+}
+@media (max-width: 490px) {
+  #desk .switches {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .switches a {
+    font-size: 14px;
+  }
+  nav a {
+    font-size: 13px;
+  }
+  .runway {
+    font-size: 13px;
+  }
+  .runway strong {
+    font-size: 20px;
+  }
+  #billForm label {
+    min-width: 120px;
+  }
+}
+@media (max-width: 355px) {
+  nav {
+    gap: 1px;
+  }
+  nav a {
+    font-size: 12px;
+  }
+  .runway {
+    padding: 14px;
+    gap: 10px;
+  }
+  .runway strong {
+    font-size: 17px;
+  }
+  .switches a {
+    font-size: 13px;
+  }
+}

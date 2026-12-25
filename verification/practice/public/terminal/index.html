@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>MyFinance | Paper trading terminal by Aryan Saini</title>
+    <meta name="description" content="Trade fictional shares, inspect partial fills and replay the ledger in Aryan Saini’s MyFinance paper trading terminal.">
+    <link rel="stylesheet" href="./desk.css?account=29" />
+    <link rel="modulepreload" href="./desk.mjs" />
+    <link rel="modulepreload" href="./engine.mjs" />
+    <link rel="modulepreload" href="./investor.mjs" />
+    <link rel="modulepreload" href="./lens.mjs" />
+    <link rel="modulepreload" href="./returns.mjs" />
+    <link rel="modulepreload" href="./session.mjs" />
+
+  <link rel="canonical" href="https://aryansaini.dev/terminal/"><meta property="og:url" content="https://aryansaini.dev/terminal/"><meta name="twitter:title" content="MyFinance | Paper trading terminal by Aryan Saini">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"MyFinance paper terminal","url":"https://aryansaini.dev/terminal/"}</script>
+</head>
+  <body id="investor">
+    <header>
+      <a id="home" href="/myfinance/" aria-label="MyFinance practice"><img width="26" height="26" src="./mark.svg" alt=""/>MyFinance</a
+      ><span class="brand">/ &nbsp; Terminal</span>
+      <button aria-label="Symbol or command" id="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg> Symbol or command <kbd>/</kbd></button>
+      <span class="spacer"></span><span class="flag" id="feed">SYNTHETIC</span>
+      <select name="book" autocomplete="off" id="book" aria-label="Account">
+        <option>Practice A</option>
+        <option>Practice B</option></select
+      ><button id="book-account">Account</button><button id="theme">Light</button
+      ><a class="case" href="/work/myfinance/">Case study ↗</a>
+    </header>
+    <main>
+      <div class="headline">
+        <h1>Paper trading</h1><span class="dot"></span>
+        <span id="clock">Waiting for quotes</span><span class="spacer"></span
+        ><button id="strategy-view">Strategies</button><button id="map-view">Market map</button><button id="practice-view">Blind replay</button><button id="iv-open">Investor view ↗</button><details class="session-menu">
+          <summary>Session <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></summary>
+          <div><button id="drill">Run reconnect drill</button><button id="reset">Reset book</button></div>
+        </details>
+      </div>
+      <div class="balance-bar"><div id="account-line">Loading paper account…</div><button id="rewind-end" hidden>Replay last minute</button><button id="account-toggle" aria-expanded="false" aria-controls="metrics">Account ↓</button><div id="metrics"><div><small>Net equity</small><b>—</b></div><div><small>Cash</small><b>—</b></div><div><small>Market value</small><b>—</b></div><div><small>Open P&amp;L</small><b>—</b></div><div><small>Realized P&amp;L</small><b>—</b></div></div></div>
+      <div class="quick-jumps" role="navigation" aria-label="Terminal shortcuts">
+        <button type="button" data-jump="center">Chart</button>
+        <button type="button" data-jump="right">Order ticket</button>
+        <button type="button" data-jump="bottom">Activity</button>
+      </div>
+      <div class="workspace">
+        <section class="left">
+          <h2>Watchlist <select name="sort" autocomplete="off" aria-label="Watchlist order" id="sort"><option value="list">Default</option><option value="move">Movers</option><option value="name">A–Z</option><option value="pins">Pinned</option></select></h2>
+ <div class="watch-head"><span>Symbol</span><span>Bid</span><span title="Bid change from the first retained quote, up to 1,500 quotes">Bid Δ %</span></div>
+          <div id="watch"><div class="pending-ticker" aria-hidden="true">AAPL</div><div class="pending-ticker" aria-hidden="true">NVDA</div><div class="pending-ticker" aria-hidden="true">MSFT</div><div class="pending-ticker" aria-hidden="true">AMZN</div><div class="pending-ticker" aria-hidden="true">JPM</div><div class="pending-ticker" aria-hidden="true">XOM</div><div class="pending-ticker" aria-hidden="true">GOOG</div><div class="pending-ticker" aria-hidden="true">TSLA</div></div>
+          <h2>Sectors <span>Recent bids</span></h2>
+          <div id="heat"></div>
+        </section>
+        <section class="center" tabindex="-1" aria-label="Chart">
+          <div class="row pad">
+            <button aria-label="Pin symbol" title="Pin symbol" id="pin">☆</button><b id="instrument">Loading…</b><span id="change">—</span
+            ><span class="spacer"></span
+            ><button id="alarm" title="Set a bid price alert">+ Alert</button><select name="period" autocomplete="off" id="period" aria-label="Chart interval">
+              <option value="1">1 tick</option>
+              <option value="5" selected>5 ticks</option>
+              <option value="15">15 ticks</option><option value="-10">10 sec</option><option value="-60">1 min</option>
+            </select>
+          </div>
+          <div class="quote-context"><span id="company"></span><span id="spread"></span></div>
+          <div class="row tools"><button id="candles" aria-pressed="true">Candles</button><button id="line" aria-pressed="false">Line</button><span class="divider"></span><button id="avg" aria-pressed="true" title="Simple moving average of 20 closes">SMA 20</button><button id="markers" aria-pressed="true">Fills</button><span class="spacer"></span><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="expand" aria-pressed="false">Focus</button></div>
+ <div class="window-summary"><div role="group" aria-label="Maximum visible bars"><span>Bars</span><button data-bars="30">30</button><button data-bars="70">70</button><button data-bars="140">140</button></div><span id="bar-range"></span></div>
+          <div class="row pad sub" id="ohlc"></div>
+          <svg
+            id="chart"
+            viewBox="0 0 720 336"
+            role="img" tabindex="0"
+            aria-label="Quote midpoint chart. Use arrow keys to inspect bars, Enter for a price action."
+          ></svg>
+          <div class="row pad">
+            <span id="depth">Waiting for bid and ask</span><span class="spacer"></span
+            ><button id="pause">Pause</button><button id="step">Step →</button>
+          </div>
+          <div id="replay">
+            <label for="timeline">Decision replay</label
+            ><input name="timeline" autocomplete="off"
+              type="range"
+              min="0"
+              max="0"
+              value="0"
+              id="timeline"
+            /><output id="index">— / —</output>
+          </div>
+          <div id="insight" role="status">Preparing the paper trading simulator…</div>
+        </section>
+        <section class="right" tabindex="-1" aria-label="Order ticket">
+          <h2>Order ticket <span id="ticketSymbol">Paper · USD</span></h2>
+          <form id="ticket">
+            <div class="pair">
+              <button type="button" id="buy" aria-pressed="true">Buy</button
+              ><button type="button" id="sell" aria-pressed="false">
+                Sell
+              </button>
+            </div>
+            <label
+              >Order type<select name="kind" autocomplete="off" id="kind">
+                <option value="market">Market</option>
+                <option value="limit">Limit</option>
+                <option value="stop">Stop market</option><option value="stop-limit">Stop limit</option>
+              </select></label
+            >
+            <label
+              >Shares<input name="qty" autocomplete="off" inputmode="numeric"
+                id="qty"
+                type="number"
+                min="1"
+                max="100000"
+                step="1"
+                value="10"
+                required
+            /></label>
+            <label id="trigger" hidden
+              >Limit price<input name="price" autocomplete="off" inputmode="decimal"
+                id="price"
+                type="number"
+                step="0.01"
+                min="0.01"
+                max="1000000"
+            /></label>
+            <label id="limitRow" hidden>Limit price<input name="bound" autocomplete="off" inputmode="decimal" type="number" id="bound" step="0.01" min="0.01" max="1000000"></label>
+ <div class="quick"><button type="button" data-lot="1">1</button><button type="button" data-lot="10">10</button><button type="button" data-lot="25">25</button><button type="button" data-lot="50">50</button><button type="button" id="max">Max</button></div>
+ <label id="duration">Time in force<select name="tif" autocomplete="off" id="tif"><option value="gtc">Good until cancelled</option><option value="day">Day · session close</option><option value="ioc">Immediate or cancel</option></select></label>
+ <label class="guard"><input name="guard" autocomplete="off" type="checkbox" id="guard"> Attach profit target &amp; stop</label>
+ <div class="pair" id="exits" hidden><label>Take profit<input name="target" autocomplete="off" inputmode="decimal" id="target" type="number" step="0.01" min=".01" max="1000000"></label><label>Stop loss<input name="loss" autocomplete="off" inputmode="decimal" id="loss" type="number" step="0.01" min=".01" max="1000000"></label></div>
+ <details id="costs"><summary>Simulation costs <span id="costTotal"></span></summary><div class="pair"><label>Fee ¢ / share<input name="fee" autocomplete="off" inputmode="numeric" type="number" min="0" max="100" step="1" value="0" id="fee" required></label><label>Slippage ¢ / share<input name="slip" autocomplete="off" inputmode="numeric" type="number" min="0" max="100" step="1" value="0" id="slip" required></label></div></details><div id="estimate"><div><span>Est. value</span><b>—</b></div><div><span>Cash available</span><b>—</b></div></div>
+            <button id="place" class="primary" disabled>Loading ticket…</button
+            ><small id="hint">Next fresh quote · Good until cancelled</small>
+          </form>
+          <div class="resize">
+            <label
+              >Chart width
+              <input name="width" autocomplete="off" id="width" type="range" min="42" max="58" value="53"
+            /></label>
+          </div>
+        </section>
+      </div>
+      <section class="bottom" tabindex="-1" aria-label="Activity">
+        <nav>
+          <button data-tab="Positions">Positions</button
+          ><button data-tab="Orders">Orders</button
+          ><button data-tab="Fills">Fills</button
+          ><button data-tab="Alerts">Alerts</button><button data-tab="Quotes">Quote tape</button><button data-tab="Performance">Performance</button><button data-tab="Research">Research</button
+          ><button data-tab="Earnings">Earnings</button
+          ><span class="spacer"></span><button id="cancelAll" hidden>Cancel open orders</button><button id="save">Export CSV</button>
+        </nav>
+        <div id="grid"></div>
+      </section>
+      <footer>
+        Local simulation only. No brokerage orders. Quotes drive a simplified
+        FIFO model with optional costs. No market impact or queue priority. Marks use the
+        bid. <span id="source"></span> <button id="help">How it works</button>
+      </footer>
+    <footer class="wrap" id="contact"><details><summary>Have an opportunity in mind?</summary><p>Open to new grad roles &amp; internships</p>
+<a id="email" href="mailto:aryan.26.saini@gmail.com?subject=Connecting%20about%20software%20engineering&amp;body=Hi%20Aryan%2C%0D%0A%0D%0A">aryan.26.saini@gmail.com</a> <button id="copy">Copy</button>
+<a href="https://mail.google.com/mail/?view=cm&amp;to=aryan.26.saini%40gmail.com&amp;su=Connecting%20about%20software%20engineering&amp;body=Hi%20Aryan%2C%0D%0A%0D%0A">Open Gmail</a>
+</details></footer></main>
+    <dialog id="picker">
+      <h2>Find a symbol or view</h2>
+      <input name="filter" autocomplete="off" spellcheck="false" type="search"
+        id="filter"
+        placeholder="Try NVDA, MSFT GP, DES or ORD…"
+        aria-label="Search by ticker, sector or command"
+      />
+      <p class="commands">GP chart · DES research · ORD orders · AL alerts · POS positions · TAPE quotes · PL performance</p><div id="matches"></div>
+      <button data-close>Close</button>
+    </dialog>
+    
+    <dialog id="level"><h2 id="levelTitle">Price alert</h2><form id="levelForm"><label>Price (USD)<input name="levelPrice" autocomplete="off" inputmode="decimal" id="levelPrice" type="number" min="0.01" max="1000000" step="0.01" required></label><small id="direction"></small><button class="primary">Set alert</button><div class="pair"><button type="button" data-stage="buy">Draft limit buy</button><button type="button" data-stage="sell">Draft limit sell</button></div><button type="button" data-close>Close</button></form></dialog>
+ <dialog id="modify"><form id="modifyForm"><h2 id="editName"></h2><label>Shares remaining<input name="newQty" autocomplete="off" inputmode="numeric" id="newQty" type="number" min="1" max="100000" required/></label><label>Limit · USD<input name="newLimit" autocomplete="off" inputmode="decimal" id="newLimit" type="number" min="0.01" required step="0.01"/></label><p>Prior fills stay in your account. Replacement loses queue priority and keeps any attached exits and expiration.</p><button type="button" id="noEdit">Keep order</button> <button>Replace order</button></form></dialog>
+ <dialog id="guide">
+      <h2>Using the desk</h2>
+      <p>
+        Use / to find a ticker, B or S to change sides, and the right arrow to
+        advance one synthetic tick. Choose a limit or a stop to wait for a
+        price. Cancel open quantities under Orders.
+      </p>
+      <p>
+        Click a price on the chart to draft a limit order or create a one-time bid alert. Alerts run only while the book is active. A stop limit arms at the stop and waits for the limit price or better. Immediate or cancel uses the next quote once. Each buy fill with attached exits creates two linked sell orders on the next tick. A partial exit reduces its sibling. Cancelling an exit cancels the pair.</p>
+ <p>Bid Δ % compares bids to the start of the displayed session history. SMA uses 20 midpoint bar closes. Time bars omit gaps. Quote tape shows the top of book. Performance compares marked equity to opening cash.</p>
+ <p>Each order stores its fees and slippage in whole cents per share, including linked exits. Slippage moves fills against your order but respects the limit. Fees cannot exceed the fill price. Risk estimates exclude gaps and costs. Each account starts with $10,000. New buys reserve estimated cash including costs. A gap may cancel an unfunded remainder. DAY expires at the last sample tick or scheduled US core close (2026–28, excludes unscheduled closures). DAY entries require core hours. GTC can fill outside core hours. Linked exits are GTC. Market orders fill at the next offer or bid, with open
+        shares carried forward. Stale quotes cannot trigger fills. Each reported IEX size unit provides one simulated share per accepted quote. Ticks represent quote changes. The
+        vertical bars show quoted size, not trade volume.
+      </p>
+      <p>
+        Rewind a synthetic run with the slider and place a different order to
+        branch from that moment. Later events in that book are replaced. Each
+        book is saved locally on this device. Reset clears only the selected
+        book. Keep one tab per book.
+      </p>
+      <p>
+        The paper desk uses synthetic quotes, company data and earnings. Investor view separately reads historical crypto data and spot metal snapshots. Practice holdings uses its own fictional balance. It models crypto at the latest bid and ask and metals at an indicative spot price. The private version supports IEX data.
+      </p>
+      <button data-close>Close</button>
+    </dialog>
+    <script type="module" src="./desk.mjs?account=29"></script>
+  </body>
+</html>

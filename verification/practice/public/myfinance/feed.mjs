@@ -1,4 +1,4 @@
-import { fresh, fromBook } from "./ledger.mjs";
+import { instrument, fresh, fromBook } from "./ledger.mjs";
 // Each visible market gets one stream. REST is used only at startup or on a gap.
 export function stream(symbol, period, render, history) {
   let socket,
@@ -55,7 +55,7 @@ export function stream(symbol, period, render, history) {
         socket.send(
           JSON.stringify({
             method: "subscribe",
-            subscription: { type: "l2Book", coin: symbol },
+            subscription: { type: "l2Book", coin: instrument(symbol) },
           }),
         );
         beat = setInterval(() => {

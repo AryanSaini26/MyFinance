@@ -31,3 +31,15 @@ The worker passes authenticated requests under `/api/practice/` to `practice`, m
 * The suite injects market responses and checks duplicate submissions, concurrent writes, stale prices, venue fallback, overspending, attempted short sales, partial exits, 1,000 fills and separate reset scopes. It requires no network after dependency installation.
 
 For the responsive browser suite install Python Playwright with Chromium and run `python scripts/account-ui.py`. Set `CHROMIUM_PATH` for a custom executable. It uses a local request handler and simulated prices. The hosted app separately supports real Google sign-in. Historical market replays stay in the tab. The six-step sample replay has its own save slot.
+
+## Advanced orders, classic books and market research
+
+[US shares](https://aryansaini.dev/myfinance/#stocks/AAPL) · [Equity perpetuals](https://aryansaini.dev/myfinance/#markets/AAPL/1D) · [Classic](https://aryansaini.dev/myfinance/#classic) · [Service health](https://aryansaini.dev/myfinance/#status)
+
+- TradingView displays the stock and exchange delay. During release testing the public share chart reported a 15-minute delay. The optional read-only IEX helper uses your own Alpaca access locally. Download the source from the Stocks view and follow the instructions there. MyFinance never receives an API key. Run `python scripts/test-iex.py` for the offline file adapter tests.
+- For AAPL, NVDA, TSLA, MSFT and AMZN, simulated orders use the separate trade[XYZ] perpetual book. Prices can differ from share prices. This model omits leverage, funding, dividends and corporate actions.
+- Market, limit, stop market and stop limit orders share the paper ledger. Conditional orders reserve cash or units, expire after 24 hours and are checked in sequence while Markets or History is open. Crossing between samples can be missed. State changes use the account revision. A gap beyond a buy stop can cause rejection for insufficient funds.
+- Classic saves two independent synthetic replay tapes on demand through the same session. The server replays up to 1,800 ticks and 300 actions before accepting a checkpoint. Restoring replaces a local book only after confirmation.
+- The monthly plan supports up to 60 outstanding bills. Recording a payment moves its amount from reserved to spent without reducing the available amount twice.
+- The hosted router measures account, market, daily and book requests through the aggregate monitor. Its public health endpoint summarizes traffic, HTTP 5xx responses and latency over 96 quarter-hour buckets. It does not probe downtime without traffic or monitor third-party embeds.
+- Run `python scripts/advanced-ui.py` for mobile and desktop order tickets, planned bills, classic account controls and quote outages. The browser fixtures test the stock frame container without requesting provider data.

@@ -1,0 +1,211 @@
+import { attachIex } from "./iex.mjs";
+import { stocks, isStock } from "./ledger.mjs";
+import { open, styles } from "./orders.mjs";
+export const $ = (id) => document.getElementById(id);
+export function switcher(s) {
+  return (
+    '<div class="switches"><a href="#markets" ' +
+    (!isStock(s) ? 'aria-current="true"' : "") +
+    '>Crypto</a><a href="#stocks/' +
+    (isStock(s) ? s : "AAPL") +
+    '">US stocks</a><a href="#markets/' +
+    (isStock(s) ? s : "AAPL") +
+    '/1D" ' +
+    (isStock(s) ? 'aria-current="true"' : "") +
+    ">Equity perps</a></div>"
+  );
+}
+export function stockPanel(s) {
+  const dark = matchMedia("(prefers-color-scheme:dark)").matches;
+  const name = stocks[s];
+  const link = "https://www.tradingview.com/symbols/NASDAQ-" + s + "/";
+  $("panel").innerHTML =
+    '<div class="switches"><a href="#markets">Crypto</a><a href="#stocks/' +
+    s +
+    '" aria-current="true">US stocks</a><a href="#markets/' +
+    s +
+    '/1D">Equity perps</a></div><div class="assets">' +
+    Object.entries(stocks)
+      .map(
+        ([sym, n]) =>
+          '<a href="#stocks/' +
+          sym +
+          '" ' +
+          (sym === s ? 'aria-current="true"' : "") +
+          "><b>" +
+          sym +
+          "</b><span>" +
+          n +
+          "</span></a>",
+      )
+      .join("") +
+    '</div><section class="sheet"><div class="line"><h2>' +
+    name +
+    " · " +
+    s +
+    '</h2><a href="' +
+    link +
+    '" target="_blank" rel="noopener noreferrer">Open on TradingView ↗</a></div><p class="caption">US shares · USD · The public feed can be delayed by 15 minutes. Check the chart for session and data delay. Prices may differ from the primary exchange.</p><div id="widget"></div><p class="caption">Stock charts are for research. The paper desk uses a separate equity perpetual contract that can trade outside US hours. Its price can differ from the share price.</p><a class="proceed" href="#markets/' +
+    s +
+    '/1D">Practice with ' +
+    s +
+    " perpetual prices →</a></section>";
+  const frame = document.createElement("iframe");
+  frame.title = s + " stock chart from TradingView";
+  frame.referrerPolicy = "strict-origin-when-cross-origin";
+  frame.sandbox =
+    "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox";
+  const conf = {
+    autosize: true,
+    symbol: "NASDAQ:" + s,
+    interval: "15",
+    timezone: "America/New_York",
+    theme: dark ? "dark" : "light",
+    style: "1",
+    locale: "en",
+    allow_symbol_change: false,
+    hide_side_toolbar: true,
+    save_image: false,
+    calendar: false,
+    withdateranges: true,
+  };
+  frame.src =
+    "https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=en#" +
+    encodeURIComponent(
+      JSON.stringify({
+        ...conf,
+        width: "100%",
+        height: "100%",
+        utm_source: "aryansaini.dev",
+        utm_medium: "widget_new",
+        utm_campaign: "advanced-chart",
+      }),
+    );
+  $("widget").insertAdjacentHTML(
+    "afterend",
+    '<a class="proceed" target="_blank" rel="noopener noreferrer" href="' +
+      link +
+      '">' +
+      s +
+      " stock chart by TradingView ↗</a>",
+  );
+  $("widget").append(frame);
+  attachIex(s);
+}
+export function classicPanel() {
+  $("panel").innerHTML =
+    '<div class="line"><p>Open <b>Account</b> inside the terminal to save or restore Practice A and B. Synthetic trades stay separate from the live paper balance.</p><a href="/terminal/">Full screen ↗</a></div><iframe class="classic-view" src="/terminal/" title="Classic paper trading terminal"></iframe>';
+}
+export async function statusPanel() {
+  const panel = $("panel"),
+    view = document.createElement("section");
+  view.className = "sheet";
+  view.textContent = "Checking service health…";
+  panel.append(view);
+  try {
+    const r = await fetch("/api/practice-health", {
+      cache: "no-store",
+      credentials: "omit",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) throw Error();
+    const { routes, at } = await r.json();
+    view.innerHTML =
+      '<div class="line"><h2>Storage reachable</h2><button id="probe">Refresh status</button></div><p class="caption">Rolling day · Updated ' +
+      new Date(at).toLocaleString() +
+      "</p>" +
+      ["books", "markets", "history", "account"]
+        .map((key, i) => {
+          const t = routes.find((r) => r.route === key);
+          return (
+            '<div class="row"><b>' +
+            [
+              "Order book snapshots",
+              "Market series",
+              "Daily history",
+              "Account & sync",
+            ][i] +
+            "</b>" +
+            (t
+              ? "<span>" +
+                t.requests.toLocaleString() +
+                " requests</span><span>" +
+                t.errors +
+                " server errors</span><span>" +
+                t.slow +
+                " over 2s · " +
+                t.meanMs +
+                " ms avg</span>"
+              : "<span>No requests yet</span>") +
+            "</div>"
+          );
+        })
+        .join("") +
+      '<p class="caption">Server requests only. Empty periods have no samples. Counts exclude direct WebSocket and TradingView traffic. Client validation and expired sign-ins are excluded from the server error count.</p>';
+    if (view.isConnected)
+      $("probe").onclick = () => {
+        view.remove();
+        statusPanel();
+      };
+  } catch {
+    view.textContent = "Status unavailable. Reload to retry.";
+  }
+}
+export function pendingOrders(
+  state,
+  { units, price, ask, commit },
+  history = false,
+) {
+  const box = $("resting"),
+    list = (state.orders || [])
+      .filter((o) => history || open(o))
+      .slice()
+      .reverse();
+  if (!list.length) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML =
+    '<div class="line"><h2>' +
+    (history ? "Order activity" : "Open orders") +
+    '</h2><span id="orderHealth" role="status">Checking prices…</span></div>' +
+    list
+      .map(
+        (o) =>
+          '<div class="row"><div><b>' +
+          o.side.toUpperCase() +
+          " · " +
+          o.symbol +
+          "</b><p>" +
+          styles[o.kind] +
+          " · " +
+          units(o.units) +
+          " units</p></div><div>" +
+          (o.stop ? "Stop " + price(o.stop) : "") +
+          (o.limit ? "<p>Limit " + price(o.limit) + "</p>" : "") +
+          "</div><div>" +
+          o.status +
+          "<p>" +
+          o.source +
+          "</p></div>" +
+          (open(o)
+            ? '<button data-write data-drop="' +
+              o.id +
+              '">Cancel order</button>'
+            : "<span>" + new Date(o.created).toLocaleDateString() + "</span>") +
+          "</div>",
+      )
+      .join("") +
+    '<p class="caption">Orders expire after 24 hours. Prices are checked while Markets or History is visible. Gaps between checks can miss crossings. Stops use the next observed quote and can slip. All fills require the full quantity at the best level.</p>';
+  if (!list.some(open)) $("orderHealth").hidden = true;
+  for (const b of box.querySelectorAll("[data-drop]"))
+    b.onclick = () =>
+      ask(
+        "Cancel order?",
+        "Release the reserved balance or units.",
+        "Cancel order",
+        () =>
+          commit({ type: "cancel", id: b.dataset.drop }, "Order cancelled."),
+      );
+}

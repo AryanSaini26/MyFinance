@@ -1,3 +1,4 @@
+import { classic } from "./classic.js";
 import { accountAction } from "./account.js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 const googleKeys = createRemoteJWKSet(
@@ -127,7 +128,8 @@ export async function practice(r, env, path, keys = googleKeys) {
       headers.append("Set-Cookie", cookie("session", "", 0));
       return reply(200);
     }
-    if (path !== "replay" && path !== "account") return reply(404);
+    if (path !== "replay" && path !== "account" && !/^classic[01]$/.test(path))
+      return reply(404);
     const session = await db(
       "SELECT owner FROM practice_sessions WHERE id=? AND expires>?",
       id,
@@ -135,6 +137,8 @@ export async function practice(r, env, path, keys = googleKeys) {
     ).first();
     if (!session?.owner) return reply(401);
     const owner = session.owner;
+    if (path.startsWith("classic"))
+      return await classic({ r, owner, db, reply, readBody, path });
     if (path === "account")
       return await accountAction({ r, owner, db, reply, readBody });
     if (get) {

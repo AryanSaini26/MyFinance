@@ -1,3 +1,13 @@
+import { open, free, styles } from "./orders.mjs";
+import {
+  switcher,
+  stockPanel,
+  classicPanel,
+  statusPanel,
+  pendingOrders,
+} from "./panels.mjs?v=29";
+import { planTools } from "./plans.mjs";
+import { isStock } from "./ledger.mjs";
 import {
   names,
   kinds,
@@ -350,7 +360,16 @@ export function mountDesk({ ask, expire }) {
     }
     stableRoute = location.hash;
     if ($("modal").open) $("modal").close();
-    page = ["replay", "history", "budget"].includes(tab) ? tab : "markets";
+    page = [
+      "replay",
+      "history",
+      "budget",
+      "classic",
+      "stocks",
+      "status",
+    ].includes(tab)
+      ? tab
+      : "markets";
     month = validMonth(asset) ? asset : localDay().slice(0, 7);
     symbol = Object.hasOwn(names, asset) ? asset : "BTC";
     period = ["1D", "1W", "1M"].includes(range) ? range : "1D";
@@ -365,7 +384,8 @@ export function mountDesk({ ask, expire }) {
     stop = () => {};
     current = null;
     for (const a of document.querySelectorAll("nav a")) {
-      if (a.hash === "#" + page) a.setAttribute("aria-current", "page");
+      if (a.hash === "#" + (page === "stocks" ? "markets" : page))
+        a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
     $("replaybody").hidden = page !== "replay";
@@ -374,14 +394,21 @@ export function mountDesk({ ask, expire }) {
     if (page === "replay") return;
     const title = {
       markets: "Paper trading",
+      classic: "Classic terminal",
+      stocks: "US stocks",
+      status: "Service health",
       history: "Trade history",
       budget: "Monthly budget",
     }[page];
     $("desk").innerHTML =
       '<div class="mast"><div><small>' +
-      (page === "budget"
-        ? "Planning &nbsp; / &nbsp; CAD"
-        : "Simulation &nbsp; / &nbsp; USD") +
+      (page === "status"
+        ? "Operations"
+        : page === "stocks"
+          ? "Research &nbsp; / &nbsp; USD"
+          : page === "budget"
+            ? "Planning &nbsp; / &nbsp; CAD"
+            : "Simulation &nbsp; / &nbsp; USD") +
       "</small><h1>" +
       title +
       '</h1></div><div class="syncbox"><span id="sync"></span>' +
@@ -402,7 +429,10 @@ export function mountDesk({ ask, expire }) {
     if ($("connect")) $("connect").onclick = () => $("signin").click();
     if (!locked && !failed) {
       const p = portfolio(state.fills);
-      if (page === "budget") budget();
+      if (page === "classic") classicPanel();
+      else if (page === "status") statusPanel();
+      else if (page === "stocks") stockPanel(isStock(symbol) ? symbol : "AAPL");
+      else if (page === "budget") budget();
       else if (page === "markets") markets(p);
       else historyPanel(p);
     } else
@@ -410,7 +440,91 @@ export function mountDesk({ ask, expire }) {
         "panel",
         locked ? "Loading account…" : "Refresh to load your saved data.",
       );
+    if ($("resting")) {
+      pendingOrders(state, { units, price, ask, commit }, page === "history");
+      watchOrders();
+    }
     status(msg);
+  }
+  function watchOrders() {
+    const orders = [
+      ...new Map(
+        (state.orders || []).filter(open).map((o) => [o.source + o.symbol, o]),
+      ).values(),
+    ];
+    if (!orders?.length) return;
+    let ended = false,
+      running = false,
+      index = 0;
+    const before = stop;
+    const cycle = async () => {
+      if (
+        ended ||
+        running ||
+        locked ||
+        failed ||
+        document.hidden ||
+        $("modal").open
+      )
+        return;
+      running = true;
+      const { symbol: s, source } = orders[index++ % orders.length];
+      const a = { type: "check", symbol: s, source };
+      const prev = revision,
+        initial = state;
+      try {
+        let next;
+        if (signed) next = await api(a);
+        else {
+          let q = current;
+          if (!fresh(q) || q.symbol !== s || q.source !== source) {
+            const r = await fetch("/api/markets/" + s + "/book", {
+              credentials: "omit",
+              cache: "no-store",
+              signal: AbortSignal.timeout(9000),
+            });
+            if (!r.ok) throw Error();
+            q = await r.json();
+          }
+          if (q.source !== source) throw Error();
+          const value = apply(state, a, q);
+          next = { state: value, unchanged: value === state };
+        }
+        if (ended || locked || prev !== revision || initial !== state) return;
+        put("orderHealth", "Last check · " + time(Date.now()));
+        if (next.unchanged) return;
+        if (signed) {
+          revision = next.revision;
+          ch?.postMessage("changed");
+        }
+        const filled = next.state.fills.length > state.fills.length;
+        state = next.state;
+        if ($("modal").open) $("modal").close();
+        render(
+          filled
+            ? "Paper order filled. See History for the final price."
+            : "Order status updated.",
+        );
+      } catch (e) {
+        if (ended || locked) return;
+        if (e.status === 401) return logout();
+        if (e.status === 412) {
+          await session(true);
+          return;
+        }
+        put("orderHealth", "Price unavailable · retrying");
+      } finally {
+        running = false;
+      }
+    };
+    const timer = setInterval(cycle, 5500),
+      first = setTimeout(cycle, 1250);
+    stop = () => {
+      ended = true;
+      clearTimeout(first);
+      clearInterval(timer);
+      before();
+    };
   }
   function metrics(p) {
     return (
@@ -428,8 +542,10 @@ export function mountDesk({ ask, expire }) {
   function markets(p) {
     const held = p.holdings[symbol];
     $("panel").innerHTML =
+      switcher(symbol) +
       '<div class="assets">' +
       Object.entries(names)
+        .filter(([s]) => isStock(s) === isStock(symbol))
         .map(
           ([s, n]) =>
             "<a " +
@@ -448,6 +564,7 @@ export function mountDesk({ ask, expire }) {
       "</div>" +
       '<div class="workspace"><section class="chart"><div class="line"><strong>' +
       names[symbol] +
+      (isStock(symbol) ? " · Perp" : "") +
       ' / USD</strong><div class="toggle">' +
       ["1D", "1W", "1M"]
         .map(
@@ -465,7 +582,8 @@ export function mountDesk({ ask, expire }) {
         .join("") +
       "</div></div>" +
       '<div class="mid"><span id="mark" class="big">—</span><span id="movement"></span></div><div id="atPrice"></div><div id="plot">Loading price history…</div><div class="line axis" id="ticks"></div><div class="line key"><span id="venue">Connecting…</span><span id="seriesname"></span></div></section>' +
-      '<aside><div class="line"><h2>Market order</h2><small>Paper</small></div><div class="sides"><button id="buy">Buy</button><button id="sell">Sell</button></div><div class="line prices"><span>Bid <b id="bid">—</b></span><span>Ask <b id="ask">—</b></span></div>' +
+      '<aside><div class="line"><h2>Order ticket</h2><small>Paper</small></div><div class="sides"><button id="buy">Buy</button><button id="sell">Sell</button></div><div class="line prices"><span>Bid <b id="bid">—</b></span><span>Ask <b id="ask">—</b></span></div>' +
+      '<select name="orderType" id="orderType" aria-label="Order type"><option value="market">Market</option><option value="limit">Limit</option><option value="stop">Stop market</option><option value="stop-limit">Stop limit</option></select><div class="thresholds"><label hidden id="stLabel">Stop · USD<input type="number" inputmode="decimal" name="stopPx" id="stopPx" min="0.000001" step="0.000001"></label><label hidden id="liLabel">Limit · USD<input type="number" inputmode="decimal" name="limitPx" id="limitPx" min="0.000001" step="0.000001"></label></div>' +
       '<label for="qty">Quantity · ' +
       symbol +
       '<span id="available"></span></label><input id="qty" name="quantity" type="number" min="0.000001" step="0.000001" inputmode="decimal" autocomplete="off" placeholder="0.01…"><div class="fractions">' +
@@ -480,7 +598,7 @@ export function mountDesk({ ask, expire }) {
       stat("Total return", "—", "yieldPct") +
       stat("Realized P&L", money(p.realized)) +
       "</dl>" +
-      '<div class="line"><h2>Positions</h2><a href="#history">View history →</a></div><div class="list">' +
+      '<div id="resting" hidden></div><div class="line"><h2>Positions</h2><a href="#history">View history →</a></div><div class="list">' +
       Object.entries(p.holdings)
         .filter(([, h]) => h.units)
         .map(
@@ -504,12 +622,32 @@ export function mountDesk({ ask, expire }) {
       '<p class="caption">' +
       (p.rows.length ? "" : "Your first paper buy will appear here. ") +
       "Value uses cash plus the latest bid for each holding, before exit fees. Other positions refresh every 8 seconds. Missing quotes pause totals.</p><details><summary>How prices &amp; fills work</summary><p>The headline is the bid/ask midpoint. Hyperliquid perpetual books provide reference prices. When unavailable, the app tries Kraken spot snapshots. Check the labels for each source. 1M covers 30 days. Returns use the first and last completed candles in view. This is a long-only cash simulation without leverage, funding, deposits or wallets. Buys fill at the ask, sells at the bid, up to the size shown by the book. Signed-in orders use a fresh server quote. Prices older than 12 seconds or over 0.5% from review are rejected. Orders never reach an exchange.</p></details>";
+    if (isStock(symbol))
+      document
+        .querySelector(".assets")
+        .insertAdjacentHTML(
+          "afterend",
+          '<p class="tickerWarning">Equity perpetual reference · Not shares · Prices can differ from the underlying stock. <a href="#stocks/' +
+            symbol +
+            '">View stock chart ↗</a></p>',
+        );
+    const available = free(state, symbol);
+    const readPx = (id) => Math.round($(id).valueAsNumber * 1e6);
     function ticket() {
+      const kind = $("orderType").value;
+      const advanced = kind !== "market";
+      const useLimit = kind.includes("limit"),
+        useStop = kind.includes("stop");
+      $("liLabel").hidden = !useLimit;
+      $("stLabel").hidden = !useStop;
       const buy = side === "buy",
         q = fresh(current) ? current : null;
       for (const s of ["buy", "sell"])
         $(s).setAttribute("aria-pressed", s === side);
-      put("available", buy ? money(p.cash) : units(held.units) + " held");
+      put(
+        "available",
+        buy ? money(available.cash) : units(available.units) + " held",
+      );
       put("totalLabel", buy ? "Estimated cost" : "Est. proceeds");
       put("reviewOrder", "Review " + side);
       const u = Math.round($("qty").valueAsNumber * 1e6);
@@ -519,12 +657,27 @@ export function mountDesk({ ask, expire }) {
         u > 0 &&
         u <= 1e12;
       const px = buy ? q?.ask : q?.bid;
-      const n = q && ok ? gross(u, px) : 0;
+      const estimate = useLimit
+        ? readPx("limitPx")
+        : useStop
+          ? readPx("stopPx")
+          : px;
+      const n =
+        q &&
+        ok &&
+        Number.isSafeInteger(estimate) &&
+        estimate > 0 &&
+        estimate <= 1e13
+          ? gross(u, estimate)
+          : 0;
       put("ticketfee", n ? money(fee(n)) : "—");
       put("total", n ? money(n + (buy ? 1 : -1) * fee(n)) : "—");
       const order = {
         id: crypto.randomUUID(),
-        type: "trade",
+        type: advanced ? "submit" : "trade",
+        kind,
+        limit: useLimit ? readPx("limitPx") : 0,
+        stop: useStop ? readPx("stopPx") : 0,
         symbol,
         side,
         units: u,
@@ -561,13 +714,23 @@ export function mountDesk({ ask, expire }) {
         ticket();
       };
     $("qty").oninput = ticket;
+    $("orderType").onchange = ticket;
+    $("limitPx").oninput = $("stopPx").oninput = ticket;
     for (const b of document.querySelectorAll("[data-frac]"))
       b.onclick = () => {
         if (!fresh(current)) return;
         const max =
           side === "sell"
-            ? held.units
-            : Math.floor((p.cash * 1e10) / current.ask / 1.0005);
+            ? available.units
+            : Math.floor(
+                (available.cash * 1e10) /
+                  ($("orderType").value.includes("limit")
+                    ? readPx("limitPx") || current.ask
+                    : $("orderType").value === "stop"
+                      ? readPx("stopPx") || current.ask
+                      : current.ask) /
+                  1.0005,
+              );
         $("qty").value = (
           Math.floor((max * Number(b.dataset.frac)) / 100) / 1e6
         ).toFixed(6);
@@ -577,6 +740,47 @@ export function mountDesk({ ask, expire }) {
       const o = ticket(),
         q = current;
       if ($("reviewOrder").disabled) return;
+      if (o.type === "submit") {
+        const info =
+          styles[o.kind] +
+          " · " +
+          o.side +
+          " " +
+          units(o.units) +
+          " " +
+          symbol +
+          (o.stop ? " · Stop " + price(o.stop) : "") +
+          (o.limit ? " · Limit " + price(o.limit) : "") +
+          ". " +
+          o.source +
+          ". Checked on observed quotes while Markets or History is open. Expires in 24 hours. Stop prices are not guaranteed.";
+        return ask("Place paper order?", info, "Place order", async () => {
+          let latest = current;
+          if (!fresh(latest)) {
+            try {
+              const r = await fetch("/api/markets/" + o.symbol + "/book", {
+                credentials: "omit",
+                cache: "no-store",
+                signal: AbortSignal.timeout(9500),
+              });
+              if (!r.ok) throw Error();
+              latest = await r.json();
+            } catch {
+              return status(
+                "No fresh quote. Review the order again when prices resume.",
+              );
+            }
+            if (
+              !fresh(latest) ||
+              latest.source !== o.source ||
+              symbol !== o.symbol ||
+              page !== "markets"
+            )
+              return status("The quote changed. Review the order again.");
+          }
+          return commit(o, "Order placed. Review open orders below.", latest);
+        });
+      }
       const updateClock = () => {
         const seconds = Math.max(
           0,
@@ -721,6 +925,7 @@ export function mountDesk({ ask, expire }) {
     const rows = p.rows.filter((r) => !filter || r.symbol === filter).reverse();
     $("panel").innerHTML =
       metrics(p) +
+      '<div id="resting" hidden></div>' +
       '<div class="line bar"><label>Show <select name="filter" id="filter"><option value="">All assets</option>' +
       Object.keys(names)
         .map((s) => "<option>" + s + "</option>")
@@ -729,7 +934,7 @@ export function mountDesk({ ask, expire }) {
     $("filter").value = filter;
     $("filter").onchange = (e) => (location.hash = "history/" + e.target.value);
     $("tradeCSV").disabled = !rows.length;
-    $("wipe").hidden = !p.rows.length;
+    $("wipe").hidden = !p.rows.length && !state.orders?.length;
     if (!rows.length)
       $("trades").innerHTML =
         '<div class="empty">No fills here yet. <a href="#markets">Practice a trade →</a></div>';
@@ -786,6 +991,7 @@ export function mountDesk({ ask, expire }) {
           "venue",
           "quote_utc",
           "order_id",
+          "order_type",
         ],
         ...rows.map((r) => [
           new Date(r.at).toISOString(),
@@ -799,12 +1005,13 @@ export function mountDesk({ ask, expire }) {
           r.source,
           new Date(r.quotedAt).toISOString(),
           r.id,
+          r.kind || "market",
         ]),
       ]);
     $("wipe").onclick = () =>
       ask(
         "Reset paper portfolio?",
-        "Delete all paper trades across every asset and start with $10,000. Your budget and replays stay intact. Export your history first to keep a copy.",
+        "Delete all orders and paper trades across every asset and start with $10,000. Your budget and replays stay intact. Export your history first to keep a copy.",
         "Delete all fills",
         () => commit({ type: "reset" }, "Paper portfolio reset."),
       );
@@ -853,7 +1060,7 @@ export function mountDesk({ ask, expire }) {
           stat("Left after target", money(plan.income - plan.goal - spent())) +
           "</dl>"
         : "") +
-      '<div class="workspace budgetgrid"><section class="sheet"><div class="line"><h2>' +
+      '<div id="planTools"></div><div class="workspace budgetgrid"><section class="sheet"><div class="line"><h2>' +
       monthText +
       '</h2><button id="edit" ' +
       (!plan ? "hidden" : "") +
@@ -931,6 +1138,7 @@ export function mountDesk({ ask, expire }) {
             .join("")
         : "<p>No expenses recorded for this month.</p>") +
       "</div>";
+    planTools(state, month, today, { commit, ask, money, dirty: () => dirty });
     $("income").required = $("amount").required = true;
     $("income").min = $("amount").min = "0.01";
     for (const key of ["month", "saved"])
@@ -1017,6 +1225,13 @@ export function mountDesk({ ask, expire }) {
         [month, "income", "", "", plan.income / 100],
         [month, "target", "", "", plan.goal / 100],
         ...kinds.map((k, i) => [month, "limit", k, "", limits[i] / 100]),
+        ...(plan.bills || []).map((b) => [
+          month,
+          "reserved",
+          kinds[b.kind],
+          b.day,
+          b.amount / 100,
+        ]),
         ...expenses.map((e) => [
           month,
           "expense",

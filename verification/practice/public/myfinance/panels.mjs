@@ -1,3 +1,4 @@
+import {showReplay} from "./receipt.mjs";
 import { listings } from "./universe.mjs";
 import { attachIex } from "./iex.mjs?v=30";
 import { stocks, isStock } from "./ledger.mjs";
@@ -207,6 +208,7 @@ export async function statusPanel() {
         })
         .join("") +
       '<p class="caption">API p95 shows the upper edge of a latency bucket. Monitor percentages cover sampled requests in 15-minute intervals. They do not measure continuous uptime. The retry test uses an isolated example budget. Empty periods have no samples. Counts exclude direct WebSocket and TradingView traffic. Client validation and expired sign-ins are excluded from the server error count.</p>';
+    if (view.isConnected) showReplay(view);
     if (view.isConnected)
       $("probe").onclick = () => {
         view.remove();

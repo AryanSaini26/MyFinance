@@ -23,7 +23,22 @@ Run `npm test` for the release contracts and `python scripts/outlook-ui.py` for 
 
 In [Budget](https://myfinance.aryansaini.dev/#budget), choose **Try a sample month**, save the plan and open **Compare a bank CSV**. Try the sample, add both expenses and repeat. The second pass should preselect zero rows. A possible match reserves one existing expense with the same day and amount. Check each selection because two real purchases can have identical values. You can edit the category after adding a row.
 
-Use a CAD CSV with a header, ISO dates and one record per line. Use `Date,Amount` (negative for spending) or `Date,Debit,Credit` (positive in one column). Optional `Category` values outside the six budget categories go to Other. The comparison skips credits, other months and rows marked pending in `Status`. It accepts up to 5,000 rows, 512,000 bytes and 300 expenses in the selected month. Only confirmed dates, categories and amounts enter the in-memory guest plan. Reloading or signing in clears it. The file stays in the browser.
+Try the fictional **RBC example** and then **Cash example**. Two equal purchases on one day appear twice in each export. The second file should preselect only the C$5 debit. Save a receipt or undo the latest import. Undo targets the original IDs and leaves later edits and unrelated purchases in place.
+
+The parser recognizes two specific English layouts from public examples, tested with fictional rows. Check your headers, date order and debit signs before confirming.
+
+* [RBC](https://fininja.ca/banks/rbc/) uses `Account Type,Account Number,Transaction Date,Cheque Number,Description 1,Description 2,CAD$,USD$` with M/D/YYYY dates. Use exactly one amount per row.
+* [Wealthsimple Cash](https://github.com/moonisahmed/wealthsimple-csv-converter) uses `date,transaction,description,amount,balance,currency` and ISO dates. Other custom exports can have different columns. Where ordered running balances exist, preview sums absolute differences between adjacent balances and postings by currency. There is no opening balance check.
+
+Enter one dated CAD per USD rate before loading USD expenses. Conversion rounds at the individual cent. Use separate files for different rates. A recognized transfer or card payment is excluded from spending, so inspect the excluded count before confirming. The receipt is local and omits account numbers and descriptions.
+
+For generic files, use a header, ISO dates and one record per line. Use `Date,Amount` (negative for spending) or `Date,Debit,Credit` (positive in one column). Optional `Category` values outside the six budget categories go to Other. The comparison skips credits, other months and rows marked pending in `Status`. It accepts up to 5,000 rows, 512,000 bytes and 300 expenses in the selected month. Only confirmed dates, categories and amounts enter the in-memory guest plan. Reloading or signing in clears it. The file stays in the browser.
+
+## Compare cash timing and measure returns
+
+In Budget, expand **Compare 90 days of cash flow**. Delay the fictional May transfer by two business days. Cash reaches −C$250 on May 5 even though both timelines end at C$890. The example converts US$1,000 at C$1.35 and subtracts a C$10 fee. Use a saved calendar to change scheduled income or rent. Intraday debits come first. A guest can save a baseline for this tab and clear it. Signed-in scenarios stay in the mounted view. The Go parity test independently checks the daily low and closing balance across six schedules.
+
+Drag horizontally on the market, strategy or classic charts. Alternatively use **Measure** and tap two endpoints, or hold Shift while pressing an arrow key. Escape or Clear removes the selection. Returns and drawdown use the selected closes, even on the drawdown chart. The benchmark gap is in percentage points. Annualized returns require at least 365 days. Daily ranges use available sessions. See `scripts/range-ui.py` for mobile and desktop interaction tests.
 
 ## Reproduce the public budget and trade review
 

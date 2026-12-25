@@ -1,3 +1,5 @@
+import { mountScenario } from "./scenario.mjs";
+import { attachRange, detachRange } from "../terminal/range-measure.mjs";
 import { count as countVisit } from "./signals.mjs";
 import { explore } from "./strategies.mjs?v=33";
 import { listings } from "./universe.mjs";
@@ -114,7 +116,7 @@ function graph(series) {
         : { month: "short", day: "numeric" },
     );
   $("lineMode").disabled = false;
-  visualize(series, chartMode);
+  const geometry = visualize(series, chartMode);
   $("candles").onclick = () => {
     chartMode = "candles";
     graph(series);
@@ -172,6 +174,11 @@ function graph(series) {
     const r = view.getBoundingClientRect();
     inspect(Math.round(((e.clientX - r.left) * (a.length - 1)) / r.width));
   };
+  attachRange(view, {
+    key:[location.hash,series.source,a.length].join("/"), values:a, ...geometry,
+    times:series.points.map(p=>p[0]), step:series.points[1][0]-series.points[0][0],
+    after:$("ticks"), cursor:()=>index
+  });
   view.onfocus = () => inspect(index);
   view.onblur = view.onpointerleave = () => inspect(index, false);
   view.onkeydown = (e) => {
@@ -205,6 +212,7 @@ function graph(series) {
   );
 }
 export function mountDesk({ ask, expire }) {
+  let lastStatement;
   $("moreTools").addEventListener("click", (e) => {
     if (e.target.closest("a")) $("moreTools").open = false;
   });
@@ -300,6 +308,7 @@ export function mountDesk({ ask, expire }) {
     if ($("modal").open) $("modal").close();
     stop();
     signed = on;
+    lastStatement = null;
     state = blank();
     revision = "new";
     locked = on;
@@ -339,7 +348,10 @@ export function mountDesk({ ask, expire }) {
         revision = result.revision;
         state = result.state ?? state;
         ch?.postMessage("changed");
-      } else state = preview;
+      } else {
+        state = preview;
+        if (action.type === "clear" && action.month === lastStatement?.month) lastStatement = null;
+      }
       dirty = false;
       locked = false;
       render(success);
@@ -1228,11 +1240,12 @@ export function mountDesk({ ask, expire }) {
         (data) => {
           if (data) {
             graph(data);
-            if (!data.delayedUntil) countVisit(data.fallback ? "fallback" : "chart");
+            countVisit(data.delayedUntil ? "delayed" : data.fallback ? "fallback" : "chart");
             drawTape(symbol, data.points);
           } else {
             const empty = document.createElement("div");
             empty.id = "plot";
+            detachRange($("plot"));
             $("plot").replaceWith(empty);
             put("atPrice", "");
             put("scale", "");
@@ -1510,11 +1523,19 @@ export function mountDesk({ ask, expire }) {
     if (plan && !signed) {
       const root = document.createElement("details");
       root.className = "statement";
-      root.innerHTML = `<summary>Compare a bank CSV</summary>
-        <p>Your file stays in this tab. Reloading clears the entries. Use CAD amounts and YYYY-MM-DD dates for ${month}.</p>
-        <p>Use Date and Amount (negative for spending) or Date, Debit and Credit. Unrecognized categories go to Other. We skip credits, pending rows and other months.</p>
+      const previous = lastStatement?.month === month ? lastStatement : null;
+      root.innerHTML = `<summary>Compare a bank CSV${previous ? " · Receipt and undo" : ""}</summary>
+        <p>Your file stays in this tab. Reloading clears guest entries and the last receipt. Use practice amounts for ${month}.</p>
+        <div id="csvReceipt" hidden><p></p><div class="exports"><button id="exportReceipt">Save receipt</button><button id="undoCSV">Undo import</button></div></div>
+        <p>Use the eight RBC columns (M/D/YYYY), six Wealthsimple Cash columns or Date and Amount (YYYY-MM-DD, negative spending). Debit and Credit columns also work. We skip credits, pending rows, recognized transfers and other months.</p>
+        <div class="cf-fields">
+          <label>CAD per US$1<input id="csvRate" type="text" inputmode="decimal" placeholder="USD files only"></label>
+          <label>Rate date<input id="csvRateDate" type="date"></label>
+        </div>
+        <p>For USD expenses, enter one dated rate for this file before choosing it. Try the fictional RBC file, then the overlapping Cash example.</p>
         <input type="file" hidden id="statementFile" name="statementFile" aria-label="Bank CSV" accept=".csv,text/csv">
-        <div class="exports"><button id="chooseCSV" disabled>Choose CSV</button><button id="sampleCSV" disabled>Try sample CSV</button></div>
+        <div class="exports"><button id="chooseCSV" disabled>Choose CSV</button><button id="sampleCSV" disabled>Try sample CSV</button>
+          <button id="rbcCSV" disabled>RBC example</button><button id="cashCSV" disabled>Cash example</button></div>
         <p role="status"></p>
         <section hidden><div class="statement-rows"></div>
           <div class="exports"><button class="primary" id="postCSV"></button><button id="cancelCSV">Cancel</button></div>
@@ -1523,15 +1544,21 @@ export function mountDesk({ ask, expire }) {
       root.ontoggle = async () => {
         if (!root.open || !$("chooseCSV")?.disabled) return;
         try {
-          const { reviewStatement, postExpenses } = await import("./statement.mjs");
+          const { reviewStatement, postBatch, undoBatch } = await import("./statement.mjs");
           if (!root.isConnected) return;
-          reviewStatement(root, month, plan, money, (rows) => {
+          reviewStatement(root, month, plan, money, (payload) => {
             if (signed || !root.isConnected || locked || state.months[month] !== plan) return;
-            if (dirty) throw Error("Finish your budget edits before adding expenses.");
-            state = postExpenses(state, month, rows);
-            render("Added " + rows.length + " to this guest budget. Compare the same file to check for matches.");
-          });
-          $("chooseCSV").disabled = $("sampleCSV").disabled = false;
+            if (dirty) throw Error("Finish your budget edits before changing expenses.");
+            if (payload) {
+              [state, lastStatement] = postBatch(state, month, payload);
+              render("Added " + payload.rows.length + " to this guest budget. Open the CSV panel to undo or save a receipt.");
+            } else if (previous && previous === lastStatement) {
+              state = undoBatch(state, previous);
+              lastStatement = null;
+              render("Import undone. Edits and other entries were kept.");
+            }
+          }, previous);
+          for (const button of root.querySelectorAll("button[disabled]")) button.disabled = false;
         } catch {
           root.querySelector("[role=status]").textContent = "Couldn’t load the CSV reader. Close and reopen to retry.";
         }
@@ -1540,7 +1567,9 @@ export function mountDesk({ ask, expire }) {
     const forecast = document.createElement("div");
     forecast.id = "budgetFlow";
     const before = $("panel").querySelector(".new-month") || $("flowEditor");
-    before.before(forecast);
+    const scenario = document.createElement("div");
+    before.before(forecast,scenario);
+    mountScenario(scenario,month,plan,state.months,!signed);
     if (plan?.flow) forecastView(forecast, { state, month, compact: true });
     else {
       forecast.innerHTML =

@@ -1,3 +1,4 @@
+import { attachRange, detachRange } from "./range-measure.mjs";
 import {synthetic} from "./ticks.mjs";
 import {connectBooks} from "./sync.mjs?v=37";
 import { showMap, practice, launchStudy } from "./lens.mjs";
@@ -620,6 +621,7 @@ function chart(h) {
     $("bar-range").textContent = "No range";
     $("change").textContent = "—";
     $("change").className = "";
+    detachRange(el);
     view = null;
     return;
   }
@@ -732,6 +734,10 @@ function chart(h) {
     '<g id="cross"></g></g>';
   view = { b, x, y, w, H, dx, hi, lo, base, label, path };
   inspect(cursorBar);
+  attachRange(el, {
+    key:[s,key(),step].join("/"), values:b.map(t=>t.c/100), times:b.map(t=>t.t),
+    x, y:i=>y(b[i].c), cursor:()=>cursorBar ?? b.length-1, label:"Midpoint"
+  });
 }
 function inspect(i, py) {
   if (!view) return;

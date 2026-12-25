@@ -6,7 +6,9 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 [Open MyFinance](https://myfinance.aryansaini.dev/) · [Compare a bank CSV](https://myfinance.aryansaini.dev/#budget) · [Compare six strategies](https://myfinance.aryansaini.dev/#strategies) · [Reproduce the payment replay](https://aryansaini.dev/work/myfinance/#measurements)
 
-Guests can save a sample budget, open **Compare a bank CSV** and review matching expenses before adding anything. The comparison runs in the browser. [Supported columns and limits](verification/practice#compare-a-bank-csv-in-a-guest-budget).
+In [Budget](https://myfinance.aryansaini.dev/#budget), open **Compare 90 days of cash flow** and delay the example transfer by two business days. The final balance stays at C$890, but the rent payment takes cash C$250 below zero before the transfer arrives.
+
+Guests can save a sample budget, open **Compare a bank CSV** and try two overlapping Canadian exports. Review matches and exchange rates, then undo an import without undoing later edits. The comparison runs in the browser. [Supported columns and limits](verification/practice#compare-a-bank-csv-in-a-guest-budget).
 
 Four Go workers reduced median end-to-end p95 from **4.49 s to 2.07 s** over [five paired loads of 20 simulated feeds](https://github.com/AryanSaini26/MyFinance/actions/runs/51715857576/job/159870613523). Queue time fell even as the p95 for an individual sync rose from 245 ms to 461 ms.
 

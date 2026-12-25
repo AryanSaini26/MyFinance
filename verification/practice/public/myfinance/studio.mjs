@@ -213,6 +213,7 @@ export function visualize(series, mode) {
     'H680" stroke="' +
     tone +
     '" opacity=".65" stroke-dasharray="4 4"/></svg>';
+  return {x,y:i=>y(a[i])};
 }
 export async function incident() {
   const el = document.getElementById("incident");

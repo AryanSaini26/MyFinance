@@ -28,6 +28,7 @@ jobs:
           python -m playwright install --with-deps --only-shell chromium
           python scripts/review-ui.py
           python scripts/advanced-ui.py
+          python scripts/range-ui.py
   hosted:
     runs-on: ubuntu-latest
     timeout-minutes: 15

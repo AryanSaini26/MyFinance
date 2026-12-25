@@ -8,6 +8,7 @@ const kinds = new Set([
   "chart",
   "fallback",
   "missing",
+  "delayed",
 ]);
 export function count(kind) {
   if (

@@ -139,7 +139,7 @@ export async function statusPanel() {
       '<div class="line"><h2>Storage reachable</h2><button id="probe">Refresh status</button></div><p class="caption">Rolling day · Updated ' +
       new Date(at).toLocaleString() +
       build + "</p><p>" +
-      (total ? `${total - errors} of ${total} monitor requests avoided server errors` : "Waiting for monitor requests") +
+      (total ? `${total - errors} of ${total} monitor requests returned without a server error` : "Waiting for monitor requests") +
       " · Budget retry test · " +
       (replayOK === true ? "1 entry after 2 imports" : replayOK === false ? "Check failed" : "No result") +
       "</p><p>Background checks · " +
@@ -185,15 +185,12 @@ export async function statusPanel() {
             (t
               ? "<span>" +
                 t.requests.toLocaleString() +
-                " requests</span><span>" +
-                t.errors +
-                " server errors</span><span>" +
-                t.slow +
-                " over 2s · " +
-                t.meanMs +
-                " ms avg</span><span>" +
-                (t.samples ? "p95 " + (t.p95UpperMs ? "≤ " + t.p95UpperMs : "&gt; 10000") +
-                  " ms · " + t.samples.toLocaleString() + " samples" : "Waiting for p95 samples") + "</span>"
+                " requests<br>" + t.errors + " server errors</span><span>" +
+                t.meanMs + " ms avg<br>" + t.slow + " over 2s</span><span>" +
+                (t.samples
+                  ? "p95 " + (t.p95UpperMs ? "≤ " + t.p95UpperMs : "&gt; 10000") +
+                    " ms<br>" + t.samples.toLocaleString() + " samples"
+                  : "Waiting for p95 samples") + "</span>"
               : "<span>No requests yet</span>") +
             "</div>"
           );

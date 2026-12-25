@@ -52,6 +52,13 @@ with sync_playwright() as pw:
         assert p.locator('#scrub').input_value()=='0'
         p.get_by_role('button',name='Drawdown',exact=True).click()
         assert '%' in p.locator('#inspectDay').inner_text()
+        p.locator('#scrub').press('End')
+        figures=p.locator(".legends b").all_inner_texts()
+        assert len(figures)==2
+        assert p.locator('#inspectDay').inner_text().endswith("Rule "+figures[0]+" · Hold "+figures[1])
+        p.get_by_role('button',name="Value",exact=True).click()
+        assert '$' in p.locator('#inspectDay').inner_text()
+        p.get_by_role('button',name='Drawdown',exact=True).click()
         p.get_by_role('button',name='Fees',exact=True).click()
         assert p.locator('#sGrid tbody tr').count()==4
         assert p.locator('#sGrid [aria-current] th').inner_text()=='30 bps'

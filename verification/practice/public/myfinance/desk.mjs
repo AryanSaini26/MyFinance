@@ -1,4 +1,4 @@
-import { explore } from "./strategies.mjs?v=32";
+import { explore } from "./strategies.mjs?v=33";
 import { listings } from "./universe.mjs";
 import {
   coin,

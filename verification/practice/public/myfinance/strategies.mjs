@@ -256,18 +256,18 @@ export async function explore(panel, hash) {
   const next =
     r.signal.next === r.held
       ? r.held
-        ? "Stay invested"
-        : "Stay in cash"
+        ? "Rule stays invested"
+        : "Rule stays in cash"
       : r.held
         ? "Exit at next close"
-        : "Enter at next close";
+        : "Entry at next close";
   panel.innerHTML = `<div class="tools">${group(["BTC", "ETH"], sym, (s) => link(s, id, days, bps))}${group([30, 60, 120], days, (n) => link(sym, id, n, bps), "D")}
  <label>Cost per trade<select id="friction" name="friction">${[0, 5, 15, 30].map((b) => '<option value="' + b + '" ' + (b === bps ? "selected" : "") + ">" + b + " bps</option>").join("")}</select></label></div>
  <div class="lab" style="--hue:${color}"><div class="race">
- <div class="lab-head"><small>${sym} / USD · Kraken · ${days} days</small><button type="button" id="dailyExport">Export CSV ↓</button></div>
+ <div class="lab-head"><small>${sym} / USD · Kraken · ${days} days</small><button type="button" id="dailyExport">Export CSV</button></div>
  <h2>${name}</h2>
  <p class="outcome"><strong>${lead(r.value-alt)}</strong> after costs on $10,000.</p>
- <div class="lab-head"><div class="legends"><span><i></i> Rule <b>${pct(r.value/10000-1)}</b></span><span><i></i> Hold <b>${pct(alt/10000-1)}</b></span></div>
+ <div class="lab-head"><div class="legends"><span><i></i> Rule <b></b></span><span><i></i> Hold <b></b></span></div>
  ${chooser("metric","Chart values",["Value","Drawdown"])}</div>
  <div class="curves"></div>
  <input type="range" aria-label="Compare daily values" name="day" id="scrub" min="0" max="${days}" value="${days}">
@@ -305,8 +305,13 @@ export async function explore(panel, hash) {
     const first = drawMode ? dips : r.equity;
     const second = drawMode ? holdDips : r.bench;
     const label = drawMode ? pct : usd;
+    // The legend describes the end of the displayed series. The slider
+    // separately reads the paired values on any earlier day.
+    const figures = panel.querySelectorAll(".legends b");
+    figures[0].textContent = drawMode ? pct(first.at(-1)) : pct(r.value / 10000 - 1);
+    figures[1].textContent = drawMode ? pct(second.at(-1)) : pct(alt / 10000 - 1);
     const caption = drawMode ?
-      "Decline from each previous high. Worst drop was " + pct(r.draw) + " for the rule and " + pct(Math.min(...holdDips)) + " for holding." :
+      "Each line shows the drop from its own highest value so far. Zero marks a peak." :
       dateLabel(rows.at(-days-1)) + " – " + dateLabel(last) + " · Completed UTC closes";
     panel.querySelector(".outcome").innerHTML = drawMode ?
       "<strong>" + pct(r.draw) + " worst decline</strong> vs " + pct(Math.min(...holdDips)) + " for holding." :

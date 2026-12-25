@@ -1,3 +1,4 @@
+import { accountAction } from "./account.js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 const googleKeys = createRemoteJWKSet(
   new URL("https://www.googleapis.com/oauth2/v3/certs"),
@@ -126,7 +127,7 @@ export async function practice(r, env, path, keys = googleKeys) {
       headers.append("Set-Cookie", cookie("session", "", 0));
       return reply(200);
     }
-    if (path !== "replay") return reply(404);
+    if (path !== "replay" && path !== "account") return reply(404);
     const session = await db(
       "SELECT owner FROM practice_sessions WHERE id=? AND expires>?",
       id,
@@ -134,6 +135,8 @@ export async function practice(r, env, path, keys = googleKeys) {
     ).first();
     if (!session?.owner) return reply(401);
     const owner = session.owner;
+    if (path === "account")
+      return await accountAction({ r, owner, db, reply, readBody });
     if (get) {
       const row = await db(
         "SELECT state,revision FROM experiments WHERE owner=? AND project='practice-v1'",

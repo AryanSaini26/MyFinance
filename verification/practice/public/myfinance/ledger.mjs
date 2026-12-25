@@ -105,12 +105,37 @@ export const validMonth = (m) =>
   typeof m === "string" && /^20\d\d-(0[1-9]|1[0-2])$/.test(m);
 export const validId = (id) =>
   typeof id === "string" && /^[0-9a-f-]{36}$/.test(id);
-export const duplicate = (s, a) =>
-  ["trade", "submit"].includes(a?.type)
-    ? s.fills.some((f) => f.id === a.id) || s.orders?.some((o) => o.id === a.id)
-    : a?.type === "expense" &&
-      validMonth(a.month) &&
-      s.months[a.month]?.expenses.some((e) => e.id === a.id);
+export function duplicate(s, a) {
+  if (["trade", "submit"].includes(a?.type))
+    return (
+      s.fills.some((f) => f.id === a.id) || s.orders?.some((o) => o.id === a.id)
+    );
+  if (!["bill", "expense"].includes(a?.type) || !validMonth(a.month))
+    return false;
+  const plan = s.months[a.month];
+  const rows = a.type === "bill" ? plan?.bills : plan?.expenses;
+  return !!rows?.some(
+    (e) =>
+      e.id === a.id &&
+      e.day === a.day &&
+      e.kind === a.kind &&
+      e.amount === a.amount,
+  );
+}
+
+function entry(day, kind, amount, month) {
+  check(
+    num(kind, 0, kinds.length - 1) &&
+      num(amount, 1) &&
+      typeof day === "string" &&
+      day.length === 10 &&
+      day.startsWith(month + "-") &&
+      Number.isFinite(Date.parse(day)) &&
+      new Date(day).toISOString().slice(0, 10) === day,
+    "Enter an amount and a date in this month.",
+  );
+  return { day, kind, amount };
+}
 export function apply(s, a, q, now = Date.now()) {
   check(a && typeof a === "object");
   if (duplicate(s, a)) return s;
@@ -169,6 +194,33 @@ export function apply(s, a, q, now = Date.now()) {
     delete months[m];
     return { ...s, months };
   }
+  // Validate the complete month before publishing a single account revision.
+  // IDs come from this process, never from the imported file.
+  if (a.type === "restoreMonth") {
+    check(!old, "This month already has a plan. Nothing was replaced.");
+    const next = apply(s, {
+      type: "plan",
+      month: m,
+      income: a.income,
+      goal: a.goal,
+      limits: a.limits,
+    });
+    for (const [key, max] of [
+      ["expenses", 300],
+      ["bills", 60],
+    ]) {
+      const rows = a[key];
+      check(
+        Array.isArray(rows) && rows.length <= max,
+        "A month supports up to 300 expenses and 60 bills.",
+      );
+      next.months[m][key] = rows.map((r) => {
+        check(Array.isArray(r) && r.length === 3);
+        return { id: crypto.randomUUID(), ...entry(r[0], r[1], r[2], m) };
+      });
+    }
+    return next;
+  }
   if (a.type === "plan") {
     const { income, goal, limits } = a;
     check(
@@ -202,19 +254,25 @@ export function apply(s, a, q, now = Date.now()) {
         bills: bills.filter((b) => b.id !== a.id),
         expenses: a.type === "pay" ? [...old.expenses, b] : old.expenses,
       };
+    } else if (a.type === "amend") {
+      check(validId(a.id) && ["bill", "expense"].includes(a.target));
+      const patch = entry(a.day, a.kind, a.amount, m);
+      const key = a.target === "bill" ? "bills" : "expenses";
+      const rows = old[key] || [];
+      check(
+        rows.some((row) => row.id === a.id),
+        "That item changed. Review the latest month.",
+      );
+      months[m] = {
+        ...old,
+        [key]: rows.map((row) =>
+          row.id === a.id ? { ...row, ...patch } : row,
+        ),
+      };
     } else if (a.type === "expense" || a.type === "bill") {
       const { id, day, kind, amount } = a;
-      check(
-        validId(id) &&
-          num(kind, 0, kinds.length - 1) &&
-          num(amount, 1) &&
-          typeof day === "string" &&
-          day.length === 10 &&
-          day.startsWith(m + "-") &&
-          Number.isFinite(Date.parse(day)) &&
-          new Date(day).toISOString().slice(0, 10) === day,
-        "Enter an amount and a date in this month.",
-      );
+      check(validId(id));
+      entry(day, kind, amount, m);
       check(
         !bills.some((b) => b.id === id) &&
           !old.expenses.some((e) => e.id === id) &&

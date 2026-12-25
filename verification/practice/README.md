@@ -11,6 +11,16 @@ npm ci --ignore-scripts
 npm test
 ```
 
+## Reproduce the public budget and trade review
+
+Run `npm test` to check 1,000 generated monthly CSV round trips, paid bill transitions, a maximum-size import into disposable SQLite, corrections and stale revisions. The worker validates each item and persists the entire plan in one conditional write. An invalid final item rejects the month. Import accepts only a MyFinance monthly export and never replaces a saved month.
+
+With Python Playwright and Chromium installed, run `python scripts/review-ui.py`. Set `CHROMIUM_PATH` if using a local browser executable. The test exercises guest import, two simulated devices, a dropped response after a committed write, and filtered trade history at five viewport widths. It supplies fixtures for all requests. No sign-in or financial information is needed.
+
+A dropped response triggers a read before any retry. A conflicting budget draft requires review. The app never automatically repeats an order. A failed reconciliation may require refreshing manually. Guest data remains in memory until reload. Export a guest month before signing in.
+
+The performance chart accumulates realized USD outcomes per sale, including partial sales. It is not a mark-to-market return. The order CSV covers retained limit and stop orders by placement date. The fill CSV includes market trades and uses execution dates. Filters cover rolling 24-hour periods.
+
 ## Compare a trading rule with holding
 
 [Open the strategy lab](https://aryansaini.dev/myfinance/#strategies/BTC/trend/120/5) to inspect the rule and benchmark at each close. Switch to drawdown to compare both with their own high-water marks, including the initial cash before fees. Dates shifts the full period by 0, 7, 14 and 21 days. These windows overlap. Fees varies the cost on each side using the same dates. Download the daily CSV to check the calculations. This is a historical simulation with no automatic orders.

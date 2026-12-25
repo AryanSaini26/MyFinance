@@ -85,7 +85,7 @@ with sync_playwright() as pw:
             fill('goal',500);fill('cap0',1300);fill('cap1',500)
             p.locator('#plan button').click()
             fill('amount',1400)
-            p.locator('#add button').click()
+            p.locator('#add button[data-write]').click()
             p.get_by_text('$100.00 over',exact=False).wait_for()
             snap('budget')
             with p.expect_download() as download:click('budgetCSV')

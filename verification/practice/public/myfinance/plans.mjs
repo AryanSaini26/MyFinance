@@ -56,29 +56,12 @@ export function planTools(state, month, today, { commit, ask, money, dirty }) {
     }
     return;
   }
-  const { available, due, perDay, left, spent } = pace(plan, month, today),
-    bills = [...(plan.bills || [])].sort((a, b) => a.day.localeCompare(b.day));
+  const bills = [...(plan.bills || [])].sort((a, b) =>
+    a.day.localeCompare(b.day),
+  );
   const prior = old ? pace(old, previous, today).spent : null;
+  const spent = pace(plan, month, today).spent;
   box.innerHTML =
-    '<div class="runway"><div><span>' +
-    (left ? "Daily spending room" : "End of month") +
-    "</span><strong>" +
-    money(perDay ?? available) +
-    "</strong><span>" +
-    (left ? left + " days left" : "After planned savings") +
-    "</span></div><div><span>Upcoming bills</span><strong>" +
-    money(due) +
-    "</strong><span>" +
-    bills.length +
-    " unpaid</span></div><div><span>" +
-    (available < 0 ? "Savings shortfall" : "After bills & target") +
-    "</span><strong>" +
-    money(Math.abs(available)) +
-    "</strong><span>" +
-    (available < 0
-      ? "Reduce spending or revise the plan"
-      : "Available this month") +
-    "</span></div></div>" +
     '<details id="dueList" ' +
     (bills.length ? "open" : "") +
     "><summary>Plan bills &amp; due dates</summary><p>Reserve a bill until you mark it paid. Payment moves the amount into category spending once. Daily room divides the remaining plan across the days left.</p>" +
@@ -92,9 +75,11 @@ export function planTools(state, month, today, { commit, ask, money, dirty }) {
           b.day +
           "</span><span>" +
           money(b.amount) +
-          '</span><div class="line"><button data-write data-pay="' +
+          '</span><div class="line"><button data-adjust="bill" data-entry="' +
           b.id +
-          '">Pay</button><button data-write data-del="' +
+          '">Edit</button><button data-write data-pay="' +
+          b.id +
+          '">Mark paid</button><button data-write data-del="' +
           b.id +
           '">Remove</button></div></div>',
       )
@@ -115,25 +100,11 @@ export function planTools(state, month, today, { commit, ask, money, dirty }) {
     if (dirty()) {
       ask(
         "Discard current edits?",
-        "Saving this bill will replace unfinished plan or expense changes.",
+        "Saving this bill will replace other unfinished edits.",
         "Continue",
         () => commit(a, msg),
       );
     } else commit(a, msg);
-  };
-  $("billForm").onsubmit = (e) => {
-    e.preventDefault();
-    save(
-      {
-        type: "bill",
-        month,
-        id: crypto.randomUUID(),
-        kind: $("billKind").selectedIndex,
-        day: $("due").value,
-        amount: Math.round($("billAmount").valueAsNumber * 100),
-      },
-      "Bill reserved.",
-    );
   };
   for (const b of box.querySelectorAll("[data-pay]"))
     b.onclick = () =>

@@ -10,8 +10,11 @@ export async function accountAction({ r, owner, db, reply, readBody }) {
     state = prior ? JSON.parse(prior.state) : blank();
   if (r.method === "GET") return reply(200, { revision, state });
   if (r.method !== "POST") return reply(405);
-  const a = await readBody(r, 1024);
+  // A full normalized month can contain 360 compact [date,kind,cents] tuples.
+  const a = await readBody(r, 16384);
   if (!a || typeof a.type !== "string") return reply(422);
+  if (a.type !== "restoreMonth" && JSON.stringify(a).length > 1024)
+    return reply(422);
   if (!r.headers.get("If-Match")) return reply(428);
   if (duplicate(state, a)) return reply(200, { revision, state });
   if (r.headers.get("If-Match") !== '"' + revision + '"') return reply(412);
@@ -33,7 +36,10 @@ export async function accountAction({ r, owner, db, reply, readBody }) {
   if (next === state) return reply(200, { revision, unchanged: true });
   const v = crypto.randomUUID(),
     data = JSON.stringify(next);
-  if (data.length > 1400000) return reply(413);
+  if (data.length > 1400000)
+    return reply(413, {
+      error: "Account storage is full. Export a month before removing it.",
+    });
   const saved = prior
     ? await db(
         "UPDATE practice_accounts SET revision=?,state=?,next_check=? WHERE owner=? AND revision=? RETURNING revision",

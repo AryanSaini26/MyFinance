@@ -31,13 +31,23 @@ with sync_playwright() as pw:
         click('budget');fill('income','3500');fill('goal','500')
         p.locator('#plan button').click()
         p.locator('#dueList summary').click();fill('billAmount','300')
-        p.locator('#billForm button').click()
+        p.locator('#billForm button[data-write]').click()
         p.locator('[data-pay]').wait_for()
         verify('bill')
         p.locator('[data-pay]').click();click('confirm')
         p.get_by_text("Bill recorded as paid.",exact=False).wait_for()
         click('classic')
         f=p.frame_locator('.classic-view')
+        f.locator('#watch button').first.wait_for()
+        if w < 1120:
+            complete = f.locator('#watch').evaluate("""el => {
+              const box = el.getBoundingClientRect();
+              return [...el.querySelectorAll('button')].every(b => {
+                const rect = b.getBoundingClientRect();
+                return rect.left >= box.right-1 || rect.right <= box.right+1;
+              });
+            }""")
+            assert complete, (w, 'clipped watchlist')
         f.locator('#book-account').click()
         f.get_by_text("Sign in to MyFinance first.",exact=False).wait_for()
         verify('classic')

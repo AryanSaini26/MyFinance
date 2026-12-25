@@ -1,18 +1,26 @@
 /* Trading and planning share the same ink surfaces and numeric hierarchy. */
 :root {
-  --bg: #090c12;
+  --bg: #070a0e;
   --text: #f1f4fb;
-  --paper: #121722;
-  --line: #293142;
-  --sub: #a4afc4;
-  --accent: #80edc1;
-  --loss: #ff879e;
+  --paper: #0e1319;
+  --line: rgba(255, 255, 255, 0.09);
+  --sub: #a8b5c3;
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --lift: #161e27;
+  --accent: #5be2be;
+  --loss: #ff7c89;
   --inv: #0b211b;
   color-scheme: dark;
+  scroll-padding-top: 70px;
+}
+@media (max-width: 880px) {
+  html:root { scroll-padding-top: 125px; }
+}
+h1, h2, h3 {
+  text-wrap: balance;
 }
 body {
-  background:
-    radial-gradient(ellipse at 75% 0, #17183366, transparent 46%), var(--bg);
+  background-color: var(--bg);
   min-height: 100svh;
 }
 .wrap {
@@ -23,10 +31,16 @@ header {
   font-size: 15px;
 }
 header {
-  background: #0d1019;
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  min-height: 56px;
+  background-color: color-mix(in srgb, var(--bg) 87%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
 }
 header .wrap {
-  min-height: 68px;
+  min-height: 56px;
 }
 .logo svg,
 .coin,
@@ -48,7 +62,7 @@ header .wrap {
 }
 nav a {
   font-size: 14px;
-  padding: 22px 0;
+  padding: 17px 0;
   position: relative;
 }
 nav a:hover,
@@ -70,7 +84,7 @@ nav a[aria-current]:after {
 #logout {
   padding: 8px 18px;
   font-size: 14px;
-  background: #e8edff;
+  background: #fff;
   color: #101422;
   min-height: 38px;
   border-radius: 10px;
@@ -87,8 +101,8 @@ summary {
   touch-action: manipulation;
 }
 :focus-visible {
-  outline: 2px solid #c4afff;
-  outline-offset: 3px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 #desk[data-page="markets"] .mast {
   position: absolute;
@@ -134,7 +148,7 @@ summary {
   margin: 0 7px 2px 0;
   border-radius: 100%;
   background: currentColor;
-  box-shadow: 0 0 10px #80edc177;
+  box-shadow: 0 0 10px #5be2be77;
 }
 .assets {
   gap: 10px;
@@ -145,7 +159,7 @@ summary {
   padding: 13px 16px;
   gap: 11px;
   min-width: 0;
-  background: #101520;
+  background: var(--paper);
   border-color: #242b3b;
   border-radius: 14px;
 }
@@ -200,7 +214,7 @@ aside {
   padding: 22px;
 }
 .chart {
-  background: linear-gradient(130deg, #141a29 0%, #101521 57%, #121626);
+  background: linear-gradient(130deg, #121a23 0%, #0e141b 57%, #0e141b);
 }
 #desk .chart strong {
   display: flex;
@@ -210,7 +224,7 @@ aside {
   letter-spacing: -0.025em;
 }
 .toggle {
-  background: #0b0f19;
+  background: var(--bg);
   border: 1px solid #293143;
 }
 #desk .toggle a,
@@ -226,7 +240,7 @@ aside {
 #desk .toggle a:hover,
 .toggle button[aria-pressed="true"],
 .toggle button:hover {
-  background: #293249;
+  background: var(--lift);
   color: #fff;
   text-decoration: none;
 }
@@ -375,9 +389,9 @@ select {
 }
 input:not([type="range"]),
 select {
-  background: #0b1019;
+  background-color: var(--lift);
   color: var(--text);
-  border-color: #303a4d;
+  border-color: var(--line-strong);
 }
 #desk aside button {
   border-radius: 10px;
@@ -482,7 +496,7 @@ dd {
       color-mix(in srgb, var(--hue) 21%, transparent),
       transparent 65%
     ),
-    #10141f;
+    var(--paper);
   display: flex;
   flex-direction: column;
 }
@@ -603,7 +617,7 @@ dd {
   }
   .assets a,
   .catalog a {
-    transition: transform 0.19s ease;
+    transition: transform 160ms var(--ease-out);
   }
   @media (hover: hover) {
     .assets a:hover,
@@ -613,7 +627,7 @@ dd {
   }
   .race,
   .rule {
-    animation: appear 0.16s ease-out;
+    animation: appear 160ms var(--ease-out);
   }
   @keyframes appear {
     from {
@@ -662,6 +676,7 @@ dd {
   }
   header .wrap {
     gap: 5px 15px;
+    padding-block: 8px 0;
   }
   nav a {
     padding: 10px 0;
@@ -876,7 +891,7 @@ dd {
     font-size: 11px;
   }
 }
-#desk { --loss: #ff879e; }
+#desk { --loss: #ff7c89; }
 
 /* Keep the comparison and its assumptions on a single reading line when possible. */
 .lab-head,.view-switch,.allocation-key{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px 14px}
@@ -887,9 +902,9 @@ dd {
 #dailyExport:hover,#tryPlan:hover{text-decoration:underline}
 .lab .outcome{margin:10px 0 18px;font-size:16px;line-height:1.5}
 .outcome strong{font-weight:570;color:var(--text)}
-.view-switch{padding:3px;gap:0;flex-wrap:nowrap;border:1px solid var(--line);border-radius:10px;background:#0b0f17}
+.view-switch{padding:3px;gap:0;flex-wrap:nowrap;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .view-switch button{font-size:14px;min-height:36px;border-radius:7px;letter-spacing:-.015em}
-.view-switch button[aria-pressed=true]{background:#253042;color:#fff}
+.view-switch button[aria-pressed=true]{background:var(--lift);color:#fff}
 .view-switch button:hover{color:white}
 .view-switch button:focus-visible,#dailyExport:focus-visible,#tryPlan:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .lab .legends{margin:0;color:var(--sub);font-size:14px;gap:5px 16px}
@@ -936,4 +951,201 @@ dd {
  .lab-head button,#tryPlan{font-size:13px}
  .sensitivity .lab-head{gap:14px}
  .sensitivity .view-switch{width:100%;display:grid;grid-template-columns:1fr 1fr}
+}
+
+/* Native controls retain keyboard and assistive-technology behavior. */
+body select, #desk select, #desk .bar select, body #tape {
+  appearance: none;
+  padding-inline-end: 30px;
+  background-color: var(--lift);
+  color: var(--text);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23758b9c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 9px center;
+  background-size: 16px 16px;
+  background-repeat: no-repeat;
+}
+select option { color: var(--text); background-color: var(--paper); }
+@media (forced-colors: active) {
+  body select, #desk select, #desk .bar select, body #tape {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: 8px;
+  }
+}
+body input[type="range"], #desk input[type="range"] {
+  appearance: none;
+  background-color: transparent;
+  padding: 0;
+  border: 0;
+  min-height: 28px;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+body input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background-color: color-mix(in srgb, var(--accent) 32%, var(--line-strong));
+}
+body input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background-color: var(--accent);
+  margin-top: -5px;
+}
+body input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background-color: color-mix(in srgb, var(--accent) 32%, var(--line-strong));
+}
+body input[type="range"]::-moz-range-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background-color: var(--accent);
+}
+
+/* The monthly plan and history use the same two-level numeric hierarchy. */
+#desk:is([data-page="budget"],[data-page="history"]) {
+  --blue: #91baff;
+  --amber: #efc479;
+  max-width: 1100px;
+  margin-inline:auto;
+  font-variant-numeric: tabular-nums;
+}
+#desk :is(input,select,button) {scroll-margin-block: 14px}
+#desk :is(.new-month,.balance-card,.performance) {
+  margin:20px 0 26px;
+  background:var(--paper);
+  border:1px solid var(--line);
+  padding:clamp(16px,2.5vw,28px);
+  border-radius:17px;
+}
+#desk :is(.new-month,.balance-title,.balance-foot,.result-hero,.category-line,.history-bar,.exports,.history-foot) {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+}
+#desk .new-month p, #desk :is(.balance-card,.category,.result-hero) p,
+#desk .balance-foot, #desk .scope p {
+  font-size:14px;
+  line-height:1.52;
+  margin:4px 0 0;
+  color:var(--sub);
+}
+#desk .new-month > div {flex:1 1 280px}
+#desk .new-month button,#desk #tryPlan {border:1px solid var(--line-strong);color:var(--text);padding-inline:15px}
+#desk .new-month button:hover,#desk #tryPlan:hover {border-color:var(--accent);color:var(--accent)}
+#importResult:not(:empty){color:var(--amber);width:100%}
+#desk #importResult:empty,#desk .preview-copy:empty {display:none}
+#desk .balance-title > div:first-child,#desk .result-hero>div:first-child {flex: 1 1 240px}
+#desk :is(.balance-title,.result-hero) > div:first-child strong {
+  font-size:clamp(30px,3.7vw,44px);
+  line-height:1.24;
+  letter-spacing:-.05em;
+  display:block;
+  color:var(--accent);
+  overflow-wrap:anywhere;
+  font-weight:570;
+}
+#desk .month-parts {
+  display:grid;
+  flex:1.7 1 390px;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:16px 24px;
+}
+#desk .month-parts strong{display:block;font-size:clamp(18px,1.7vw,23px);letter-spacing:-.03em;overflow-wrap:anywhere;font-weight:535}
+#desk :is(.balance-title,.result-hero,.month-parts) span{color:var(--sub);font-size:14px}
+#desk .balance-title .month-parts div:not(:first-child) span:before{
+  display:inline-block;content:"";width:8px;height:8px;border-radius:50%;background:var(--blue);margin-right:6px
+}
+#desk .balance-title .month-parts div:nth-child(3) span:before,#desk .parts-line i:nth-child(2){background:var(--amber)}
+#desk .balance-title .month-parts div:last-child span:before,#desk .parts-line i:nth-child(3){background:#bda6ff}
+#desk .parts-line{display:flex;overflow:hidden;background:var(--lift);border-radius:8px;height:9px;margin:23px 0 12px}
+#desk .parts-line i {background:var(--blue)}
+#desk .category .parts-line{height:5px;margin:8px 0}
+#desk .category{margin-top:22px}
+#desk .category p{font-size:13px}
+#desk .category-line b{font-weight:540}
+#desk .category-line span{font-size:14px}
+#desk #progress{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 28px}
+#desk #progress[hidden]{display:none}
+#desk #progress .category-line {gap:2px 8px}
+#desk .preview-copy{flex-basis:100%;font-size:14px;color:var(--accent);padding:12px 0 0;line-height:1.5;margin:0}
+#desk #billForm label {min-width:min(154px,100%)}
+#desk :is(#billForm,#add) button:not(.primary) {margin-top:8px}
+#desk details.scope {margin:16px 0 28px;max-width:72ch}
+#desk :is(.balance-title,.result-hero) > div:first-child strong.loss, #desk .loss {color:var(--loss)}
+#desk .history-bar label {min-width:0;display:grid;gap:6px;margin:0;color:var(--sub);font-size:14px}
+#desk .history-bar select{width:auto;min-width:128px}
+#desk .exports{margin: auto 0 0 auto;gap:8px}
+#desk .history-bar {justify-content:flex-start}
+#desk .result-hero .curve{flex:1 1 260px;max-width:510px;color:var(--accent)}
+#desk .result-hero .curve.loss{color:var(--loss)}
+#desk .curve svg {width:100%;display:block;min-height:0;height:auto;max-height:102px}
+#desk .curve:empty{display:none}
+#desk .performance .month-parts{margin-top:20px;padding-top:16px;border-top:1px solid var(--line);grid-template-columns:repeat(4,minmax(0,1fr))}
+#desk .history-foot{padding:12px 0;border-top:1px solid var(--line)}
+#desk .row .line {justify-content:flex-end;gap:5px;flex-wrap:wrap}
+#desk .row .line button{padding:6px 11px;min-height:39px}
+#desk :is(.history-bar,.balance-title,.month-parts,.category,.new-month,.exports) > *{min-width:0}
+#desk [data-remove],#desk [data-del],#desk #wipe,#desk #clearMonth {color:var(--sub);background:transparent}
+#desk :is([data-remove],[data-del],#wipe,#clearMonth):hover{color:var(--loss);border-color:currentColor}
+#desk #feedback {overflow-wrap:anywhere;scroll-margin-block:20px}
+#desk #feedback button{color:var(--text);border-color:var(--line-strong);padding:7px 10px}
+@media(max-width:760px){
+  #desk .performance .month-parts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #desk .exports{width:100%;justify-content:flex-start}
+  #desk .history-bar label{flex:1}
+  #desk .history-bar select{width:100%;min-width:0}
+  #desk .history-bar label {display:block}
+  #desk .history-bar select {margin-top:5px}
+  #desk .row .line button{min-height:44px}
+  #desk .balance-title .month-parts{flex-basis:100%}
+  #desk .history-bar button{padding-inline:10px}
+  #desk #billForm label {min-width:100%}
+}
+@media(max-width:580px){
+  #desk #progress{grid-template-columns:minmax(0,1fr)}
+  #desk .month-parts{gap:12px}
+  #desk .balance-foot{gap:5px}
+  #desk .row .line {flex-wrap:wrap}
+  #desk #billForm {gap:0}
+}
+#desk :is(#dueList,.scope){padding:0 clamp(14px,2vw,22px)}
+#desk :is(#dueList,.scope) summary{display:flex;align-items:center;gap:12px;min-height:52px;list-style:none;justify-content:space-between;cursor:pointer}
+#desk :is(#dueList,.scope) summary::-webkit-details-marker{display:none}
+#desk :is(#dueList,.scope) summary:after{content:"+";font-size:22px;color:var(--sub)}
+#desk :is(#dueList,.scope)[open] summary:after{content:"−"}
+#desk :is(#dueList,.scope)[open]{padding-bottom:16px}
+#desk [data-adjust]{background:transparent;color:var(--text)}
+#desk .history-bar .exports button:disabled:hover{border-color:var(--line);color:var(--text)}
+#desk .history-bar select,#desk select[name=saved]{font-size:16px}
+#desk .history-bar .exports{margin-left:auto}
+#desk .budgetgrid #allocationAmount{display:block;margin:18px 0;font-size:30px;font-weight:550;letter-spacing:-.045em;overflow-wrap:anywhere;color:var(--accent)}
+#desk .budgetgrid #allocationAmount:before{display:block;content:"After planned savings";font-size:14px;font-weight:440;letter-spacing:0;color:var(--sub)}
+#desk .budgetgrid #allocationAmount.loss{color:var(--loss)}
+#desk .budgetgrid aside .allocation-key{display:grid;gap:10px}
+#desk .budgetgrid aside .allocation-key b{font-weight:480;font-size:15px}
+#desk .balance-title .month-parts > div {min-width:0}
+#desk #planTools #billForm{align-items:end}
+#desk .row:has([data-adjust]) {grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto}
+@media(max-width:760px){
+  #desk .row:has([data-adjust]) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #desk #dueList .row:has([data-adjust]) .line {grid-column:1/-1;justify-content:start;justify-self:start}
+  #desk #dueList .row:has([data-adjust]) .line button {padding-inline:8px}
+  #desk .history-bar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #desk .history-bar .exports{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #desk .bar #saved {max-width:100%}
+  #desk .budgetgrid .line h2{letter-spacing:-.035em}
+}
+@media(max-width:375px){
+  #desk .row:has([data-adjust]) .line {grid-column:1/-1;justify-self:start}
+  #desk .history-bar .exports button{padding-inline:4px}
 }

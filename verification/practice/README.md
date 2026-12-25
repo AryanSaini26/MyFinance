@@ -11,6 +11,12 @@ npm ci --ignore-scripts
 npm test
 ```
 
+## Compare a trading rule with holding
+
+[Open the strategy lab](https://aryansaini.dev/myfinance/#strategies/BTC/trend/120/5) to inspect the rule and benchmark at each close. Switch to drawdown to compare both with their own high-water marks, including the initial cash before fees. Dates shifts the full period by 0, 7, 14 and 21 days. These windows overlap. Fees varies the cost on each side using the same dates. Download the daily CSV to check the calculations. This is a historical simulation with no automatic orders.
+
+Run `node scripts/test-strategies.mjs` for 576 date and fee comparisons. The guest budget page also has a reversible sample. It fills an empty form and only saves when requested.
+
 ## What to check
 
 * Six 20-day decisions start at $10,000. The old position earns the price change into the next close. A changed position then incurs a fee. The buy-and-hold comparator takes exactly one entry. Every amount is rounded to cents.

@@ -613,12 +613,12 @@ dd {
   }
   .race,
   .rule {
-    animation: appear 0.24s ease-out;
+    animation: appear 0.16s ease-out;
   }
   @keyframes appear {
     from {
-      opacity: 0.4;
-      transform: translateY(4px);
+      opacity: 0.82;
+      transform: translateY(2px);
     }
     to {
       opacity: 1;
@@ -877,3 +877,63 @@ dd {
   }
 }
 #desk { --loss: #ff879e; }
+
+/* Keep the comparison and its assumptions on a single reading line when possible. */
+.lab-head,.view-switch,.allocation-key{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px 14px}
+.lab,.sensitivity,.allocation-key{font-variant-numeric:tabular-nums}
+.lab-head small{font-size:13px;letter-spacing:.02em}
+.lab-head button,#tryPlan{font:inherit;font-size:14px;min-height:42px;background:none;padding:0 10px;border:0;color:var(--sub);touch-action:manipulation}
+#dailyExport,#tryPlan{color:var(--accent);padding:0;text-underline-offset:4px}
+#dailyExport:hover,#tryPlan:hover{text-decoration:underline}
+.lab .outcome{margin:10px 0 18px;font-size:16px;line-height:1.5}
+.outcome strong{font-weight:570;color:var(--text)}
+.view-switch{padding:3px;gap:0;flex-wrap:nowrap;border:1px solid var(--line);border-radius:10px;background:#0b0f17}
+.view-switch button{font-size:14px;min-height:36px;border-radius:7px;letter-spacing:-.015em}
+.view-switch button[aria-pressed=true]{background:#253042;color:#fff}
+.view-switch button:hover{color:white}
+.view-switch button:focus-visible,#dailyExport:focus-visible,#tryPlan:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lab .legends{margin:0;color:var(--sub);font-size:14px;gap:5px 16px}
+.lab .legends i,.allocation-key b:before{display:inline-block;content:"";width:9px;height:9px;border-radius:50%;background:var(--hue);margin-right:4px}
+.lab .legends span+span i{background:#8998b4}
+.lab .legends b{font-size:15px;font-weight:520}
+.lab .curves{margin:15px 0 0;min-height:185px}
+.curves span{position:absolute;right:4px;background:#10141fee;color:var(--sub);font-size:12px;padding:1px 3px;pointer-events:none}
+.curves .high{top:0}.curves .low{bottom:0}
+.race .chart-caption{margin:.35rem 0 0;color:var(--sub);font-size:13px;line-height:1.4}
+#inspectDay{color:var(--text);line-height:1.55}
+.sensitivity{margin:26px 0 0;padding:0 0 24px;border-bottom:1px solid var(--line)}
+.sensitivity h2,.compare h2{font-size:clamp(20px,2vw,24px);letter-spacing:-.035em;font-weight:560;margin:0;line-height:1.24;text-wrap:balance}
+.scenario{display:grid;grid-template-columns:minmax(220px,1fr) minmax(490px,1.85fr);gap:clamp(20px,4vw,66px);margin-top:10px;align-items:center}
+.scenario p{line-height:1.55;color:var(--sub);font-size:14px;margin:.55rem 0;max-width:42ch}
+.scenario #sReading{font-size:18px;color:var(--text);letter-spacing:-.022em}
+.scenario .thin{color:#ffcd88}
+#sGrid{min-width:0}
+#sGrid table{border-collapse:collapse;table-layout:auto;font-size:14px;width:100%;margin:0}
+#sGrid th,#sGrid td{padding:10px 7px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;font-size:inherit;font-weight:440}
+#sGrid th:first-child{padding-left:0;text-align:left;white-space:normal}
+#sGrid tr>*:last-child{padding-right:0}
+#sGrid tbody tr:last-child>*{border:0}
+#sGrid thead,#sGrid tbody th{color:var(--sub)}
+#sGrid [aria-current] th{color:var(--hue);font-weight:560}
+#sGrid tbody td:last-child{position:relative;padding-left:105px}
+.delta{position:absolute;left:9px;top:calc(50% - 3px);width:88px;height:6px;background:#232a38;border-radius:3px}
+.delta:after{position:absolute;content:"";left:50%;height:12px;top:-3px;border-left:1px solid #79869d}
+.delta i{position:absolute;height:100%;background:var(--hue);border-radius:2px}
+.allocation{margin-top:18px}
+.allocation-track{display:flex;overflow:hidden;gap:0;background:var(--line);height:10px;border-radius:5px;margin:10px 0}
+.allocation-key{justify-content:flex-start;font-size:13px;line-height:1.5}
+.allocation-key b{font-weight:470}
+#balanceHint{font-size:14px;line-height:1.5;color:var(--sub)}
+@media(max-width:900px){.scenario{grid-template-columns:1fr;gap:.6rem}.scenario p{max-width:65ch}}
+@media(max-width:620px){
+ .delta{display:none}
+ #sGrid tbody td:last-child{padding-left:3px}
+ #sGrid th,#sGrid td{padding:10px 3px}
+ #sGrid table{font-size:clamp(12px,3.45vw,14px)}
+ .lab .curves{min-height:148px}
+ .view-switch button{min-height:40px}
+ .lab .legends{gap:4px 10px}
+ .lab-head button,#tryPlan{font-size:13px}
+ .sensitivity .lab-head{gap:14px}
+ .sensitivity .view-switch{width:100%;display:grid;grid-template-columns:1fr 1fr}
+}

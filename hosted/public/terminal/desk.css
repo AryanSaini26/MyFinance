@@ -2552,3 +2552,14 @@ body table{font-variant-numeric:tabular-nums}
   body .quick-jumps button{font-size:13px}
   body .quick-jumps{margin-block:6px}
 }
+
+/* Keep quoted prices readable and pan a whole watch item at a time. */
+#watch button, #ticket input, #metrics{font-variant-numeric:tabular-nums}
+@media(max-width:1120px){
+ #watch{--columns:6;gap:0;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain}
+ #watch button{flex:0 0 calc(100% / var(--columns));min-width:0;box-sizing:border-box;scroll-snap-align:start;padding-inline:8px}
+ #watch button:focus-visible{outline-offset:-3px}
+}
+@media(max-width:730px){#watch{--columns:5}}
+@media(max-width:505px){#watch{--columns:4}}
+@media(max-width:389px){#watch{--columns:3}}

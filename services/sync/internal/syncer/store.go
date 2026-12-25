@@ -137,10 +137,16 @@ func (s *Service) runClaim(ctx context.Context, recovery bool, item, user string
 	const fields = ` RETURNING i.id,i.user_id,i.access_token_encrypted,s.cursor,s.fence`
 	var row *sql.Row
 	if recovery {
-		row = s.DB.QueryRowContext(ctx, `WITH served AS (
- SELECT i.user_id,max(s.last_synced_at) AS last_served
- FROM sync_state s JOIN plaid_items i ON s.item_id=i.id
- GROUP BY i.user_id
+		// Rank only owners with due work. Their latest publication may belong
+		// to an idle sibling, so do not filter the lateral history by due.
+		// Recheck eligibility on the rows we lock, preserving SKIP LOCKED.
+		row = s.DB.QueryRowContext(ctx, `WITH waiting AS MATERIALIZED (
+ SELECT DISTINCT i.user_id FROM sync_state s JOIN plaid_items i ON i.id=s.item_id WHERE `+due+`
+ ), served AS MATERIALIZED (
+ SELECT w.user_id,t.last_served FROM waiting w CROSS JOIN LATERAL (
+  SELECT max(h.last_synced_at) AS last_served
+  FROM plaid_items p JOIN sync_state h ON h.item_id=p.id WHERE p.user_id=w.user_id
+ ) t
  ), candidate AS (
  SELECT s.item_id FROM sync_state s JOIN plaid_items i ON s.item_id=i.id JOIN served t ON t.user_id=i.user_id WHERE `+due+`
  ORDER BY t.last_served NULLS FIRST,s.retry_at,i.id LIMIT 1 FOR UPDATE OF s SKIP LOCKED
@@ -165,7 +171,7 @@ func (s *Service) runClaim(ctx context.Context, recovery bool, item, user string
 	if err != nil {
 		reportCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
-		_, _ = s.DB.ExecContext(reportCtx, `UPDATE sync_state SET lease_until=NULL,last_error='SYNC_FAILED',requested=true,failures=failures+1,retry_at=now()+interval '15 seconds' * power(2,least(failures,4)) WHERE item_id=$1 AND fence=$2 AND lease_until IS NOT NULL`, item, fence)
+		_, _ = s.DB.ExecContext(reportCtx, `UPDATE sync_state SET lease_until=NULL,last_error='SYNC_FAILED',requested=true,failures=failures+1,retry_at=now()+interval '15 seconds' * power(2,least(failures,4))+random()*interval '750 milliseconds' WHERE item_id=$1 AND fence=$2 AND lease_until IS NOT NULL`, item, fence)
 	}
 	return result, err
 }

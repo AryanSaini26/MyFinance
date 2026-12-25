@@ -1,3 +1,4 @@
+import { attachRange } from "./range-measure.mjs";
 import {
   rules,
   sampleSeries,
@@ -218,6 +219,10 @@ export function openStory(series, source = "Synthetic · 360 daily bars") {
  <circle id="st-ref" r="4" fill="var(--mut)"/><circle id="st-dot" r="5" fill="currentColor"/>
  </svg>`;
     get("chart").innerHTML = svg + labels;
+    attachRange(get("chart"), {
+      key:[rule,bps,measure].join("/"), values:data.values, benchmark:hold.values, daily:true,
+      times:data.dates.map(t=>Date.parse(t)), x, y:i=>y(a[i]), cursor:()=>k, label:"Strategy index"
+    });
     get("time").max = a.length - 1;
     frame(k);
   }
@@ -339,7 +344,7 @@ export function openStory(series, source = "Synthetic · 360 daily bars") {
     get("conclusion").textContent =
       "Check the price adjustments or select a shorter interval in Investor view.";
     all(
-      ".st-options,.st-rules,#st-rule,.st-chart-head,#st-chart,.st-player,#st-caption,.st-scenes,.st-section,details,#st-export,#st-print",
+      ".st-options,.st-rules,#st-rule,.st-chart-head,#st-chart,.range-measure,.st-player,#st-caption,.st-scenes,.st-section,details,#st-export,#st-print",
     ).forEach((n) => (n.hidden = true));
   }
   function update() {

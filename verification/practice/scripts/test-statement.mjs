@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { compareStatement, postExpenses } from "../public/myfinance/statement.mjs";
+import { compareStatement, postBatch, postExpenses, undoBatch } from "../public/myfinance/statement.mjs";
 import { apply, blank, kinds } from "../public/myfinance/ledger.mjs";
 
 const month = "2028-02";
@@ -34,5 +34,62 @@ for (const bad of [
   "Date,Amount,Currency\n2028-02-11,-5,USD", "x".repeat(512001),
 ]) assert.throws(() => read(bad));
 assert.throws(() => postExpenses(initial, month, Array(301).fill(result.rows[0])));
+assert.equal(initial.months[month].expenses.length, 0);
+const rbc = "Account Type,Account Number,Transaction Date,Cheque Number,Description 1,Description 2,CAD$,USD$";
+const bank = [rbc,
+  'Chequing,DEMO,2/1/2028,,"Cafe, Ontario",,-12.50,',
+  "Chequing,DEMO,02/01/2028,,Cafe,,-12.50,",
+  "Chequing,DEMO,02/02/2028,,Online Banking transfer,,-75,",
+  "Chequing,DEMO,02/29/2028,,Lunch,,,-1.10",
+].join("\n");
+const fx = { rate: "1.350000", rateDate: "2028-02-01" };
+const imported = compareStatement(bank, month, [], fx);
+assert.equal(imported.format, "RBC");
+assert.equal(imported.excluded["transfer or card payment"], 1);
+assert.deepEqual(imported.rows.map(r => r.amount), [1250, 1250, 149]);
+assert.deepEqual(imported.fx, fx);
+assert.equal(imported.rows[0].day, "2028-02-01");
+assert.throws(() => compareStatement("Date,CAD$,Currency\n2028-02-01,-1,USD", month, [], fx));
+const review = read("Date,Amount,Status,Category\n2028-02-01,-10,Pending,Other\n2028-02-02,-10.05,Posted,Other\n2028-02-02,-8,Posted,Transfer");
+assert.deepEqual(review.excluded, { pending: 1, "transfer or card payment": 1 });
+assert.deepEqual(review.rows.map(r => r.amount), [1005]);
+for (const options of [{}, { rate: "1.35" }, { ...fx, rate: "1e2" },
+  { ...fx, rate: "1.2345678" }, { ...fx, rateDate: "2028-02-30" }])
+  assert.throws(() => compareStatement(bank, month, [], options));
+for (const input of [bank.replace(",,,-1.10", ",,-1,-1.10"),
+  bank.replace("02/29/2028", "29/02/2028"), bank.replace("USD$", "USD")])
+  assert.throws(() => compareStatement(input, month, [], fx));
+
+const cash = "date,transaction,description,amount,balance,currency";
+const activity = [
+  "2028-02-01,PURCHASE,Cafe,-12.50,87.50,CAD",
+  "2028-02-01,PURCHASE,Cafe,-12.50,75.00,CAD",
+  "2028-02-02,INTERNAL_TRANSFER,Move,-45,30,CAD",
+  "2028-02-03,PURCHASE,Transit,-5,25,CAD",
+  "2028-02-04,REFUND,Transit,5,30,CAD",
+];
+const exported = [cash, ...activity].join("\n");
+const { rows, ...report } = imported;
+const [posted, batch] = postBatch(initial, month, { rows, report });
+assert.ok(!/Cafe|Ontario|DEMO|Lunch/.test(JSON.stringify(batch)));
+assert.equal(batch.receipt.addedCents, 2649);
+assert.equal(compareStatement(bank, month, posted.months[month].expenses, fx).rows.every(r => r.matched), true);
+const overlap = read(exported, posted);
+assert.equal(overlap.format, "Wealthsimple Cash");
+assert.deepEqual(overlap.rows.map(r => r.matched), [true, true, false]);
+assert.deepEqual(overlap.excluded, { "transfer or card payment": 1, "credit or zero": 1 });
+assert.equal(overlap.differences.CAD, 0);
+assert.equal(read([cash, ...activity.toReversed()].join("\n")).differences.CAD, 0);
+assert.equal(read(exported.replace("25,CAD", "24,CAD")).differences.CAD, 200);
+assert.equal(read(exported.replace("25,CAD", ",CAD")).differences.CAD, null);
+assert.deepEqual(undoBatch(posted, batch), initial);
+const amended = apply(posted, { type: "amend", target: "expense", month, id: batch.entries[0].id,
+  day: "2028-02-01", kind: 3, amount: 999 });
+const later = postExpenses(amended, month, rows.slice(0, 1));
+const after = undoBatch(later, batch);
+assert.deepEqual(after.months[month].expenses.map(e => e.amount), [999, 1250]);
+assert.equal(after.months[month].expenses[1].id, later.months[month].expenses.at(-1).id);
+assert.equal(undoBatch(after, batch), after);
+assert.throws(() => postBatch(initial, month, { rows: [rows[0], { ...rows[1], amount: 0 }] }));
 assert.equal(initial.months[month].expenses.length, 0);
 console.log("Guest statements passed calendar, quoting, money, matching and atomicity checks.");

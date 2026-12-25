@@ -1,3 +1,4 @@
+import { attachRange } from "../terminal/range-measure.mjs";
 // Each decision at close i can fill only at close i+1. Fees apply on both sides.
 export const rules = {
   trend: [
@@ -327,6 +328,13 @@ export async function explore(panel, hash) {
       panel.querySelector("#inspectDay").after(note);
     }
     note.textContent = caption;
+    const lo = Math.min(...first,...second), span = Math.max(...first,...second) - lo || 1;
+    plot.setAttribute("aria-label","Strategy range");
+    attachRange(plot, {
+      key:[sym,id,days,bps,choice].join("/"), values:r.equity, benchmark:r.bench, daily:true,
+      times:rows.slice(-days-1).map(row=>Date.parse(row.d)), y:i=>145-136*(first[i]-lo)/span,
+      cursor:()=>+slider.value, after:note, label:"Strategy value"
+    });
     inspect();
   });
   bindChoice(panel,"sMode",choice=>{

@@ -99,6 +99,22 @@ def guest(browser,width):
     p.click("#cancelCSV")
     assert not requests,requests
     fits("matched")
+    p.click("#undoCSV")
+    assert p.locator("[data-remove]").count()==1
+    p.click(".statement summary")
+    p.click("#rbcCSV")
+    assert p.inner_text("#postCSV")=="Add 2 · $25.00"
+    p.click("#postCSV")
+    p.click(".statement summary")
+    p.click("#cashCSV")
+    assert p.inner_text("#postCSV")=="Add 1 · $5.00"
+    with p.expect_download() as proof:
+        p.click("#exportReceipt")
+    receipt=proof.value.path().read_text()
+    assert "DEMO" not in receipt and "Cafe" not in receipt
+    p.click("#undoCSV")
+    assert p.locator("[data-remove]").count()==1
+    assert not requests,requests
     p.close()
 
 def account(browser,width):

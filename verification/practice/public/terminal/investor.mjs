@@ -1,3 +1,4 @@
+import { attachRange } from "./range-measure.mjs";
 import { riskView } from "./lens.mjs";
 import { mountHistory } from "./history.mjs";
 import {
@@ -92,7 +93,7 @@ function el(tag, txt, cls) {
   if (cls) x.className = cls;
   return x;
 }
-function lineChart(data, compare) {
+function lineChart(data, compare, key) {
   const chart = $("plot"),
     left = data[0].p,
     b = data[0].b;
@@ -166,6 +167,10 @@ function lineChart(data, compare) {
     }
   };
   read(a.length - 1);
+  attachRange(chart, {
+    key, values:data.map(row=>row.p), times:data.map(row=>Date.parse(row.d)), daily:true,
+    benchmark:compare ? data.map(row=>row.b) : null, x, y:i=>y(a[i]), cursor:()=>index
+  });
 }
 export function install({ auth, current, add, privateDesk, desk }) {
   const dialog = document.createElement("dialog");
@@ -502,7 +507,7 @@ export function install({ auth, current, add, privateDesk, desk }) {
         return btn;
       }),
     );
-    lineChart(data, paired);
+    lineChart(data, paired, [$("name").value,period,paired,data[0].d].join("/"));
     riskView(
       $("risk"),
       data,

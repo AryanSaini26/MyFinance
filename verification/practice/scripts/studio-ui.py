@@ -50,6 +50,23 @@ with sync_playwright() as pw:
         assert p.url.endswith('#strategies/ETH/buffer/30/30')
         p.locator('#scrub').press('Home')
         assert p.locator('#scrub').input_value()=='0'
+        p.get_by_role('button',name='Drawdown',exact=True).click()
+        assert '%' in p.locator('#inspectDay').inner_text()
+        p.locator('#scrub').press('End')
+        figures=p.locator(".legends b").all_inner_texts()
+        assert len(figures)==2
+        assert p.locator('#inspectDay').inner_text().endswith("Rule "+figures[0]+" · Hold "+figures[1])
+        p.get_by_role('button',name="Value",exact=True).click()
+        assert '$' in p.locator('#inspectDay').inner_text()
+        p.get_by_role('button',name='Drawdown',exact=True).click()
+        p.get_by_role('button',name='Fees',exact=True).click()
+        assert p.locator('#sGrid tbody tr').count()==4
+        assert p.locator('#sGrid [aria-current] th').inner_text()=='30 bps'
+        assert p.locator("#sGrid").evaluate("el => el.scrollWidth <= el.clientWidth+1")
+        snap("drawdown")
+        with p.expect_download() as exported:
+            p.locator("#dailyExport").click()
+        assert len(exported.value.path().read_text().strip().splitlines())==32
         p.locator('.tradeLink').click()
         p.get_by_role("link",name="US stocks").click()
         p.locator('#listing').wait_for()
@@ -59,6 +76,17 @@ with sync_playwright() as pw:
         p.locator('iframe[title^="JPM "]').wait_for()
         assert 'NYSE' in p.locator('#widget iframe').get_attribute('src')
         snap('lookup')
+        p.locator("#budget").click()
+        p.locator("#tryPlan").click()
+        assert p.locator("#income").input_value()=="3500"
+        assert "17.1%" in p.locator("#balanceHint").inner_text()
+        snap("planPreview")
+        p.locator("#tryPlan").click()
+        assert p.locator("#income").input_value()==""
+        p.locator("#income").fill("1000")
+        p.locator("#goal").fill("1100")
+        assert "Over income" in p.locator("#balanceHint").inner_text()
+        assert p.locator("#tryPlan").is_hidden()
         p.close()
         print(w,"studio passed",flush=True)
     b.close()

@@ -1,4 +1,4 @@
-import { explore } from "./strategies.mjs";
+import { explore } from "./strategies.mjs?v=33";
 import { listings } from "./universe.mjs";
 import {
   coin,
@@ -1186,14 +1186,52 @@ export function mountDesk({ ask, expire }) {
       }
     };
     const values = () => kinds.map((_, i) => amt("cap" + i));
+    const draft = !signed && !plan;
+    let example = false;
+    const bar = document.createElement("section");
+    bar.className = "allocation";
+    bar.setAttribute("aria-label", "Planned allocation");
+    bar.innerHTML = '<div class="allocation-track" aria-hidden="true"></div><div class="allocation-key"></div><p id="balanceHint" role="status"></p>';
+    $("buffer").parentElement.before(bar);
+    if (draft) {
+      const button = document.createElement("button");
+      button.id = "tryPlan";
+      button.type = "button";
+      button.textContent = "Try a sample month";
+      $("edit").after(button);
+      button.onclick = () => {
+        if (dirty && !example) return;
+        example = !example;
+        const sample = [3500, 600, 1300, 400, 150, 160, 310, 280];
+        ["income", "goal", ...kinds.map((_,i) => "cap"+i)].forEach((key,i) => {
+          $(key).value = example ? String(sample[i]) : "";
+        });
+        dirty = example;
+        button.textContent = example ? "Clear sample" : "Try a sample month";
+        compute();
+      };
+    }
     function compute() {
-      const left =
-        amt("income") - amt("goal") - values().reduce((a, b) => a + b, 0);
+      const earnings = amt("income"), saving = amt("goal");
+      const assigned = values().reduce((a, b) => a + b, 0);
+      const left = earnings - saving - assigned;
       put("buffer", money(left));
       $("buffer").classList.toggle("over", left < 0);
+      const parts = [["Spending",assigned,"#8dbbff"],["Savings",saving,"var(--accent)"],["Buffer",Math.max(0,left),"#c7acf8"]];
+      const total = Math.max(1, earnings, saving+assigned);
+      bar.querySelector(".allocation-track").innerHTML = parts.map(([,value,hue]) =>
+        `<i style="width:${Math.max(0,100*value/total)}%;background:${hue}"></i>`).join("");
+      bar.querySelector(".allocation-key").innerHTML = parts.map(([label,value,hue]) =>
+        `<b style="--hue:${hue}">${label} ${money(value)}</b>`).join("");
+      put("balanceHint", left < 0 ? "Over income by " + money(-left) + ". Reduce limits or the savings target." :
+        earnings > 0 ? (example ? "Sample only. " : "") + (100*saving/earnings).toFixed(1) + "% of take-home pay goes to savings. " +
+          (left > 0 ? "The buffer covers unplanned expenses." : "Every dollar is assigned.") :
+          "Enter income to preview your savings rate.");
     }
     compute();
     $("plan").oninput = () => {
+      example = false;
+      if ($("tryPlan")) $("tryPlan").hidden = true;
       dirty = true;
       compute();
     };

@@ -15,7 +15,7 @@ func (s *Service) ScheduleDue(ctx context.Context, interval time.Duration) (int6
 	res, err := s.DB.ExecContext(ctx, `WITH due AS (
  SELECT s.item_id FROM sync_state s JOIN plaid_items i ON i.id=s.item_id
  WHERE i.status='active' AND NOT s.requested AND s.lease_until IS NULL
- AND s.failures=0 AND s.retry_at<=now()
+ AND s.dead_lettered_at IS NULL AND s.failures=0 AND s.retry_at<=now()
  AND (s.last_synced_at IS NULL OR s.last_synced_at<=now()-$1::int*interval '1 second')
  ORDER BY s.last_synced_at NULLS FIRST,s.item_id LIMIT 100 FOR UPDATE OF s SKIP LOCKED
  ) UPDATE sync_state s SET requested=true,retry_at=now()

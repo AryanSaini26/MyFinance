@@ -38,6 +38,7 @@ func (s *Service) resumePages(ctx context.Context, item, user, encrypted, start 
 		return nil, e
 	}
 	defer rows.Close()
+	retained := 0
 	for rows.Next() {
 		var n int
 		var payload []byte
@@ -48,6 +49,10 @@ func (s *Service) resumePages(ctx context.Context, item, user, encrypted, start 
 		if n != len(b.saved)+1 || !fresh {
 			rows.Close()
 			return b, b.reset(ctx)
+		}
+		retained += len(payload)
+		if retained > maxBatchBytes || len(b.saved) >= 99 {
+			return nil, ErrBatchLimit
 		}
 		b.saved = append(b.saved, payload)
 	}
@@ -78,6 +83,7 @@ func (b *pageBatch) Fetch(ctx context.Context, token, cursor string) (Page, erro
 	if b.number < len(b.saved) {
 		var p Page
 		raw := b.saved[b.number]
+		b.saved[b.number] = nil
 		if len(raw) > size {
 			plain, err := b.box.Open(nil, raw[:size], raw[size:], aad)
 			if err == nil && json.Unmarshal(plain, &p) == nil && p.HasMore && p.NextCursor != "" {

@@ -48,8 +48,11 @@ with sync_playwright() as pw:
               });
             }""")
             assert complete, (w, 'clipped watchlist')
+        private = []
+        p.on("request", lambda r: private.append(r.url) if "/api/practice/classic" in r.url else None)
         f.locator('#book-account').click()
-        f.get_by_text("Sign in to MyFinance first.",exact=False).wait_for()
+        f.get_by_text("Sign in to MyFinance to save or restore a practice book.",exact=False).wait_for()
+        assert not private, private
         verify('classic')
         f.locator('#closeCloud').click()
         click('status')

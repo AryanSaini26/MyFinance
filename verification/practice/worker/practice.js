@@ -121,20 +121,22 @@ export async function practice(r, env, path, keys = googleKeys) {
       return reply(200, { signedIn: true });
     }
     const raw = read(r, "session");
-    if (!/^[a-f0-9-]{72}$/.test(raw)) return reply(401);
+    const checkSession=get && path==="session";
+    if (!/^[a-f0-9-]{72}$/.test(raw)) return checkSession ? reply(200,{signedIn:false}) : reply(401);
     const id = await hash(raw);
     if (post && path === "logout") {
       await db("UPDATE practice_sessions SET owner=NULL WHERE id=?", id).run();
       headers.append("Set-Cookie", cookie("session", "", 0));
       return reply(200);
     }
-    if (path !== "replay" && path !== "account" && !/^classic[01]$/.test(path))
+    if (!checkSession && path !== "replay" && path !== "account" && !/^classic[01]$/.test(path))
       return reply(404);
     const session = await db(
       "SELECT owner FROM practice_sessions WHERE id=? AND expires>?",
       id,
       now,
     ).first();
+    if (checkSession) return reply(200,{signedIn:Boolean(session?.owner)});
     if (!session?.owner) return reply(401);
     const owner = session.owner;
     if (path.startsWith("classic"))

@@ -6,6 +6,10 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 [Open MyFinance](https://aryansaini.dev/myfinance/) · [Compare six strategies](https://aryansaini.dev/myfinance/#strategies) · [Reproduce the payment replay](https://aryansaini.dev/work/myfinance/#measurements)
 
+Four Go workers reduced median end-to-end p95 from **4.49 s to 2.07 s** over [five paired loads of 20 simulated feeds](https://github.com/AryanSaini26/MyFinance/actions/runs/51715857576/job/159870613523). Queue time fell even as the p95 for an individual sync rose from 245 ms to 461 ms.
+
+In a [separate PostgreSQL benchmark](https://github.com/AryanSaini26/MyFinance/actions/runs/50891654941/job/157089183135), four workers imported **1 million synthetic transactions in 93.9 s** across 2,000 connections. The test verified ownership and amounts after timing stopped. Both measurements come from the linked CI revisions.
+
 ## Try the public practice account
 
 [Delay the first paycheque](https://aryansaini.dev/myfinance/) by seven days. The example changes from a C$130 cushion to a C$15 shortfall. Inspect the date, add a surprise expense and compare the next 30, 60 or 90 days. Monthly plans can save a dated cash calendar.

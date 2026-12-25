@@ -1,9 +1,15 @@
+import { isIP } from "node:net";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
 import { ApiError } from "./errors";
 import { digest } from "./security";
-export const cookieName = "myfinance_session";
+function sessionName() {
+  return process.env.COOKIE_SECURE === "false"
+    ? "myfinance_session"
+    : "__Host-myfinance_session";
+}
 export function sessionToken(req: Request) {
+  const cookieName = sessionName();
   return (
     req.headers
       .get("cookie")
@@ -34,7 +40,7 @@ export async function newSession(userId: string) {
 }
 export function sessionCookie(token: string, clear = false) {
   const secure = process.env.COOKIE_SECURE !== "false";
-  return `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${clear ? 0 : 604800}${secure ? "; Secure" : ""}`;
+  return `${sessionName()}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${clear ? 0 : 604800}${secure ? "; Secure" : ""}`;
 }
 // Origin is mandatory on mutations, including login, preventing login CSRF.
 export function checkOrigin(req: Request) {
@@ -42,14 +48,38 @@ export function checkOrigin(req: Request) {
   if (!allowed || req.headers.get("origin") !== allowed)
     throw new ApiError(403, "ORIGIN_REJECTED", "Invalid request origin");
 }
-export async function limitAuth(email: string) {
+let nextCleanup = 0;
+export async function limitAuth(email: string, req: Request) {
+  // Trust a single address only when the reverse proxy overwrites this header.
+  const raw =
+    process.env.TRUST_PROXY_IP === "true"
+      ? req.headers.get("x-real-ip")?.trim()
+      : undefined;
+  const addr =
+    raw && isIP(raw)
+      ? isIP(raw) === 6
+        ? new URL(`http://[${raw}]/`).hostname
+        : raw
+      : "shared";
+  if (Date.now() >= nextCleanup) {
+    nextCleanup = Date.now() + 60000;
+    await db().query(`DELETE FROM sessions WHERE token_hash IN
+      (SELECT token_hash FROM sessions WHERE expires_at<=now() LIMIT 500)`);
+    await db().query(`DELETE FROM auth_attempts WHERE key IN
+      (SELECT key FROM auth_attempts WHERE window_start<now()-interval '15 minutes' LIMIT 500)
+      AND window_start<now()-interval '15 minutes'`);
+  }
+  await countAttempts("source:" + addr, addr === "shared" ? 180 : 40);
+  await countAttempts(email, 10);
+}
+async function countAttempts(key: string, limit: number) {
   const r = await db().query(
     `INSERT INTO auth_attempts(key,attempts,window_start) VALUES($1,1,now())
  ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN auth_attempts.window_start<now()-interval '15 minutes' THEN 1 ELSE auth_attempts.attempts+1 END,
  window_start=CASE WHEN auth_attempts.window_start<now()-interval '15 minutes' THEN now() ELSE auth_attempts.window_start END RETURNING attempts`,
-    [digest(email)],
+    [digest(key)],
   );
-  if (r.rows[0].attempts > 10)
+  if (r.rows[0].attempts > limit)
     throw new ApiError(
       429,
       "RATE_LIMITED",

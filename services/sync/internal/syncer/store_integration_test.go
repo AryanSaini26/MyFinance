@@ -9,7 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	_ "github.com/lib/pq"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"os"
 	"strings"
 	"testing"
@@ -25,7 +25,7 @@ func integrationDB(t *testing.T) *sql.DB {
 		}
 		t.Skip("TEST_DATABASE_URL not set: PostgreSQL integration test")
 	}
-	db, err := sql.Open("postgres", url)
+	db, err := sql.Open("pgx", url)
 	if err != nil {
 		t.Fatal(err)
 	}

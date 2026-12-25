@@ -386,6 +386,8 @@ type Bank = {
   status: string;
   last_synced_at: string | null;
   failures: number;
+  dead_lettered_at?: string | null;
+  last_error?: string | null;
   lease_until: string | null;
   requested: boolean;
   publications: number;
@@ -463,13 +465,15 @@ export function DataHealth({ currency }: { currency: string }) {
           <p>
             {x.status} · Last sync {x.last_synced_at ?? "never"} ·{" "}
             {x.publications} commits · {x.failures} failures ·{" "}
-            {x.failures >= 5
-              ? "Paused"
-              : x.lease_until
-                ? "Claimed"
-                : x.requested
-                  ? "Queued"
-                  : "Idle"}
+            {x.last_error === "REAUTH_REQUIRED" && x.dead_lettered_at
+              ? "Reconnect account"
+              : x.dead_lettered_at || x.failures >= 5
+                ? "Paused"
+                : x.lease_until
+                  ? "Claimed"
+                  : x.requested
+                    ? "Queued"
+                    : "Idle"}
           </p>
           {x.status === "active" && (
             <div className="mx-row">

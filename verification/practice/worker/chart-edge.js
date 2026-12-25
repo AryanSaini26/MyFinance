@@ -70,7 +70,7 @@ export async function marketRoute(request, path) {
   const [step, count] = intervals[period];
   const now = Date.now();
   const current = charts.get(path);
-  if (current && current.end === close(step, now) && current.expires > now) {
+  if (current && current.cachedAt <= now && current.end === close(step, now) && current.expires > now) {
     if (!reportedReuse) {
       console.info("Completed chart reused");
       reportedReuse = true;
@@ -96,6 +96,6 @@ export async function marketRoute(request, path) {
     );
 
   const expires = Math.min(end + step, ready + 900000);
-  charts.set(path, { value, expires, end });
+  charts.set(path, { value, expires, end, cachedAt: ready });
   return chart(value, Math.floor((expires - ready) / 1000), "miss");
 }

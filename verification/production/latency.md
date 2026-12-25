@@ -4,6 +4,10 @@ Twenty feeds enter a batch together. One or four workers import five pages per a
 
 In the [earlier run](https://github.com/AryanSaini26/MyFinance/actions/runs/51708707638/job/159847366048), worker count and throughput were measured separately from queue delay. The [workload](../../services/sync/internal/syncer/replay_scale_test.go) now records dispatch delay and service duration in the same account order. The [report](../replay_report.py) adds them before taking the nearest-rank p95. Adding two p95s would mix different accounts. With 20 samples the p95 is the 19th completion. Each reported p95 is the median of five paired runs, alternating which configuration starts first.
 
+Four Go workers reduced median end-to-end p95 from **4.49 s to 2.07 s** over [five paired loads of 20 simulated feeds](https://github.com/AryanSaini26/MyFinance/actions/runs/51715857576/job/159870613523). Queue time fell even as the p95 for an individual sync rose from 245 ms to 461 ms.
+
+In a [separate PostgreSQL benchmark](https://github.com/AryanSaini26/MyFinance/actions/runs/50891654941/job/157089183135), four workers imported **1 million synthetic transactions in 93.9 s** across 2,000 connections. The test verified ownership and amounts after timing stopped. Both measurements come from the linked CI revisions.
+
 ## Read the evidence
 
 Open [MyFinance checks](https://github.com/AryanSaini26/MyFinance/actions/workflows/ci.yml) and select the summary or the postgres-replay artifact. Compare completion p95 at equal batch size. A longer service time can still produce earlier completion if dispatch delay falls.

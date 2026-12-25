@@ -6,7 +6,9 @@ base='http://localhost:5056'
 root=Path('public').resolve()
 def serve(route):
     path=route.request.url.removeprefix(base).split('?')[0]
-    if path.startswith('/api/practice/'):
+    if path == '/api/practice/session':
+        route.fulfill(json={'signedIn':False})
+    elif path.startswith('/api/practice/'):
         route.fulfill(status=401,json={})
     elif path.startswith('/api/markets/'):
         ms=int(time.time()*1000)

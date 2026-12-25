@@ -37,3 +37,27 @@ Run `go test -race -count=1 -v ./internal/syncer -run TestCoalesce` from `servic
 Set OTEL_EXPORTER_OTLP_TRACES_ENDPOINT on the Go sync process to a trusted collector's OTLP/HTTP traces URL, for example `http://localhost:4318/v1/traces`. Leave it unset to disable exports. Configure the collector to send traces to Tempo. In Grafana import [sync.json](../observability/sync.json) and select that Tempo data source. Inspect the root span and its claim, provider and publication spans. The exporter uses fixed names with no customer fields. Delivery is best effort with four concurrent slots and a two-second timeout. It does not persist failed deliveries.
 
 Run **Recovery and scale gates** on a fork to reproduce. Every run builds disposable databases. The integration tests truncate fixtures. Never point these jobs at an existing personal or shared database.
+
+## Sync recovery and alerts
+
+Run migrations through `009_sync_recovery.sql` before starting the new worker. During a rolling change, drain the old workers first. A cancelled claim returns to the queue without spending a retry. Non-retryable provider errors, a batch outside the recovery limits and the fifth transient failure stop automatic claims. Alert on a persistent positive `myfinance_sync_dead_letter_items` gauge and on a missing metrics scrape. Check the code and timestamp without exporting tokens, payloads or user IDs.
+
+After the underlying problem is fixed, reconnect an institution that requires authorization or request a new sync for the affected item. The user-initiated path clears the hold. Confirm the gauge drops, the next cursor commits and other accounts remain unchanged. Do not reset the cursor to force an ordinary retry.
+
+## Deployment settings
+
+Use `DATABASE_SSL=verify-full` with a trusted PostgreSQL certificate in the web service. Configure the worker's connection URL separately. Local Compose uses an isolated non-TLS connection. Keep secure cookies on under HTTPS. Moving to host-only cookie names requires a new login. Only set `TRUST_PROXY_IP=true` behind a reverse proxy that replaces `X-Real-IP` and prevents direct access to the origin. Otherwise the source limit is shared across callers. Email limits still apply. Pruning runs in bounded batches on authentication requests.
+
+### Operator retry
+
+Keep `SYNC_OPERATOR_SECRET` unset to disable `POST /ops/requeue`. For private operator access, set a distinct secret of at least 32 characters and authenticate with an HTTP Bearer header. Send a JSON object with `item_id` and `user_id` UUIDs and the positive integer `fence` from the stopped claim. A 202 queues one retry. A 409 means the active item, owner, fence or stopped state did not match. Recheck the record before taking further action. Never put the secret in a URL or client bundle.
+
+### Worker rollout
+
+The Go process uses pgxpool via `database/sql`, limits the pool to ten connections and verifies remote TLS certificates and hostnames. For local Compose only, the database hostname `db` supports `sslmode=disable`. Loopback tests also allow it. Check `GET /healthz` for liveness and `GET /readyz` for database readiness. `GET /health` remains a readiness alias. Readiness times out after three seconds. Use `PORT` to override port 8080.
+
+Drain older workers before applying migration 009. Start one worker, check readiness, watch claim completion and compare queue age, errors and connection counts before scaling up. If rollback is necessary, drain the new image, preserve the stopped-item records and inspect them before restarting older code that does not honor this hold. The additive column can remain in place.
+
+## Architecture decisions
+
+[Storage](adr/001-postgres.md) · [Recovery](adr/002-recovery.md) · [Identity](adr/003-identity.md) · [Capacity](adr/004-capacity.md)

@@ -27,6 +27,10 @@ function PlaidLink({
 }) {
   const { open, ready } = usePlaidLink({
     token,
+    cspNonce:
+      typeof document === "undefined"
+        ? undefined
+        : document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce,
     onSuccess: success,
     onExit: (error) =>
       error && onError(error.display_message ?? "Bank connection closed"),

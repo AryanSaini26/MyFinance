@@ -48,7 +48,13 @@ try {
     assert.equal(r.headers.get("X-Chart-Cache"), "miss");
   }
   assert.equal(calls, 3);
-  at += 60000;
+  // A clock correction must not make a future observation look fresh.
+  at -= 1000;
+  offline = true;
+  assert.equal((await get("BTC/1D")).status, 503);
+  const afterRollback = calls;
+  assert.ok(afterRollback > 3);
+  at += 61000;
   offline = true;
   for (const path of ["BTC/1D", "ETH/1W", "AAPL/1M"]) {
     const r = await get(path);
@@ -56,7 +62,7 @@ try {
     assert.equal(r.headers.get("X-Chart-Cache"), "hit");
     assert.equal((await r.json()).points.at(-1)[0], Date.UTC(2026, 11, 25, 12));
   }
-  assert.equal(calls, 3);
+  assert.equal(calls, afterRollback);
   // No stale quote or cross-asset substitution during a feed outage.
   for (const path of ["BTC/book", "SOL/1D"]) {
     const r = await get(path);

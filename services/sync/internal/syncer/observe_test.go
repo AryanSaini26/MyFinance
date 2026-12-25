@@ -18,7 +18,7 @@ type activity struct {
 func sampleActivity(ctx context.Context, stop <-chan struct{}, done chan<- activity) {
 	var a activity
 	defer func() { done <- a }()
-	db, err := sql.Open("postgres", os.Getenv("TEST_DATABASE_URL"))
+	db, err := sql.Open("pgx", os.Getenv("TEST_DATABASE_URL"))
 	if err != nil {
 		a.err = err
 		return

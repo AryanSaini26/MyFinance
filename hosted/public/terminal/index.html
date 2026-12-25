@@ -61,7 +61,7 @@
       <div class="balance-bar">
         <div id="account-line">Loading paper account…</div>
         <button id="rewind-end" hidden>Replay last minute</button>
-        <button id="account-toggle" aria-expanded="false" aria-controls="metrics">Account ↓</button><div id="metrics">
+        <button id="account-toggle" aria-expanded="false" aria-controls="metrics">Summary ↓</button><div id="metrics">
           <div><small>Net equity</small><b>—</b></div>
           <div><small>Cash</small><b>—</b></div>
           <div><small>Market value</small><b>—</b></div>
@@ -292,7 +292,7 @@
           ><button id="cancelAll" hidden>Cancel open orders</button
           ><button id="save">Export CSV</button>
         </nav>
-        <div id="grid"></div>
+        <div id="grid" tabindex="0" role="region" aria-label="Activity results"></div>
       </section>
       <footer>
         Local simulation only. No brokerage orders. Quotes drive a simplified

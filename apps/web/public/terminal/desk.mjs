@@ -481,7 +481,7 @@ $("account-toggle").onclick = () => {
   const toggle = $("account-toggle");
   const open = toggle.getAttribute("aria-expanded") !== "true";
   toggle.setAttribute("aria-expanded", String(open));
-  toggle.textContent = open ? "Account ↑" : "Account ↓";
+  toggle.textContent = open ? "Summary ↑" : "Summary ↓";
 };
 for (const button of all("[data-bars]")) {
   button.onclick = () => {

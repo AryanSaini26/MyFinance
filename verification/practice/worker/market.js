@@ -137,7 +137,8 @@ export async function marketData(r, path) {
       const bucket = step ? Math.floor(now / step) : 0;
       const key = slot + ":" + bucket;
       let entry = cache.get(slot);
-      if (!entry || entry.key !== key || entry.expires <= now) {
+      // Discard entries from the future after a system clock correction.
+      if (!entry || entry.key !== key || entry.cachedAt > now || entry.expires <= now) {
         if (!pending.has(key)) {
           const fetchOne = (src) =>
             isBook ? book(symbol, src) : candles(symbol, period, src, now);
@@ -152,7 +153,7 @@ export async function marketData(r, path) {
               const expires = isBook
                 ? ready + 1500
                 : Math.min((bucket + 1) * step, ready + 30000);
-              const item = { key, value, expires };
+              const item = { key, value, expires, cachedAt: ready };
               if (expires > ready) cache.set(slot, item);
               return item;
             })
@@ -162,7 +163,7 @@ export async function marketData(r, path) {
         entry = await pending.get(key);
       }
       const left = entry.expires - Date.now();
-      if (left <= 0) continue; // one retry if an in-flight call crossed a boundary
+      if (left <= 0 || entry.cachedAt > Date.now()) continue; // one retry if an in-flight call crossed a boundary
       return Response.json(entry.value, {
         headers: {
           "Cache-Control": isBook

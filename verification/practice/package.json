@@ -3,6 +3,6 @@
  "private": true,
  "type":"module",
  "engines":{"node":">=24"},
- "scripts":{"test":"node scripts/test-practice.mjs"},
+ "scripts":{"test":"node scripts/check-terminal.mjs && node scripts/test-practice.mjs"},
  "dependencies":{"jose":"6.3.1"}
 }

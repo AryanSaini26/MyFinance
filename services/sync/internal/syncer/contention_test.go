@@ -71,7 +71,7 @@ func burstWait(ctx context.Context, path string) error {
 func runBurstChild(t *testing.T, dir string, conf burstConfig) {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	db, err := sql.Open("postgres", os.Getenv("TEST_DATABASE_URL"))
+	db, err := sql.Open("pgx", os.Getenv("TEST_DATABASE_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}

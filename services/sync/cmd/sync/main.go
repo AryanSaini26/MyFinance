@@ -2,10 +2,8 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
-	_ "github.com/lib/pq"
 	"log"
 	"log/slog"
 	"myfinance/sync/internal/replay"
@@ -37,20 +35,14 @@ func main() {
 	if len(secret) < 32 {
 		log.Fatal("SYNC_SERVICE_SECRET must have at least 32 characters")
 	}
-	database, err := sql.Open("postgres", os.Getenv("DATABASE_URL"))
-	if err != nil {
-		log.Fatal("database configuration failed")
-	}
-	defer database.Close()
-	database.SetMaxOpenConns(10)
-	database.SetConnMaxLifetime(5 * time.Minute)
-	ready, cancelReady := context.WithTimeout(context.Background(), 5*time.Second)
-	err = database.PingContext(ready)
+	ready, cancelReady := context.WithTimeout(context.Background(), 10*time.Second)
+	database, closeDB, err := openDatabase(ready, os.Getenv("DATABASE_URL"))
 	cancelReady()
 	if err != nil {
 		slog.Error("database startup failed", "category", category(err))
 		os.Exit(1)
 	}
+	defer closeDB()
 	var provider syncer.Provider
 	switch os.Getenv("PLAID_MODE") {
 	case "mock":
@@ -88,6 +80,9 @@ func main() {
 	go func() {
 		defer close(recoveryDone)
 		service.RunRecoveryPool(worker, workers, endpoint, func(err error) {
+			if errors.Is(err, context.Canceled) {
+				return
+			}
 			obs.recovery.Add(1)
 			slog.Warn("sync recovery failed", "category", category(err))
 		})
@@ -103,7 +98,7 @@ func main() {
 			case <-ticker.C:
 				if pollMinutes > 0 && time.Now().After(nextPoll) {
 					ctx, cancel := context.WithTimeout(worker, 5*time.Second)
-					if _, err := service.ScheduleDue(ctx, time.Duration(pollMinutes)*time.Minute); err != nil {
+					if _, err := service.ScheduleDue(ctx, time.Duration(pollMinutes)*time.Minute); err != nil && !errors.Is(err, context.Canceled) {
 						obs.scheduler.Add(1)
 						slog.Warn("automatic sync scheduling failed", "category", category(err))
 					}
@@ -114,18 +109,13 @@ func main() {
 		}
 	}()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /metrics", internal(secret, obs.metrics(database.Stats)))
+	mux.HandleFunc("GET /metrics", internal(secret, obs.metrics(database.Stats, deadLetterCount(database))))
 	mux.Handle("POST /replay", replay.Handler(database, secret))
 	uuid := regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-		defer cancel()
-		if database.PingContext(ctx) != nil {
-			http.Error(w, "database unavailable", 503)
-			return
-		}
-		w.Write([]byte("ok"))
-	})
+	registerProbes(mux, database.PingContext)
+	if operator := os.Getenv("SYNC_OPERATOR_SECRET"); len(operator) >= 32 && operator != secret {
+		mux.HandleFunc("POST /ops/requeue", internal(operator, requeue(service.Requeue, uuid)))
+	}
 	mux.HandleFunc("GET /sync/stats", internal(secret, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
@@ -192,7 +182,7 @@ func main() {
 	}))
 	address := os.Getenv("SYNC_LISTEN_ADDR")
 	if address == "" {
-		address = ":8080"
+		address = ":" + port()
 	}
 	srv := &http.Server{Addr: address, Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 95 * time.Second, IdleTimeout: 60 * time.Second}
 	go func() {

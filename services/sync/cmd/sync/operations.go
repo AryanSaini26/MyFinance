@@ -17,7 +17,7 @@ import (
 // Probe the same readiness route as the web service, without a shell or curl.
 func probe(address string) error {
 	if address == "" {
-		address = ":8080"
+		address = ":" + port()
 	}
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
@@ -79,6 +79,9 @@ type observations struct {
 }
 
 func (m *observations) record(start time.Time, err error) {
+	if errors.Is(err, context.Canceled) {
+		return
+	}
 	d := time.Since(start)
 	m.elapsed.Add(uint64(d))
 	if err != nil {
@@ -88,9 +91,25 @@ func (m *observations) record(start time.Time, err error) {
 	m.completed.Add(1)
 }
 
-func (m *observations) metrics(stats func() sql.DBStats) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
+func deadLetterCount(db *sql.DB) func(context.Context) (int64, error) {
+	return func(ctx context.Context) (int64, error) {
+		var count int64
+		err := db.QueryRowContext(ctx, "SELECT count(*) FROM sync_state WHERE dead_lettered_at IS NOT NULL").Scan(&count)
+		return count, err
+	}
+}
+
+func (m *observations) metrics(stats func() sql.DBStats, count func(context.Context) (int64, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		n, err := count(ctx)
+		if err != nil {
+			http.Error(w, "database unavailable", 503)
+			return
+		}
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+		fmt.Fprintf(w, "# TYPE myfinance_sync_dead_letter_items gauge\nmyfinance_sync_dead_letter_items %d\n", n)
 		fmt.Fprintf(w, "# TYPE myfinance_sync_duration_seconds summary\nmyfinance_sync_duration_seconds_count %d\nmyfinance_sync_duration_seconds_sum %.9f\n", m.completed.Load(), float64(m.elapsed.Load())/1e9)
 		fmt.Fprintf(w, "# TYPE myfinance_sync_errors_total counter\nmyfinance_sync_errors_total %d\n", m.failed.Load())
 		fmt.Fprintf(w, "# TYPE myfinance_recovery_errors_total counter\nmyfinance_recovery_errors_total %d\n", m.recovery.Load())

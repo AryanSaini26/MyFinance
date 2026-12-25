@@ -2483,6 +2483,7 @@ body.light #place{color:white}
  .balance-bar #metrics{grid-column:1;grid-row:1;margin:0;grid-template-columns:repeat(2,minmax(0,1fr))}
  .balance-bar #metrics div{grid-column:auto;padding:3px 4px}
  .balance-bar #metrics div:nth-child(n+3){display:none}
+ .balance-bar:has(#account-toggle[aria-expanded=true]) #account-line{grid-column:1;grid-row:1;align-self:center;min-width:0;overflow-wrap:anywhere}
  #account-toggle[aria-expanded=true]+#metrics{grid-column:1/-1;grid-row:4;grid-template-columns:repeat(6,minmax(0,1fr))}
  #account-toggle[aria-expanded=true]+#metrics div{display:block;grid-column:span 2}
  #account-toggle[aria-expanded=true]+#metrics div:nth-child(n+4){grid-column:span 3}
@@ -2501,7 +2502,7 @@ body :is(button,select,summary,input,a,section[tabindex]):focus-visible{outline:
 section[tabindex]{scroll-margin-top:14px}
 dialog{overscroll-behavior:contain}
 body table{font-variant-numeric:tabular-nums}
-@media(max-width:760px){
+@media(max-width:730px){
   .quick-jumps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
   .quick-jumps button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:9px;font-weight:520;font-size:14px}
   .quick-jumps button:hover,.quick-jumps button:active{background:var(--lift);color:var(--accent)}
@@ -2513,7 +2514,7 @@ body table{font-variant-numeric:tabular-nums}
 }
 @media(prefers-reduced-motion:reduce){body *,body *::before,body *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
-@media(max-width:760px){
+@media(max-width:730px){
   body :is(main,header,dialog,.lens,.iv) :is(button,select,summary):not([hidden], .headline > button){min-height:44px!important}
   body :is(main,header,dialog) input[type=range]{min-height:34px}
   body :is(main,header,dialog) :is(button,summary)[aria-pressed=true]{font-weight:580}
@@ -2614,3 +2615,33 @@ body input[type="range"]::-moz-range-thumb {
 @media(max-width:730px){#watch{--columns:5}}
 @media(max-width:505px){#watch{--columns:4}}
 @media(max-width:389px){#watch{--columns:3}}
+
+.workspace .right select:focus-visible, .bottom #grid:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 730px) {
+  .bottom nav, .bottom #grid {
+    /* Local covers recede as either edge scrolls away from view. */
+    background-image:
+      linear-gradient(to right, var(--panel) 65%, transparent),
+      linear-gradient(to left, var(--panel) 65%, transparent),
+      linear-gradient(to right, color-mix(in srgb, var(--text) 15%, transparent), transparent),
+      linear-gradient(to left, color-mix(in srgb, var(--text) 15%, transparent), transparent);
+    background-position: left, right, left, right;
+    background-repeat: no-repeat;
+    background-size: 36px 100%,36px 100%,12px 100%,12px 100%;
+    background-attachment: local, local, scroll, scroll;
+    overscroll-behavior-inline: contain;
+  }
+}
+@media (forced-colors: active) {
+  body select, .workspace .right select, body .studio select {
+    appearance: auto;
+    background-image: none;
+    border: 1px solid ButtonText;
+  }
+  .bottom nav button[aria-pressed=true] { border-bottom: 2px solid Highlight; }
+  .workspace .right select:focus-visible, .bottom #grid:focus-visible { outline-color: Highlight; }
+}

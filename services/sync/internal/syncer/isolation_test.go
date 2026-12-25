@@ -39,7 +39,7 @@ func (isolatedFeed) Fetch(ctx context.Context, token, cursor string) (Page, erro
 }
 
 func runIsolated(t *testing.T, ctx context.Context, dir string) {
-	db, err := sql.Open("postgres", os.Getenv("TEST_DATABASE_URL"))
+	db, err := sql.Open("pgx", os.Getenv("TEST_DATABASE_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}

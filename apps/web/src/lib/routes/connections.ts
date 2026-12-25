@@ -48,7 +48,7 @@ export async function connections(req: Request, path: string[], user: string) {
     return ok(
       (
         await db().query(
-          `SELECT i.id,i.institution_name,i.status,s.cursor<>'' AS has_cursor,s.last_synced_at,s.last_error,s.failures,s.requested,s.lease_until,s.retry_at,(SELECT COUNT(*)::int FROM sync_publications p WHERE p.item_id=i.id) AS publications FROM plaid_items i JOIN sync_state s ON s.item_id=i.id WHERE i.user_id=$1 ORDER BY i.created_at`,
+          `SELECT i.id,i.institution_name,i.status,s.cursor<>'' AS has_cursor,s.last_synced_at,s.last_error,s.dead_lettered_at,s.failures,s.requested,s.lease_until,s.retry_at,(SELECT COUNT(*)::int FROM sync_publications p WHERE p.item_id=i.id) AS publications FROM plaid_items i JOIN sync_state s ON s.item_id=i.id WHERE i.user_id=$1 ORDER BY i.created_at`,
           [user],
         )
       ).rows,

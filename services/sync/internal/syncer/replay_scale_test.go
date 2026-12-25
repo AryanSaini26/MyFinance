@@ -175,9 +175,13 @@ func TestSyncReplayWorkload(t *testing.T) {
 				type observation struct {
 					index    int
 					duration time.Duration
+					queued   time.Duration
 					err      error
 				}
 				results := make(chan observation, scaleItems)
+				stop := make(chan struct{})
+				done := make(chan activity, 1)
+				go sampleActivity(ctx, stop, done)
 				before := db.Stats()
 				start := time.Now()
 				for w := 0; w < workers; w++ {
@@ -194,20 +198,29 @@ func TestSyncReplayWorkload(t *testing.T) {
 							if err == nil && r != want {
 								err = fmt.Errorf("counts %+v, want %+v", r, want)
 							}
-							results <- observation{x.index, elapsed, err}
+							results <- observation{x.index, elapsed, at.Sub(start), err}
 						}
 					}()
 				}
 				samples := make([]int64, scaleItems)
+				queue := make([]int64, scaleItems)
 				for range items {
 					s := <-results
 					if s.err != nil {
 						t.Errorf("%s item %d: %v", name, s.index, s.err)
 					}
 					samples[s.index] = s.duration.Microseconds()
+					queue[s.index] = s.queued.Microseconds()
 				}
 				elapsed := time.Since(start)
+				close(stop)
+				trace := <-done
 				cancel()
+				if trace.err != nil {
+					t.Fatal(trace.err)
+				}
+				after := db.Stats()
+				t.Logf("activity workers=%d phase=%s polls=%d active=%d lock=%d io=%d lw=%d other=%d runnable=%d pool_us=%d queue_us=%v", workers, name, trace.polls, trace.active, trace.locks, trace.io, trace.lw, trace.other, trace.runnable, (after.WaitDuration - before.WaitDuration).Microseconds(), queue)
 				if t.Failed() {
 					return
 				}
@@ -218,7 +231,7 @@ func TestSyncReplayWorkload(t *testing.T) {
 				if phase != 0 {
 					messages = 100 * scaleItems
 				}
-				t.Logf("verified workers=%d phase=%s records=%d elapsed_ms=%.2f records_per_sec=%.1f p50_us=%d p95_us=%d pool_waits=%d mismatches=0", workers, name, messages, elapsed.Seconds()*1000, float64(messages)/elapsed.Seconds(), samples[9], samples[18], db.Stats().WaitCount-before.WaitCount)
+				t.Logf("verified workers=%d phase=%s records=%d elapsed_ms=%.2f records_per_sec=%.1f p50_us=%d p95_us=%d pool_waits=%d mismatches=0", workers, name, messages, elapsed.Seconds()*1000, float64(messages)/elapsed.Seconds(), samples[9], samples[18], after.WaitCount-before.WaitCount)
 			}
 		})
 	}

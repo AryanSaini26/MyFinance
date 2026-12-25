@@ -9,6 +9,8 @@ on:
         default: fast
   pull_request:
     paths:
+      - "services/sync/internal/syncer/replay_scale_test.go"
+      - "services/sync/internal/syncer/observe_test.go"
       - ".github/workflows/steady.yml"
       - "verification/soak/*.py"
   push:

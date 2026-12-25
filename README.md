@@ -6,6 +6,12 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 [Open MyFinance](https://aryansaini.dev/myfinance/) · [Compare six strategies](https://aryansaini.dev/myfinance/#strategies) · [Reproduce the payment replay](https://aryansaini.dev/work/myfinance/#measurements)
 
+## Does a faster import make a customer wait longer?
+
+The [bank replay](verification/production/README.md) delivers 50,000 public payments twice. The [concurrency experiment](verification/production/latency.md) uses a separate synthetic workload and reports queue delay, time in sync, end-to-end completion and PostgreSQL activity for one versus four workers. It verifies the ledger after each phase.
+
+[Hosted service checks](https://github.com/AryanSaini26/MyFinance/actions/workflows/myfinance-smoke.yml) · [Recovery history](https://github.com/AryanSaini26/MyFinance/actions/workflows/cold-restore.yml) · [Service targets](verification/soak/README.md)
+
 ## Choose a workflow
 
 | Goal | Start here | What runs |

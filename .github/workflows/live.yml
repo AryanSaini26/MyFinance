@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - "services/sync/internal/syncer/replay_scale_test.go"
+      - "services/sync/internal/syncer/observe_test.go"
       - "observability/**"
       - "services/sync/internal/syncer/payments_test.go"
       - "verification/production/**"

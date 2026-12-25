@@ -6,6 +6,12 @@ on:
       - "hosted/**"
       - "verification/desk.cjs"
       - ".github/workflows/paper.yml"
+  pull_request:
+    paths:
+      - "hosted/**"
+      - "apps/web/public/terminal/**"
+      - "verification/desk.cjs"
+      - ".github/workflows/paper.yml"
   workflow_dispatch:
 permissions:
   contents: read

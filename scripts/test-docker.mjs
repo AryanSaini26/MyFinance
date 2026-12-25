@@ -29,7 +29,16 @@ try {
   // Sequential execution matters: both suites deliberately reset the test database.
   docker([...base, "run", "--build", "--rm", "node-tests"]);
   docker([...base, "run", "--build", "--rm", "go-tests"]);
-  console.log("Containerized Node and Go integration checks passed.");
+  docker([
+    ...base,
+    "up",
+    "--build",
+    "--wait",
+    "--wait-timeout",
+    "60",
+    "web-smoke",
+  ]);
+  console.log("Containerized Node, Go and standalone web checks passed.");
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

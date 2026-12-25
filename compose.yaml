@@ -13,13 +13,12 @@ services:
       timeout: 3s
       retries: 20
   migrate:
-    build: { context: ., dockerfile: apps/web/Dockerfile }
+    build: { context: ., dockerfile: apps/web/Dockerfile, target: migrate }
     env_file: .env
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-myfinance}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-myfinance}
     depends_on:
       db: { condition: service_healthy }
-    command: ["npm", "run", "db:migrate"]
   sync:
     build: { context: ., dockerfile: services/sync/Dockerfile }
     env_file: .env

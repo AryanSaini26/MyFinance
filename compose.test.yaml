@@ -31,3 +31,25 @@ services:
       REQUIRE_INTEGRATION_TESTS: "1"
     depends_on:
       test-db: { condition: service_healthy }
+  # Start the shipped image without volumes, public ports or local credentials.
+  web-smoke:
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          (async () => {
+            const fs = require("node:fs");
+            if (!process.getuid() || fs.existsSync("scripts/migrate.ts")) process.exit(1);
+            const base = "http://127.0.0.1:3000";
+            const css = await fetch(base + "/terminal/desk.css");
+            if (!css.ok || !(await css.text()).includes("#watch")) process.exit(1);
+            const asset = fs.readdirSync("apps/web/.next/static", { recursive: true })
+              .find(name => name.endsWith(".js"));
+            if (!asset || !(await fetch(base + "/_next/static/" + asset)).ok) process.exit(1);
+          })().catch(err => { console.error(err); process.exit(1); });
+      interval: 3s
+      timeout: 5s
+      retries: 10

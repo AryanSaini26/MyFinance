@@ -38,24 +38,24 @@ const chart = (first, second) => {
       .join(" ");
   const d = path(first);
   return (
-    '<svg aria-hidden="true" viewBox="0 0 680 218" preserveAspectRatio="none"><defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#75ecc3" stop-opacity=".34"/><stop offset="1" stop-color="#75ecc3" stop-opacity="0"/></linearGradient></defs>' +
+    '<svg aria-hidden="true" viewBox="0 0 680 218" preserveAspectRatio="none"><defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="var(--mf-action)" stop-opacity=".22"/><stop offset="1" stop-color="var(--mf-action)" stop-opacity="0"/></linearGradient></defs>' +
     [16, 63, 110, 157, 204]
       .map(
         (y) =>
           '<path d="M0 ' +
           y +
-          'H680" stroke="#33504c" stroke-dasharray="3 5"/>',
+          'H680" stroke="var(--chart-grid)" stroke-dasharray="3 5"/>',
       )
       .join("") +
     '<path d="' +
     d +
     'L680 218H0Z" fill="url(#fill)"/><path d="' +
     path(second) +
-    '" stroke="#f1c384" stroke-width="2" stroke-dasharray="5 4" fill="none"/><path d="' +
+    '" stroke="var(--mf-amber)" stroke-width="2" stroke-dasharray="5 4" fill="none"/><path d="' +
     d +
-    '" stroke="#84f0ca" stroke-width="3" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><circle cx="680" cy="' +
+    '" stroke="var(--mf-action)" stroke-width="2.5" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><circle cx="680" cy="' +
     (203 - (188 * (first.at(-1) - lo)) / span) +
-    '" r="5" fill="#b1ffe7"/></svg>'
+    '" r="4.5" fill="var(--mf-action)" stroke="var(--mf-surface)" stroke-width="2"/></svg>'
   );
 };
 let instrument = "sample",

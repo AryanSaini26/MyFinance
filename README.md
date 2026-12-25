@@ -4,7 +4,7 @@
 
 MyFinance turns a transaction history into a dated cash-flow plan. See how much take-home pay your goals require, check that rent is covered and practice trades with virtual money.
 
-**[Open MyFinance](https://aryansaini.dev/myfinance/)** · Build a [CAD monthly budget](https://aryansaini.dev/myfinance/#budget) or trade five crypto markets with $10,000 in simulated USD. Google sign-in keeps plans, expenses and [paper fills](https://aryansaini.dev/myfinance/#history) across sessions. Guest changes stay in the tab. No wallet, bank link or real orders.
+**[Open MyFinance](https://aryansaini.dev/myfinance/)** · Plan bills and daily spending in [CAD](https://aryansaini.dev/myfinance/#budget). Explore [US stock charts](https://aryansaini.dev/myfinance/#stocks/AAPL) and practice with live crypto and equity perpetual reference prices. Review market, limit, stop and stop-limit orders in [History](https://aryansaini.dev/myfinance/#history). Google sign-in saves budgets and simulated trades. [Classic](https://aryansaini.dev/myfinance/#classic) has two separate synthetic books. No real orders. [Service health](https://aryansaini.dev/myfinance/#status).
 
 **[Replay six investing decisions](https://aryansaini.dev/myfinance/#replay)** · Compare your results against buy and hold and a trend rule. [Reproduce all 2,667 replay states and verify the account, live-feed fallback and ledger tests](verification/practice/).
 

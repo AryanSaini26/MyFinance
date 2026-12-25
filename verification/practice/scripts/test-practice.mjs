@@ -106,6 +106,8 @@ await req("replay", 412, b, undefined, two.revision, "DELETE");
 await req("replay", 200, a, undefined, two.revision, "DELETE");
 import { testAccount } from "./test-account.mjs";
 await testAccount(req, a, a2, b);
+import { orderTests } from "./test-orders.mjs";
+await orderTests(req, a, a2, b, db);
 await req("logout", 200, a, {});
 await req("replay", 401, a);
 db.exec("UPDATE practice_sessions SET expires=0");

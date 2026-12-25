@@ -15,7 +15,7 @@ export async function accountAction({ r, owner, db, reply, readBody }) {
   if (duplicate(state, a)) return reply(200, { revision, state });
   if (r.headers.get("If-Match") !== '"' + revision + '"') return reply(412);
   let q, next;
-  if (a.type === "trade") {
+  if (["trade", "submit", "check"].includes(a.type)) {
     try {
       q = await book(a.symbol, a.source);
     } catch {
@@ -29,6 +29,7 @@ export async function accountAction({ r, owner, db, reply, readBody }) {
   } catch (e) {
     return reply(422, { error: e.message });
   }
+  if (next === state) return reply(200, { revision, unchanged: true });
   const v = crypto.randomUUID(),
     data = JSON.stringify(next);
   if (data.length > 1400000) return reply(413);

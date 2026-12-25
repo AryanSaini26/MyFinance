@@ -114,7 +114,7 @@ def account(browser,width):
     assert len(writes)==2 and p.locator("[data-remove]").count()==1
     assert p.inner_text("#available")=="$2,985.35"
     fits("conflict")
-    p.click("#history")
+    p.click("#moreTools summary");p.click("#history")
     p.wait_for_selector("#trades .row")
     assert p.locator("#trades .row").count()==6
     with p.expect_download() as report:

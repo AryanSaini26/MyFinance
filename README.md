@@ -8,6 +8,12 @@ MyFinance turns a transaction history into a dated cash-flow plan. See how much 
 
 ## Try the public practice account
 
+[Delay the first paycheque](https://aryansaini.dev/myfinance/) by seven days. The example changes from a C$130 cushion to a C$15 shortfall. Inspect the date, add a surprise expense and compare the next 30, 60 or 90 days. Monthly plans can save a dated cash calendar.
+
+[Track a paper decision](https://aryansaini.dev/myfinance/#markets) with a one-line reason. [Performance](https://aryansaini.dev/myfinance/#performance) shows cash, realized and unrealized returns, fees and sampled drawdown alongside a buy-and-hold comparison for your first asset.
+
+[Reproduce the order checks](verification/practice/RELIABILITY.md) for 100 synthetic accounts. With the same simulated ten-minute wake-up interval, the 95th percentile for first evaluation fell from 160 to 10 minutes. This measures a test queue, not production response time.
+
 [Set a monthly budget](https://aryansaini.dev/myfinance/#budget) and try the sample month. Reserve a bill, mark it paid and watch the category change without reducing the remaining budget a second time. Export the month as CSV to move a guest plan into an empty signed-in month.
 
 [Review paper fills](https://aryansaini.dev/myfinance/#history) by asset and period. The chart follows realized profit after fees. Filtering happens after the full ledger establishes cost basis, so a sale still includes its original purchase cost. These are practice balances. No trades reach a broker.

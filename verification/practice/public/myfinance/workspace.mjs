@@ -8,10 +8,14 @@ const caption = (label, value) =>
   `<div><span>${label}</span><strong>${value}</strong></div>`;
 
 export function monthOverview(plan, month, today, money) {
-  const { available, due, left, perDay, spent } = pace(plan, month, today);
-  const totalPlan = Math.max(plan.income, spent + due + plan.goal);
+  const { available, due, left, perDay, spent, scheduled, savings } = pace(
+    plan,
+    month,
+    today,
+  );
+  const totalPlan = Math.max(plan.income, spent + due + savings);
   const dayText = left
-    ? `${money(perDay)} per day for ${left} ${left === 1 ? "day" : "days"}`
+    ? `Plan average · ${money(perDay)} per day for ${left} ${left === 1 ? "day" : "days"}`
     : "Final balance after planned savings";
   const soon = (plan.bills || []).filter((b) => b.day < today);
   const next = (plan.bills || []).map((b) => b.day).sort()[0];
@@ -23,7 +27,9 @@ export function monthOverview(plan, month, today, money) {
           month: "short",
           day: "numeric",
         })
-      : "No unpaid bills this month";
+      : scheduled
+        ? money(scheduled) + " scheduled costs included"
+        : "No unpaid bills this month";
   return `<section class="balance-card" aria-label="Monthly plan summary">
     <div class="balance-title"><div>
     <span>${available < 0 ? "Plan shortfall" : "Left after bills &amp; savings"}</span>
@@ -33,9 +39,10 @@ export function monthOverview(plan, month, today, money) {
       ${caption("Take-home pay", money(plan.income))}
       ${caption("Spent", money(spent))}
       ${caption("Reserved", money(due))}
-      ${caption("Savings target", money(plan.goal))}
+      ${caption(savings > plan.goal ? "Savings transfer" : "Savings target", money(savings))}
     </div></div>
-    <div class="parts-line" aria-hidden="true"><i style="width:${pct(spent, totalPlan)}"></i><i style="width:${pct(due, totalPlan)}"></i><i style="width:${pct(plan.goal, totalPlan)}"></i></div>
+    <div class="parts-line" aria-hidden="true"><i style="width:${pct(spent, totalPlan)}"></i><i style="width:${pct(due, totalPlan)}"></i><i style="width:${pct(savings, totalPlan)}"></i></div>
+    ${plan.flow ? `<p>Monthly plan only. ${money(scheduled)} of calendar costs are included in reserves. The forecast below uses the actual dates you entered.</p>` : ""}
     <div class="balance-foot"><span>${dueSummary}</span><span>CAD · monthly plan</span></div>
   </section>`;
 }

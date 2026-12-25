@@ -1,3 +1,4 @@
+import { cashKeys, validateFlow } from "./cashflow.mjs";
 import { apply, blank, kinds, validMonth } from "./ledger.mjs";
 
 // A deliberately narrow format. Parse only this app's own unquoted five-column
@@ -18,6 +19,19 @@ export function monthRows(month, plan) {
     [month, "income", "", "", value(plan.income)],
     [month, "target", "", "", value(plan.goal)],
     ...plan.limits.map((cap, k) => [month, "limit", kinds[k], "", value(cap)]),
+    ...(plan.flow
+      ? [
+          ...cashKeys.map((k) => [month, "flow", k, "", value(plan.flow[k])]),
+          [month, "payday", "", plan.flow.payday, plan.flow.every],
+          ...["rentDay", "saveDay"].map((k) => [
+            month,
+            "ordinal",
+            k,
+            "",
+            plan.flow[k],
+          ]),
+        ]
+      : []),
     ...entries(plan.bills || [], "reserved"),
     ...entries(plan.expenses, "expense"),
   ];
@@ -56,11 +70,34 @@ export function parseMonth(text) {
       m !== month ||
       !validMonth(m) ||
       row.length !== 5 ||
-      !/^\d{1,8}(\.\d{1,2})?$/.test(dollars)
+      !/^\d{1,8}(\.\d{1,2})?$/.test(
+        dollars.replace(
+          type === "flow" && category === "opening" ? /^-/ : /^$/,
+          "",
+        ),
+      )
     )
       invalid();
-    const [whole, fraction = ""] = dollars.split(".");
-    const amount = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+    const amount = Math.round(Number(dollars) * 100);
+    if (["flow", "payday", "ordinal"].includes(type)) {
+      data.flow ??= {};
+      const k = type === "payday" ? "payday" : category;
+      if (Object.hasOwn(data.flow, k)) invalid();
+      if (type === "payday" && !category && /^\d+$/.test(dollars)) {
+        data.flow.payday = day;
+        data.flow.every = Number(dollars);
+      } else if (
+        type === "ordinal" &&
+        !day &&
+        ["rentDay", "saveDay"].includes(k) &&
+        /^\d+$/.test(dollars)
+      )
+        data.flow[k] = Number(dollars);
+      else if (type === "flow" && !day && cashKeys.includes(k))
+        data.flow[k] = amount;
+      else invalid();
+      continue;
+    }
     const kind = kinds.indexOf(category);
     if (type === "income" || type === "target") {
       const key = type === "income" ? "income" : "goal";
@@ -174,7 +211,24 @@ export function reflected(state, action) {
     case "amend":
       return !!m?.[action.target === "bill" ? "bills" : "expenses"]?.some(same);
     case "pay":
-      return !!m?.expenses.some((row) => row.id === action.id);
+      return !!state.months[
+        action.paidOn?.slice(0, 7) || action.month
+      ]?.expenses.some(
+        (row) =>
+          row.id === action.id && (!action.paidOn || row.day === action.paidOn),
+      );
+    case "schedule":
+      return (
+        !!m &&
+        JSON.stringify(m.flow ?? null) ===
+          JSON.stringify(
+            action.flow ? validateFlow(action.flow, action.month) : null,
+          )
+      );
+    case "note":
+      return state.fills.some(
+        (f) => f.id === action.id && f.note === action.note.trim(),
+      );
     case "trade":
       return state.fills.some((row) => row.id === action.id);
     case "submit":

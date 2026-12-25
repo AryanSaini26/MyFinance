@@ -1,7 +1,7 @@
 name: MyFinance production smoke
 on:
   schedule:
-    - cron: "7,17,27,37,47,57 * * * *"
+    - cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -15,7 +15,7 @@ concurrency:
 jobs:
   production:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 4
     steps:
       - name: Check deployed UI, storage, order monitor and market contracts
         run: |
@@ -23,17 +23,25 @@ jobs:
           import json, math, time, urllib.request
           from datetime import datetime, timezone, timedelta
           def read(path):
-              with urllib.request.urlopen('https://aryansaini.dev' + path, timeout=10) as r:
+              req = urllib.request.Request('https://aryansaini.dev' + path, headers={'X-MyFinance-Check': 'scheduled'})
+              with urllib.request.urlopen(req, timeout=10) as r:
                   assert r.status == 200
                   data = r.read(350000)
                   return json.loads(data) if path.startswith('/api/') else data.decode()
           def check():
-              assert 'id="strategies"' in read('/myfinance/'), 'missing strategy route'
+              page=read('/myfinance/')
+              assert all(f'id="{name}"' in page for name in ('strategies','budget','markets','performance','overview')), 'missing workspace'
               health = read('/api/practice-health')
               assert health['store'] == 'reachable', 'storage'
               watch = health['watch']
               assert watch['status'] == 'healthy', 'order monitor is ' + watch['status']
               assert abs(time.time() - watch['beat']/1000) < 1800, 'heartbeat delayed'
+              assert watch.get('oldestMs', 0) <= 1800000, 'order backlog'
+              for window, step, total in [('1D',900,96),('1W',3600,168),('1M',14400,180)]:
+                  points=read('/api/markets/BTC/' + window)['points']
+                  assert len(points)==total, 'incomplete '+window
+                  end=int(time.time()//step)*step*1000
+                  assert all(p[0]==end-(total-i-1)*step*1000 and math.isfinite(p[1]) and p[1]>0 for i,p in enumerate(points)), 'invalid chart '+window
               book = read('/api/markets/BTC/book')
               assert book['symbol'] == 'BTC' and 0 < book['bid'] < book['ask'], 'invalid spread'
               assert abs(time.time() - book['at']/1000) < 20, 'stale BTC quote'

@@ -31,7 +31,7 @@ with sync_playwright() as pw:
             assert not errors,errors
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"),(w,k)
             if w in [320,390,1440]:p.screenshot(path='/tmp/studio'+k+str(w)+'.png')
-        p.goto(base+'/myfinance/')
+        p.goto(base+'/myfinance/#markets')
         p.locator('#plot rect').first.wait_for()
         snap('ohlc')
         p.locator('#lineMode').click()

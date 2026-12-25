@@ -64,7 +64,7 @@ export async function chartHistory(symbol, period, signal, now = Date.now()) {
       )
     )
       throw Error();
-    value = { source: isStock(symbol) ? venues[2] : venues[0], points };
+    value = { fallback:true, source: isStock(symbol) ? venues[2] : venues[0], points };
   }
   saved.set(key, { value, end });
   return value;

@@ -33,10 +33,15 @@ export async function accountAction({ r, owner, db, reply, readBody }) {
   } catch (e) {
     return reply(422, { error: e.message });
   }
-  if (next === state) return reply(200, { revision, unchanged: true });
+  if (next === state)
+    return reply(200, {
+      revision,
+      unchanged: true,
+      ...(a.type === "check" ? { observation: q } : {}),
+    });
   const v = crypto.randomUUID(),
     data = JSON.stringify(next);
-  if (data.length > 1400000)
+  if (new TextEncoder().encode(data).byteLength > 1400000)
     return reply(413, {
       error: "Account storage is full. Export a month before removing it.",
     });
@@ -56,5 +61,11 @@ export async function accountAction({ r, owner, db, reply, readBody }) {
         data,
         due(next),
       ).first();
-  return saved ? reply(200, { revision: v, state: next }) : reply(412);
+  return saved
+    ? reply(200, {
+        revision: v,
+        state: next,
+        ...(a.type === "check" ? { observation: q } : {}),
+      })
+    : reply(412);
 }

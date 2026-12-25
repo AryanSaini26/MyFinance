@@ -1,0 +1,295 @@
+import { count } from "./signals.mjs";
+import {
+  project,
+  example,
+  sampleMonth,
+  dateAt,
+  cashKeys,
+} from "./cashflow.mjs";
+const cash = new Intl.NumberFormat("en-CA", {
+  style: "currency",
+  currency: "CAD",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+const cents = (n) => cash.format(n / 100);
+const short = (n) => (n < 0 ? "−" : "") + "C" + cents(Math.abs(n));
+const day = (iso) =>
+  new Date(iso + "T12:00").toLocaleDateString("en-CA", {
+    month: "short",
+    day: "numeric",
+  });
+const input = (key, label, c, min = "0", max = "10000000", step = ".01") =>
+  `<label>${label}<input name="${key}" id="cf-${key}" type="number" inputmode="decimal" required min="${min}" max="${max}" step="${step}" value="${cashKeys.includes(key) ? c[key] / 100 : c[key]}"></label>`;
+const amount = (key, label, c) => input(key, label, c);
+export function flowEditor(
+  root,
+  { month, plan, state, commit, ask, change, other },
+) {
+  const end = dateAt(month + "-01", 89);
+  const base = plan.flow || {
+    opening: 0,
+    payday: month + "-01",
+    pay: plan.income,
+    every: 30,
+    rent: 0,
+    rentDay: 1,
+    weekly: 0,
+    moving: 0,
+    transfer: 0,
+    saveDay: 28,
+    saved: 0,
+    target: 0,
+  };
+  root.innerHTML = `<details class="dates-editor" id="editFlow" ${location.hash.endsWith("/schedule") ? "open" : ""}>
+    <summary>${plan.flow ? "Edit cash calendar" : "Add paydays & cash calendar"}</summary>
+    <p>Start with cash on the first of this month, before payments. Use practice amounts in CAD. The forecast uses only dated payments. Extra costs below also reduce monthly room. A transfer counts towards your savings target.</p>
+    <form id="flowForm"><div class="cf-fields">
+    ${input("opening", "Opening cash", base, "-10000000")}
+    <label>First payday<input required type="date" name="payday" id="cf-payday" value="${base.payday}" min="${month}-01" max="${end}"></label>
+    ${amount("pay", "Net pay per deposit", base)}
+    <label>Pay frequency<select name="every" id="cf-every">${[
+      [7, "Weekly"],
+      [14, "Every 2 weeks"],
+      [30, "Monthly"],
+      [0, "Just once"],
+    ]
+      .map(
+        ([k, s]) =>
+          `<option value="${k}" ${k === base.every ? "selected" : ""}>${s}</option>`,
+      )
+      .join("")}</select></label></div>
+    <h3>Additional costs</h3><p>Reserved bills and recorded expenses are already included. Leave rent or weekly spending at zero if recorded elsewhere. Weekly costs start on day one.</p>
+    <div class="cf-fields">${amount("rent", "Monthly rent", base)}${input("rentDay", "Rent day", base, "1", "31", "1")}
+    ${amount("weekly", "Weekly spending", base)}${amount("moving", "Move-in costs", base)}</div>
+    <h3>Savings goal</h3><p>Only scheduled transfers reduce your forecast. A day beyond the end of the month uses the last day instead.</p>
+    <div class="cf-fields">${amount("saved", "Already saved", base)}${amount("target", "Goal amount", base)}${amount("transfer", "Monthly transfer", base)}${input("saveDay", "Transfer day", base, "1", "31", "1")}</div>
+    <div class="line"><button class="primary" data-write>Save calendar</button><button type="button" id="cf-cancel">Cancel</button>${plan.flow ? '<button id="cf-remove" data-write type="button">Delete calendar</button>' : ""}</div>
+    <p role="status" id="cf-error"></p></form></details>`;
+  const form = root.querySelector("form"),
+    field = (k) => form.elements.namedItem(k);
+  form.oninput = () => change("calendar", true);
+  root.querySelector("#cf-cancel").onclick = () => {
+    form.reset();
+    change("calendar", false);
+    root.firstElementChild.open = false;
+  };
+  if (plan.flow)
+    root.querySelector("#cf-remove").onclick = () =>
+      !other("calendar") &&
+      ask(
+        "Delete cash calendar?",
+        "Your budget, expenses and bills will stay in this month.",
+        "Delete calendar",
+        () =>
+          commit({ type: "schedule", month, flow: null }, "Calendar removed."),
+      );
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    if (other("calendar")) return;
+    try {
+      const flow = {
+        payday: field("payday").value,
+        every: Number(field("every").value),
+        rentDay: +field("rentDay").value,
+        saveDay: +field("saveDay").value,
+      };
+      for (const key of cashKeys)
+        flow[key] = Math.round(field(key).valueAsNumber * 100);
+      project(month, flow, state.months);
+      commit(
+        { type: "schedule", month, flow },
+        "Cash calendar saved. Review the lowest balance below.",
+      );
+    } catch (e) {
+      root.querySelector("#cf-error").textContent = e.message;
+    }
+  };
+  if (root.firstElementChild.open) root.scrollIntoView({ block: "start" });
+}
+
+function cashPlot(r, baseline) {
+  const width = 740,
+    pad = 12,
+    high = 189,
+    values = [...r.events, ...baseline.events].map((e) => e.balance);
+  const min = Math.min(0, ...values, r.low.balance),
+    max = Math.max(100, ...values, r.days[0].balance, min + 1);
+  const x = (iso) =>
+    pad +
+    ((width - 2 * pad) * (Date.parse(iso) - Date.parse(r.days[0].date))) /
+      86400000 /
+      (r.days.length - 1);
+  const y = (n) => high - ((n - min) / (max - min)) * (high - 16);
+  const path = (items) =>
+    "M" +
+    items
+      .map((e) => x(e.date).toFixed(1) + " " + y(e.balance).toFixed(1))
+      .join(" H")
+      .replace(/H([\d.]+) /g, "H$1 V");
+  const line = path(r.days),
+    lx = x(r.low.date),
+    ly = y(r.low.balance);
+  const marks = [0, 0.25, 0.5, 0.75, 1].map((k) =>
+    day(r.days[Math.round((r.days.length - 1) * k)].date),
+  );
+  return `<svg aria-hidden="true" viewBox="0 0 740 206" class="flow-graph" preserveAspectRatio="none">
+    <defs><linearGradient id="tone" x1="0" x2="0" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity=".24"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+    ${[0.25, 0.5, 0.75, 1].map((f) => `<path d="M12 ${y(min + (max - min) * f)}H728" stroke="var(--line)" stroke-dasharray="3 5"/>`).join("")}
+    <path d="M12 ${y(0)}H728" stroke="var(--sub)" stroke-dasharray="5 6" opacity=".65"/>
+    <path d="${line}V203H12Z" fill="url(#tone)"/>
+    ${baseline !== r ? `<path d="${path(baseline.days)}" stroke="var(--sub)" stroke-width="2" opacity=".8" stroke-dasharray="5 6" fill="none"/>` : ""}
+    <path d="${line}" stroke="currentColor" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-width="2.6" fill="none"/>
+    <path d="M${lx} ${ly}V202" stroke="currentColor" stroke-dasharray="3 4"/>
+    <path id="cashCursor" stroke="var(--sub)" stroke-dasharray="2 5"/><circle cx="${lx}" cy="${ly}" r="6" fill="currentColor" stroke="var(--paper)" stroke-width="3"/></svg>
+    <div class="flow-axis">${marks.map((m) => "<span>" + m + "</span>").join("")}</div>`;
+}
+
+export function forecastView(
+  root,
+  { state, month, sample = false, late = false, compact = false },
+) {
+  const m = sample ? sampleMonth : month,
+    schedule = sample ? example : state.months[m].flow;
+  const plans = sample ? {} : state.months;
+  const start = m + "-01";
+  if (sample) count("sample");
+  let delay = late ? 7 : 0,
+    horizon = 30,
+    extra = 0,
+    extraDate = start;
+  const read = (id) => root.querySelector("#" + id);
+  root.innerHTML = `<section class="flow-wrap" aria-label="Cash flow forecast">
+    <div class="flow-main">
+      <div class="flow-top"><div><span class="eyebrow">${sample ? "Internship example · May 2027" : "Projected cash · CAD · " + m}</span><h2>${sample ? "Will rent clear before payday?" : "Cash calendar"}</h2></div>
+      <div class="seg" aria-label="Forecast length" role="group">${[30, 60, 90].map((n) => `<button data-span="${n}" aria-label="${n} days">${n}D</button>`).join("")}</div></div>
+      <div id="cashReadout" aria-live="polite"></div>
+      <div id="cashPlot"></div>
+      <div class="day-inspect"><input type="range" id="inspectDay" name="inspectDay" aria-label="Inspect daily closing cash" min="0" step="1"><output id="dailyValue" for="inspectDay"></output></div>
+      <div class="what-if"><div class="seg"><button id="onTime">On time</button><button id="latePay">7 days late</button></div>
+      <button id="extraCost" aria-expanded="false">Add a surprise cost</button></div>
+      <form id="costForm" hidden><label>Extra cost · CAD<input type="number" min="0.01" max="10000000" required step=".01" inputmode="decimal" name="surprise" value="250"></label>
+      <label>Expense date<input type="date" name="when" required min="${start}" value="${start}"></label><button>Compare</button><button type="button" id="undoExtra">Clear cost</button></form>
+      <p class="flow-note" id="delta"></p>
+    </div>
+    <div class="flow-side"><div class="line"><h3>Cash movements</h3><span class="eyebrow">CAD</span></div><div id="timeline"></div>
+    <details id="cf-more"><summary>Full calendar</summary><div id="allDays" tabindex="0" role="region" aria-label="Daily forecast"></div></details>
+    <p class="flow-note">${sample ? "Fictional amounts. Try a late paycheque, then switch back." : "Other months contribute recorded items only. This schedule repeats through the selected horizon."} Payments come before same-day deposits. Changes here are temporary.</p>
+    ${compact ? "" : `<a class="cta" href="#budget/${month}${sample ? "" : "/schedule"}">${sample ? "Plan my month" : "Edit cash calendar"}</a>`}
+    </div></section>
+    <div class="cf-summary" id="cf-summary"></div>`;
+  function render() {
+    const original = project(m, schedule, plans, horizon);
+    const compare = delay || extra;
+    const r = compare
+      ? project(m, schedule, plans, horizon, delay, extra, extraDate)
+      : original;
+    const low = r.low;
+    const describe = r.gap
+      ? `${r.gap.label} on ${day(r.gap.date)} brings cash ${short(-r.gap.balance)} below zero.`
+      : `${low.label} · ${day(low.date)}. No shortfall in ${horizon} days.`;
+    read("cashReadout").innerHTML =
+      `<strong class="${low.balance < 0 ? "loss" : ""}">${short(low.balance)}</strong><div><b>Lowest balance</b><p>${describe}</p></div>`;
+    read("cashPlot").classList.toggle("negative", !!r.gap);
+    read("cashPlot").innerHTML = cashPlot(r, original);
+    const select = read("inspectDay");
+    select.max = horizon - 1;
+    select.value = r.days.findIndex((d) => d.date === low.date);
+    select.oninput = () => {
+      const point = r.days[+select.value];
+      const line = day(point.date) + " close · " + short(point.balance);
+      read("dailyValue").textContent = line;
+      select.setAttribute("aria-valuetext", line);
+      const x = 12 + (716 * +select.value) / (horizon - 1);
+      read("cashCursor").setAttribute("d", "M" + x + " 8V200");
+    };
+    select.oninput();
+    const graph = read("cashPlot").querySelector("svg");
+    graph.onclick = (e) => {
+      const rect = graph.getBoundingClientRect();
+      select.value = Math.round(
+        ((horizon - 1) * (((e.clientX - rect.left) * 740) / rect.width - 12)) /
+          716,
+      );
+      select.oninput();
+    };
+    read("delta").textContent = compare
+      ? `Original low ${short(original.low.balance)} (dashed). ${delay ? "Paydays shift from " + day(schedule.payday) + " to " + day(dateAt(schedule.payday, delay)) + ". " : ""}${extra ? "Includes " + short(extra) + " on " + day(extraDate) + "." : ""}`
+      : `Opening cash ${short(schedule.opening)} · First pay ${schedule.pay ? day(schedule.payday) : "unscheduled"} · Daily closing balances`;
+    const row = (e) =>
+      `<div class="cash-row"><span>${day(e.date)}</span><b>${e.label}</b><strong class="${e.amount > 0 ? "gain" : ""}">${e.amount > 0 ? "+" : ""}${cents(e.amount)}</strong></div>`;
+    const items = [
+      { date: start, label: "Opening cash", amount: schedule.opening },
+      ...r.events,
+    ];
+    read("timeline").innerHTML = items.slice(0, 6).map(row).join("");
+    read("allDays").innerHTML = r.days
+      .map((d) => {
+        const labels = r.events
+          .filter((e) => e.date === d.date)
+          .map((e) => e.label + " " + short(e.amount))
+          .join(" · ");
+        return `<div class="cash-row"><span>${day(d.date)}</span><b>${labels || "No movement"}</b><strong>${cents(d.balance)}</strong></div>`;
+      })
+      .join("");
+    const summary = [
+      ["Income", r.income],
+      ["Outflows", r.out],
+      ["Closing cash", r.balance],
+      ["Projected savings", r.savings],
+    ];
+    read("cf-summary").innerHTML =
+      summary
+        .map(
+          ([k, v]) =>
+            `<div><span>${k}</span><strong>${short(v)}</strong></div>`,
+        )
+        .join("") +
+      (schedule.target
+        ? `<p>Goal of ${short(schedule.target)} · ${r.reached ? "Projected by " + day(r.reached) : short(schedule.target - r.savings) + " remaining at day " + horizon}${r.gap ? " · Resolve the cash shortfall first." : ""}</p>`
+        : "");
+    for (const btn of root.querySelectorAll("[data-span]"))
+      btn.setAttribute("aria-pressed", +btn.dataset.span === horizon);
+    read("latePay").setAttribute("aria-pressed", !!delay);
+    read("onTime").setAttribute("aria-pressed", !delay);
+    read("costForm").elements.when.max = dateAt(start, horizon - 1);
+    read("undoExtra").hidden = !extra;
+  }
+  root.querySelectorAll("[data-span]").forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        horizon = +btn.dataset.span;
+        if (extraDate > dateAt(start, horizon - 1)) {
+          extra = 0;
+          extraDate = start;
+          read("costForm").elements.when.value = start;
+        }
+        render();
+      }),
+  );
+  read("onTime").onclick = () => {
+    if (sample && delay) count("compare");
+    delay = 0;
+    render();
+  };
+  read("latePay").onclick = () => {
+    delay = 7;
+    if (sample) count("shift");
+    render();
+  };
+  read("extraCost").onclick = () => {
+    read("costForm").hidden = !read("costForm").hidden;
+    read("extraCost").setAttribute("aria-expanded", !read("costForm").hidden);
+  };
+  read("costForm").onsubmit = (e) => {
+    e.preventDefault();
+    extra = Math.round(e.target.elements.surprise.valueAsNumber * 100);
+    extraDate = e.target.elements.when.value;
+    render();
+  };
+  read("undoExtra").onclick = () => {
+    extra = 0;
+    render();
+  };
+  render();
+}

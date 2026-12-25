@@ -128,7 +128,7 @@ export async function statusPanel() {
       signal: AbortSignal.timeout(8000),
     });
     if (!r.ok) throw Error();
-    const { routes, at, watch, replayOK, revision } = await r.json();
+    const { routes, at, watch, replayOK, revision, coverage, diagnostics = [] } = await r.json();
     const probes = routes.filter((t) => t.route.startsWith("smoke_"));
     const total = probes.reduce((sum, t) => sum + t.requests, 0);
     const errors = probes.reduce((sum, t) => sum + t.errors, 0);
@@ -146,6 +146,10 @@ export async function statusPanel() {
       new Date(at).toLocaleString() +
       build + "</p><p>" +
       monitor +
+      (Number.isInteger(coverage) ? ` ${coverage}/96 quarter-hours sampled across all three routes.` : "") +
+      (diagnostics.length ? "</p><p>Provider signals · " + diagnostics
+        .filter(d => /^[a-z_]+$/.test(d.route) && /^[a-z]+$/.test(d.outcome) && /^[a-z]+$/.test(d.cause) && Number.isInteger(d.count))
+        .map(d => `${d.route} ${d.outcome} (${d.cause}) × ${d.count}`).join(" · ") : "") +
       " · Budget retry test · " +
       (replayOK === true ? "1 entry after 2 imports" : replayOK === false ? "Check failed" : "No result") +
       "</p><p>Background checks · " +

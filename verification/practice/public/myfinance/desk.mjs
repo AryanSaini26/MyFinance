@@ -201,7 +201,7 @@ function graph(series) {
     series.source +
       " · " +
       { 96: "15 min", 168: "1 hour", 180: "4 hour" }[a.length] +
-      " closes",
+      " closes" + (series.delayedUntil ? " · Delayed through " + new Date(series.delayedUntil).toLocaleString() : series.fallback ? " · Fallback" : ""),
   );
 }
 export function mountDesk({ ask, expire }) {
@@ -1228,7 +1228,7 @@ export function mountDesk({ ask, expire }) {
         (data) => {
           if (data) {
             graph(data);
-            countVisit(data.fallback ? "fallback" : "chart");
+            if (!data.delayedUntil) countVisit(data.fallback ? "fallback" : "chart");
             drawTape(symbol, data.points);
           } else {
             const empty = document.createElement("div");

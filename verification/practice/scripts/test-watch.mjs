@@ -45,6 +45,15 @@ export async function watchTests(db) {
   const market = (await (await probe()).json()).routes.find((r) => r.route === "markets");
   assert.equal(market.p95UpperMs, null);
   assert.equal(market.samples, 1);
+  assert.equal(live.coverage, 0);
+  for (const name of ["smoke_books","smoke_markets","smoke_history"]) seed.run(bucket, name, 1);
+  seed.run(bucket-1,"smoke_books",1);
+  await measure("markets", () => new Response("ok", {headers: {"X-Market-Recovery":"timeout","X-Market-Primary":"raw-message"}}),env,{waitUntil: p => writes.push(p)});
+  await Promise.all(writes);
+  const after = await (await probe()).json();
+  assert.equal(after.coverage,1);
+  assert.deepEqual(after.diagnostics,[{route:"markets",cause:"timeout",outcome:"recovered",count:1}]);
+  assert.equal(after.routes.filter(r=>r.route.startsWith("diag")).length,0);
   db.exec("ROLLBACK TO histogram; RELEASE histogram");
   let t = Date.now(),
     calls = 0;

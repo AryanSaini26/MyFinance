@@ -14,9 +14,30 @@ const intervals = {
 };
 const cache = new Map(),
   pending = new Map();
-async function api(url, payload) {
+const cooling = new Map();
+const reason = (e) =>
+  e?.name === "TimeoutError"
+    ? "timeout"
+    : [
+          "throttled",
+          "upstream",
+          "provider",
+          "stale",
+          "window",
+          "invalid",
+          "network",
+          "timeout",
+          "deadline",
+        ].includes(e?.message)
+      ? e.message
+      : "invalid";
+async function api(url, payload, deadline) {
+  const left = deadline - Date.now();
+  if (left <= 0) throw Error("deadline");
+  const venue = payload ? "Hyperliquid" : "Kraken";
+  if (cooling.get(venue) > Date.now()) throw Error("throttled");
   const r = await fetch(url, {
-    signal: AbortSignal.timeout(4500),
+    signal: AbortSignal.timeout(Math.min(3000, left)),
     redirect: "error",
     headers: { Accept: "application/json" },
     ...(payload && {
@@ -24,12 +45,22 @@ async function api(url, payload) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }),
+  }).catch((e) => {
+    throw Error(e?.name === "TimeoutError" ? "timeout" : "network");
   });
-  if (!r.ok) throw Error();
+  if (r.status === 429) {
+    const value = r.headers.get("Retry-After");
+    const seconds =
+      Number(value) || (Date.parse(value) - Date.now()) / 1000 || 5;
+    cooling.set(venue, Date.now() + 1000 * Math.max(1, Math.min(seconds, 300)));
+    throw Error("throttled");
+  }
+  if (!r.ok) throw Error(r.status >= 500 ? "upstream" : "provider");
   return r.json();
 }
-const hl = (body) => api("https://api.hyperliquid.xyz/info", body);
-async function kraken(symbol, path, option) {
+const hl = (body, until) =>
+  api("https://api.hyperliquid.xyz/info", body, until);
+async function kraken(symbol, path, option, until) {
   const data = await api(
     "https://api.kraken.com/0/public/" +
       path +
@@ -37,11 +68,13 @@ async function kraken(symbol, path, option) {
       symbol +
       "USD&" +
       option,
+    undefined,
+    until,
   );
-  if (data.error?.length) throw Error();
+  if (data.error?.length) throw Error("provider");
   return Object.entries(data.result).find(([k]) => k !== "last")[1];
 }
-export async function book(symbol, source) {
+export async function book(symbol, source, until = Date.now() + 3000) {
   if (
     !Object.hasOwn(names, symbol) ||
     typeof symbol !== "string" ||
@@ -52,7 +85,7 @@ export async function book(symbol, source) {
   if (isStock(symbol) !== (source === venues[2])) throw Error();
   if (source !== venues[1]) {
     q = fromBook(
-      await hl({ type: "l2Book", coin: instrument(symbol) }),
+      await hl({ type: "l2Book", coin: instrument(symbol) }, until),
       symbol,
     );
   } else {
@@ -60,13 +93,13 @@ export async function book(symbol, source) {
       {
         bids: [[b, bs]],
         asks: [[a, as]],
-      } = await kraken(symbol, "Depth", "count=1");
+      } = await kraken(symbol, "Depth", "count=1", until);
     q = quote(symbol, source, at, b, a, bs, as);
   }
-  if (!fresh(q)) throw Error();
+  if (!fresh(q)) throw Error("stale");
   return q;
 }
-async function candles(symbol, period, source, now) {
+async function candles(symbol, period, source, now, until) {
   const [min, i, count] = intervals[period],
     step = min * 60000,
     end = Math.floor(now / step) * step,
@@ -74,20 +107,23 @@ async function candles(symbol, period, source, now) {
   let points;
   if (isStock(symbol) !== (source === venues[2])) throw Error();
   if (source !== venues[1]) {
-    const arr = await hl({
-      type: "candleSnapshot",
-      req: {
-        coin: instrument(symbol),
-        interval: i,
-        startTime: start,
-        endTime: now,
+    const arr = await hl(
+      {
+        type: "candleSnapshot",
+        req: {
+          coin: instrument(symbol),
+          interval: i,
+          startTime: start,
+          endTime: now,
+        },
       },
-    });
+      until,
+    );
     points = arr
       .filter((x) => x.s === instrument(symbol) && x.i === i)
       .map((x) => [x.t, +x.c, +x.o, +x.h, +x.l, +x.v]);
   } else {
-    const arr = await kraken(symbol, "OHLC", "interval=" + min);
+    const arr = await kraken(symbol, "OHLC", "interval=" + min, until);
     points = arr.map((x) => [x[0] * 1000, +x[4], +x[1], +x[2], +x[3], +x[6]]);
   }
   points = points.filter(([t]) => t >= start && t < end);
@@ -97,7 +133,7 @@ async function candles(symbol, period, source, now) {
       ([t, p], j) => t !== start + j * step || !Number.isFinite(p) || p <= 0,
     )
   )
-    throw Error();
+    throw Error("window");
   return {
     source,
     points: points.map(([t, p, o, h, l, v]) =>
@@ -131,6 +167,7 @@ export async function marketData(r, path) {
     return new Response(null, { status: 404 });
   const slot = selected ? path + ":" + selected : path;
   const step = isBook ? 0 : intervals[period][0] * 60000;
+  const deadline = Date.now() + 6500;
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
       const now = Date.now();
@@ -138,34 +175,56 @@ export async function marketData(r, path) {
       const key = slot + ":" + bucket;
       let entry = cache.get(slot);
       // Discard entries from the future after a system clock correction.
-      if (!entry || entry.key !== key || entry.cachedAt > now || entry.expires <= now) {
+      if (
+        !entry ||
+        entry.key !== key ||
+        entry.cachedAt > now ||
+        entry.expires <= now
+      ) {
         if (!pending.has(key)) {
           const fetchOne = (src) =>
-            isBook ? book(symbol, src) : candles(symbol, period, src, now);
+            isBook
+              ? book(symbol, src, deadline)
+              : candles(symbol, period, src, now, deadline);
           const primary = selected || (isStock(symbol) ? venues[2] : venues[0]);
+          let recovered;
           const result = fetchOne(primary)
             .catch((error) => {
               if (selected || isStock(symbol)) throw error;
-              return fetchOne(venues[1]);
+              recovered = reason(error);
+              return fetchOne(venues[1]).catch((e) => {
+                throw Object.assign(Error(reason(e)), { primary: recovered });
+              });
             })
             .then((value) => {
               const ready = Date.now();
               const expires = isBook
                 ? ready + 1500
                 : Math.min((bucket + 1) * step, ready + 30000);
-              const item = { key, value, expires, cachedAt: ready };
+              const item = { key, value, expires, cachedAt: ready, recovered };
               if (expires > ready) cache.set(slot, item);
               return item;
             })
             .finally(() => pending.delete(key));
           pending.set(key, result);
         }
-        entry = await pending.get(key);
+        const wait = deadline - Date.now();
+        if (wait <= 0) throw Error("deadline");
+        const limit = AbortSignal.timeout(wait);
+        entry = await Promise.race([
+          pending.get(key),
+          new Promise((_, reject) =>
+            limit.addEventListener("abort", () => reject(Error("deadline")), {
+              once: true,
+            }),
+          ),
+        ]);
       }
       const left = entry.expires - Date.now();
       if (left <= 0 || entry.cachedAt > Date.now()) continue; // one retry if an in-flight call crossed a boundary
       return Response.json(entry.value, {
         headers: {
+          ...(entry.recovered ? { "X-Market-Recovery": entry.recovered } : {}),
           "Cache-Control": isBook
             ? "no-store"
             : "public, max-age=" +
@@ -174,11 +233,18 @@ export async function marketData(r, path) {
         },
       });
     }
-    throw Error();
-  } catch {
+    throw Error("window");
+  } catch (err) {
     return Response.json(
       { error: "Market data unavailable" },
-      { status: 503, headers: { "Cache-Control": "no-store" } },
+      {
+        status: 503,
+        headers: {
+          "Cache-Control": "no-store",
+          "X-Market-Reason": reason(err),
+          ...(err.primary ? { "X-Market-Primary": err.primary } : {}),
+        },
+      },
     );
   }
 }

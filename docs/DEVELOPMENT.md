@@ -172,7 +172,7 @@ curl -b cookies.txt http://localhost:3000/api/accounts
 curl -b cookies.txt 'http://localhost:3000/api/transactions?limit=50&offset=0'
 ```
 
-Read [API walkthrough](API_WALKTHROUGH.md) for routes and full requests. Then follow [the interview deep dive](INTERVIEW_DEEP_DIVE.md): actual source paths, complete request/sync walkthroughs, failure reasoning, 30 interview questions with answers, and a glossary.
+Use the [API walkthrough](API_WALKTHROUGH.md) for requests, [architecture](ARCHITECTURE.md) for transaction boundaries and [operations](operations.md) for recovery and replay.
 
 ## Troubleshooting and limits
 

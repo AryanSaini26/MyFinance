@@ -59,8 +59,6 @@ function setup(el) {
   if (!el.hasAttribute("tabindex")) el.tabIndex = 0;
   const bar = doc.createElement("div");
   bar.className = "range-measure";
-  bar.style.cssText =
-    "display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 0;min-width:0;font:12px/1.45 system-ui;font-variant-numeric:tabular-nums";
   const button = (label) => {
     const b = doc.createElement("button");
     b.type = "button";
@@ -75,6 +73,13 @@ function setup(el) {
     "flex:1 1 170px;white-space:normal;overflow-wrap:anywhere";
   out.setAttribute("role", "status");
   bar.append(out);
+  const canHud = !el.matches("svg");
+  const hud = canHud ? doc.createElement("div") : null;
+  if (hud) {
+    hud.className = "range-hud";
+    hud.setAttribute("aria-hidden", "true");
+    hud.hidden = true;
+  }
   let opt,
     svg,
     layer,
@@ -98,21 +103,42 @@ function setup(el) {
   const num = (v) =>
     v.toLocaleString("en-US", {
       minimumFractionDigits: 2,
-      maximumFractionDigits: Math.abs(v) < 1 ? 5 : 2,
+      maximumFractionDigits: Math.abs(v) < 1 && v !== 0 ? 4 : 2,
     });
-  const signed = (v) => (v > 0 ? "+" : "") + num(v);
+  const pct = (v) =>
+    (v > 0 ? "+" : "") +
+    v.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }) +
+    "%";
+  const signed = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + "$" + num(Math.abs(v));
+  const formatElapsed = (ms) => {
+    if (ms >= 86400000) {
+      const days = ms / 86400000;
+      return (Number.isInteger(days) ? String(days) : days.toFixed(1)) + "d";
+    }
+    if (ms >= 3600000 && ms % 3600000 === 0) return ms / 3600000 + "h";
+    if (ms >= 60000) return Math.round(ms / 60000) + " min";
+    return Math.round(ms / 1000) + "s";
+  };
+  function hideHud() {
+    if (hud) hud.hidden = true;
+  }
   function draw(pair, preview = false) {
     layer?.remove();
     start.setAttribute("aria-pressed", String(armed));
     clear.hidden = !(pair || armed);
     clear.style.display = clear.hidden ? "none" : "";
     out.setAttribute("aria-live", preview ? "off" : "polite");
-    out.textContent = armed
-      ? pair
-        ? "Choose the end"
-        : "Choose the start"
-      : "Drag or use Shift + ← / →";
-    if (!pair) return;
+    if (!pair) {
+      hideHud();
+      if (armed) out.textContent = "Choose the start";
+      else
+        out.innerHTML =
+          'Drag chart to measure<span class="range-hint-kb"> · Shift + ← / →</span>';
+      return;
+    }
     const [a, b] = pair.map((t) => opt.times.indexOf(t));
     const result = measureRange(
       opt.values,
@@ -123,6 +149,7 @@ function setup(el) {
       opt.step,
     );
     if (!result) {
+      hideHud();
       out.textContent = "Range unavailable · Missing or invalid close";
       return;
     }
@@ -140,44 +167,54 @@ function setup(el) {
     } = result;
     const x = pos(lo),
       end = pos(hi),
+      vbW = svg.viewBox.baseVal.width || 1,
       height = svg.viewBox.baseVal.height;
+    const stroke = "var(--chart-band-stroke, #60a5fa)";
     layer = doc.createElementNS("http://www.w3.org/2000/svg", "g");
     layer.setAttribute("pointer-events", "none");
     layer.setAttribute("aria-hidden", "true");
     layer.setAttribute("data-range", "");
-    layer.setAttribute("fill", "#55b7ff");
+    layer.setAttribute("fill", stroke);
     layer.innerHTML =
-      `<rect x="${x}" width="${end - x}" height="${height}" opacity=".16"/>` +
+      `<rect x="${x}" width="${Math.max(0, end - x)}" height="${height}" opacity=".16"/>` +
       [lo, hi]
         .map(
           (i) =>
-            `<path d="M${pos(i)} 0V${height}" stroke="#55b7ff" vector-effect="non-scaling-stroke"/><circle cx="${pos(i)}" cy="${opt.y(i)}" r="4" stroke="white"/>`,
+            `<path d="M${pos(i)} 0V${height}" stroke="${stroke}" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><circle cx="${pos(i)}" cy="${opt.y(i)}" r="4" stroke="var(--mf-surface, #fff)" stroke-width="1.6"/>`,
         )
         .join("");
     svg.append(layer);
-    const elapsed =
-      duration >= 86400000
-        ? num(duration / 86400000) + "d"
-        : duration >= 60000
-          ? Math.round(duration / 60000) + " min"
-          : num(duration / 1000) + "s";
+    const elapsed = formatElapsed(duration);
     const stamp = (i) =>
       new Date(opt.times[i])
         .toISOString()
         .slice(0, opt.daily ? 10 : 19)
         .replace("T", " ");
+    const deltaText = signed(change) + " (" + pct(rate * 100) + ")";
+    const ddText = pct(drawdown * 100);
+    if (hud) {
+      if (!hud.isConnected) el.append(hud);
+      const midPct = Math.max(18, Math.min(82, (((x + end) / 2) / vbW) * 100));
+      const toneClass = change >= 0 ? "hud-gain" : "hud-loss";
+      hud.style.left = midPct + "%";
+      hud.innerHTML =
+        `<span class="${toneClass}">${deltaText}</span>` +
+        `<span class="hud-sep">·</span><span>${elapsed}</span>` +
+        `<span class="hud-sep">·</span><span>DD ${ddText}</span>`;
+      hud.hidden = false;
+    }
     out.textContent = [
       armed ? "Choose the end" : opt.label || "Closes",
       stamp(lo) + " → " + stamp(hi) + " UTC",
-      signed(change) + " (" + signed(rate * 100) + "%)",
+      deltaText,
       elapsed +
         " · " +
         (hi - lo) +
         (hi - lo === 1 ? " interval" : " intervals"),
-      "Low " + num(low) + " / high " + num(high),
-      "Drawdown " + num(drawdown * 100) + "%",
-      excess !== null ? "vs benchmark " + signed(excess * 100) + " pp" : "",
-      annual !== null ? "CAGR (365d) " + signed(annual * 100) + "%" : "",
+      "Low $" + num(low) + " / high $" + num(high),
+      "Drawdown " + ddText,
+      excess !== null ? "vs benchmark " + (excess > 0 ? "+" : "") + (excess * 100).toFixed(2) + " pp" : "",
+      annual !== null ? "CAGR (365d) " + pct(annual * 100) : "",
     ]
       .filter(Boolean)
       .join(" · ");
@@ -196,6 +233,10 @@ function setup(el) {
     draw(pins);
   }
   start.onclick = () => {
+    if (armed) {
+      reset();
+      return;
+    }
     reset();
     armed = true;
     draw();
@@ -212,11 +253,16 @@ function setup(el) {
     el.setPointerCapture(e.pointerId);
   });
   on("pointermove", (e) => {
-    if (pointer?.id !== e.pointerId) return;
-    if (Math.abs(e.clientX - pointer.x) >= 6) pointer.drag = true;
-    if (pointer.drag) {
-      pointer.end = opt.times[index(e)];
-      draw([pointer.t, pointer.end], true);
+    if (pointer?.id === e.pointerId) {
+      if (Math.abs(e.clientX - pointer.x) >= 6) pointer.drag = true;
+      if (pointer.drag) {
+        pointer.end = opt.times[index(e)];
+        draw([pointer.t, pointer.end], true);
+      }
+      return;
+    }
+    if (armed && pins && !pointer && e.pointerType === "mouse") {
+      draw([pins[0], opt.times[index(e)]], true);
     }
   });
   on("pointerup", (e) => {
@@ -277,11 +323,13 @@ function setup(el) {
       opt = next;
       svg = el.matches("svg") ? el : el.querySelector("svg");
       if (!bar.isConnected) (opt.after || el).after(bar);
+      if (hud && !hud.isConnected) el.append(hud);
       draw(pointer?.drag ? [pointer.t, pointer.end] : pins, !!pointer?.drag);
     },
     dispose() {
       signal.abort();
       bar.remove();
+      hud?.remove();
       layer?.remove();
     },
   };

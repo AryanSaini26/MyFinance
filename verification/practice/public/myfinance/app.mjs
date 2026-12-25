@@ -1,4 +1,4 @@
-import { mountDesk } from "./desk.mjs?v=39";
+import { mountDesk } from "./desk.mjs?v=40";
 import { trendChoices } from "./closes.mjs";
 import { validateSeries } from "../terminal/strategy.mjs";
 import { initial, replay, tape } from "./replay.mjs";

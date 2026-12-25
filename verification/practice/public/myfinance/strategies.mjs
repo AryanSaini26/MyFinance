@@ -135,7 +135,7 @@ export function mini(a, color, other = []) {
     '" vector-effect="non-scaling-stroke" stroke-linejoin="round" fill="none"/>';
   return (
     '<svg aria-hidden="true" viewBox="0 0 600 154" preserveAspectRatio="none">' +
-    (other.length ? line(other, "#8998b4", 1.5) : "") +
+    (other.length ? line(other, "var(--mf-tertiary)", 1.5) : "") +
     line(a, color, 2) +
     "</svg>"
   );

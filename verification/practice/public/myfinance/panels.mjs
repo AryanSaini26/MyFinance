@@ -106,32 +106,46 @@ export function stockPanel(s) {
   frame.referrerPolicy = "strict-origin-when-cross-origin";
   frame.sandbox =
     "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox";
-  const conf = {
-    autosize: true,
-    symbol: exchange + ":" + s,
-    interval: "15",
-    timezone: "America/New_York",
-    theme: dark ? "dark" : "light",
-    style: "1",
-    locale: "en",
-    allow_symbol_change: false,
-    hide_side_toolbar: true,
-    save_image: false,
-    calendar: false,
-    withdateranges: true,
+  const applyFrameTheme = () => {
+    const isDark = document.documentElement.dataset.theme !== "light";
+    const conf = {
+      autosize: true,
+      symbol: exchange + ":" + s,
+      interval: "15",
+      timezone: "America/New_York",
+      theme: isDark ? "dark" : "light",
+      backgroundColor: isDark ? "rgba(15, 20, 27, 1)" : "rgba(255, 255, 255, 1)",
+      gridColor: isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(15, 23, 42, 0.06)",
+      style: "1",
+      locale: "en",
+      allow_symbol_change: false,
+      hide_side_toolbar: true,
+      save_image: false,
+      calendar: false,
+      withdateranges: true,
+    };
+    frame.src =
+      "https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=en#" +
+      encodeURIComponent(
+        JSON.stringify({
+          ...conf,
+          width: "100%",
+          height: "100%",
+          utm_source: "aryansaini.dev",
+          utm_medium: "widget_new",
+          utm_campaign: "advanced-chart",
+        }),
+      );
   };
-  frame.src =
-    "https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=en#" +
-    encodeURIComponent(
-      JSON.stringify({
-        ...conf,
-        width: "100%",
-        height: "100%",
-        utm_source: "aryansaini.dev",
-        utm_medium: "widget_new",
-        utm_campaign: "advanced-chart",
-      }),
-    );
+  applyFrameTheme();
+  const onTheme = () => {
+    if (!frame.isConnected) {
+      window.removeEventListener("mf-themechange", onTheme);
+      return;
+    }
+    applyFrameTheme();
+  };
+  window.addEventListener("mf-themechange", onTheme);
   $("widget").insertAdjacentHTML(
     "afterend",
     '<a class="proceed" target="_blank" rel="noopener noreferrer" href="' +

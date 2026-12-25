@@ -134,16 +134,22 @@ function cashPlot(r, baseline) {
     day(r.days[Math.round((r.days.length - 1) * k)].date),
   );
   return `<svg aria-hidden="true" viewBox="0 0 740 206" class="flow-graph" preserveAspectRatio="none">
-    <defs><linearGradient id="tone" x1="0" x2="0" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity=".24"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
-    ${[0.25, 0.5, 0.75, 1].map((f) => `<path d="M12 ${y(min + (max - min) * f)}H728" stroke="var(--line)" stroke-dasharray="3 5"/>`).join("")}
-    <path d="M12 ${y(0)}H728" stroke="var(--sub)" stroke-dasharray="5 6" opacity=".65"/>
+    <defs><linearGradient id="tone" x1="0" x2="0" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity=".22"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+    ${[0.25, 0.5, 0.75, 1].map((f) => `<path d="M12 ${y(min + (max - min) * f)}H728" stroke="var(--chart-grid)" stroke-dasharray="3 5"/>`).join("")}
+    <path d="M12 ${y(0)}H728" stroke="var(--chart-zero)" stroke-dasharray="5 6"/>
     <path d="${line}V203H12Z" fill="url(#tone)"/>
-    ${baseline !== r ? `<path d="${path(baseline.days)}" stroke="var(--sub)" stroke-width="2" opacity=".8" stroke-dasharray="5 6" fill="none"/>` : ""}
-    <path d="${line}" stroke="currentColor" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-width="2.6" fill="none"/>
+    ${baseline !== r ? `<path d="${path(baseline.days)}" stroke="var(--mf-tertiary)" stroke-width="2" opacity=".8" stroke-dasharray="5 6" fill="none"/>` : ""}
+    <path d="${line}" stroke="currentColor" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-width="2.4" fill="none"/>
     <path id="lowMarker" d="M${lx} ${ly}V${y(r.days.find(d => d.date === r.low.date).balance)}" stroke="currentColor" stroke-width="2" stroke-dasharray="3 4"/>
-    <path id="cashCursor" stroke="var(--sub)" stroke-dasharray="2 5"/><circle cx="${lx}" cy="${ly}" r="6" fill="currentColor" stroke="var(--paper)" stroke-width="3"/></svg>
+    <path id="cashCursor" stroke="var(--mf-tertiary)" stroke-dasharray="2 5"/><circle cx="${lx}" cy="${ly}" r="5.5" fill="currentColor" stroke="var(--mf-surface)" stroke-width="3"/></svg>
+    <div class="flow-tip" id="cashTip" hidden></div>
     <div class="flow-axis">${marks.map((m) => "<span>" + m + "</span>").join("")}</div>`;
 }
+
+const fmtHero = (n) => {
+  const s = short(n);
+  return s.replace(/^([−-]?C?\$)([^.]+)(\.\d+)?$/, '<span class="money-dim">$1</span>$2<span class="money-dim">$3</span>');
+};
 
 export function forecastView(
   root,
@@ -193,29 +199,52 @@ export function forecastView(
       (!r.gap ? "No shortfall in " + horizon + " days." :
         r.gap !== low ? "First shortfall " + day(r.gap.date) + " · " + r.gap.label + "." : "Below zero.");
     read("cashReadout").innerHTML =
-      `<strong class="${low.balance < 0 ? "loss" : ""}">${short(low.balance)}</strong><div><b>Lowest balance</b><p id="lowEvent">${describe}</p></div>`;
+      `<strong class="${low.balance < 0 ? "loss" : ""}">${fmtHero(low.balance)}</strong><div><b>Lowest balance</b><p id="lowEvent">${describe}</p></div>`;
     read("cashPlot").classList.toggle("negative", !!r.gap);
     read("cashPlot").innerHTML = cashPlot(r, original);
     const select = read("inspectDay");
+    const tip = read("cashTip");
     select.max = horizon - 1;
     select.value = r.days.findIndex((d) => d.date === low.date);
-    select.oninput = () => {
-      const point = r.days[+select.value];
-      const line = day(point.date) + (point.minimum < point.balance ? " low " + short(point.minimum) + " · " : " ") + "close " + short(point.balance);
+    const syncPoint = (showTip = false) => {
+      const idx = Math.max(0, Math.min(horizon - 1, +select.value));
+      const point = r.days[idx];
+      const line = day(point.date) + (point.minimum < point.balance ? " · low " + short(point.minimum) + " · " : " · ") + "close " + short(point.balance);
       read("dailyValue").textContent = line;
       select.setAttribute("aria-valuetext", line);
-      const x = 12 + (716 * +select.value) / (horizon - 1);
+      const frac = idx / Math.max(1, horizon - 1);
+      const x = 12 + 716 * frac;
       read("cashCursor").setAttribute("d", "M" + x + " 8V200");
+      if (tip) {
+        tip.hidden = !showTip;
+        if (showTip) {
+          tip.textContent = line;
+          tip.style.left = Math.max(18, Math.min(82, frac * 100)) + "%";
+        }
+      }
     };
-    select.oninput();
+    select.oninput = () => syncPoint(false);
+    syncPoint(false);
     const graph = read("cashPlot").querySelector("svg");
-    graph.onclick = (e) => {
+    const pickFromEvent = (e, showTip) => {
       const rect = graph.getBoundingClientRect();
-      select.value = Math.round(
-        ((horizon - 1) * (((e.clientX - rect.left) * 740) / rect.width - 12)) /
-          716,
+      if (!rect.width) return;
+      const idx = Math.max(
+        0,
+        Math.min(
+          horizon - 1,
+          Math.round(((horizon - 1) * (((e.clientX - rect.left) * 740) / rect.width - 12)) / 716),
+        ),
       );
-      select.oninput();
+      select.value = idx;
+      syncPoint(showTip);
+    };
+    graph.onclick = (e) => pickFromEvent(e, true);
+    graph.onpointermove = (e) => {
+      if (e.pointerType === "mouse") pickFromEvent(e, true);
+    };
+    graph.onpointerleave = () => {
+      if (tip) tip.hidden = true;
     };
     read("delta").textContent = compare
       ? `Original low ${short(original.low.balance)} (dashed). ${delay ? "Paydays shift from " + day(schedule.payday) + " to " + day(dateAt(schedule.payday, delay)) + ". " : ""}${extra ? "Includes " + short(extra) + " on " + day(extraDate) + "." : ""}`

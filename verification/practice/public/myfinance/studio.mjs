@@ -18,12 +18,17 @@ const art = {
     '<path d="M16 6 25 11V21L16 26 7 21V11Z" stroke="white" stroke-width="3" fill="none"/>',
   ],
   AVAX: ["#e85359", '<path d="m16 5 4 8-6 11H6zm6 11 5 8h-9z" fill="white"/>'],
+  AAPL: ["#1f2937", '<text x="16" y="20.5" text-anchor="middle" fill="#f8fafc" font-size="11.5" font-weight="650" letter-spacing="-0.4">AA</text>'],
+  NVDA: ["#15402b", '<text x="16" y="20.5" text-anchor="middle" fill="#6ee7b7" font-size="11.5" font-weight="650" letter-spacing="-0.4">NV</text>'],
+  TSLA: ["#4a1d24", '<text x="16" y="20.5" text-anchor="middle" fill="#fda4af" font-size="11.5" font-weight="650" letter-spacing="-0.4">TS</text>'],
+  AMZN: ["#3f2e17", '<text x="16" y="20.5" text-anchor="middle" fill="#fcd34d" font-size="11.5" font-weight="650" letter-spacing="-0.4">AM</text>'],
+  MSFT: ["#1b304f", '<text x="16" y="20.5" text-anchor="middle" fill="#93c5fd" font-size="11.5" font-weight="650" letter-spacing="-0.4">MS</text>'],
 };
 export function coin(s) {
   const [color, path] = art[s] || [
-    "#384263",
-    '<text x="16" y="22" text-anchor="middle" fill="white" font-size="17">' +
-      s[0] +
+    "#283244",
+    '<text x="16" y="20.5" text-anchor="middle" fill="white" font-size="11.5" font-weight="650">' +
+      s.slice(0, 2) +
       "</text>",
   ];
   return (
@@ -70,7 +75,7 @@ export function drawTape(symbol, series) {
   const prices = series.points.map((p) => p[1]);
   const { market, span, end, delayed, expires, percent, change } = closeSummary(series);
   const late = delayed || expires <= Date.now();
-  const tone = late ? "var(--sub)" : change >= 0 ? "#65e5b3" : "#ff8192";
+  const tone = late ? "var(--mf-tertiary)" : change >= 0 ? "var(--mf-action)" : "var(--mf-loss)";
   box.title = `${market} · ${span} to ${new Date(end).toLocaleString()}`;
   box.innerHTML =
     mini(prices, tone) +
@@ -112,14 +117,14 @@ export function visualize(series, mode) {
   const lo = candles ? Math.min(...points.map((x) => x[4])) : Math.min(...a),
     hi = candles ? Math.max(...points.map((x) => x[3])) : Math.max(...a);
   const delta = a.at(-1) / a[0] - 1,
-    tone = delta >= 0 ? "#62e7bb" : "#ff8496";
+    tone = delta >= 0 ? "var(--mf-action)" : "var(--mf-loss)";
   const y = (v) => 14 + (174 * (hi - v)) / (hi - lo || 1),
     w = 680 / points.length,
     x = (i) => w * (i + 0.5);
   const d = a
     .map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1))
     .join("");
-  const color = ([, p, o]) => (p >= o ? "#64eabf" : "#ff758c");
+  const color = ([, p, o]) => (p >= o ? "var(--mf-action)" : "var(--mf-loss)");
   const max = Math.max(...points.map((x) => x[5] || 0), 1);
   const vol = has
     ? points
@@ -127,7 +132,7 @@ export function visualize(series, mode) {
           (r, i) =>
             '<path stroke="' +
             color(r) +
-            '" opacity=".45" stroke-width="' +
+            '" opacity=".38" stroke-width="' +
             w * 0.7 +
             '" d="M' +
             x(i) +
@@ -172,8 +177,12 @@ export function visualize(series, mode) {
     tone +
     '" stroke-width="2.1" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>';
   const ticks = [0, 0.25, 0.5, 0.75, 1];
+  const digits = hi > 10000 ? 0 : 2;
   const fmt = (n) =>
-    n.toLocaleString("en-US", { maximumFractionDigits: n > 10000 ? 0 : 2 });
+    n.toLocaleString("en-US", {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
   document.getElementById("scale").innerHTML = ticks
     .map(
       (f) =>
@@ -194,7 +203,7 @@ export function visualize(series, mode) {
   document.getElementById("plot").innerHTML =
     '<svg viewBox="0 0 680 236" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wash" x2="0" y2="1"><stop stop-color="' +
     tone +
-    '" stop-opacity=".23"/><stop offset="1" stop-color="' +
+    '" stop-opacity=".22"/><stop offset="1" stop-color="' +
     tone +
     '" stop-opacity="0"/></linearGradient></defs>' +
     ticks
@@ -204,7 +213,7 @@ export function visualize(series, mode) {
           (14 + 174 * f) +
           "H680 M" +
           f * 680 +
-          ' 0V236" stroke="#253044" stroke-dasharray="3 4"/>',
+          ' 0V236" stroke="var(--chart-grid)" stroke-dasharray="3 4"/>',
       )
       .join("") +
     vol +
@@ -213,7 +222,7 @@ export function visualize(series, mode) {
     y(a.at(-1)) +
     'H680" stroke="' +
     tone +
-    '" opacity=".65" stroke-dasharray="4 4"/></svg>';
+    '" opacity=".6" stroke-dasharray="4 4"/></svg>';
   return {x,y:i=>y(a[i])};
 }
 export async function incident() {

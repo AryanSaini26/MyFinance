@@ -2,12 +2,12 @@ package main
 
 import (
 	"context"
-	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	_ "github.com/lib/pq"
 	"log"
+	"log/slog"
 	"myfinance/sync/internal/replay"
 	"myfinance/sync/internal/risk"
 	"myfinance/sync/internal/syncer"
@@ -21,6 +21,14 @@ import (
 )
 
 func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
+	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
+		if probe(os.Getenv("SYNC_LISTEN_ADDR")) != nil {
+			os.Exit(1)
+		}
+		return
+	}
+	var obs observations
 	key, err := syncer.ParseKey(os.Getenv("TOKEN_ENCRYPTION_KEY"))
 	if err != nil {
 		log.Fatal(err)
@@ -36,6 +44,13 @@ func main() {
 	defer database.Close()
 	database.SetMaxOpenConns(10)
 	database.SetConnMaxLifetime(5 * time.Minute)
+	ready, cancelReady := context.WithTimeout(context.Background(), 5*time.Second)
+	err = database.PingContext(ready)
+	cancelReady()
+	if err != nil {
+		slog.Error("database startup failed", "category", category(err))
+		os.Exit(1)
+	}
 	var provider syncer.Provider
 	switch os.Getenv("PLAID_MODE") {
 	case "mock":
@@ -72,7 +87,10 @@ func main() {
 	recoveryDone := make(chan struct{})
 	go func() {
 		defer close(recoveryDone)
-		service.RunRecoveryPool(worker, workers, endpoint, func(error) { log.Print("sync recovery failed") })
+		service.RunRecoveryPool(worker, workers, endpoint, func(err error) {
+			obs.recovery.Add(1)
+			slog.Warn("sync recovery failed", "category", category(err))
+		})
 	}()
 	go func() {
 		ticker := time.NewTicker(15 * time.Second)
@@ -86,7 +104,8 @@ func main() {
 				if pollMinutes > 0 && time.Now().After(nextPoll) {
 					ctx, cancel := context.WithTimeout(worker, 5*time.Second)
 					if _, err := service.ScheduleDue(ctx, time.Duration(pollMinutes)*time.Minute); err != nil {
-						log.Print("automatic sync scheduling failed")
+						obs.scheduler.Add(1)
+						slog.Warn("automatic sync scheduling failed", "category", category(err))
 					}
 					cancel()
 					nextPoll = time.Now().Add(time.Minute)
@@ -95,6 +114,7 @@ func main() {
 		}
 	}()
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /metrics", internal(secret, obs.metrics(database.Stats)))
 	mux.Handle("POST /replay", replay.Handler(database, secret))
 	uuid := regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
@@ -106,21 +126,13 @@ func main() {
 		}
 		w.Write([]byte("ok"))
 	})
-	mux.HandleFunc("GET /sync/stats", func(w http.ResponseWriter, r *http.Request) {
-		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+secret)) != 1 {
-			http.Error(w, "unauthorized", 401)
-			return
-		}
+	mux.HandleFunc("GET /sync/stats", internal(secret, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		json.NewEncoder(w).Encode(pressure.Stats())
-	})
+	}))
 	slots := make(chan struct{}, 2)
-	mux.HandleFunc("POST /risk", func(w http.ResponseWriter, r *http.Request) {
-		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+secret)) != 1 {
-			http.Error(w, "unauthorized", 401)
-			return
-		}
+	mux.HandleFunc("POST /risk", internal(secret, func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case slots <- struct{}{}:
 			defer func() { <-slots }()
@@ -142,12 +154,8 @@ func main() {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(result)
-	})
-	mux.HandleFunc("POST /sync", func(w http.ResponseWriter, r *http.Request) {
-		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+secret)) != 1 {
-			http.Error(w, "unauthorized", 401)
-			return
-		}
+	}))
+	mux.HandleFunc("POST /sync", internal(secret, func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 		defer r.Body.Close()
 		var input struct {
@@ -163,7 +171,9 @@ func main() {
 		ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 		defer cancel()
 		ctx, finish := syncer.Trace(ctx, endpoint)
+		start := time.Now()
 		result, err := service.Sync(ctx, input.Item, input.User)
+		obs.record(start, err)
 		finish(err)
 		if err != nil {
 			status := 502
@@ -179,7 +189,7 @@ func main() {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(result)
-	})
+	}))
 	address := os.Getenv("SYNC_LISTEN_ADDR")
 	if address == "" {
 		address = ":8080"
@@ -188,7 +198,8 @@ func main() {
 	go func() {
 		log.Print("sync service listening")
 		if e := srv.ListenAndServe(); e != nil && e != http.ErrServerClosed {
-			log.Fatal("sync server failed")
+			slog.Error("sync server failed", "category", category(e))
+			os.Exit(1)
 		}
 	}()
 	stop := make(chan os.Signal, 1)
@@ -197,7 +208,9 @@ func main() {
 	stopWorker()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	srv.Shutdown(ctx)
+	if err := srv.Shutdown(ctx); err != nil {
+		slog.Warn("shutdown incomplete", "category", category(err))
+	}
 	select {
 	case <-recoveryDone:
 	case <-ctx.Done():

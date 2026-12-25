@@ -11,3 +11,6 @@ services/sync/sync
 
 preview/dist/
 preview/.generated.css
+
+.DS_Store
+tempCodeRunnerFile.*

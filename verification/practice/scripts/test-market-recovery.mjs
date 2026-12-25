@@ -31,7 +31,12 @@ try {
   globalThis.fetch = async (url) => {
     if (url.includes("kraken"))
       return Response.json({
-        result: { BTC: { bids: [[98, 1]], asks: [[100, 1]] } },
+        result: {
+          [new URL(url).searchParams.get("pair")]: {
+            bids: [[98, 1]],
+            asks: [[100, 1]],
+          },
+        },
       });
     if (++count === 1) throw new DOMException("request", "TimeoutError");
     return new Response(null, {
@@ -63,3 +68,5 @@ try {
 } finally {
   globalThis.fetch = saved;
 }
+
+await import("./test-market-matrix.mjs");

@@ -60,19 +60,31 @@ async function api(url, payload, deadline) {
 }
 const hl = (body, until) =>
   api("https://api.hyperliquid.xyz/info", body, until);
+// Kraken AssetPairs lists the REST result key and the alternate name.
+const pairs = {
+  BTC: ["XXBTZUSD", "XBTUSD"],
+  ETH: ["XETHZUSD", "ETHUSD"],
+  SOL: ["SOLUSD"],
+  LINK: ["LINKUSD"],
+  AVAX: ["AVAXUSD"],
+};
 async function kraken(symbol, path, option, until) {
+  const pair = pairs[symbol];
+  if (!pair) throw Error("invalid");
   const data = await api(
     "https://api.kraken.com/0/public/" +
       path +
       "?pair=" +
-      symbol +
-      "USD&" +
+      pair.at(-1) +
+      "&" +
       option,
     undefined,
     until,
   );
   if (data.error?.length) throw Error("provider");
-  return Object.entries(data.result).find(([k]) => k !== "last")[1];
+  const keys = Object.keys(data.result).filter((k) => k !== "last");
+  if (keys.length !== 1 || !pair.includes(keys[0])) throw Error("invalid");
+  return data.result[keys[0]];
 }
 export async function book(symbol, source, until = Date.now() + 3000) {
   if (
@@ -179,7 +191,8 @@ export async function marketData(r, path) {
         !entry ||
         entry.key !== key ||
         entry.cachedAt > now ||
-        entry.expires <= now
+        entry.expires <= now ||
+        (isBook && !fresh(entry.value, now))
       ) {
         if (!pending.has(key)) {
           const fetchOne = (src) =>
@@ -220,8 +233,10 @@ export async function marketData(r, path) {
           ),
         ]);
       }
-      const left = entry.expires - Date.now();
-      if (left <= 0 || entry.cachedAt > Date.now()) continue; // one retry if an in-flight call crossed a boundary
+      const ready = Date.now();
+      const left = entry.expires - ready;
+      if (left <= 0 || entry.cachedAt > ready) continue; // one retry if an in-flight call crossed a boundary
+      if (isBook && !fresh(entry.value, ready)) throw Error("stale");
       return Response.json(entry.value, {
         headers: {
           ...(entry.recovered ? { "X-Market-Recovery": entry.recovered } : {}),

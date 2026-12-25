@@ -106,6 +106,54 @@ await req("replay", 412, b, undefined, two.revision, "DELETE");
 await req("replay", 200, a, undefined, two.revision, "DELETE");
 import { checkMonthAPI } from "./test-month-review.mjs";
 await checkMonthAPI(req, await login("month-review"));
+// Two independent devices for the same synthetic owner, using real account actions.
+const planner = await login("cash-flow"),
+  phone = await login("cash-flow");
+const makePlan = {
+  type: "plan",
+  month: "2027-05",
+  income: 350000,
+  goal: 60000,
+  limits: [120000, 50000, 0, 0, 0, 0],
+};
+const started = await req("account", 200, planner, makePlan);
+const { example } = await import("../public/myfinance/cashflow.mjs");
+const action = { type: "schedule", month: makePlan.month, flow: example };
+const calendar = await req("account", 200, phone, action, started.revision);
+await req("account", 412, planner, { ...action, flow: null }, started.revision);
+assert.deepEqual(
+  (await req("account", 200, planner)).state.months[makePlan.month].flow,
+  example,
+);
+assert.equal(
+  (await req("account", 200, b)).state.months[makePlan.month],
+  undefined,
+);
+await req(
+  "account",
+  422,
+  phone,
+  { ...action, flow: { ...example, weekly: -1 } },
+  calendar.revision,
+);
+const clean = await req(
+  "account",
+  200,
+  phone,
+  { ...action, flow: null },
+  calendar.revision,
+);
+assert.equal(clean.state.months[makePlan.month].flow, undefined);
+await req(
+  "account",
+  200,
+  planner,
+  { type: "clear", month: makePlan.month },
+  clean.revision,
+);
+console.log(
+  "Cash calendar round trip, stale writes, invalid schedule and owner isolation passed.",
+);
 import { testAccount } from "./test-account.mjs";
 await testAccount(req, a, a2, b);
 import { orderTests } from "./test-orders.mjs";
@@ -179,3 +227,5 @@ console.log(
 import { watchTests } from "./test-watch.mjs";
 await watchTests(db);
 import "./test-strategies.mjs";
+await import("./test-outlook.mjs");
+await import("./check-chart-edge.mjs");

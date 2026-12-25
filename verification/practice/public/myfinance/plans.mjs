@@ -10,10 +10,16 @@ export function pace(plan, m, today) {
         : 0;
   const spent = plan.expenses.reduce((n, e) => n + e.amount, 0);
   const bills = plan.bills || [],
-    due = bills.reduce((n, e) => n + e.amount, 0);
-  const available = plan.income - plan.goal - spent - due;
+    c = plan.flow;
+  const scheduled = c ? c.rent + c.moving + Math.ceil(days / 7) * c.weekly : 0;
+  const due = bills.reduce((n, e) => n + e.amount, 0) + scheduled;
+  // A scheduled savings transfer funds (rather than duplicates) the target.
+  const savings = Math.max(plan.goal, c?.transfer || 0);
+  const available = plan.income - savings - spent - due;
   return {
     available,
+    savings,
+    scheduled,
     due,
     perDay: left ? Math.floor(Math.max(0, available) / left) : null,
     left,
@@ -107,17 +113,27 @@ export function planTools(state, month, today, { commit, ask, money, dirty }) {
     } else commit(a, msg);
   };
   for (const b of box.querySelectorAll("[data-pay]"))
-    b.onclick = () =>
+    b.onclick = () => {
+      const date = document.createElement("input");
+      date.type = "date";
+      date.name = "paymentDate";
+      date.required = true;
+      date.value = bills.find((x) => x.id === b.dataset.pay).day;
       ask(
         "Mark bill paid?",
-        "Move the bill to expenses for its due date. This records a practice payment only.",
+        "Choose the actual payment date. A different month needs a saved plan. This is a practice payment.",
         "Mark paid",
         () =>
           save(
-            { type: "pay", id: b.dataset.pay, month },
+            { type: "pay", id: b.dataset.pay, month, paidOn: date.value },
             "Bill recorded as paid.",
           ),
       );
+      const label = document.createElement("label");
+      label.textContent = "Payment date";
+      label.append(date);
+      $("gis").append(label);
+    };
   for (const b of box.querySelectorAll("[data-del]"))
     b.onclick = () =>
       ask(

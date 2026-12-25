@@ -1,4 +1,14 @@
-import { submit, match, cancel, free, open } from "./orders.mjs";
+import { validateFlow } from "./cashflow.mjs";
+import {
+  submit,
+  match,
+  cancel,
+  free,
+  open,
+  sameMarket,
+  remaining,
+  reason,
+} from "./orders.mjs";
 export const stocks = {
   AAPL: "Apple",
   NVDA: "NVIDIA",
@@ -140,6 +150,17 @@ export function apply(s, a, q, now = Date.now()) {
   check(a && typeof a === "object");
   if (duplicate(s, a)) return s;
   if (a.type === "reset") return { months: s.months, fills: [] };
+  if (a.type === "note") {
+    check(
+      validId(a.id) && s.fills.some((f) => f.id === a.id),
+      "Select an existing fill.",
+    );
+    const note = reason(a.note);
+    return {
+      ...s,
+      fills: s.fills.map((f) => (f.id === a.id ? { ...f, note } : f)),
+    };
+  }
   if (a.type === "cancel") return cancel(s, a.id);
   if (a.type === "check") return match(s, q, now);
   if (a.type === "submit") return submit(s, a, q, now);
@@ -161,6 +182,7 @@ export function apply(s, a, q, now = Date.now()) {
       fresh(q, now) && q.symbol === symbol && q.source === source,
       "Quote expired or source changed. Refresh prices and retry.",
     );
+    sameMarket(s, symbol, source);
     const buy = side === "buy",
       price = buy ? q.ask : q.bid;
     check(
@@ -168,7 +190,7 @@ export function apply(s, a, q, now = Date.now()) {
       "Price moved over 0.5%. Review the new quote.",
     );
     check(
-      units <= (buy ? q.buySize : q.sellSize),
+      units <= remaining(s.fills, q, side),
       "Quantity exceeds the best available level.",
     );
     const amount = gross(units, price),
@@ -182,7 +204,18 @@ export function apply(s, a, q, now = Date.now()) {
       ...s,
       fills: [
         ...s.fills,
-        { id, symbol, side, units, px: price, source, at: now, quotedAt: q.at },
+        {
+          id,
+          symbol,
+          side,
+          units,
+          px: price,
+          source,
+          at: now,
+          quotedAt: q.at,
+          levelSize: buy ? q.buySize : q.sellSize,
+          thesis: reason(a.thesis),
+        },
       ],
     };
   }
@@ -206,19 +239,24 @@ export function apply(s, a, q, now = Date.now()) {
       limits: a.limits,
     });
     for (const [key, max] of [
-      ["expenses", 300],
+      ["expenses", 360],
       ["bills", 60],
     ]) {
       const rows = a[key];
       check(
         Array.isArray(rows) && rows.length <= max,
-        "A month supports up to 300 expenses and 60 bills.",
+        "A month supports 360 total entries, including up to 60 unpaid bills.",
       );
       next.months[m][key] = rows.map((r) => {
         check(Array.isArray(r) && r.length === 3);
         return { id: crypto.randomUUID(), ...entry(r[0], r[1], r[2], m) };
       });
     }
+    if (a.flow != null) next.months[m].flow = validateFlow(a.flow, m);
+    check(
+      a.expenses.length + a.bills.length <= 360,
+      "Include at most 360 expenses and reservations in total.",
+    );
     return next;
   }
   if (a.type === "plan") {
@@ -242,18 +280,34 @@ export function apply(s, a, q, now = Date.now()) {
   } else {
     check(old, "Save this month’s plan first.");
     const bills = old.bills || [];
-    if (a.type === "pay" || a.type === "unbill") {
+    if (a.type === "schedule") {
+      months[m] = { ...old };
+      if (a.flow == null) delete months[m].flow;
+      else months[m].flow = validateFlow(a.flow, m);
+    } else if (a.type === "pay" || a.type === "unbill") {
       const b = bills.find((b) => b.id === a.id);
       check(b, "Bill already removed or paid.");
-      check(
-        a.type !== "pay" || old.expenses.length < 300,
-        "Expense limit reached.",
-      );
-      months[m] = {
-        ...old,
-        bills: bills.filter((b) => b.id !== a.id),
-        expenses: a.type === "pay" ? [...old.expenses, b] : old.expenses,
-      };
+      months[m] = { ...old, bills: bills.filter((b) => b.id !== a.id) };
+      if (a.type === "pay") {
+        const day = a.paidOn ?? b.day;
+        const dest = typeof day === "string" && day.slice(0, 7);
+        check(
+          validMonth(dest) && months[dest],
+          "Create a plan for the payment month first.",
+        );
+        const target = months[dest];
+        check(
+          target.expenses.length + (target.bills || []).length < 360,
+          "Payment month is full. Choose another planned date.",
+        );
+        check(
+          !target.expenses.some((e) => e.id === b.id) &&
+            !target.bills?.some((e) => e.id === b.id),
+          "Already recorded.",
+        );
+        const paid = { id: b.id, ...entry(day, b.kind, b.amount, dest) };
+        months[dest] = { ...target, expenses: [...target.expenses, paid] };
+      }
     } else if (a.type === "amend") {
       check(validId(a.id) && ["bill", "expense"].includes(a.target));
       const patch = entry(a.day, a.kind, a.amount, m);
@@ -276,6 +330,7 @@ export function apply(s, a, q, now = Date.now()) {
       check(
         !bills.some((b) => b.id === id) &&
           !old.expenses.some((e) => e.id === id) &&
+          bills.length + old.expenses.length < 360 &&
           (a.type === "bill" ? bills.length < 60 : old.expenses.length < 300),
         "Check for a duplicate, 60 bills or 300 expenses.",
       );

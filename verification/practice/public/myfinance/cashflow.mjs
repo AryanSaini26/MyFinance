@@ -1,0 +1,173 @@
+// All values are integer CAD cents. Dates are local calendar labels. UTC
+// arithmetic keeps the schedule stable across daylight saving transitions.
+const DAY = 86400000;
+export const dateAt = (start, offset) =>
+  new Date(Date.parse(start) + offset * DAY).toISOString().slice(0, 10);
+export const dayOK = (day) =>
+  typeof day === "string" &&
+  /^20\d\d-\d\d-\d\d$/.test(day) &&
+  Number.isFinite(Date.parse(day)) &&
+  dateAt(day, 0) === day;
+export const sampleMonth = "2027-05";
+export const example = {
+  opening: 210000,
+  payday: "2027-05-14",
+  pay: 162000,
+  every: 14,
+  rent: 120000,
+  rentDay: 1,
+  weekly: 14500,
+  moving: 48000,
+  transfer: 0,
+  saveDay: 28,
+  saved: 0,
+  target: 0,
+};
+export const cashKeys = [
+  "opening",
+  "pay",
+  "rent",
+  "weekly",
+  "moving",
+  "transfer",
+  "saved",
+  "target",
+];
+export function validateFlow(data, month) {
+  if (
+    !data ||
+    !dayOK(data.payday) ||
+    data.payday < month + "-01" ||
+    data.payday > dateAt(month + "-01", 89) ||
+    ![7, 14, 30, 0].includes(data.every) ||
+    ![data.rentDay, data.saveDay].every(
+      (v) => Number.isInteger(v) && v >= 1 && v <= 31,
+    )
+  )
+    throw Error(
+      "Choose a valid first payday in the next 90 days and bill days from 1 to 31.",
+    );
+  const result = {
+    payday: data.payday,
+    every: data.every,
+    rentDay: data.rentDay,
+    saveDay: data.saveDay,
+  };
+  for (const key of cashKeys) {
+    const n = data[key];
+    if (
+      !Number.isSafeInteger(n) ||
+      (n < 0 && key !== "opening") ||
+      Math.abs(n) > 1e9
+    )
+      throw Error(
+        "Check cash amounts. Use cents and values up to $10 million.",
+      );
+    result[key] = n;
+  }
+  return result;
+}
+function monthly(day, ordinal) {
+  return (
+    +day.slice(-2) === ordinal ||
+    (+day.slice(-2) < ordinal && dateAt(day, 1).endsWith("-01"))
+  );
+}
+export function project(
+  month,
+  input,
+  months = {},
+  horizon = 30,
+  delay = 0,
+  surprise = 0,
+  expenseDay = month + "-01",
+) {
+  const c = validateFlow(input, month),
+    start = month + "-01";
+  if (
+    ![30, 60, 90].includes(horizon) ||
+    !Number.isInteger(delay) ||
+    delay < 0 ||
+    delay > 31 ||
+    !Number.isSafeInteger(surprise) ||
+    surprise < 0 ||
+    surprise > 1e9 ||
+    (surprise &&
+      (!dayOK(expenseDay) ||
+        expenseDay < start ||
+        expenseDay > dateAt(start, horizon - 1)))
+  )
+    throw Error(
+      "Choose an expense date inside the forecast and a valid amount.",
+    );
+  const calendar = new Map();
+  const add = (date, label, amount) => {
+    if (!amount) return;
+    if (!calendar.has(date)) calendar.set(date, []);
+    calendar.get(date).push({ date, label, amount });
+  };
+  // Posted items are never guessed from limits. Reserved bills disappear on
+  // settlement, leaving just the expense on its actual posting day.
+  const last = dateAt(start, horizon - 1);
+  const labels = [
+    "Housing",
+    "Groceries",
+    "Transport",
+    "Dining",
+    "Bills",
+    "Other",
+  ];
+  for (const [key, plan] of Object.entries(months)) {
+    if (key < month || key > last.slice(0, 7)) continue;
+    for (const e of plan.expenses)
+      add(e.day, labels[e.kind] + " expense", -e.amount);
+    for (const b of plan.bills || [])
+      add(b.day, labels[b.kind] + " due", -b.amount);
+  }
+  add(start, "Move-in costs", -c.moving);
+  add(expenseDay, "Unexpected expense", -surprise);
+  const days = [],
+    events = [];
+  let balance = c.opening,
+    savings = c.saved,
+    income = 0,
+    out = 0;
+  let low = { date: start, balance, label: "Opening cash" },
+    gap = balance < 0 ? low : null;
+  let reached = c.target && savings >= c.target ? start : null;
+  for (let i = 0; i < horizon; i++) {
+    const date = dateAt(start, i);
+    if (monthly(date, c.rentDay)) add(date, "Rent", -c.rent);
+    if (i % 7 === 0) add(date, "Weekly spending", -c.weekly);
+    if (monthly(date, c.saveDay)) add(date, "Savings transfer", -c.transfer);
+    const nominal = dateAt(date, -delay);
+    const offset = Math.round(
+      (Date.parse(nominal) - Date.parse(c.payday)) / DAY,
+    );
+    if (
+      offset >= 0 &&
+      (c.every === 30
+        ? monthly(nominal, +c.payday.slice(-2))
+        : c.every === 0
+          ? offset === 0
+          : offset % c.every === 0)
+    )
+      add(date, "Paycheque", c.pay);
+    // Conservative ordering: all outflows precede a same-day deposit.
+    for (const entry of calendar.get(date) || []) {
+      balance += entry.amount;
+      if (entry.amount < 0) out -= entry.amount;
+      else income += entry.amount;
+      if (entry.label === "Savings transfer") {
+        savings -= entry.amount;
+        if (c.target && savings >= c.target && !reached) reached = date;
+      }
+      const item = { ...entry, balance };
+      events.push(item);
+      if (balance < low.balance) low = item;
+      if (!gap && balance < 0) gap = item;
+    }
+    days.push({ date, balance });
+  }
+  return { days, events, low, gap, income, out, balance, savings, reached };
+}

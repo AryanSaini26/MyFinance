@@ -1,7 +1,7 @@
 import { chartHistory } from "./candles.mjs";
 import { instrument, fresh, fromBook } from "./ledger.mjs";
 // Each visible market gets one stream. REST is used only at startup or on a gap.
-export function stream(symbol, period, render, history) {
+export function stream(symbol, period, render, history, venue) {
   let socket,
     last,
     retry,
@@ -14,10 +14,20 @@ export function stream(symbol, period, render, history) {
     tick = 0;
   const controller = new AbortController();
   async function get(key) {
-    const res = await fetch("/api/markets/" + symbol + "/" + key, {
-      credentials: "omit",
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10500)]),
-    });
+    const res = await fetch(
+      "/api/markets/" +
+        symbol +
+        "/" +
+        key +
+        (venue ? "?venue=" + encodeURIComponent(venue) : ""),
+      {
+        credentials: "omit",
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(10500),
+        ]),
+      },
+    );
     if (!res.ok) throw Error();
     return res.json();
   }
@@ -30,7 +40,13 @@ export function stream(symbol, period, render, history) {
     }
   }
   function update(q, mode) {
-    if (!active || !fresh(q) || q.symbol !== symbol) return;
+    if (
+      !active ||
+      !fresh(q) ||
+      q.symbol !== symbol ||
+      (venue && q.source !== venue)
+    )
+      return;
     if (mode !== "Stream" && last?.mode === "Stream" && fresh(last)) return;
     if (last?.source === q.source && last.at > q.at) return;
     const first = !last;
@@ -89,7 +105,7 @@ export function stream(symbol, period, render, history) {
       backoff = Math.min(30000, backoff * 2);
     }
   }
-  connect();
+  if (venue !== "Kraken") connect();
   poll();
   candles();
   const refresh = setInterval(candles, 60000);

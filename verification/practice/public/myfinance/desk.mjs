@@ -1,3 +1,4 @@
+import { count as countVisit } from "./signals.mjs";
 import { explore } from "./strategies.mjs?v=33";
 import { listings } from "./universe.mjs";
 import {
@@ -11,7 +12,16 @@ import {
 incident();
 setInterval(incident, 120000);
 let chartMode = "candles";
-import { open, free, styles } from "./orders.mjs";
+import { forecastView, flowEditor } from "./forecast.mjs";
+import { performanceView } from "./performance.mjs";
+import {
+  open,
+  free,
+  styles,
+  pinned,
+  remaining,
+  skipReason,
+} from "./orders.mjs";
 import {
   switcher,
   stockPanel,
@@ -195,6 +205,18 @@ function graph(series) {
   );
 }
 export function mountDesk({ ask, expire }) {
+  $("moreTools").addEventListener("click", (e) => {
+    if (e.target.closest("a")) $("moreTools").open = false;
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#moreTools")) $("moreTools").open = false;
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && $("moreTools").open) {
+      $("moreTools").open = false;
+      $("moreTools").querySelector("summary").focus();
+    }
+  });
   let stableRoute = location.hash,
     state = blank(),
     revision = "new",
@@ -487,7 +509,12 @@ export function mountDesk({ ask, expire }) {
       } else if (signed) {
         if (locked) pending = true;
         else if ($("reviewChanges")) return;
-        else if (dirty || $("modal").open || $("qty")?.value)
+        else if (
+          dirty ||
+          $("modal").open ||
+          $("qty")?.value ||
+          $("thesis")?.value
+        )
           status("Another tab saved changes. Refresh before continuing.");
         else session(true);
       }
@@ -506,7 +533,7 @@ export function mountDesk({ ask, expire }) {
       if ($("saved")) $("saved").value = "";
       ask(
         "Discard unsaved changes?",
-        "Save your plan or add your expense before leaving to keep these changes.",
+        "Save your edits before leaving this page to keep them.",
         "Discard changes",
         () => {
           dirty = false;
@@ -518,6 +545,9 @@ export function mountDesk({ ask, expire }) {
     stableRoute = location.hash;
     if ($("modal").open) $("modal").close();
     page = [
+      "overview",
+      "performance",
+      "markets",
       "replay",
       "history",
       "budget",
@@ -527,7 +557,7 @@ export function mountDesk({ ask, expire }) {
       "status",
     ].includes(tab)
       ? tab
-      : "markets";
+      : "overview";
     month = validMonth(asset) ? asset : localDay().slice(0, 7);
     symbol = Object.hasOwn(names, asset) ? asset : "BTC";
     period = ["1D", "1W", "1M"].includes(range) ? range : "1D";
@@ -539,13 +569,15 @@ export function mountDesk({ ask, expire }) {
     side = "buy";
     dirty = false;
     render();
-    window.scrollTo(0, 0);
+    if (page === "budget" && range === "schedule" && $("editFlow"))
+      $("editFlow").scrollIntoView({ block: "start" });
+    else window.scrollTo(0, 0);
   }
   function render(msg = "") {
     stop();
     stop = () => {};
     current = null;
-    for (const a of document.querySelectorAll("nav a")) {
+    for (const a of document.querySelectorAll("header a[href^='#']")) {
       if (a.hash === "#" + (page === "stocks" ? "markets" : page))
         a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
@@ -556,6 +588,8 @@ export function mountDesk({ ask, expire }) {
     if (page === "replay") return;
     $("desk").dataset.page = page;
     const title = {
+      overview: "Overview",
+      performance: "Performance",
       strategies: "Strategy lab",
       markets: "Paper trading",
       classic: "Classic terminal",
@@ -570,7 +604,7 @@ export function mountDesk({ ask, expire }) {
         ? "Operations"
         : page === "stocks"
           ? "Research &nbsp; / &nbsp; USD"
-          : page === "budget"
+          : page === "budget" || page === "overview"
             ? "Planning &nbsp; / &nbsp; CAD"
             : "Simulation &nbsp; / &nbsp; USD") +
       "</small><h1>" +
@@ -593,7 +627,53 @@ export function mountDesk({ ask, expire }) {
     if ($("connect")) $("connect").onclick = () => $("signin").click();
     if (!locked && !failed) {
       const p = portfolio(state.fills);
-      if (page === "classic") classicPanel();
+      if (page === "overview") {
+        const saved = Object.keys(state.months)
+          .filter((m) => state.months[m].flow)
+          .sort()
+          .reverse();
+        const active = state.months[month]?.flow ? month : saved[0];
+        const sample = !active || location.hash === "#overview/sample";
+        $("panel").innerHTML =
+          '<div id="outlook"></div><div class="next-steps"><a href="#markets"><span>Invest</span><b>Practise with US$10,000</b></a><a href="#performance"><span>Performance</span><b>Review investment decisions</b></a><a href="#strategies"><span>Strategy lab</span><b>Compare six investing rules</b></a></div>';
+        if (p.rows.length)
+          $("panel").querySelector(".next-steps b").textContent =
+            money(p.cash) + " in paper cash";
+        const plans = Object.keys(state.months).sort().reverse();
+        const recent = state.months[month] ? month : plans[0];
+        if (sample && recent && location.hash !== "#overview/sample") {
+          const monthName = new Date(recent + "-01T12:00").toLocaleDateString(
+            "en-CA",
+            { month: "long", year: "numeric" },
+          );
+          $("outlook").innerHTML =
+            '<div class="line"><h2>' +
+            monthName +
+            '</h2><a href="#budget/' +
+            recent +
+            '">Open budget</a></div>' +
+            monthOverview(state.months[recent], recent, localDay(), money) +
+            '<div class="pay-call"><div><b>Will rent clear before payday?</b><p>Set the actual dates or <a href="#overview/sample">try a sample first</a>.</p></div><a class="cta" href="#budget/' +
+            recent +
+            '/schedule">Add paydays</a></div>';
+        } else
+          forecastView($("outlook"), {
+            state,
+            month: sample ? month : active,
+            sample,
+          });
+      } else if (page === "performance")
+        stop = performanceView($("panel"), {
+          state,
+          rows: p.rows,
+          period,
+          commit,
+          dirty: (v) => {
+            dirty = v;
+            status();
+          },
+        });
+      else if (page === "classic") classicPanel();
       else if (page === "status") statusPanel();
       else if (page === "strategies") explore($("panel"), location.hash);
       else if (page === "stocks") {
@@ -644,7 +724,10 @@ export function mountDesk({ ask, expire }) {
         locked ||
         failed ||
         document.hidden ||
-        $("modal").open
+        $("modal").open ||
+        dirty ||
+        $("qty")?.value ||
+        $("thesis")?.value
       )
         return;
       running = true;
@@ -658,20 +741,39 @@ export function mountDesk({ ask, expire }) {
         else {
           let q = current;
           if (!fresh(q) || q.symbol !== s || q.source !== source) {
-            const r = await fetch("/api/markets/" + s + "/book", {
-              credentials: "omit",
-              cache: "no-store",
-              signal: AbortSignal.timeout(9000),
-            });
+            const r = await fetch(
+              "/api/markets/" + s + "/book?venue=" + encodeURIComponent(source),
+              {
+                credentials: "omit",
+                cache: "no-store",
+                signal: AbortSignal.timeout(9000),
+              },
+            );
             if (!r.ok) throw Error();
             q = await r.json();
           }
           if (q.source !== source) throw Error();
           const value = apply(state, a, q);
-          next = { state: value, unchanged: value === state };
+          next = { state: value, unchanged: value === state, observation: q };
         }
         if (ended || locked || prev !== revision || initial !== state) return;
         put("orderHealth", "Last check · " + time(Date.now()));
+        const q = next.observation;
+        for (const o of state.orders || [])
+          if (open(o) && o.symbol === s && o.source === source) {
+            const node = $("resting")?.querySelector(
+              '[data-decision="' + o.id + '"]',
+            );
+            if (node && q)
+              node.textContent =
+                skipReason(o, q, state.fills) +
+                " · " +
+                time(q.at) +
+                " · " +
+                price(o.side === "buy" ? q.ask : q.bid) +
+                " × " +
+                units(remaining(state.fills, q, o.side));
+          }
         if (next.unchanged) return;
         if (signed) {
           revision = next.revision;
@@ -772,7 +874,7 @@ export function mountDesk({ ask, expire }) {
       '">' +
       ribbons() +
       '<div><small>Strategy lab</small><b>Test six rules against buy &amp; hold</b></div><span aria-hidden="true">→</span></a></section>' +
-      '<aside><div class="line"><h2>Order ticket</h2><small>Paper</small></div><div class="sides"><button id="buy">Buy</button><button id="sell">Sell</button></div><div class="line prices"><span>Bid <b id="bid">—</b></span><span>Ask <b id="ask">—</b></span></div>' +
+      '<aside id="orderForm"><div class="line"><h2>Order ticket</h2><small>Paper</small></div><div class="sides"><button id="buy">Buy</button><button id="sell">Sell</button></div><div class="line prices"><span>Bid <b id="bid">—</b></span><span>Ask <b id="ask">—</b></span></div>' +
       '<select name="orderType" id="orderType" aria-label="Order type"><option value="market">Market</option><option value="limit">Limit</option><option value="stop">Stop market</option><option value="stop-limit">Stop limit</option></select><div class="thresholds"><label hidden id="stLabel">Stop · USD<input type="number" inputmode="decimal" name="stopPx" id="stopPx" min="0.000001" step="0.000001"></label><label hidden id="liLabel">Limit · USD<input type="number" inputmode="decimal" name="limitPx" id="limitPx" min="0.000001" step="0.000001"></label></div>' +
       '<label for="qty">Quantity · ' +
       symbol +
@@ -781,6 +883,7 @@ export function mountDesk({ ask, expire }) {
         .map((n) => '<button data-frac="' + n + '">' + n + "%</button>")
         .join("") +
       "</div>" +
+      '<details class="thesis"><summary>Add a reason</summary><label>Why this trade?<input id="thesis" name="thesis" maxlength="160" autocomplete="off" placeholder="What do you expect?…"></label></details>' +
       '<div class="pair"><span>Est. fee · 0.05%</span><b id="ticketfee">—</b></div><div class="pair"><span id="totalLabel">Estimated cost</span><b id="total">—</b></div><button class="primary full" id="reviewOrder" disabled>Review buy</button><p class="hint" id="orderHint"></p></aside></div>' +
       "<dl>" +
       stat("Portfolio value", "—", "marked") +
@@ -811,7 +914,7 @@ export function mountDesk({ ask, expire }) {
       "</div>" +
       '<p class="caption">' +
       (p.rows.length ? "" : "Your first paper buy will appear here. ") +
-      "Value uses cash plus the latest bid for each holding, before exit fees. Other positions refresh every 8 seconds. Missing quotes pause totals.</p><details><summary>How prices &amp; fills work</summary><p>The headline is the bid/ask midpoint. Hyperliquid perpetual books provide reference prices. When unavailable, the app tries Kraken spot snapshots. Check the labels for each source. 1M covers 30 days. Returns use the first and last completed candles in view. This is a long-only cash simulation without leverage, funding, deposits or wallets. Buys fill at the ask, sells at the bid, up to the size shown by the book. Signed-in orders use a fresh server quote. Prices older than 12 seconds or over 0.5% from review are rejected. Orders never reach an exchange.</p></details>";
+      "Value uses cash plus the latest bid for each holding, before exit fees. Other positions refresh every 8 seconds. Missing quotes pause totals.</p><details><summary>How prices &amp; fills work</summary><p>The headline is the bid/ask midpoint. Hyperliquid perpetual books provide reference prices. For a new crypto position the app may offer Kraken spot instead. Existing positions and open orders stay on the original venue. Check the labels for each source. 1M covers 30 days. Returns use the first and last completed candles in view. This is a long-only cash simulation without leverage, funding, deposits or wallets. Buys fill at the ask, sells at the bid, up to the size shown by the book. Signed-in orders use a fresh server quote. Prices older than 12 seconds or over 0.5% from review are rejected. Orders never reach an exchange.</p></details>";
     if (isStock(symbol))
       document
         .querySelector(".assets")
@@ -821,6 +924,15 @@ export function mountDesk({ ask, expire }) {
             symbol +
             '">View stock chart ↗</a></p>',
         );
+    const venue = pinned(state, symbol);
+    const trade = document.createElement("button");
+    trade.className = "ticket-shortcut";
+    trade.textContent = "Order ticket";
+    document.querySelector(".switches").append(trade);
+    trade.onclick = () => {
+      $("orderForm").scrollIntoView({ block: "start" });
+      $("qty").focus({ preventScroll: true });
+    };
     const available = free(state, symbol);
     const readPx = (id) => Math.round($(id).valueAsNumber * 1e6);
     function ticket() {
@@ -871,6 +983,7 @@ export function mountDesk({ ask, expire }) {
         symbol,
         side,
         units: u,
+        thesis: $("thesis").value.trim(),
         reference: px,
         source: q?.source,
       };
@@ -890,7 +1003,7 @@ export function mountDesk({ ask, expire }) {
         message ||
           (buy ? "Ask" : "Bid") +
             " size · " +
-            units(buy ? q.buySize : q.sellSize) +
+            units(remaining(state.fills, q, side)) +
             " " +
             symbol,
       );
@@ -903,7 +1016,7 @@ export function mountDesk({ ask, expire }) {
         $("qty").value = "";
         ticket();
       };
-    $("qty").oninput = ticket;
+    $("qty").oninput = $("thesis").oninput = ticket;
     $("orderType").onchange = ticket;
     $("limitPx").oninput = $("stopPx").oninput = ticket;
     for (const b of document.querySelectorAll("[data-frac]"))
@@ -951,11 +1064,17 @@ export function mountDesk({ ask, expire }) {
           let latest = current;
           if (!fresh(latest)) {
             try {
-              const r = await fetch("/api/markets/" + o.symbol + "/book", {
-                credentials: "omit",
-                cache: "no-store",
-                signal: AbortSignal.timeout(9500),
-              });
+              const r = await fetch(
+                "/api/markets/" +
+                  o.symbol +
+                  "/book?venue=" +
+                  encodeURIComponent(o.source),
+                {
+                  credentials: "omit",
+                  cache: "no-store",
+                  signal: AbortSignal.timeout(9500),
+                },
+              );
               if (!r.ok) throw Error();
               latest = await r.json();
             } catch {
@@ -1036,13 +1155,24 @@ export function mountDesk({ ask, expire }) {
         positions.map(async ([s]) => {
           if (s === symbol) return;
           try {
-            const r = await fetch("/api/markets/" + s + "/book", {
-              credentials: "omit",
-              signal: AbortSignal.timeout(7600),
-            });
+            const r = await fetch(
+              "/api/markets/" +
+                s +
+                "/book?venue=" +
+                encodeURIComponent(pinned(state, s)),
+              {
+                credentials: "omit",
+                signal: AbortSignal.timeout(7600),
+              },
+            );
             if (!r.ok) return;
             const snap = await r.json();
-            if (snap.symbol === s && fresh(snap) && !retired)
+            if (
+              snap.symbol === s &&
+              snap.source === pinned(state, s) &&
+              fresh(snap) &&
+              !retired
+            )
               marks.set(s, snap);
           } catch {}
         }),
@@ -1080,7 +1210,9 @@ export function mountDesk({ ask, expire }) {
         "venue",
         q
           ? q.source + " · " + q.mode + " · " + time(q.at)
-          : "Waiting for a fresh quote…",
+          : venue
+            ? "Waiting for " + venue + " · Position source locked"
+            : "Waiting for a fresh quote…",
       );
       marks.set(symbol, q);
       totals();
@@ -1089,21 +1221,29 @@ export function mountDesk({ ask, expire }) {
     ticket();
     const stopTape = tape(symbol, period);
     const start = () =>
-      stream(symbol, period, paint, (data) => {
-        if (data) {
-          graph(data);
-          drawTape(symbol, data.points);
-        } else {
-          const empty = document.createElement("div");
-          empty.id = "plot";
-          $("plot").replaceWith(empty);
-          put("atPrice", "");
-          put("scale", "");
-          $("candles").disabled = $("lineMode").disabled = true;
-          put("plot", "Price history unavailable. Retrying…");
-          for (const id of ["movement", "seriesname", "ticks"]) put(id, "");
-        }
-      });
+      stream(
+        symbol,
+        period,
+        paint,
+        (data) => {
+          if (data) {
+            graph(data);
+            countVisit(data.fallback ? "fallback" : "chart");
+            drawTape(symbol, data.points);
+          } else {
+            const empty = document.createElement("div");
+            empty.id = "plot";
+            $("plot").replaceWith(empty);
+            put("atPrice", "");
+            put("scale", "");
+            $("candles").disabled = $("lineMode").disabled = true;
+            countVisit("missing");
+            put("plot", "Price history unavailable. Retrying…");
+            for (const id of ["movement", "seriesname", "ticks"]) put(id, "");
+          }
+        },
+        venue,
+      );
     let cancel = document.hidden ? null : start();
     const visibility = () => {
       cancel?.();
@@ -1182,6 +1322,9 @@ export function mountDesk({ ask, expire }) {
               price(r.px) +
               "<p>" +
               r.source +
+              (r.levelSize
+                ? " · " + units(r.levelSize) + " shown at " + time(r.quotedAt)
+                : "") +
               "</p></div><div>" +
               money(r.amount) +
               "<p>" +
@@ -1256,10 +1399,16 @@ export function mountDesk({ ask, expire }) {
       if ($("sync") && signed)
         put("sync", dirty ? "Unsaved edits" : "Saved to account");
       $("add").querySelector("fieldset").disabled =
-        !plan || drafts.has("bill") || !$("plan").hidden;
+        !plan ||
+        drafts.has("bill") ||
+        drafts.has("calendar") ||
+        !$("plan").hidden;
       if ($("billForm"))
         for (const field of $("billForm").querySelectorAll("input,select"))
-          field.disabled = drafts.has("expense") || drafts.has("plan");
+          field.disabled =
+            drafts.has("expense") ||
+            drafts.has("plan") ||
+            drafts.has("calendar");
     };
     const other = (type) => {
       const different = [...drafts].find((k) => k !== type);
@@ -1302,7 +1451,7 @@ export function mountDesk({ ask, expire }) {
       (plan
         ? monthOverview(plan, month, today, money)
         : '<div class="new-month"><div><b>Start a month</b><p>Enter a plan below or restore a MyFinance CSV. Use practice amounts only.</p></div><input hidden type="file" accept=".csv,text/csv" id="monthFile" name="monthFile" aria-label="Budget CSV"><button id="restoreMonth">Import CSV</button><span id="importResult" role="status"></span></div>') +
-      '<div id="planTools"></div><div class="workspace budgetgrid"><section class="sheet"><div class="line"><h2>' +
+      '<div id="flowEditor"></div><div id="planTools"></div><div class="workspace budgetgrid"><section class="sheet"><div class="line"><h2>' +
       monthText +
       '</h2><button id="edit" ' +
       (!plan ? "hidden" : "") +
@@ -1358,6 +1507,41 @@ export function mountDesk({ ask, expire }) {
             .join("")
         : "<p>No expenses recorded for this month.</p>") +
       "</div>";
+    const forecast = document.createElement("div");
+    forecast.id = "budgetFlow";
+    const before = $("panel").querySelector(".new-month") || $("flowEditor");
+    before.before(forecast);
+    if (plan?.flow) forecastView(forecast, { state, month, compact: true });
+    else {
+      forecast.innerHTML =
+        '<div class="pay-call"><div><b>Will rent clear before payday?</b><p>See how a one-week delay changes your lowest balance.</p></div><button id="tryLate" aria-expanded="false">Try a late paycheque</button></div><div id="lateDemo" hidden></div>';
+      $("tryLate").onclick = () => {
+        const box = $("lateDemo");
+        box.hidden = !box.hidden;
+        $("tryLate").setAttribute("aria-expanded", !box.hidden);
+        $("tryLate").textContent = box.hidden
+          ? "Try a late paycheque"
+          : "Close example";
+        if (!box.hidden)
+          forecastView(box, {
+            state,
+            month,
+            sample: true,
+            late: true,
+            compact: true,
+          });
+      };
+    }
+    if (plan)
+      flowEditor($("flowEditor"), {
+        month,
+        plan,
+        state,
+        commit,
+        ask,
+        change,
+        other,
+      });
     planTools(state, month, today, { commit, ask, money, dirty: () => dirty });
     if (!plan)
       installImport({
@@ -1550,7 +1734,7 @@ export function mountDesk({ ask, expire }) {
         result.revision === prior
       )
         return;
-      if (dirty || $("modal").open || $("qty")?.value) {
+      if (dirty || $("modal").open || $("qty")?.value || $("thesis")?.value) {
         status(
           "Your account changed on another device. Refresh before continuing.",
         );

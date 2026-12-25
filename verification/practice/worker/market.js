@@ -66,10 +66,9 @@ export async function book(symbol, source) {
   if (!fresh(q)) throw Error();
   return q;
 }
-async function candles(symbol, period, source) {
+async function candles(symbol, period, source, now) {
   const [min, i, count] = intervals[period],
     step = min * 60000,
-    now = Date.now(),
     end = Math.floor(now / step) * step,
     start = end - count * step;
   let points;
@@ -122,30 +121,59 @@ export async function marketData(r, path) {
   )
     return new Response(null, { status: 404 });
   const isBook = period === "book";
-  const headers = {
-    "Cache-Control": isBook ? "no-store" : "public, max-age=30",
-  };
+  // Explicit book requests are used for held positions. A provider outage
+  // cannot re-price a perpetual with spot or strand an existing spot holding.
+  const selected = r.url ? new URL(r.url).searchParams.get("venue") : null;
+  if (
+    selected !== null &&
+    (!venues.includes(selected) || isStock(symbol) !== (selected === venues[2]))
+  )
+    return new Response(null, { status: 404 });
+  const slot = selected ? path + ":" + selected : path;
+  const step = isBook ? 0 : intervals[period][0] * 60000;
   try {
-    if (!cache.has(path) || cache.get(path).expires < Date.now()) {
-      if (!pending.has(path)) {
-        const fetchOne = (src) =>
-          isBook ? book(symbol, src) : candles(symbol, period, src);
-        pending.set(
-          path,
-          fetchOne(isStock(symbol) ? venues[2] : venues[0])
-            .catch(() => fetchOne(isStock(symbol) ? venues[2] : venues[1]))
-            .then((value) =>
-              cache.set(path, {
-                value,
-                expires: Date.now() + (isBook ? 1500 : 30000),
-              }),
-            )
-            .finally(() => pending.delete(path)),
-        );
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const now = Date.now();
+      const bucket = step ? Math.floor(now / step) : 0;
+      const key = slot + ":" + bucket;
+      let entry = cache.get(slot);
+      if (!entry || entry.key !== key || entry.expires <= now) {
+        if (!pending.has(key)) {
+          const fetchOne = (src) =>
+            isBook ? book(symbol, src) : candles(symbol, period, src, now);
+          const primary = selected || (isStock(symbol) ? venues[2] : venues[0]);
+          const result = fetchOne(primary)
+            .catch((error) => {
+              if (selected || isStock(symbol)) throw error;
+              return fetchOne(venues[1]);
+            })
+            .then((value) => {
+              const ready = Date.now();
+              const expires = isBook
+                ? ready + 1500
+                : Math.min((bucket + 1) * step, ready + 30000);
+              const item = { key, value, expires };
+              if (expires > ready) cache.set(slot, item);
+              return item;
+            })
+            .finally(() => pending.delete(key));
+          pending.set(key, result);
+        }
+        entry = await pending.get(key);
       }
-      await pending.get(path);
+      const left = entry.expires - Date.now();
+      if (left <= 0) continue; // one retry if an in-flight call crossed a boundary
+      return Response.json(entry.value, {
+        headers: {
+          "Cache-Control": isBook
+            ? "no-store"
+            : "public, max-age=" +
+              Math.floor(left / 1000) +
+              ", must-revalidate",
+        },
+      });
     }
-    return Response.json(cache.get(path).value, { headers });
+    throw Error();
   } catch {
     return Response.json(
       { error: "Market data unavailable" },

@@ -1,0 +1,724 @@
+/* The calendar, market review and journal share a numeric grid. */
+:root {
+  --compare: #b3acff;
+}
+header .wrap {
+  gap: clamp(18px, 3.2vw, 52px);
+}
+header #moreTools {
+  z-index: 3;
+  border: 0;
+  background: none;
+  position: relative;
+  overflow: visible;
+  padding: 0;
+  margin: 0 0 0 auto;
+}
+header #moreTools summary {
+  color: var(--sub);
+  font-size: 14px;
+  padding: 10px 2px;
+  cursor: pointer;
+  list-style: none;
+}
+#moreTools summary::-webkit-details-marker {
+  display: none;
+}
+#moreTools summary:after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: 0 3px 3px 9px;
+}
+#moreTools[open] summary:after {
+  transform: rotate(225deg);
+  margin-bottom: 0;
+}
+#moreTools[open] summary,
+#moreTools summary:hover,
+#moreTools:has([aria-current]) summary {
+  color: var(--text);
+}
+#moreTools div {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 190px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  box-shadow: 0 12px 32px #0005;
+}
+#moreTools div a {
+  padding: 11px 12px;
+  display: block;
+  border-radius: 7px;
+  text-decoration: none;
+  color: var(--text);
+  font-size: 14px;
+}
+#moreTools div a:hover,
+#moreTools div a[aria-current] {
+  background: var(--lift);
+  color: var(--accent);
+}
+#signin,
+#logout {
+  margin-left: 0;
+}
+header nav a {
+  white-space: nowrap;
+}
+.flow-wrap,
+.start-invest,
+.jr,
+.pay-call,
+.cf-summary,
+.next-steps {
+  font-variant-numeric: tabular-nums;
+}
+.flow-wrap,
+.jr,
+.pay-call,
+.start-invest {
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  border-radius: 18px;
+  overflow: clip;
+  margin-block: 18px;
+}
+.flow-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.94fr) minmax(325px, 1fr);
+  --inset: clamp(22px, 2.5vw, 36px);
+}
+.flow-main,
+.flow-side {
+  padding: var(--inset);
+  min-width: 0;
+}
+.flow-main {
+  position: relative;
+  background: radial-gradient(ellipse at 5% 0%, #51e2b80a 0, transparent 74%);
+}
+.flow-side {
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+.flow-top,
+.what-if,
+.pay-call,
+.cash-row,
+.return-row,
+.legend-bar,
+.flow-axis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.flow-top,
+.what-if,
+.pay-call,
+.legend-bar {
+  flex-wrap: wrap;
+}
+.flow-wrap .eyebrow,
+.next-steps span,
+.start-invest .eyebrow {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--sub);
+}
+.flow-wrap h2,
+.start-invest h2 {
+  font-size: clamp(23px, 2.05vw, 30px);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  margin: 6px 0;
+}
+.flow-wrap h3,
+.dates-editor h3 {
+  font-size: 18px;
+  letter-spacing: -0.03em;
+  margin: 0;
+  font-weight: 600;
+}
+#desk .seg {
+  background: var(--bg);
+  padding: 4px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+#desk .seg button,
+#desk .seg a {
+  border: 0;
+  border-radius: 7px;
+  padding: 7px 12px;
+  font:
+    550 14px/1.35 Geist,
+    system-ui;
+  min-height: 34px;
+  color: var(--sub);
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+#desk .seg [aria-pressed="true"],
+#desk .seg a[aria-current] {
+  background: var(--lift);
+  color: var(--text);
+  box-shadow: 0 1px 4px #0003;
+}
+#desk .seg button:hover,
+#desk .seg a:hover {
+  color: var(--accent);
+}
+#cashReadout {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  margin: 25px 0 15px;
+}
+#cashReadout strong,
+.net-value {
+  min-width: 0;
+  flex-shrink: 0;
+  max-width: 100%;
+  font-size: clamp(38px, 4.7vw, 64px);
+  font-weight: 560;
+  letter-spacing: -0.065em;
+  line-height: 1.1;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+#cashReadout strong.loss,
+#cashPlot.negative {
+  color: var(--loss);
+}
+#cashReadout b,
+.pay-call b {
+  font-size: 16px;
+  font-weight: 570;
+}
+#cashReadout p,
+.flow-note,
+.pay-call p,
+.cash-row span,
+.return-row span,
+#desk .flow-axis,
+.cf-summary span {
+  font-size: 14px;
+  color: var(--sub);
+  line-height: 1.55;
+  margin: 0;
+}
+#cashPlot {
+  color: var(--accent);
+}
+#desk .flow-graph {
+  display: block;
+  width: 100%;
+  height: clamp(130px, 14vw, 210px);
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+}
+#desk .flow-axis {
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+}
+.what-if {
+  margin-top: 25px;
+}
+#extraCost {
+  background: none;
+  font-size: 14px;
+  min-height: 42px;
+}
+.flow-note {
+  margin: 14px 0;
+  max-width: 85ch;
+}
+#delta {
+  margin-bottom: 0;
+  min-height: 22px;
+}
+#timeline {
+  margin-top: 12px;
+}
+#desk .cash-row,
+.return-row {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.4;
+  gap: 12px;
+}
+#desk .cash-row {
+  display: grid;
+  grid-template-columns: 54px 1fr auto;
+}
+.cash-row b {
+  min-width: 0;
+  font-weight: 450;
+  overflow-wrap: anywhere;
+}
+.cash-row strong,
+.return-row strong,
+.next-steps b {
+  font-weight: 560;
+}
+.cash-row .gain {
+  color: var(--accent);
+}
+#cf-more,
+details.thesis {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+#desk details.thesis {
+  margin: 10px 0 15px;
+}
+#cf-more summary,
+details.thesis summary {
+  color: var(--accent);
+  font-weight: 500;
+  cursor: pointer;
+}
+#allDays {
+  overflow: auto;
+  max-height: 270px;
+  overscroll-behavior: contain;
+  margin-top: 12px;
+  padding-right: 4px;
+}
+#allDays b {
+  font-size: 13px;
+  color: var(--sub);
+}
+#desk a.cta {
+  background: var(--accent);
+  color: var(--inv);
+  font-weight: 620;
+  padding: 13px 20px;
+  border-radius: 11px;
+  text-align: center;
+  text-decoration: none;
+  display: inline-block;
+  margin-top: auto;
+}
+#desk a.cta:hover {
+  background: #91f5d9;
+}
+#desk .cf-summary,
+.next-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0 25px;
+  gap: 20px 0;
+  margin-bottom: 30px;
+}
+.cf-summary div {
+  padding-inline: clamp(12px, 2.4vw, 36px);
+  border-left: 1px solid var(--line);
+}
+.cf-summary div:first-child {
+  border-left: none;
+}
+.cf-summary strong {
+  display: block;
+  font-size: clamp(18px, 2.3vw, 30px);
+  letter-spacing: -0.045em;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.cf-summary p {
+  grid-column: 1/-1;
+  color: var(--sub);
+  margin: 0;
+  padding-inline: 24px;
+}
+.next-steps {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  border: none;
+  padding-top: 0;
+}
+.next-steps a {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  padding: 16px 22px;
+  border-radius: 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.next-steps a:hover {
+  border-color: var(--accent);
+  text-decoration: none;
+}
+.next-steps b {
+  font-size: 16px;
+  letter-spacing: -0.015em;
+}
+.pay-call {
+  padding: 20px 24px;
+  background: linear-gradient(110deg, #5be2be0a, transparent), var(--paper);
+}
+#tryLate {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+#tryLate:hover {
+  background: var(--lift);
+}
+.dates-editor {
+  margin: 18px 0;
+  padding: 20px;
+}
+#desk .day-inspect {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  color: var(--sub);
+  font-size: 14px;
+  margin-top: 10px;
+}
+#desk #inspectDay {
+  flex: 1 1 120px;
+  min-width: 95px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+#desk #dailyValue {
+  font: inherit;
+  color: var(--text);
+}
+#desk .flow-graph {
+  cursor: crosshair;
+}
+#desk .what-if {
+  margin-top: 14px;
+}
+#desk .pay-call p a {
+  color: var(--accent);
+}
+#desk .thesis input {
+  font-size: 16px;
+}
+#desk #editFlow {
+  padding: 18px;
+}
+
+.dates-editor p {
+  font-size: 15px;
+  color: var(--sub);
+}
+.cf-fields,
+#costForm,
+.jr {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: end;
+  margin-block: 16px;
+}
+#costForm {
+  grid-template-columns: 1fr 1.25fr auto auto;
+}
+.cf-fields label,
+#costForm label,
+.jr label,
+details.thesis label,
+#gis label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cf-fields input,
+.cf-fields select,
+#costForm input,
+.jr input,
+.jr select,
+#gis input {
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  min-height: 44px;
+}
+.ticket-shortcut {
+  display: none;
+}
+.start-invest {
+  padding: clamp(22px, 5vw, 64px);
+}
+.start-invest p {
+  max-width: 54ch;
+  font-size: 16px;
+  color: var(--sub);
+  margin: 16px 0 30px;
+}
+.start-invest a {
+  margin-right: 20px;
+}
+.legend-bar {
+  justify-content: flex-start;
+  color: var(--accent);
+  font-size: 14px;
+  gap: 8px 20px;
+  margin: 14px 0;
+}
+.legend-bar span:nth-child(2) {
+  color: var(--compare);
+}
+.net-value {
+  display: block;
+  margin-top: 20px;
+}
+.return-row {
+  padding: 20px 0;
+  font-size: 17px;
+}
+.return-row strong {
+  overflow-wrap: anywhere;
+}
+.jp-title {
+  margin: 32px 0 10px;
+}
+.jr {
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  padding: 24px;
+  gap: 32px;
+}
+.jr > div,
+.jr form {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.jr p {
+  margin-bottom: 0;
+}
+.jr .line {
+  margin-top: 14px;
+}
+.srlabel {
+  display: block;
+  font-size: 14px;
+  margin: 16px 0 0;
+  color: var(--sub);
+}
+#point {
+  width: 100%;
+  accent-color: var(--accent);
+  margin: 0;
+}
+#flowEditor,
+#orderForm {
+  scroll-margin-top: 16px;
+}
+#budgetFlow .flow-wrap {
+  margin-block: 16px;
+}
+#trades .row,
+#panel .list .row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 78px;
+}
+@media (max-width: 1000px) {
+  .flow-wrap {
+    grid-template-columns: 1fr;
+  }
+  .flow-side {
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .cf-fields,
+  #costForm {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  header .wrap {
+    flex-wrap: wrap;
+    gap: 2px 16px;
+  }
+  header .wrap nav {
+    width: 100%;
+    order: 4;
+    justify-content: space-between;
+  }
+  header nav a {
+    font-size: 14px;
+  }
+  .ticket-shortcut {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 8px;
+    font-size: 13px;
+    color: var(--accent);
+  }
+  .jr,
+  .next-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 620px) {
+  .flow-wrap {
+    --inset: 18px;
+  }
+  .flow-wrap h2 {
+    font-size: 24px;
+  }
+  #cashReadout {
+    display: block;
+    margin-top: 15px;
+  }
+  #cashReadout strong,
+  .net-value {
+    font-size: clamp(34px, 10vw, 48px);
+  }
+  #cashReadout div {
+    margin-top: 8px;
+  }
+  #desk .cf-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cf-summary div:nth-child(3) {
+    border-left: none;
+  }
+  .pay-call,
+  .jr {
+    padding: 17px;
+  }
+  #desk .flow-axis span:nth-child(even) {
+    display: none;
+  }
+  #desk .flow-axis span:last-child {
+    display: block;
+  }
+  #desk .seg button,
+  #desk .seg a {
+    font-size: 14px;
+    padding: 8px 12px;
+  }
+  .what-if {
+    margin-top: 16px;
+    gap: 8px;
+  }
+  #extraCost {
+    border: 0;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    color: var(--accent);
+    min-height: 35px;
+    padding: 4px;
+  }
+  .cf-fields,
+  #costForm {
+    gap: 12px;
+  }
+  .cf-fields input[type="date"] {
+    padding-inline: 5px;
+  }
+  #desk .flow-main {
+    padding: 16px;
+  }
+  #desk .cash-row {
+    gap: 7px;
+    grid-template-columns: 49px 1fr auto;
+  }
+  #desk .switches {
+    flex-wrap: wrap;
+  }
+  #desk .switches .syncbox:not(:has(#refresh)) {
+    display: none;
+  }
+  .cash-row strong {
+    overflow-wrap: anywhere;
+    max-width: 115px;
+  }
+  .start-invest a {
+    margin-block: 6px;
+  }
+  .return-row {
+    padding: 14px 0;
+  }
+  .flow-main {
+    overflow: hidden;
+  }
+}
+@media (max-width: 400px) {
+  header .wrap {
+    gap: 4px 10px;
+  }
+  #signin,
+  #logout {
+    padding-inline: 10px;
+  }
+  header .wrap nav {
+    gap: 3px;
+  }
+  header nav a {
+    font-size: 13px;
+  }
+  #desk .switches a {
+    font-size: 12px;
+  }
+  #desk .switches .ticket-shortcut {
+    padding: 5px;
+    font-size: 12px;
+  }
+  #desk .switches {
+    gap: 6px;
+  }
+  #desk .flow-axis {
+    font-size: 12px;
+  }
+}
+@media (max-width: 349px) {
+  header .wrap nav a {
+    font-size: 12px;
+  }
+  #desk .switches .ticket-shortcut {
+    width: 100%;
+    justify-content: center;
+  }
+  .cf-fields,
+  #costForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #desk *,
+  header * {
+    animation: none;
+    transition: none;
+    scroll-behavior: auto;
+  }
+}

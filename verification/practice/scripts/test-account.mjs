@@ -133,7 +133,18 @@ export async function testAccount(req, a, a2, b) {
     assert.equal(p.realized, -220);
     assert.equal(p.fees, 20);
     assert.equal(p.holdings.BTC.cost, 0);
-    const reset = await save({ type: "reset" }, last.revision);
+    const note = {
+      type: "note",
+      id: trade.id,
+      note: "Review the bid and the fee.",
+    };
+    const edited = await save(note, last.revision);
+    const replayed = await req("account", 200, a2);
+    assert.equal(replayed.state.fills[0].note, note.note);
+    assert.equal(portfolio(replayed.state.fills).cash, p.cash);
+    await save({ ...note, note: "stale change" }, last.revision, 412, a2);
+    await save({ ...note, note: "a".repeat(161) }, edited.revision, 422);
+    const reset = await save({ type: "reset" }, edited.revision);
     assert.equal(reset.state.months[month].expenses.length, 1);
     assert.deepEqual(
       (await save({ type: "clear", month }, reset.revision)).state,

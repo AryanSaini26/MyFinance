@@ -138,13 +138,26 @@ export async function statusPanel() {
       (watch.beat
         ? new Date(watch.beat).toLocaleString()
         : "Waiting for the first check") +
+      " · " +
+      (watch.waiting ?? 0) +
+      " accounts due · Oldest wait " +
+      Math.ceil((watch.oldestMs ?? 0) / 60000) +
+      " min" +
       (watch.incident
         ? " · Incident since " + new Date(watch.incident).toLocaleString()
         : watch.recovered
           ? " · Recovered " + new Date(watch.recovered).toLocaleString()
           : "") +
       "</p>" +
-      ["books", "markets", "history", "account"]
+      [
+        "books",
+        "markets",
+        "history",
+        "account",
+        "smoke_books",
+        "smoke_markets",
+        "smoke_history",
+      ]
         .map((key, i) => {
           const t = routes.find((r) => r.route === key);
           return (
@@ -154,6 +167,9 @@ export async function statusPanel() {
               "Market series",
               "Daily history",
               "Account & sync",
+              "Monitor · Order book",
+              "Monitor · Charts",
+              "Monitor · Daily history",
             ][i] +
             "</b>" +
             (t
@@ -218,6 +234,10 @@ export function pendingOrders(
           o.status +
           "<p>" +
           o.source +
+          '</p><p data-decision="' +
+          o.id +
+          '">' +
+          (o.reason || (open(o) ? "Waiting for a check" : "")) +
           "</p></div>" +
           (open(o)
             ? '<button data-write data-drop="' +
@@ -227,7 +247,7 @@ export function pendingOrders(
           "</div>",
       )
       .join("") +
-    '<p class="caption">Orders expire after 24 hours. Signed-in orders also get periodic background checks. Guests need Markets or History open. Gaps between checks can miss crossings. Stops use the next observed quote and can slip. All fills require the full quantity at the best level.</p>';
+    '<p class="caption">Orders expire after 24 hours. Signed-in orders also get periodic background checks. Guests need Markets or History open. Gaps between checks can miss crossings. Stops use the next observed quote and can slip. The first eligible full order uses the displayed size. A larger order waits when only a smaller one fits. Rechecking the same observation never adds size.</p>';
   if (!list.some(open)) $("orderHealth").hidden = true;
   for (const b of box.querySelectorAll("[data-drop]"))
     b.onclick = () =>

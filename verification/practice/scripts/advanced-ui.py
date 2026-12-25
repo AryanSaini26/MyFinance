@@ -14,7 +14,7 @@ with sync_playwright() as pw:
             assert not errors,errors
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"),(w,tag)
             if w in (320,390,1440):p.screenshot(path='/tmp/adv'+tag+str(w)+'.png')
-        p.goto(base+'/myfinance/')
+        p.goto(base+'/myfinance/#markets')
         p.locator('#plot svg').wait_for()
         def click(k):p.locator('#'+k).click()
         def fill(k,s):p.locator('#'+k).fill(s)
@@ -36,7 +36,7 @@ with sync_playwright() as pw:
         verify('bill')
         p.locator('[data-pay]').click();click('confirm')
         p.get_by_text("Bill recorded as paid.",exact=False).wait_for()
-        click('classic')
+        p.locator('#moreTools summary').click();click('classic')
         f=p.frame_locator('.classic-view')
         f.locator('#watch button').first.wait_for()
         if w < 1120:

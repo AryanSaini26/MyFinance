@@ -1,0 +1,50 @@
+import { apply, duplicate, blank } from "../public/myfinance/ledger.mjs";
+import { book } from "./market.js";
+export async function accountAction({ r, owner, db, reply, readBody }) {
+  const prior = await db(
+    "SELECT revision,state FROM practice_accounts WHERE owner=?",
+    owner,
+  ).first();
+  const revision = prior?.revision ?? "new",
+    state = prior ? JSON.parse(prior.state) : blank();
+  if (r.method === "GET") return reply(200, { revision, state });
+  if (r.method !== "POST") return reply(405);
+  const a = await readBody(r, 1024);
+  if (!a || typeof a.type !== "string") return reply(422);
+  if (!r.headers.get("If-Match")) return reply(428);
+  if (duplicate(state, a)) return reply(200, { revision, state });
+  if (r.headers.get("If-Match") !== '"' + revision + '"') return reply(412);
+  let q, next;
+  if (a.type === "trade") {
+    try {
+      q = await book(a.symbol, a.source);
+    } catch {
+      return reply(503, {
+        error: "Price verification unavailable. No fill was recorded.",
+      });
+    }
+  }
+  try {
+    next = apply(state, a, q);
+  } catch (e) {
+    return reply(422, { error: e.message });
+  }
+  const v = crypto.randomUUID(),
+    data = JSON.stringify(next);
+  if (data.length > 1400000) return reply(413);
+  const saved = prior
+    ? await db(
+        "UPDATE practice_accounts SET revision=?,state=? WHERE owner=? AND revision=? RETURNING revision",
+        v,
+        data,
+        owner,
+        revision,
+      ).first()
+    : await db(
+        "INSERT INTO practice_accounts (owner,revision,state) VALUES (?,?,?) ON CONFLICT DO NOTHING RETURNING revision",
+        owner,
+        v,
+        data,
+      ).first();
+  return saved ? reply(200, { revision: v, state: next }) : reply(412);
+}

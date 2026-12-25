@@ -4,7 +4,9 @@
 
 MyFinance turns a transaction history into a dated cash-flow plan. See how much take-home pay your goals require, check that rent is covered and practice trades with virtual money.
 
-**[Practice six investing decisions](https://aryansaini.dev/myfinance/)** · Compare a $10,000 paper portfolio with buy and hold, check next-close fills, and export a decision journal. Guest play uses synthetic prices. Optional Google sign-in saves a run across sessions. [Reproduce all 2,667 states and the account tests](verification/practice/).
+**[Open MyFinance](https://aryansaini.dev/myfinance/)** · Build a [CAD monthly budget](https://aryansaini.dev/myfinance/#budget) or trade five crypto markets with $10,000 in simulated USD. Google sign-in keeps plans, expenses and [paper fills](https://aryansaini.dev/myfinance/#history) across sessions. Guest changes stay in the tab. No wallet, bank link or real orders.
+
+**[Replay six investing decisions](https://aryansaini.dev/myfinance/#replay)** · Compare your results against buy and hold and a trend rule. [Reproduce all 2,667 replay states and verify the account, live-feed fallback and ledger tests](verification/practice/).
 
 **[Compare deposit dates in the live lab](https://aryansaini.dev/lab/?project=myfinance)** · Use the example without an account, share a scenario, or sign in to save the settings. The full cash calendar supports 0, 3, 7 and 14-day delays after business-day adjustments. Transfers keep their own settlement dates. Run `node scripts/test-deposit.mjs` from `hosted/` after installing dependencies.
 

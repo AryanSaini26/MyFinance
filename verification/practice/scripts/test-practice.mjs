@@ -104,6 +104,8 @@ const two = await put(a2, [2, 3, 0], 200, one.revision);
 await put(a, [2, 0, 0], 412, one.revision);
 await req("replay", 412, b, undefined, two.revision, "DELETE");
 await req("replay", 200, a, undefined, two.revision, "DELETE");
+import { testAccount } from "./test-account.mjs";
+await testAccount(req, a, a2, b);
 await req("logout", 200, a, {});
 await req("replay", 401, a);
 db.exec("UPDATE practice_sessions SET expires=0");
@@ -129,4 +131,44 @@ console.log(
   "Passed " +
     count +
     " replay states, verified ID claims, one-use login, account boundaries, conflict handling, expiry, logout and deletion",
+);
+import { closingPrices, trendChoices } from "../public/myfinance/closes.mjs";
+import { dailyCloses } from "../worker/closing.js";
+const today = Math.floor(Date.now() / 86400000) * 86400;
+const bars = Array.from({ length: 205 }, (_, i) => [
+  today - (204 - i) * 86400,
+  "200",
+  "400",
+  "90",
+  String(100 + i),
+]);
+for (const [symbol, key] of [
+  ["BTC", "XXBTZUSD"],
+  ["ETH", "XETHZUSD"],
+]) {
+  const data = { result: { [key]: bars }, error: [] };
+  const closed = closingPrices(data, symbol);
+  assert.equal(closed.length, 204);
+  assert.equal(closed.at(-1).p, 303);
+  assert.equal(trendChoices(closed, 6), 63);
+  for (let i = 0; i <= 6; i++) {
+    const mask = trendChoices(closed, i);
+    const trial = replay([i, mask, 5], closed);
+    assert.equal(trial.hold, trial.account);
+    assert.equal(mask, trendChoices(closed.slice(0, 84 + 20 * i), i));
+  }
+  for (const bad of [
+    bars.slice(0, -1),
+    bars.slice(2),
+    bars.toSpliced(44, 1, bars[0]),
+    bars.toSpliced(44, 1, [bars[44][0], 1, 20, 10, "NaN"]),
+  ]) {
+    assert.throws(() =>
+      closingPrices({ result: { [key]: bad }, error: [] }, symbol),
+    );
+  }
+}
+assert.equal((await dailyCloses({ method: "GET" }, "junk")).status, 404);
+console.log(
+  "Daily history excludes unfinished bars and rejects stale, gapped and malformed prices.",
 );

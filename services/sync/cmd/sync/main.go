@@ -40,6 +40,13 @@ func main() {
 		}
 		return
 	}
+	if os.Getenv("SYNC_PILOT") == "1" {
+		if err := runPilot(); err != nil {
+			slog.Error("synthetic verification startup failed", "category", category(err))
+			os.Exit(1)
+		}
+		return
+	}
 	var obs observations
 	key, err := syncer.ParseKey(os.Getenv("TOKEN_ENCRYPTION_KEY"))
 	if err != nil {
@@ -194,6 +201,10 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(result)
 	}))
+	serve(mux, stopWorker, recoveryDone)
+}
+
+func serve(mux *http.ServeMux, stopWorker context.CancelFunc, recoveryDone <-chan struct{}) {
 	address := os.Getenv("SYNC_LISTEN_ADDR")
 	if address == "" {
 		address = ":" + port()

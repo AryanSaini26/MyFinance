@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/x509"
 	"database/sql"
 	"errors"
 	"net/url"
@@ -44,7 +45,18 @@ func poolSettings(dsn string) (*pgxpool.Config, error) {
 	if err != nil {
 		return nil, errors.New("invalid PostgreSQL configuration")
 	}
+	if ca := os.Getenv("DATABASE_CA_PEM"); ca != "" {
+		roots := x509.NewCertPool()
+		if cfg.ConnConfig.TLSConfig == nil || !roots.AppendCertsFromPEM([]byte(ca)) {
+			return nil, errors.New("invalid database CA configuration")
+		}
+		cfg.ConnConfig.TLSConfig.RootCAs = roots
+	}
 	cfg.MaxConns = 10
+	if os.Getenv("SYNC_PILOT") == "1" {
+		cfg.MaxConns = 3
+		cfg.ConnConfig.RuntimeParams["search_path"] = "myfinance_pilot"
+	}
 	cfg.MinConns = 0
 	cfg.MinIdleConns = 0
 	cfg.MaxConnLifetime = 5 * time.Minute

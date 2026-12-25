@@ -107,7 +107,11 @@ func TestSyncObservations(t *testing.T) {
 	if w.Code != 200 || strings.Contains(got, "private detail") || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("invalid metrics response")
 	}
-	for _, metric := range []string{"myfinance_sync_dead_letter_items 3\n", "myfinance_sync_duration_seconds_count 26\n", "myfinance_sync_errors_total 1\n", "myfinance_db_in_use 2\n"} {
+	for _, metric := range []string{
+		"myfinance_sync_dead_letter_items 3\n", "myfinance_sync_duration_seconds_count 26\n",
+		"myfinance_sync_recent_success_samples 25\n", "myfinance_sync_recent_success_p95_seconds ",
+		"myfinance_sync_errors_total 1\n", "myfinance_db_in_use 2\n",
+	} {
 		if !strings.Contains(got, metric) {
 			t.Fatalf("missing %q", metric)
 		}

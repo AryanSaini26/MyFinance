@@ -34,7 +34,7 @@ function complete(value, symbol, step, count, end) {
   );
 }
 
-function chart(value, seconds, mode) {
+function chart(value, seconds, mode, recovery) {
   return Response.json(
     { source: value.source, points: value.points },
     {
@@ -44,6 +44,7 @@ function chart(value, seconds, mode) {
             ? "public, max-age=" + seconds + ", must-revalidate"
             : "no-store",
         "X-Chart-Cache": mode,
+        ...(recovery ? { "X-Market-Recovery": recovery } : {}),
       },
     },
   );
@@ -84,6 +85,7 @@ export async function marketRoute(request, path) {
       current.value,
       Math.floor((current.expires - now) / 1000),
       "hit",
+      current.recovery,
     );
   }
 
@@ -104,9 +106,7 @@ export async function marketRoute(request, path) {
     );
 
   const expires = Math.min(end + step, ready + 900000);
-  charts.set(path, { value, expires, end, cachedAt: ready });
-  const response = chart(value, Math.floor((expires - ready) / 1000), "miss");
-  const cause = result.headers.get("X-Market-Recovery");
-  if (cause) response.headers.set("X-Market-Recovery", cause);
-  return response;
+  const recovery = result.headers.get("X-Market-Recovery");
+  charts.set(path, { value, expires, end, cachedAt: ready, recovery });
+  return chart(value, Math.floor((expires - ready) / 1000), "miss", recovery);
 }

@@ -1,15 +1,16 @@
 .demo7 {
-  --accent: #77ecc9;
-  --dim: #abc1cd;
-  --line: #263c49;
-  --ink: #f3f8f8;
+  --accent: var(--mf-action, #69dfc2);
+  --dim: var(--mf-muted, #a7b7c2);
+  --line: var(--mf-line, #2b3842);
+  --ink: var(--mf-text, #f1f5f7);
+  --surface: var(--mf-surface, #141d24);
+  --raised: var(--mf-raised, #1d2a33);
+  --selected: var(--mf-select, #183934);
+  --radius: var(--mf-panel-radius, 12px);
   color: var(--ink);
-  font:
-    1rem/1.5 -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
-  max-width: 1190px;
+  font: 1rem/1.5 var(--mf-font, Geist, system-ui, sans-serif);
+  max-width: 1280px;
+  letter-spacing: -.016em;
   margin: auto;
   padding: 8px clamp(8px, 2.5vw, 34px);
   font-variant-numeric: tabular-nums;
@@ -49,7 +50,7 @@
   font-size: 0.875rem;
   font-weight: 500;
   color: var(--accent);
-  background: #133c37;
+  background: var(--selected);
   padding: 5px 11px;
   border-radius: 25px;
 }
@@ -61,7 +62,7 @@
   text-underline-offset: 4px;
 }
 .demo7 .gold {
-  color: #ffcb8e;
+  color: var(--mf-warn, #f1c378);
 }
 .demo7 p,
 .demo7 small {
@@ -81,7 +82,7 @@
   margin: 0;
 }
 .demo7 h1 {
-  font-size: clamp(1.95rem, 4vw, 3.12rem);
+  font-size: clamp(1.7rem, 3.1vw, 2.55rem);
 }
 .demo7 h2 {
   font-size: 1.3rem;
@@ -99,11 +100,11 @@
 .demo7 button,
 .demo7 input[type="search"] {
   color: var(--ink);
-  background: #142634;
-  border: 1px solid #324957;
+  background: var(--raised);
+  border: 1px solid var(--line);
   font-size: 0.94rem;
   padding: 10px 16px;
-  border-radius: 10px;
+  border-radius: var(--mf-control-radius, 8px);
   min-height: 44px;
   max-width: 100%;
 }
@@ -116,15 +117,15 @@
   cursor: text;
 }
 .demo7 button:hover {
-  background: #203847;
+  background: var(--selected);
 }
 .demo7 :focus-visible {
-  outline: 3px solid #fac685;
+  outline: 3px solid var(--mf-focus, #94bfff);
   outline-offset: 2px;
 }
 .demo7 button.dSolid {
   background: var(--accent);
-  color: #092921;
+  color: var(--mf-canvas, #0d1318);
   font-weight: 650;
   border-color: var(--accent);
 }
@@ -149,7 +150,7 @@
   display: block;
   height: 5px;
   border-radius: 2px;
-  background: #283d4d;
+  background: var(--line);
   margin-bottom: 10px;
 }
 .demo7 .dTape .dDone {
@@ -163,9 +164,9 @@
   color: var(--accent);
 }
 .demo7 .dStory {
-  background: linear-gradient(115deg, #113532, #10272e);
-  border: 1px solid #25524b;
-  border-radius: 15px;
+  background: var(--selected);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   padding: 18px 22px;
   margin-top: 8px;
 }
@@ -173,7 +174,7 @@
   flex: 1 1 350px;
 }
 .demo7 .dStory p {
-  color: #c6dedc;
+  color: var(--ink);
   margin-bottom: 0;
 }
 .demo7 nav {
@@ -208,9 +209,9 @@
 }
 .demo7 .dStats > div,
 .demo7 article {
-  background: #0e1d29;
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--radius);
   padding: clamp(16px, 2.2vw, 26px);
   overflow-wrap: anywhere;
 }
@@ -230,11 +231,11 @@
   line-height: 1.2;
 }
 .demo7 .dStats > div:first-child {
-  background: linear-gradient(135deg, #173b3d, #0f232e);
+  background: var(--surface);
 }
 .demo7 .dStats span,
 .demo7 .dCash span {
-  color: #c7d9df;
+  color: var(--dim);
 }
 .demo7 .dStats small {
   margin: 0;
@@ -297,7 +298,7 @@
   position: sticky;
   top: 0;
   color: var(--dim);
-  background: #0e1d29;
+  background: var(--surface);
   z-index: 1;
 }
 .demo7 .dOptions {
@@ -308,7 +309,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #172d3c;
+  background: var(--raised);
   border-radius: 12px;
   padding: 12px;
   cursor: pointer;
@@ -374,28 +375,24 @@
   }
 }
 @font-face{font-family:Geist;src:url(/web-geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
-body:has(.demo7){background:#101615}
-.demo7{--accent:#75e1b9;--dim:#a9bab4;--line:#2b3836;--ink:#f2f7f5;font-family:Geist,system-ui,sans-serif;letter-spacing:-.016em}
 .demo7 .dBrand{display:flex;align-items:center;gap:9px}
 .demo7 .dBrand:before{content:"";width:28px;height:28px;background:url(/favicon.svg) center/contain no-repeat}
 .demo7 :is(h1,h2,h3){font-weight:560;letter-spacing:-.035em}
-.demo7 button{border-radius:9px;font-weight:500}
-.demo7 :is(article,.dStats>div){background: #181f1f;border-color:var(--line)}
+.demo7 button{font-weight:500}
 
 .demo7 :is(button,summary,a,input){touch-action:manipulation;min-height:42px}
 .demo7 :is(summary,a){display:inline-flex;align-items:center;cursor:pointer}
 .demo7 summary:before{content:"+";margin-right:8px;color:var(--accent)}
 .demo7 details[open]>summary:before{content:"−"}
-.demo7 :focus-visible{outline:3px solid #92ecd3;outline-offset:2px}
 .demo7 h1,.demo7 h2{text-wrap:balance}
-.demo7 button:hover,.demo7 a:hover,.demo7 summary:hover{color:#fff;background-color:#27443a}
-.demo7 .dStats{gap:0;border:1px solid var(--line);border-radius:16px;background:#17201e}
+.demo7 button:hover,.demo7 a:hover,.demo7 summary:hover{color:#fff;background-color:var(--selected)}
+.demo7 .dStats{gap:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
 .demo7 .dStats>div{border:none;border-radius:0;background:none;padding:18px 24px}
 .demo7 .dStats>div:first-child{background:none}
 .demo7 .dStats>div:first-child strong{color:var(--accent);font-weight:550}
 .demo7 .dStats>div+div{border-left:1px solid var(--line)}
 .demo7 .dStats strong{font-weight:510}
-.demo7 .receipt{margin:0 0 20px;padding:10px 16px;border-left:2px solid var(--accent);background:#162622}
+.demo7 .receipt{margin:0 0 20px;padding:10px 16px;border-left:2px solid var(--accent);background:var(--surface)}
 .demo7 .receipt summary{font-weight:560}
 .demo7 .dIntro small{font-weight:450}
 .demo7 .dTape button{min-height:48px}
@@ -426,4 +423,20 @@ body:has(.demo7){background:#101615}
   .demo7 .receipt :is(th,td){font-size:.82rem;padding:10px 4px;white-space:normal;overflow-wrap:normal}
   .demo7 .receipt td:not(:first-child){white-space:nowrap}
   .demo7 header a{font-size:.85rem}
+}
+
+/* The workspace supplies navigation. Keep replay controls and exports in the frame. */
+html.embedded:root { scroll-padding: 12px; }
+.embedded #household .demo7 > header,
+.embedded .household-links { display: none; }
+.embedded .demo7 {
+  padding: 0 clamp(12px, 2vw, 24px) 20px;
+}
+.embedded .dIntro { margin: 18px 0; }
+.embedded .dIntro h1 { font-size: clamp(1.35rem, 2.4vw, 1.8rem); }
+.embedded .dIntro p { font-size: .94rem; }
+.demo7 button.dSolid:hover { color: var(--ink); }
+@media (max-width: 440px) {
+  .embedded .dTape { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .embedded .dStory { padding: 12px; }
 }

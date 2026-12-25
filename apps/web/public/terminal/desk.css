@@ -2,21 +2,37 @@
   color-scheme: dark;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --chart: 53%;
-  --bg: #070a0e;
-  --panel: #0e1319;
-  --lift: #161e27;
-  --line: rgba(255, 255, 255, 0.09);
-  --line-strong: rgba(255, 255, 255, 0.16);
-  --text: #edf3f9;
-  --mut: #a6b4c3;
-  --up: #5be2be;
-  --down: #ff7c89;
-  --orange: #edb871;
-  --accent: var(--up);
-  --wash: #15312e;
+  /* Shared MyFinance roles. The terminal also runs as a standalone document. */
+  --mf-canvas: #0d1318;
+  --mf-surface: #141d24;
+  --mf-raised: #1d2a33;
+  --mf-line: #2b3842;
+  --mf-text: #f1f5f7;
+  --mf-muted: #a7b7c2;
+  --mf-action: #69dfc2;
+  --mf-select: #183934;
+  --mf-focus: #94bfff;
+  --mf-warn: #f1c378;
+  --mf-loss: #ff9099;
+  --mf-font: Geist, "Geist Sans", system-ui, sans-serif;
+  --mf-panel-radius: 12px;
+  --mf-control-radius: 8px;
+  --bg: var(--mf-canvas);
+  --panel: var(--mf-surface);
+  --lift: var(--mf-raised);
+  --line: var(--mf-line);
+  --line-strong: #3a4b57;
+  --text: var(--mf-text);
+  --mut: var(--mf-muted);
+  --up: var(--mf-action);
+  --down: var(--mf-loss);
+  --orange: var(--mf-warn);
+  --accent: var(--mf-action);
+  --wash: var(--mf-select);
 }
 body.light {
   color-scheme: light;
+  --mf-focus: #005da7;
   --bg: #f6f8fa;
   --panel: #fff;
   --lift: #edf2f6;
@@ -535,7 +551,7 @@ button.primary.sell:hover:enabled,
   background: var(--down);
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--mf-focus);
   outline-offset: 2px;
 }
 header {
@@ -984,7 +1000,7 @@ footer {
 dialog {
   background: var(--panel);
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--mf-panel-radius);
 }
 dialog h2 {
   padding-top: 4px;
@@ -1917,7 +1933,7 @@ header {
     var(--panel) 57%
   );
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--mf-panel-radius);
   margin-bottom: 10px;
 }
 #account-line {
@@ -1960,7 +1976,7 @@ header {
   gap: 10px;
 }
 .workspace section {
-  border-radius: 12px;
+  border-radius: var(--mf-panel-radius);
 }
 #instrument {
   font-size: clamp(17px, 1.55vw, 23px);
@@ -2403,7 +2419,7 @@ dialog.lens {
 
 /* Keep chart controls separate from session maintenance. */
 @font-face{font-family:Geist;src: url(/web-geist.woff2) format("woff2"), url(/assets/web-geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
-body,button,input,select,textarea,dialog{font-family:Geist,system-ui,sans-serif;letter-spacing:-.012em}
+body,button,input,select,textarea,dialog{font-family:var(--mf-font);letter-spacing:-.012em}
 header {
   min-height: 56px;
   background-color: color-mix(in srgb, var(--panel) 87%, transparent);
@@ -2415,12 +2431,12 @@ header {
   padding-block: 6px;
 }
 header #home{display:flex;align-items:center;gap:8px;letter-spacing:-.045em;font-weight:630;font-size:19px}
-header #search{background:var(--bg);color:var(--mut);border-color:var(--line)}
+header #search{background:var(--bg);color:var(--mut);border-color:var(--line);border-radius:var(--mf-control-radius)}
 header #feed{border-radius:6px;padding-inline:9px;font-weight:550;letter-spacing:.04em}
 header #connect,header .case{color:var(--accent);background:var(--wash);border-color:transparent;border-radius:8px}
 .headline{padding:16px 0;align-items:center}
 .headline h1{font-size:clamp(19px,1.8vw,26px);font-weight:575}
-.headline :is(#strategy-view,#map-view,#practice-view,#iv-open),.session-menu summary{color:var(--text);border-radius:8px;background:var(--panel);border:1px solid var(--line);padding:8px 12px;line-height:18px;font-size:13px;font-weight:470}
+.headline :is(#strategy-view,#map-view,#practice-view,#iv-open),.session-menu summary{color:var(--text);border-radius:var(--mf-control-radius);background:var(--panel);border:1px solid var(--line);padding:8px 12px;line-height:18px;font-size:13px;font-weight:470}
 .headline :is(#strategy-view,#map-view,#practice-view,#iv-open):hover,.session-menu summary:hover,.session-menu[open] summary{background:var(--lift)}
 .session-menu{position:relative;margin:0;padding:0;border:0;background:none}
 .session-menu summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;justify-content:center}
@@ -2437,7 +2453,7 @@ header #connect,header .case{color:var(--accent);background:var(--wash);border-c
 .workspace{gap:12px}
 .workspace section,.workspace .center{background:var(--panel);border-color:var(--line);box-shadow:none}
 .workspace h2,.workspace #instrument{font-weight:590;letter-spacing:-.022em}
-.workspace .right :is(input:not([type=range],[type=checkbox]),select){background-color:var(--bg);border-radius:7px;border:1px solid var(--line-strong);color:var(--text)}
+.workspace .right :is(input:not([type=range],[type=checkbox]),select){background-color:var(--bg);border-radius:var(--mf-control-radius);border:1px solid var(--line-strong);color:var(--text)}
 #watch button.chosen{box-shadow:inset 3px 0 var(--accent);background:var(--wash)}
 #heat button{border:0;border-radius:5px}
 #heat button.up{color:var(--up)}
@@ -2498,7 +2514,7 @@ body.light #place{color:white}
 
 .quick-jumps{display:none}
 :where(button,summary,input,select,a){touch-action:manipulation}
-body :is(button,select,summary,input,a,section[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body :is(button,select,summary,input,a,section[tabindex]):focus-visible{outline:2px solid var(--mf-focus);outline-offset:2px}
 section[tabindex]{scroll-margin-top:14px}
 dialog{overscroll-behavior:contain}
 body table{font-variant-numeric:tabular-nums}
@@ -2618,7 +2634,7 @@ body input[type="range"]::-moz-range-thumb {
 
 .workspace .right select:focus-visible, .bottom #grid:focus-visible {
   border-color: var(--accent);
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--mf-focus);
   outline-offset: 2px;
 }
 @media (max-width: 730px) {
@@ -2644,4 +2660,33 @@ body input[type="range"]::-moz-range-thumb {
   }
   .bottom nav button[aria-pressed=true] { border-bottom: 2px solid Highlight; }
   .workspace .right select:focus-visible, .bottom #grid:focus-visible { outline-color: Highlight; }
+}
+
+/* The host workspace already supplies navigation when it embeds Classic. */
+.embedded-terminal header :is(#home, .brand, .case) {
+  display: none;
+}
+@media (max-width: 730px) {
+  .embedded-terminal header #search {
+    grid-area: 1 / 1 / 2 / 3;
+    justify-self: stretch;
+    width: 100%;
+    max-width: none;
+    font-size: 13px;
+    gap: 8px;
+  }
+  .embedded-terminal header #feed { grid-area: 1 / 3; }
+  .embedded-terminal header #book { grid-area: 2 / 1; min-width: 0; }
+  .embedded-terminal header :is(#book-account, #connect) { grid-area: 2 / 2; }
+  .embedded-terminal header #theme { grid-area: 2 / 3; }
+}
+@media (max-width: 319px) {
+  .headline { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .headline :is(#strategy-view, #map-view, #practice-view, #iv-open) {
+    grid-column: span 2;
+    grid-row: auto;
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .center #change { white-space: normal; overflow-wrap: anywhere; }
 }

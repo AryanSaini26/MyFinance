@@ -20,7 +20,17 @@ The worker pages eight accounts at a time, shares each quote within a sweep and 
 
 The [public monitor](https://aryansaini.dev/myfinance/#status) separates scheduled requests from other traffic and reports the outstanding count, oldest wait and worker heartbeat. Monitor classification is informational. No public account IDs or trade details appear there. Traffic can wake the worker. GitHub provides a best-effort five-minute schedule and [can delay scheduled jobs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). See [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) and [row accounting](https://developers.cloudflare.com/d1/platform/pricing/).
 
+## Checking the deployed surfaces
+
+The [production smoke workflow](../../.github/workflows/myfinance-smoke.yml) checks the portfolio entry and standalone guest host independently. Each must serve its own workspace, report reachable storage and a passing budget retry, and return a timely order heartbeat, valid closed BTC windows, a fresh book and daily history. A failed host gets one retry. These checks create monitor traffic and can wake order processing.
+
+The schedule does not poll the optional Go pilot. For a release check, manually run the workflow with `check_replay` selected. This starts a separate job that can wake the worker. It requires a current receipt within 16 minutes, a revision, a bounded sample count and two transactions and ledger events after two deliveries. A historical result can help a visitor review an earlier run, but fails the freshness check. Practice health and the replay card load independently.
+
 ## Recovery and data boundaries
+
+Run `node scripts/test-outlook.mjs` from this directory with Node 24. The test creates a fresh SQLite database from the practice migrations, enables WAL, and backs up two fictional accounts and a worker heartbeat. It changes the source revision after the backup and closes the source. Two new files restored from the same backup must pass integrity checks and match the earlier account revisions, cash, holdings, next-check times and heartbeat. The test removes its own temporary directory. It accepts no database path or provider configuration.
+
+This checks local SQLite recovery. For a hosted recovery rehearsal, use a separate disposable D1 binding with fictional records, recover to a new binding, and verify the same invariants before testing a second order check. Record the backup timestamp, restore duration and any missing revisions. A local pass does not establish a hosted recovery time or data-loss bound.
 
 The offline suite restores snapshots of two fictional owners into a second in-memory database twice and compares revisions, ownership, orders, calendar entries, holdings and balances. It runs overlapping sweeps, checks that only the winning revision persists, and tests a cancellation during a quote fetch. It also exercises a feed outage and recovery. This is an application-level rehearsal. No live account or host backup was accessed.
 

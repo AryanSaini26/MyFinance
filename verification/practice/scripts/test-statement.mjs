@@ -92,4 +92,74 @@ assert.equal(after.months[month].expenses[1].id, later.months[month].expenses.at
 assert.equal(undoBatch(after, batch), after);
 assert.throws(() => postBatch(initial, month, { rows: [rows[0], { ...rows[1], amount: 0 }] }));
 assert.equal(initial.months[month].expenses.length, 0);
-console.log("Guest statements passed calendar, quoting, money, matching and atomicity checks.");
+// A C$1,300 debit against a reserved C$1,300 moves money exactly once.
+const planned = apply(blank(), {
+  type: "plan", month, income: 350000, goal: 60000, limits: kinds.map(() => 0),
+});
+const rent = { type: "bill", id: crypto.randomUUID(), month, day: month + "-01", amount: 130000, kind: 0 };
+const reserved = apply(planned, rent);
+const rentFile = "Date,Amount,Category\n2028-02-01,-1300,Housing";
+const debit = read(rentFile, reserved).rows[0];
+assert.throws(() => postBatch(reserved, month, { rows: [debit] }), /Choose a bill/);
+const match = { ...debit, billId: rent.id };
+const [settled, linked] = postBatch(reserved, month, { rows: [match] });
+assert.equal(settled.months[month].expenses[0].id, rent.id);
+assert.equal(settled.months[month].bills.length, 0);
+assert.deepEqual(linked.receipt.impact, {
+  before: { available: 160000, spent: 0, reserved: 130000 },
+  after: { available: 160000, spent: 130000, reserved: 0 },
+});
+assert.equal(linked.receipt.releasedCents, 130000);
+assert.equal(linked.receipt.rows[0].line, 2);
+assert.deepEqual(undoBatch(settled, linked), reserved);
+assert.throws(() => postBatch(reserved, month, { rows: [match, match] }), /one bill/);
+assert.throws(() => postBatch(settled, month, { rows: [match] }), /changed/);
+const paidFirst = apply(reserved, { type: "pay", id: rent.id, month });
+assert.deepEqual(paidFirst, settled);
+const again = read(rentFile, paidFirst).rows[0];
+assert.equal(again.matched, true);
+assert.throws(() => postBatch(paidFirst, month, { rows: [again] }), /Choose/);
+const [twice, deliberate] = postBatch(paidFirst, month, { rows: [{ ...again, choice: "purchase" }] });
+assert.equal(twice.months[month].expenses.length, 2);
+assert.deepEqual(undoBatch(twice, deliberate), paidFirst);
+const [both, separate] = postBatch(reserved, month, { rows: [{ ...debit, choice: "purchase" }] });
+assert.equal(both.months[month].bills.length, 1);
+assert.equal(separate.receipt.impact.after.available, 30000);
+assert.deepEqual(undoBatch(both, separate), reserved);
+const edited = apply(settled, { type: "amend", target: "expense", month, id: rent.id,
+  day: month + "-01", kind: 0, amount: 120000 });
+assert.equal(undoBatch(edited, linked), edited);
+const scheduled = apply(reserved, { type: "schedule", month, flow: {
+  opening: 0, pay: 350000, payday: month + "-02", every: 0,
+  rent: 0, rentDay: 1, weekly: 0, moving: 0, target: 0, transfer: 0, saveDay: 1, saved: 0,
+} });
+const [laterPay, proof] = postBatch(scheduled, month, { rows: [{ ...match, day: month + "-03" }] });
+assert.equal(proof.receipt.impact.before.low.cents, -130000);
+assert.equal(proof.receipt.impact.after.low.cents, 0);
+assert.equal(proof.receipt.impact.after.available, 160000);
+assert.deepEqual(undoBatch(laterPay, proof), scheduled);
+const dual = apply(reserved, { ...rent, id: crypto.randomUUID(), day: month + "-03" });
+const [dualPaid, bothLinks] = postBatch(dual, month, { rows: [
+  { ...match, billId: dual.months[month].bills[1].id }, match,
+] });
+assert.deepEqual(undoBatch(dualPaid, bothLinks), dual);
+const withOther = postExpenses(settled, month, [debit]);
+const restored = undoBatch(withOther, linked);
+assert.equal(restored.months[month].expenses[0].id, withOther.months[month].expenses[1].id);
+assert.deepEqual(restored.months[month].bills, reserved.months[month].bills);
+const transfers = [cash,
+  "2028-02-02,INTERNAL_TRANSFER_OUT,Account,-300,700,CAD",
+  "2028-02-03,TRANSFER_OUT,Account,-50,650,CAD",
+  "2028-02-04,CREDIT_CARD_PAYMENT,Payment,-50,600,CAD",
+].join("\n");
+const moved = read(transfers);
+assert.equal(moved.rows.length, 0);
+assert.equal(moved.excluded["transfer or card payment"], 3);
+assert.equal(moved.differences.CAD, 0);
+const uncertain = read("Date,Description,Amount\n2028-02-04,Interac e-transfer to Cafe,-25").rows[0];
+assert.equal(uncertain.uncertain, true);
+assert.throws(() => postBatch(planned, month, { rows: [uncertain] }), /Choose/);
+const [confirmed] = postBatch(planned, month, { rows: [{ ...uncertain, choice: "purchase" }] });
+assert.equal(confirmed.months[month].expenses[0].amount, 2500);
+assert.ok(!JSON.stringify(uncertain).includes("Cafe"));
+console.log("Guest statements passed calendar, quoting, money, bill matching, transfers and atomicity checks.");

@@ -179,7 +179,7 @@ func (p *pilot) routes(db *sql.DB) *http.ServeMux {
 	mux := http.NewServeMux()
 	registerProbes(mux, db.PingContext)
 	if key := os.Getenv("SYNC_SERVICE_SECRET"); len(key) >= 32 {
-		mux.HandleFunc("GET /metrics", internal(key, p.obs.metrics(db.Stats, deadLetterCount(db))))
+		mux.HandleFunc("GET /metrics", internal(key, p.obs.metrics(db.Stats, queueStats(db))))
 	}
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

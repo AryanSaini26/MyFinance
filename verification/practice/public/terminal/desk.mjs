@@ -14,6 +14,7 @@ import {
   reserved,
   expire,
 } from "./engine.mjs";
+document.documentElement.classList.toggle("embedded-terminal", window.self !== window.top);
 const $ = (id) => document.getElementById(id),
   all = (q) => [...document.querySelectorAll(q)],
   cash = (c) =>
@@ -735,7 +736,7 @@ function chart(h) {
   view = { b, x, y, w, H, dx, hi, lo, base, label, path };
   inspect(cursorBar);
   attachRange(el, {
-    key:[s,key(),step].join("/"), values:b.map(t=>t.c/100), times:b.map(t=>t.t),
+    key:[s,key(),step].join("/"), values:b.map(t=>t.c/100), times:b.map(t=>t.end),
     x, y:i=>y(b[i].c), cursor:()=>cursorBar ?? b.length-1, label:"Midpoint"
   });
 }
@@ -764,7 +765,8 @@ function inspect(i, py) {
         '" height="20" rx="3" fill="var(--text)"/>' +
         label(w + 16, Y + 4, (view.level / 100).toFixed(2), "var(--bg)");
   $("ohlc").textContent =
-    (cursorBar === null ? "" : time(bar.t) + " · ") +
+    (cursorBar === null ? "" : time(bar.t) +
+      (bar.end !== bar.t ? " – " + time(bar.end) : "") + " · ") +
     ["o", "hi", "lo", "c"]
       .map((k) => k[0].toUpperCase() + " " + (bar[k] / 100).toFixed(2))
       .join("   ") +

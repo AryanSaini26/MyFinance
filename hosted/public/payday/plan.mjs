@@ -1,4 +1,9 @@
 import { example, forecast, validate } from "./model.mjs";
+// Keep the controls, and let the enclosing workspace supply the product header.
+if (new URLSearchParams(location.search).get("embedded") === "1") {
+  document.documentElement.classList.add("embedded");
+  document.querySelector(".actions").append(document.getElementById("share"));
+}
 const $ = (id) => document.getElementById(id);
 const currency = new Intl.NumberFormat("en-CA", {
   style: "currency",
@@ -98,24 +103,24 @@ function draw({ days, events, low }, start) {
       ". See the table for all changes.",
   );
   $("chart").innerHTML =
-    '<defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#60e2bb" stop-opacity=".22"/><stop offset="1" stop-color="#60e2bb" stop-opacity=".01"/></linearGradient></defs>' +
+    '<defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="var(--mint)" stop-opacity=".22"/><stop offset="1" stop-color="var(--mint)" stop-opacity=".01"/></linearGradient></defs>' +
     [0, 1, 2, 3, 4, 5, 6, 7, 8]
-      .map((n) => '<path stroke="#263936" d="M' + x(n * 7) + ' 8 V164"/>')
+      .map((n) => '<path stroke="var(--edge)" d="M' + x(n * 7) + ' 8 V164"/>')
       .join("") +
     '<path fill="url(#fade)" d="' +
     curve +
-    ' V164 H6 Z"/><path stroke="#849991" stroke-dasharray="5 6" d="M6 ' +
+    ' V164 H6 Z"/><path stroke="var(--mute)" stroke-dasharray="5 6" d="M6 ' +
     y(0) +
     'H590"/>' +
-    '<path fill="none" stroke="#67e3bc" stroke-width="3" stroke-linejoin="round" d="' +
+    '<path fill="none" stroke="var(--mint)" stroke-width="3" stroke-linejoin="round" d="' +
     curve +
     '"/>' +
     '<circle cx="' +
     marker +
     '" cy="' +
     y(low.balance) +
-    '" r="6" stroke="#0d1b19" stroke-width="2" fill="' +
-    (low.balance < 0 ? "#ffb794" : "#effff6") +
+    '" r="6" stroke="var(--surface)" stroke-width="2" fill="' +
+    (low.balance < 0 ? "var(--loss)" : "var(--ink)") +
     '"/>' +
     [0, 14, 28, 42, 55]
       .map(
@@ -124,7 +129,7 @@ function draw({ days, events, low }, start) {
           x(n * 14) +
           '" y="197" text-anchor="' +
           (n === 0 ? "start" : n === 4 ? "end" : "middle") +
-          '" fill="#b4c8c3" font-size="19">' +
+          '" fill="var(--mute)" font-size="19">' +
           short(days[i].date) +
           "</text>",
       )

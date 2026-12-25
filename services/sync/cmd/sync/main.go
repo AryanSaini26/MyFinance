@@ -130,7 +130,7 @@ func main() {
 		}
 	}()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /metrics", internal(secret, obs.metrics(database.Stats, deadLetterCount(database))))
+	mux.HandleFunc("GET /metrics", internal(secret, obs.metrics(database.Stats, queueStats(database))))
 	mux.Handle("POST /replay", replay.Handler(database, secret))
 	uuid := regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
 	registerProbes(mux, database.PingContext)

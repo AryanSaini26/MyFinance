@@ -1,4 +1,4 @@
-import { chartHistory } from "./candles.mjs";
+import { chartHistory, closeSummary } from "./candles.mjs";
 import { mini } from "./strategies.mjs";
 const art = {
   BTC: [
@@ -59,21 +59,25 @@ export function ribbons() {
     "</svg>"
   );
 }
-export function drawTape(symbol, points) {
+export function drawTape(symbol, series) {
   const box = document.getElementById("mini" + symbol);
-  if (!box || !points?.length) return;
-  const prices = points.map((p) => p[1]),
-    delta = prices.at(-1) / prices[0] - 1;
+  if (!box) return;
+  if (!series || series.symbol !== symbol) {
+    box.textContent = "—";
+    box.removeAttribute("title");
+    return;
+  }
+  const prices = series.points.map((p) => p[1]);
+  const { market, span, end, delayed, expires, percent, change } = closeSummary(series);
+  const late = delayed || expires <= Date.now();
+  const tone = late ? "var(--sub)" : change >= 0 ? "#65e5b3" : "#ff8192";
+  box.title = `${market} · ${span} to ${new Date(end).toLocaleString()}`;
   box.innerHTML =
-    mini(prices, delta >= 0 ? "#65e5b3" : "#ff8192") +
-    '<em style="color:' +
-    (delta >= 0 ? "#65e5b3" : "#ff8192") +
-    '">' +
-    (delta >= 0 ? "+" : "") +
-    (delta * 100).toFixed(2) +
-    "%</em>";
+    mini(prices, tone) +
+    `<em style="color:${tone}">${late ? "Delayed" : percent}</em>`;
+  box.querySelector("em").setAttribute("aria-label", box.textContent + " · " + box.title);
 }
-export function tape(symbol, period) {
+export function tape(symbol, period, venueFor) {
   const abort = new AbortController();
   let pending = false;
   async function refresh() {
@@ -85,10 +89,10 @@ export function tape(symbol, period) {
       await new Promise((resolve) => setTimeout(resolve, 370));
       if (abort.signal.aborted || document.hidden) break;
       try {
-        const data = await chartHistory(s, period, abort.signal);
-        if (!abort.signal.aborted) drawTape(s, data.points);
+        const data = await chartHistory(s, period, abort.signal, Date.now(), venueFor(s));
+        if (!abort.signal.aborted) drawTape(s, data);
       } catch {
-        if (!abort.signal.aborted) box.textContent = "—";
+        if (!abort.signal.aborted) drawTape(s, null);
       }
     }
     pending = false;
@@ -180,9 +184,6 @@ export function visualize(series, mode) {
         "</span>",
     )
     .join("");
-  document.getElementById("movement").textContent =
-    (delta >= 0 ? "+" : "") + (100 * delta).toFixed(2) + "%";
-  document.getElementById("movement").style.color = tone;
   document.getElementById("candles").disabled = !has;
   document
     .getElementById("candles")

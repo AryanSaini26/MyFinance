@@ -83,13 +83,15 @@ export function skipReason(o, q, fills, now = Date.now()) {
 export function free(state, symbol) {
   const p = portfolio(state.fills);
   let cash = p.cash,
+    pending = 0,
     units = p.holdings[symbol]?.units || 0;
   for (const o of state.orders || [])
     if (open(o)) {
+      pending++;
       if (o.side === "buy") cash -= o.reserve;
       else if (o.symbol === symbol) units -= o.units;
     }
-  return { cash, units };
+  return { cash, units, total: p.cash, reserved: p.cash - cash, pending };
 }
 export function submit(state, a, q, now) {
   const { side, id, symbol, units, source, kind, limit, stop } = a;

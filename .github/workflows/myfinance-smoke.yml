@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
   workflow_dispatch:
+    inputs:
+      check_replay:
+        description: Also check the optional synthetic Go replay (may wake the worker)
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -20,19 +25,22 @@ jobs:
       - name: Check deployed UI, storage, order monitor and market contracts
         run: |
           python3 - <<'PY'
-          import json, math, time, urllib.request
+          import json, math, re, time, urllib.request
+          from concurrent.futures import ThreadPoolExecutor
           from datetime import datetime, timezone, timedelta
-          def read(path):
-              req = urllib.request.Request('https://aryansaini.dev' + path, headers={'X-MyFinance-Check': 'scheduled'})
-              with urllib.request.urlopen(req, timeout=10) as r:
-                  assert r.status == 200
-                  data = r.read(350000)
-                  return json.loads(data) if path.startswith('/api/') else data.decode()
-          def check():
-              page=read('/myfinance/')
+          def check(host, entry):
+              def read(path):
+                  req = urllib.request.Request(host + path, headers={'X-MyFinance-Check': 'scheduled'})
+                  with urllib.request.urlopen(req, timeout=10) as r:
+                      assert r.status == 200 and r.geturl().startswith(host + '/'), 'unexpected host'
+                      data = r.read(350000)
+                      return json.loads(data) if path.startswith('/api/') else data.decode()
+              page = read(entry)
               assert all(f'id="{name}"' in page for name in ('strategies','budget','markets','performance','overview')), 'missing workspace'
               health = read('/api/practice-health')
               assert health['store'] == 'reachable', 'storage'
+              assert health.get('replayOK') is True, 'budget retry invariant'
+              assert re.fullmatch('[0-9a-f]{40}', health['revision']), 'missing practice revision'
               watch = health['watch']
               assert watch['status'] == 'healthy', 'order monitor is ' + watch['status']
               assert abs(time.time() - watch['beat']/1000) < 1800, 'heartbeat delayed'
@@ -48,14 +56,48 @@ jobs:
               rows = read('/api/closes/BTC')['rows']
               assert len(rows) == 204 and all(math.isfinite(r['p']) and r['p'] > 0 for r in rows), 'bad series'
               assert rows[-1]['d'] == str(datetime.now(timezone.utc).date()-timedelta(days=1)), 'missing daily close'
-          try:
-              check()
-          except Exception:
-              time.sleep(15)
-              try:
-                  check()
-              except Exception:
-                  print('::error::MyFinance production incident. Review https://aryansaini.dev/myfinance/#status')
-                  raise
-          print('Production contract passed.')
+          def probe(host, entry):
+              for attempt in range(2):
+                  try:
+                      check(host, entry)
+                      print('Production contract passed', host)
+                      return True
+                  except Exception as error:
+                      if not attempt:
+                          time.sleep(15)
+                      else:
+                          print(f'::error::Check {host}{entry}#status ({error})')
+                          return False
+          with ThreadPoolExecutor(max_workers=2) as pool:
+              jobs = [pool.submit(probe, host, entry) for host, entry in (
+                  ('https://aryansaini.dev', '/myfinance/'),
+                  ('https://myfinance.aryansaini.dev', '/'),
+              )]
+              assert all([job.result() for job in jobs]), 'production contract failed'
+          PY
+  replay:
+    # A scheduled monitor would keep a sleeping pilot awake.
+    if: github.event_name == 'workflow_dispatch' && inputs.check_replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Require a fresh synthetic receipt independently of practice health
+        run: |
+          python3 - <<'PY'
+          import json, re, time, urllib.request
+          from datetime import datetime
+          url = 'https://myfinance.aryansaini.dev/api/sync-receipt'
+          with urllib.request.urlopen(url, timeout=10) as response:
+              assert response.status == 200 and response.geturl() == url
+              assert response.headers.get('X-Replay-State') == 'current', 'historical or missing receipt'
+              r = json.loads(response.read(4096))
+          assert r['mode'] == 'synthetic' and r['ok'] is True
+          assert re.fullmatch('[0-9a-f]{40}', r['sha'])
+          checked = datetime.fromisoformat(r['checked_at'].replace('Z', '+00:00'))
+          assert checked.tzinfo and -60 <= time.time() - checked.timestamp() <= 960, 'stale or future receipt'
+          assert all(type(r[k]) is int and r[k] >= 0 for k in (
+              'samples', 'p95_ms', 'uptime_seconds', 'deliveries', 'transactions', 'ledger_events', 'duplicates'))
+          assert 2 <= r['samples'] <= 128
+          assert (r['deliveries'], r['transactions'], r['ledger_events'], r['duplicates']) == (2, 2, 2, 0)
+          print('Verified synthetic replay', r['sha'], r['checked_at'])
           PY

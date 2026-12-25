@@ -1,0 +1,215 @@
+"""Offline checks for cash reservations, instrument choices and close timestamps."""
+from pathlib import Path
+from datetime import datetime, timezone
+from urllib.parse import urlsplit
+from playwright.sync_api import expect
+
+exec(Path('scripts/account-ui.py').read_text().split("with sync_playwright()")[0])
+
+# Keep the clock and provider fixtures aligned even across a real 15-minute close.
+end = 1_800_000_000_000
+stamp = end + 120000
+stocks = ["AAPL", "NVDA", "MSFT", "TSLA", "AMZN"]
+
+
+def fixtures(route):
+    url = urlsplit(route.request.url)
+    if url.path.startswith("/api/closes/"):
+        day = stamp // 86400000
+        return route.fulfill(json=dict(
+            symbol=url.path.split("/")[-1], source="Kraken", rows=[
+                dict(d=datetime.fromtimestamp((day+i-204)*86400, timezone.utc).date().isoformat(),
+                     p=90000 + i*30 + math.sin(i/9)*5000) for i in range(204)
+            ],
+        ))
+    if not url.path.startswith("/api/markets/"):
+        return serve(route)
+    symbol, kind = url.path.split("/")[-2:]
+    source = "trade[XYZ]" if symbol in stocks else "Hyperliquid"
+    if kind == "book":
+        return route.fulfill(json=dict(
+            symbol=symbol, source=source, at=stamp, bid=90999000000, ask=91000000000,
+            buySize=3000000, sellSize=3000000,
+        ))
+    if symbol == "AVAX" or outage:
+        return route.fulfill(status=429, json={})
+    mixed = symbol == "BTC" and not url.query
+    count, step = {"1D": (96, 900000), "1W": (168, 3600000), "1M": (180, 14400000)}[kind]
+    return route.fulfill(
+        headers={"X-Market-Recovery": "timeout"} if mixed else {},
+        json=dict(source="Kraken" if mixed else source,
+                  points=[[stamp // step * step - (count-1-i)*step, 92000-20*i] for i in range(count)]),
+    )
+
+
+def check_cash(page, selector, cash, reserved, available):
+    expect(page.locator(selector + " strong")).to_have_text([cash, reserved, available])
+
+
+def buy(page, qty, limit=False):
+    if limit:
+        page.select_option("#orderType", "limit")
+        page.fill("#limitPx", "90000")
+    page.fill("#qty", qty)
+    page.click("#reviewOrder")
+    page.click("#confirm")
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+    for width in (320, 390, 768, 1440):
+        page = browser.new_page(viewport={"width": width, "height": 900})
+        page.set_default_timeout(5500)
+        outage = False
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.route("**/*", fixtures)
+        page.add_init_script(f"window.now = {stamp}; Date.now = () => window.now;")
+        page.add_init_script("window.WebSocket = class { constructor() { throw Error() } }")
+
+        def fits():
+            assert not errors, errors
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, page.url)
+
+        def go(path):
+            page.goto(base + "/myfinance/#" + path)
+
+        # Explicit unsupported symbols must never open an unrelated ticket or chart.
+        go("markets/SPY/1D")
+        expect(page.locator("#unavailableMarket")).to_contain_text("SPY")
+        expect(page.locator("#reviewOrder")).to_have_count(0)
+        fits()
+        page.click('#unavailableMarket a[href="#stocks/SPY"]')
+        expect(page.locator("#listing")).to_have_value("SPY")
+        page.press("#lookup", "Enter")
+        expect(page.locator("#listing")).to_have_value("SPY")
+        go("stocks/QQQQ")
+        expect(page.locator("#unavailableMarket")).to_contain_text("QQQQ")
+        expect(page.locator("#widget")).to_have_count(0)
+        go("stocks")
+        expect(page.locator("#listing")).to_have_value("AAPL")
+        expect(page.locator("#marketNav a").first).to_have_attribute("href", "#stocks/AAPL")
+        go("markets/eth/1w")
+        expect(page.locator(".assets [aria-current] b")).to_have_text("ETH")
+        expect(page.locator("#movement")).to_contain_text("6d 23h")
+        page.click(".switches [aria-current]")
+        expect(page.locator("#markets")).to_have_attribute("href", "#markets/ETH/1W")
+        page.click('#marketNav [href="#performance"]')
+        page.click(".start-invest .cta")
+        expect(page.locator(".assets [aria-current] b")).to_have_text("ETH")
+        page.click('#marketNav [href="#strategies/ETH"]')
+        expect(page.locator(".tradeLink")).to_have_attribute("href", "#markets/ETH/1M")
+        page.locator("#marketNav a").first.click()
+        expect(page.locator("#movement")).to_contain_text("6d 23h")
+        go("markets/NVDA/1M")
+        page.click(".switches [aria-current]")
+        expect(page.locator("#movement")).to_contain_text("29d 20h")
+        go("markets/SOL/1D")
+        page.click('#marketNav [href="#strategies/SOL"]')
+        expect(page.locator("#desk")).to_have_attribute("data-page", "strategies")
+        expect(page.locator(".strategy-choices")).to_contain_text("SOL")
+        expect(page.locator(".tradeLink")).to_have_count(0)
+        fits()
+
+        go("markets")
+        expect(page.locator("#mark")).to_have_text("$90,999.50")
+        expect(page.locator("#seriesname")).to_contain_text("Kraken spot")
+        expect(page.locator("#chartStatus")).to_contain_text("Orders use Hyperliquid perpetual")
+        expect(page.locator("#movement")).to_be_empty()
+        page.click("#lineMode")
+        expect(page.locator("#movement")).to_be_empty()
+        page.fill("#qty", "0.01")
+        expect(page.locator("#reviewOrder")).to_be_enabled()
+        page.evaluate("window.now += 13000")
+        expect(page.locator("#reviewOrder")).to_be_disabled()
+        expect(page.locator("#mark")).to_have_text("—")
+        page.evaluate("window.now -= 13000")
+        expect(page.locator("#reviewOrder")).to_be_enabled()
+        fits()
+
+        buy(page, "0.1", limit=True)
+        expect(page.locator("#resting .order-reserve")).to_have_text("Reserved US$9,004.50")
+        expect(page.locator("#available")).to_have_text("$995.50")
+        check_cash(page, "#marketCash", "$10,000.00", "$9,004.50", "$995.50")
+        page.click("#performance")
+        expect(page.locator(".start-invest h2")).to_have_text("$995.50 ready to invest")
+        check_cash(page, "#performanceCash", "$10,000.00", "$9,004.50", "$995.50")
+        fits()
+        page.click("#performanceCash a")
+        page.click("#resting [data-drop]")
+        page.click("#confirm")
+        expect(page.locator("#resting")).to_contain_text("cancelled")
+        page.click("#performance")
+        check_cash(page, "#performanceCash", "$10,000.00", "$0.00", "$10,000.00")
+        page.click("#markets")
+        buy(page, "0.01")
+        expect(page.locator("#movement")).to_have_text("-2.07% · 23h 45m")
+        buy(page, "0.01", limit=True)
+        check_cash(page, "#marketCash", "$9,089.54", "$900.45", "$8,189.09")
+        page.click("#performance")
+        check_cash(page, "#performanceCash", "$9,089.54", "$900.45", "$8,189.09")
+        fits()
+
+        for symbol in ["SOL", "LINK", "AVAX", *stocks]:
+            go("markets/" + symbol + "/1D")
+            expect(page.locator(".assets [aria-current] b")).to_have_text(symbol)
+            expect(page.locator(".strategy-choices")).to_contain_text(symbol)
+            assert page.locator(".strategy-choices a").evaluate_all(
+                "links => links.map(a => a.hash)"
+            ) == ["#strategies/BTC", "#strategies/ETH"]
+            if symbol == "AVAX":
+                expect(page.locator("#plot")).to_contain_text("Price history unavailable")
+                page.fill("#qty", "0.01")
+                expect(page.locator("#reviewOrder")).to_be_enabled()
+            fits()
+        for symbol in ["SPY", "META"]:
+            go("stocks/" + symbol)
+            page.click("#chooseContract")
+            assert page.url.endswith("#stocks/" + symbol)
+            expect(page.locator("#contracts")).to_contain_text(symbol)
+            expect(page.locator("#contracts a")).to_have_text(stocks)
+            fits()
+        page.click('#contracts a[href="#markets/NVDA/1D"]')
+        expect(page.locator("#marketBasis")).to_contain_text("trade[XYZ] perpetual")
+        go("markets/ETH/1D")
+        expect(page.locator(".launch")).to_have_attribute("href", "#strategies/ETH")
+        expect(page.locator("#movement")).to_have_text("-2.07% · 23h 45m")
+        outage = True
+        page.evaluate("window.now += 900000")
+        go("markets/SOL/1D")
+        expect(page.locator("#miniETH em")).to_have_text("Delayed")
+        go("markets/ETH/1D")
+        expect(page.locator("#chartStatus")).to_contain_text("Delayed chart")
+        expect(page.locator("#movement")).to_be_empty()
+        fits()
+
+        go("classic")
+        expect(page.locator("#classic")).to_have_attribute("aria-current", "page")
+        expect(page.locator("#marketNav [aria-current]")).to_have_count(0)
+        classic = page.frame_locator(".classic-view")
+        expect(classic.locator("#watch button").first).to_be_visible()
+        expect(classic.locator("#home")).to_be_hidden()
+        expect(classic.locator(".case")).to_be_hidden()
+        for control in ("search", "book", "book-account", "theme", "feed"):
+            expect(classic.locator("#" + control)).to_be_visible()
+        assert classic.locator("html").evaluate("el => el.scrollWidth <= el.clientWidth")
+        fits()
+
+        # The first two five-tick closes in the synthetic AAPL book are at
+        # seconds 05 and 10. Seconds 01 and 06 are the opens.
+        page.goto(base + "/terminal/")
+        expect(page.locator("#home")).to_be_visible()
+        if width >= 1440:
+            expect(page.locator(".case")).to_be_visible()
+        page.click("#pause")
+        chart = page.locator("#chart")
+        chart.evaluate("""el => {
+            for (let i = 0; i < 75; i++)
+                el.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowLeft"}));
+        }""")
+        chart.press("Shift+ArrowRight")
+        expect(page.locator(".range-measure")).to_contain_text("14:30:05 → 2026-01-05 14:30:10 UTC")
+        fits()
+        page.close()
+        print(width, "cash, venue, symbol handoffs and grouped closes passed", flush=True)
+    browser.close()

@@ -29,6 +29,12 @@ jobs:
           python scripts/review-ui.py
           python scripts/advanced-ui.py
           python scripts/range-ui.py
+          python scripts/outlook-ui.py
+          python scripts/market-identity-ui.py
+          python scripts/workspace-ui.py
+          python scripts/studio-ui.py
+          python scripts/account-ui.py
+          python scripts/test-iex.py
   hosted:
     runs-on: ubuntu-latest
     timeout-minutes: 15

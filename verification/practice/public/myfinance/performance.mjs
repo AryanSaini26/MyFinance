@@ -7,11 +7,24 @@ import {
   windowFor,
 } from "./returns.mjs";
 import { fresh, gross } from "./ledger.mjs";
+import { free } from "./orders.mjs";
 const fmt = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
 });
 const money = (c) => (c === null ? "—" : fmt.format(c / 100));
+// Derive all three figures from the same ledger snapshot as the order ticket.
+export function paperFunds(id, funds) {
+  const { cash, reserved, total, pending } = funds;
+  const orders = pending === 1 ? "1 open order" : pending + " open orders";
+  const row = (name, amount) =>
+    `<div class="return-row"><span>${name}</span><strong>${money(amount)}</strong></div>`;
+  return `<div class="paper-funds" id="${id}" role="group" aria-label="Paper cash in USD">
+    ${row("Cash · USD", total)}
+    ${row(pending ? `<a href="#history">Reserved · ${orders}</a>` : "Reserved", reserved)}
+    ${row("Available", cash)}
+  </div>`;
+}
 const pct = (n) =>
   n === null
     ? "—"
@@ -71,12 +84,17 @@ function chart(data) {
     ${point.value !== null ? `<circle cx="${sx(point.t)}" cy="${sy(point.value)}" fill="var(--accent)" r="5"/>` : ""}</svg>
     <div class="flow-axis"><span>${day(rows[0].t)}</span><span>${day(point.t)}</span></div>`;
 }
-export function performanceView(root, { state, rows, period, commit, dirty }) {
+export function performanceView(root, { state, rows, period, commit, dirty, marketRoute = "#markets" }) {
+  const funds = free(state);
+  const balances = paperFunds("performanceCash", funds);
   if (!rows.length) {
     root.innerHTML = `<section class="start-invest"><span class="eyebrow">USD · Practice account</span>
-    <h2>${money(1000000)} ready to invest</h2>
-    <p>Record a reason for your first paper buy. Track the result against buying and holding that asset, including fees.</p>
-    <a class="cta" href="#markets">Practise a trade</a> <a href="#replay">Try six historical decisions</a></section>`;
+    <h2>${money(funds.cash)} ready to invest</h2>
+    ${balances}
+    <p>No completed trades. ${funds.pending
+      ? "Open buy orders reserve cash for the purchase and its fee. Review or cancel them in Trade history."
+      : "After your first paper buy, compare your results with buying and holding that asset, including fees."}</p>
+    <a class="cta" href="${marketRoute}">${marketRoute.startsWith("#stocks") ? "Research stocks" : "Practise a trade"}</a> <a href="#replay">Try six historical decisions</a></section>`;
     return () => {};
   }
   root.innerHTML = `<section class="flow-wrap perf-grid"><div class="flow-main">
@@ -90,7 +108,7 @@ export function performanceView(root, { state, rows, period, commit, dirty }) {
       .join("")}</div></div>
     <div id="accountPlot"><p>Checking each instrument…</p></div>
     <label class="srlabel" for="point">Inspect a data point</label><input id="point" name="point" type="range" min="0" step="1" max="0" value="0" disabled>
-    <p class="flow-note" id="pointLabel"></p></div><div id="returns" class="flow-side"></div></section>
+    <p class="flow-note" id="pointLabel"></p></div><div class="flow-side"><h3>All time · USD</h3>${balances}<div id="returns"></div></div></section>
     <p class="flow-note" id="returnNote" role="status"></p>
     <details class="dates-editor"><summary>How to read these returns</summary><p>The account starts with US$10,000. The comparison invests the same starting value in your first asset at the first fill price, or at the opening sample for a shorter window. Both include a 0.05% entry fee. Your trades also include sale fees. Cash earns no interest.</p>
     <p>Closed candles mark earlier positions every ${period === "1D" ? "15 minutes" : period === "1W" ? "hour" : "4 hours"}. A month spans 30 days. Current estimates use the bid on the original market, before selling fees. A quote from a different venue cannot substitute. Drawdown uses sampled account peaks. No funding, tax, deposits or dividends. The chart omits missing prices.</p></details>
@@ -167,8 +185,6 @@ export function performanceView(root, { state, rows, period, commit, dirty }) {
       `<strong class="net-value">${money(r.equity)}</strong>
       <div class="legend-bar"><span>Portfolio ${pct(r.change)}</span><span>Buy &amp; hold ${rows[0].symbol} ${pct(r.benchmark)}</span></div>${chart(r)}`;
     el("returns").innerHTML =
-      "<h3>All time · USD</h3>" +
-      stat("Cash", money(rows.at(-1).cash)) +
       stat("Realized", money(r.realized)) +
       stat("Unrealized", money(r.unrealized)) +
       stat("Fees paid", money(r.fees)) +

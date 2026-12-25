@@ -1,7 +1,9 @@
 // Offline release contracts. No persistent fixtures, user records or external calls.
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
-import { readFileSync, readdirSync } from "node:fs";
+import { backup, DatabaseSync } from "node:sqlite";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { apply, blank, portfolio, quote } from "../public/myfinance/ledger.mjs";
 import { pinned, match, skipReason } from "../public/myfinance/orders.mjs";
 import { example, project } from "../public/myfinance/cashflow.mjs";
@@ -236,8 +238,8 @@ assert.equal(moved.months[month].bills.length, 59);
 assert.equal(moved.months["2027-06"].expenses[0].day, pay.paidOn);
 assert.throws(() => apply(moved, pay));
 
-function dbFixture() {
-  const db = new DatabaseSync(":memory:");
+function dbFixture(path = ":memory:") {
+  const db = new DatabaseSync(path);
   for (const f of readdirSync("drizzle")
     .filter((f) => f.endsWith(".sql"))
     .sort())
@@ -272,6 +274,46 @@ const insert = (db, id, s, ts) =>
     .run(id, uuid(), JSON.stringify(s), ts);
 const getAll = (db) =>
   db.prepare("SELECT * FROM practice_accounts ORDER BY owner").all();
+// Exercise SQLite's backup API while writes are in the WAL. Use only a
+// generated directory, fictional records and the checked-in practice schema.
+{
+  const dir = mkdtempSync(join(tmpdir(), "practice-recovery-"));
+  const handles = new Set();
+  const track = db => { handles.add(db); return db; };
+  try {
+    const live = track(dbFixture(join(dir, "live.sqlite")).db);
+    live.exec("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0");
+    insert(live, "a", { ...saved, months: active.months }, 0);
+    insert(live, "b", { ...acct, months: moved.months }, at);
+    live.prepare("INSERT INTO practice_watch(id,lease,beat) VALUES(1,0,?)").run(at);
+    const expected = getAll(live);
+    const file = join(dir, "backup.sqlite");
+    await backup(live, file);
+    live.exec("UPDATE practice_accounts SET revision='after-backup' WHERE owner='a'");
+    assert.notDeepEqual(getAll(live), expected);
+    live.close();
+    const copy = track(new DatabaseSync(file, { readOnly: true }));
+    for (const n of [1, 2]) {
+      const destination = join(dir, "restore-" + n + ".sqlite");
+      await backup(copy, destination);
+      const restored = track(new DatabaseSync(destination));
+      assert.equal(restored.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
+      assert.deepEqual(restored.prepare("PRAGMA foreign_key_check").all(), []);
+      assert.deepEqual(getAll(restored), expected);
+      assert.equal(restored.prepare("SELECT beat FROM practice_watch").get().beat, at);
+      assert.deepEqual(
+        getAll(restored).map(r => portfolio(JSON.parse(r.state).fills)),
+        expected.map(r => portfolio(JSON.parse(r.state).fills)),
+      );
+      restored.exec("DELETE FROM practice_accounts WHERE owner='b'");
+      assert.deepEqual(getAll(copy), expected);
+    }
+    console.log("SQLite WAL backup restored twice with both owners and queue state intact.");
+  } finally {
+    for (const db of handles) if (db.isOpen) db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 // Repeat a disposable restore into an isolated store. Verify not just counts,
 // but account ownership, order IDs, notes, calendar, cash and holdings.
 {

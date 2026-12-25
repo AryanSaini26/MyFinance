@@ -123,25 +123,49 @@ func (m *observations) record(start time.Time, err error) {
 	m.completed.Add(1)
 }
 
-func deadLetterCount(db *sql.DB) func(context.Context) (int64, error) {
-	return func(ctx context.Context) (int64, error) {
-		var count int64
-		err := db.QueryRowContext(ctx, "SELECT count(*) FROM sync_state WHERE dead_lettered_at IS NOT NULL").Scan(&count)
-		return count, err
+type queueTotals struct {
+	activeDead, inactiveDead, due, oldestSeconds int64
+}
+
+func queueStats(db interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}) func(context.Context) (queueTotals, error) {
+	return func(ctx context.Context) (queueTotals, error) {
+		// Separate the two partial indexes. Match the recovery claim eligibility
+		// and count waiting time only after both lease and retry delay expire.
+		var q queueTotals
+		err := db.QueryRowContext(ctx, `WITH stopped AS (
+ SELECT count(*) FILTER (WHERE i.status='active') AS active,
+        count(*) FILTER (WHERE i.status<>'active') AS inactive
+ FROM sync_state s JOIN plaid_items i ON i.id=s.item_id
+ WHERE s.dead_lettered_at IS NOT NULL
+), due AS (
+ SELECT count(*) AS n, min(greatest(s.retry_at,s.lease_until)) AS oldest
+ FROM sync_state s JOIN plaid_items i ON i.id=s.item_id
+ WHERE i.status='active' AND (s.requested OR s.lease_until IS NOT NULL)
+ AND (s.lease_until IS NULL OR s.lease_until<=now()) AND s.retry_at<=now()
+ AND s.failures<5 AND s.dead_lettered_at IS NULL
+)
+SELECT active,inactive,n,coalesce(floor(extract(epoch FROM now()-oldest)),0)::bigint
+FROM stopped CROSS JOIN due`).Scan(&q.activeDead, &q.inactiveDead, &q.due, &q.oldestSeconds)
+		return q, err
 	}
 }
 
-func (m *observations) metrics(stats func() sql.DBStats, count func(context.Context) (int64, error)) http.HandlerFunc {
+func (m *observations) metrics(stats func() sql.DBStats, count func(context.Context) (queueTotals, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
-		n, err := count(ctx)
+		q, err := count(ctx)
 		if err != nil {
 			http.Error(w, "database unavailable", 503)
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-		fmt.Fprintf(w, "# TYPE myfinance_sync_dead_letter_items gauge\nmyfinance_sync_dead_letter_items %d\n", n)
+		fmt.Fprintf(w, "# TYPE myfinance_sync_dead_letter_items gauge\nmyfinance_sync_dead_letter_items %d\n", q.activeDead)
+		fmt.Fprintf(w, "# TYPE myfinance_sync_inactive_dead_letter_items gauge\nmyfinance_sync_inactive_dead_letter_items %d\n", q.inactiveDead)
+		fmt.Fprintf(w, "# TYPE myfinance_sync_due_items gauge\nmyfinance_sync_due_items %d\n", q.due)
+		fmt.Fprintf(w, "# TYPE myfinance_sync_oldest_due_seconds gauge\nmyfinance_sync_oldest_due_seconds %d\n", q.oldestSeconds)
 		fmt.Fprintf(w, "# TYPE myfinance_sync_duration_seconds summary\nmyfinance_sync_duration_seconds_count %d\nmyfinance_sync_duration_seconds_sum %.9f\n", m.completed.Load(), float64(m.elapsed.Load())/1e9)
 		if ms, n := m.latency.p95(); n > 0 {
 			fmt.Fprintf(w, "# TYPE myfinance_sync_recent_success_p95_seconds gauge\nmyfinance_sync_recent_success_p95_seconds %.3f\n# TYPE myfinance_sync_recent_success_samples gauge\nmyfinance_sync_recent_success_samples %d\n", float64(ms)/1000, n)

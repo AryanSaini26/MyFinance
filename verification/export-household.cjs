@@ -57,6 +57,6 @@ const css = fs
   .replaceAll("/favicon.svg", "/terminal/mark.svg");
 fs.writeFileSync(
   path.join(destination, "household.css"),
-  "html{color-scheme:dark}body{margin:0;background:#101615}*{box-sizing:border-box}button,input{font:inherit}\n" +
+  "html{color-scheme:dark}body{margin:0;background:var(--mf-canvas,#0d1318)}*{box-sizing:border-box}button,input{font:inherit}\n" +
     css,
 );

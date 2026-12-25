@@ -40,6 +40,14 @@ for (const width of [390, 1320]) {
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
+      await page.goto("/terminal/index.html?lesson=dividend#investor");
+      await expect(page.locator("#iv-panel")).toBeVisible();
+      await expect(page.locator("#iv-adjust")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await page.locator("#iv-close").click();
+      await expect(page.locator("#iv-panel")).toBeHidden();
       expect(errors).toEqual([]);
     },
   );

@@ -27,6 +27,23 @@ export async function orderTests(req, a, a2, b, db) {
     id: uuid(),
   };
   const place = (s, a) => apply(s, a, q(100), t);
+  // Before the first fill, an open buy still reserves cash across markets.
+  const limit = { ...base, units: 100000, limit: 90000e6 };
+  const book = q(91000);
+  const pending = apply(blank(), limit, book, t);
+  const unfilled = free(pending, "SOL");
+  assert.equal(unfilled.total, 1000000);
+  assert.equal(unfilled.reserved, 900450);
+  assert.equal(unfilled.cash, 99550);
+  assert.equal(unfilled.pending, 1);
+  assert.deepEqual(free(apply(pending, limit, book, t)), unfilled);
+  const cancelled = apply(pending, { type: "cancel", id: limit.id });
+  assert.deepEqual(free(cancelled), free(blank()));
+  const filled = free(match(pending, q(89000), t));
+  assert.equal(filled.cash, 109555);
+  assert.equal(filled.total, filled.cash);
+  assert.equal(filled.reserved, 0);
+  assert.equal(filled.pending, 0);
   let s = place(blank(), base);
   assert.equal(free(s, "BTC").cash, 990195);
   assert.equal(match(s, q(99), t), s);
@@ -48,6 +65,7 @@ export async function orderTests(req, a, a2, b, db) {
   };
   s = place(s, sell);
   assert.equal(free(s, "BTC").units, 0);
+  assert.equal(free(s).reserved, 0, "an open sell locks units only");
   assert.throws(() => place(s, { ...sell, id: uuid() }));
   const triggered = match(s, q(92), t);
   assert.equal(triggered.orders.at(-1).status, "triggered");

@@ -387,11 +387,11 @@ export default function Suite({
   );
   const calendar = following?.base.calendar ?? manualCalendar;
   const [base, branch] = useState<number>();
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(true);
   useEffect(() => {
     const sync = () => {
       try {
-        setDark(localStorage.getItem("mf-appearance") === "dark");
+        setDark(localStorage.getItem("mf-appearance") !== "light");
       } catch {}
     };
     const frame = requestAnimationFrame(sync);

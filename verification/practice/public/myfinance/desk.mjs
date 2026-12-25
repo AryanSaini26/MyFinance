@@ -1,7 +1,8 @@
+import { setupNavigation, syncNavigation, strategyRoute, reviewMonth, showExample } from "./navigation.mjs";
 import { mountScenario } from "./scenario.mjs";
 import { attachRange, detachRange } from "../terminal/range-measure.mjs";
 import { count as countVisit } from "./signals.mjs";
-import { explore } from "./strategies.mjs?v=33";
+import { strategyChoices } from "./strategies.mjs?v=33";
 import { listings } from "./universe.mjs";
 import {
   coin,
@@ -15,7 +16,7 @@ incident();
 setInterval(incident, 120000);
 let chartMode = "candles";
 import { forecastView, flowEditor } from "./forecast.mjs";
-import { performanceView } from "./performance.mjs";
+import { paperFunds } from "./performance.mjs";
 import {
   open,
   free,
@@ -27,6 +28,7 @@ import {
 import {
   switcher,
   stockPanel,
+  unavailableMarket,
   classicPanel,
   statusPanel,
   pendingOrders,
@@ -58,6 +60,7 @@ import {
   fresh,
 } from "./ledger.mjs";
 import { stream } from "./feed.mjs?v=31";
+import { closeSummary, marketName, matchingCloses } from "./candles.mjs";
 const $ = (id) => document.getElementById(id);
 const put = (id, s) => {
   if ($(id) && $(id).textContent !== s) $(id).textContent = s;
@@ -203,28 +206,11 @@ function graph(series) {
         "</span>",
     )
     .join("");
-  put(
-    "seriesname",
-    series.source +
-      " · " +
-      { 96: "15 min", 168: "1 hour", 180: "4 hour" }[a.length] +
-      " closes" + (series.delayedUntil ? " · Delayed through " + new Date(series.delayedUntil).toLocaleString() : series.fallback ? " · Fallback" : ""),
-  );
 }
 export function mountDesk({ ask, expire }) {
   let lastStatement;
-  $("moreTools").addEventListener("click", (e) => {
-    if (e.target.closest("a")) $("moreTools").open = false;
-  });
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest("#moreTools")) $("moreTools").open = false;
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && $("moreTools").open) {
-      $("moreTools").open = false;
-      $("moreTools").querySelector("summary").focus();
-    }
-  });
+  const navigation = setupNavigation();
+  let selectedMonth, marketRoute = "#markets";
   let stableRoute = location.hash,
     state = blank(),
     revision = "new",
@@ -268,7 +254,7 @@ export function mountDesk({ ask, expire }) {
     if ($("feedback")) {
       $("feedback").hidden = !msg;
       if (msg && window.scrollY > 230) {
-        if (page === "budget") window.scrollTo({ top: 0, behavior: "instant" });
+        if (page === "budget" || page === "activity") window.scrollTo({ top: 0, behavior: "instant" });
         else $("feedback").scrollIntoView({ block: "nearest" });
       }
     }
@@ -303,7 +289,18 @@ export function mountDesk({ ask, expire }) {
     status("Session ended. Sign in again to restore your saved data.");
   }
   async function session(on, announce = false) {
+    const firstLoad = epoch === 0;
     const n = ++epoch;
+    const settle = () => {
+      if (!firstLoad || !location.hash || location.hash.endsWith("/schedule")) return;
+      requestAnimationFrame(() => {
+        if (epoch === n && (document.activeElement === document.body ||
+            document.activeElement.matches("header nav a,footer a,h1"))) {
+          window.scrollTo(0, 0);
+          navigation.focusPage();
+        }
+      });
+    };
     pending = false;
     if ($("modal").open) $("modal").close();
     stop();
@@ -317,6 +314,7 @@ export function mountDesk({ ask, expire }) {
     if (announce) ch?.postMessage("identity");
     if (!on) {
       render();
+      settle();
       return;
     }
     render();
@@ -333,6 +331,7 @@ export function mountDesk({ ask, expire }) {
     if (n === epoch) {
       locked = false;
       render(failed ? "Couldn’t load the account. Refresh to retry." : "");
+      settle();
     }
   }
   async function commit(action, success, q) {
@@ -364,24 +363,46 @@ export function mountDesk({ ask, expire }) {
       if (signed && (e.status === 412 || uncertain || e.status >= 500)) {
         // A timed-out POST might have committed. Resolve it with a read, never
         // with a second write. A conflict is reviewed against the new version.
-        locked = true;
-        status("Checking the saved account…");
-        try {
-          const latest = await api();
+        const reconcile = async () => {
+          if (n !== epoch || locked) return;
+          locked = true;
+          status("Checking the saved account…");
+          let latest;
+          try {
+            latest = await api();
+          } catch (readError) {
+            if (n !== epoch) return;
+            if (readError.status === 401) return logout();
+            locked = false;
+            failed = true;
+            status("Couldn’t confirm the save. Check again before retrying.");
+            // Keep the original form intact until the read succeeds. A retry
+            // must never send the original write a second time.
+            if (!$("panel") || !$("feedback")) return;
+            $("panel").inert = true;
+            const retry = document.createElement("button");
+            retry.id = "reviewChanges";
+            retry.textContent = "Check again";
+            retry.onclick = reconcile;
+            $("feedback").append(" ", retry);
+            return;
+          }
           if (n !== epoch) return;
           locked = false;
+          failed = false;
+          pending = false;
           if (reflected(latest.state, action)) {
             state = latest.state;
             revision = latest.revision;
             dirty = false;
-            pending = false;
             render("Confirmed in the saved account. No second write was sent.");
             return;
           }
           if (
             action.month === month &&
-            page === "budget" &&
-            ["expense", "bill", "plan", "amend"].includes(action.type)
+            (page === "budget" || page === "activity") &&
+            (["expense", "bill", "plan", "amend"].includes(action.type) ||
+              (action.type === "schedule" && action.flow))
           ) {
             const target = action.target || action.type;
             const live = latest.state.months[month];
@@ -405,7 +426,10 @@ export function mountDesk({ ask, expire }) {
                   ? "The saved entry is " +
                     money(live[list].find((r) => r.id === action.id).amount) +
                     ". "
-                  : "";
+                  : target === "schedule" && live.flow
+                    ? "The saved calendar starts with " + money(live.flow.opening) +
+                      " and a first payday of " + live.flow.payday + ". "
+                    : "";
               const info =
                 e.status === 412
                   ? "Another device changed your account."
@@ -415,6 +439,19 @@ export function mountDesk({ ask, expire }) {
               review.id = "reviewChanges";
               review.textContent = "Review latest";
               $("feedback").append(" ", review);
+              // A new edit can reuse the same form for a different entry.
+              // Never attach that draft to the previous entry's request ID.
+              const panel = $("panel");
+              const invalidate = (event) => {
+                if (review.isConnected) {
+                  if (event.type !== "reset" && !event.target.closest("[data-adjust]")) return;
+                  status("Account changed elsewhere. Review any new edits before saving.");
+                }
+                panel.removeEventListener("reset", invalidate);
+                panel.removeEventListener("click", invalidate);
+              };
+              panel.addEventListener("reset", invalidate);
+              panel.addEventListener("click", invalidate);
               review.onclick = () =>
                 ask(
                   "Review the latest month",
@@ -425,6 +462,15 @@ export function mountDesk({ ask, expire }) {
                   "Keep my draft",
                   () => {
                     if (n !== epoch || !review.isConnected || locked) return;
+                    // Capture edits through the moment the user accepts the
+                    // newer revision. Rebuild against its balances and limits.
+                    const [formId, focusId] = {
+                      plan: ["plan", "income"],
+                      expense: ["add", "amount"],
+                      bill: ["billForm", "billAmount"],
+                      schedule: ["flowForm", "cf-opening"],
+                    }[target];
+                    const draft = new FormData($(formId));
                     revision = latest.revision;
                     state = latest.state;
                     pending = false;
@@ -432,46 +478,20 @@ export function mountDesk({ ask, expire }) {
                     render(
                       "Review your draft against the latest account before saving.",
                     );
-                    if (target === "plan") {
-                      if ($("plan").hidden) $("edit").click();
-                      [action.income, action.goal, ...action.limits].forEach(
-                        (v, i) => {
-                          $(
-                            i === 0
-                              ? "income"
-                              : i === 1
-                                ? "goal"
-                                : "cap" + (i - 2),
-                          ).value = (v / 100).toFixed(2);
-                        },
-                      );
-                      $("plan").oninput();
-                      $("income").focus();
-                    } else {
-                      if (target === "bill") $("dueList").open = true;
-                      if (action.type === "amend")
-                        document
-                          .querySelector(
-                            '[data-adjust="' +
-                              target +
-                              '"][data-entry="' +
-                              action.id +
-                              '"]',
-                          )
-                          .click();
-                      const bill = target === "bill",
-                        form = $(bill ? "billForm" : "add");
-                      $(bill ? "billKind" : "kind").selectedIndex = action.kind;
-                      $(bill ? "due" : "day").value = action.day;
-                      const amount = $(bill ? "billAmount" : "amount");
-                      amount.value = (action.amount / 100).toFixed(2);
-                      if (action.type !== "amend")
-                        form.dataset.request = action.id;
-                      amount.dispatchEvent(
-                        new Event("input", { bubbles: true }),
-                      );
-                      amount.focus();
-                    }
+                    const form = $(formId);
+                    const details = form.closest("details");
+                    if (details) details.open = true;
+                    if (target === "plan" && form.hidden) $("edit").click();
+                    if (action.type === "amend")
+                      document.querySelector(
+                        '[data-adjust="' + target + '"][data-entry="' + action.id + '"]',
+                      ).click();
+                    else if (action.id) form.dataset.request = action.id;
+                    for (const [key, value] of draft)
+                      form.elements.namedItem(key).value = value;
+                    const field = $(focusId);
+                    field.dispatchEvent(new Event("input", { bubbles: true }));
+                    field.focus();
                   },
                 );
               return;
@@ -493,18 +513,10 @@ export function mountDesk({ ask, expire }) {
                 : "Save unconfirmed. Check the latest history before trying again.",
           );
           return;
-        } catch (readError) {
-          if (n !== epoch) return;
-          if (readError.status === 401) return logout();
-          locked = false;
-          failed = true;
-        }
+        };
+        return await reconcile();
       }
-      status(
-        failed
-          ? "Couldn’t confirm the save. Refresh and check your history before retrying."
-          : e.message || "Couldn’t save. Check your connection and try again.",
-      );
+      status(e.message || "Couldn’t save. Check your connection and try again.");
     } finally {
       if (n === epoch && pending && !$("reviewChanges") && !failed) {
         pending = false;
@@ -533,6 +545,7 @@ export function mountDesk({ ask, expire }) {
     };
   function route() {
     const [tab, asset, range] = location.hash.slice(1).split("/");
+    navigation.close();
     if (tab === "main" && page) return;
     if (dirty && location.hash !== stableRoute) {
       const next = location.hash;
@@ -558,6 +571,10 @@ export function mountDesk({ ask, expire }) {
     if ($("modal").open) $("modal").close();
     page = [
       "overview",
+      "activity",
+      "account",
+      "household",
+      "payday",
       "performance",
       "markets",
       "replay",
@@ -570,10 +587,19 @@ export function mountDesk({ ask, expire }) {
     ].includes(tab)
       ? tab
       : "overview";
-    month = validMonth(asset) ? asset : localDay().slice(0, 7);
-    symbol = Object.hasOwn(names, asset) ? asset : "BTC";
-    period = ["1D", "1W", "1M"].includes(range) ? range : "1D";
-    filter = page === "history" && Object.hasOwn(names, asset) ? asset : "";
+    if (["budget", "overview", "activity"].includes(page) && validMonth(asset)) selectedMonth = asset;
+    month = selectedMonth || localDay().slice(0, 7);
+    // Defaults apply only to bare routes. Never open a ticket for a substitute ticker.
+    const ticker = asset?.toUpperCase() || (page === "stocks" ? "AAPL" : "BTC");
+    symbol = /^[A-Z]{1,8}$/.test(ticker) ? ticker : "UNAVAILABLE";
+    const interval = range?.toUpperCase();
+    period = ["1D", "1W", "1M"].includes(interval) ? interval : "1D";
+    filter = page === "history" && asset && Object.hasOwn(names, symbol) ? symbol : "";
+    if (page === "markets") marketRoute = "#markets/" + symbol + "/" + period;
+    else if (page === "stocks") marketRoute = "#stocks/" + symbol;
+    else if (((page === "strategies" && asset) || filter) && marketRoute.split("/")[1] !== symbol)
+      marketRoute = Object.hasOwn(listings, symbol) && !Object.hasOwn(names, symbol)
+        ? "#stocks/" + symbol : "#markets/" + symbol + "/1D";
     horizon =
       page === "history" && ["7", "30", "90"].includes(range)
         ? Number(range)
@@ -584,16 +610,16 @@ export function mountDesk({ ask, expire }) {
     if (page === "budget" && range === "schedule" && $("editFlow"))
       $("editFlow").scrollIntoView({ block: "start" });
     else window.scrollTo(0, 0);
+    if (range !== "schedule") navigation.focusPage();
   }
   function render(msg = "") {
     stop();
     stop = () => {};
     current = null;
-    for (const a of document.querySelectorAll("header a[href^='#']")) {
-      if (a.hash === "#" + (page === "stocks" ? "markets" : page))
-        a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
-    }
+    syncNavigation(page, month, marketRoute, signed);
+    const account = page === "account";
+    $("privacy").open = account;
+    $("privacy").hidden = !account;
     $("replaybody").hidden = page !== "replay";
     $("desk").hidden = page === "replay";
     $("desk").replaceChildren();
@@ -608,15 +634,19 @@ export function mountDesk({ ask, expire }) {
       stocks: "US stocks",
       status: "Service health",
       history: "Trade history",
-      budget: "Monthly budget",
+      budget: "Monthly plan",
+      account: "Account & privacy",
+      activity: "Activity",
+      household: "Household replay",
+      payday: "First paycheque",
     }[page];
     $("desk").innerHTML =
       '<div class="mast"><div><small>' +
-      (page === "status"
-        ? "Operations"
+      (["status", "account"].includes(page)
+        ? "Workspace"
         : page === "stocks"
           ? "Research &nbsp; / &nbsp; USD"
-          : page === "budget" || page === "overview"
+          : ["budget","overview","activity","payday","household"].includes(page)
             ? "Planning &nbsp; / &nbsp; CAD"
             : "Simulation &nbsp; / &nbsp; USD") +
       "</small><h1>" +
@@ -637,22 +667,24 @@ export function mountDesk({ ask, expire }) {
             )
           : session(true);
     if ($("connect")) $("connect").onclick = () => $("signin").click();
-    if (!locked && !failed) {
+    if (page === "account") {
+      $("panel").innerHTML = '<section class="sheet account-mode"><h2>' + (signed ? 'Saved practice account' : 'Temporary guest workspace') + '</h2><p>' + (signed ? 'Your plan and paper trades save to this account. Export a copy before resetting a month or portfolio.' : 'Guest work clears when you leave or reload. Export each saved plan before switching to sign-in. Use fictional amounts only.') + '</p><div class="exports"><a href="#budget/' + month + '">Manage plan</a><a href="#history">Export orders</a><a href="/myfinance/privacy/" target="_blank" rel="noopener">Privacy policy ↗</a></div></section>';
+    } else if (page === "status") {
+      statusPanel();
+    } else if (page === "payday" || page === "household") {
+      showExample($("panel"),page,month);
+    } else if (!locked && !failed) {
       const p = portfolio(state.fills);
       if (page === "overview") {
         const saved = Object.keys(state.months)
           .filter((m) => state.months[m].flow)
           .sort()
           .reverse();
-        const active = state.months[month]?.flow ? month : saved[0];
-        const sample = !active || location.hash === "#overview/sample";
-        $("panel").innerHTML =
-          '<div id="outlook"></div><div class="next-steps"><a href="#markets"><span>Invest</span><b>Practise with US$10,000</b></a><a href="#performance"><span>Performance</span><b>Review investment decisions</b></a><a href="#strategies"><span>Strategy lab</span><b>Compare six investing rules</b></a></div>';
-        if (p.rows.length)
-          $("panel").querySelector(".next-steps b").textContent =
-            money(p.cash) + " in paper cash";
         const plans = Object.keys(state.months).sort().reverse();
-        const recent = state.months[month] ? month : plans[0];
+        const recent = state.months[month] ? month : selectedMonth ? null : saved[0] || plans[0];
+        const active = recent && state.months[recent]?.flow ? recent : null;
+        const sample = !active || location.hash === "#overview/sample";
+        $("panel").innerHTML = '<div id="outlook"></div><div id="weekReview"></div>';
         if (sample && recent && location.hash !== "#overview/sample") {
           const monthName = new Date(recent + "-01T12:00").toLocaleDateString(
             "en-CA",
@@ -674,36 +706,48 @@ export function mountDesk({ ask, expire }) {
             month: sample ? month : active,
             sample,
           });
-      } else if (page === "performance")
-        stop = performanceView($("panel"), {
-          state,
-          rows: p.rows,
-          period,
-          commit,
-          dirty: (v) => {
-            dirty = v;
-            status();
-          },
-        });
-      else if (page === "classic") classicPanel();
-      else if (page === "status") statusPanel();
-      else if (page === "strategies") explore($("panel"), location.hash);
+        reviewMonth($("weekReview"), state, recent, lastStatement, free(state), location.hash === "#overview/sample");
+      } else if (page === "performance" || page === "strategies") {
+        const root = $("panel"), hash = location.hash, kind = page;
+        // A response from a route that has been left must not mount a timer,
+        // request more data or replace a newly selected instrument.
+        const load = async () => {
+          root.innerHTML = '<p role="status">Loading market tools…</p>';
+          try {
+            if (kind === "strategies") {
+              const { explore } = await import("./strategies.mjs");
+              if (root.isConnected && hash === location.hash) await explore(root, hash);
+            } else {
+              const { performanceView } = await import("./performance.mjs");
+              if (root.isConnected && hash === location.hash) {
+                stop = performanceView(root, {
+                  state, rows: p.rows, marketRoute, period, commit,
+                  dirty: (v) => { dirty = v; status(); },
+                });
+              }
+            }
+          } catch {
+            if (!root.isConnected || hash !== location.hash) return;
+            root.innerHTML = '<p role="status">Could not load these market tools.</p><button>Try again</button>';
+            root.querySelector("button").onclick = load;
+          }
+        };
+        void load();
+      } else if (page === "classic") classicPanel();
       else if (page === "stocks") {
-        const sym = location.hash.split("/")[1];
-        stockPanel(Object.hasOwn(listings, sym) ? sym : "AAPL");
-      } else if (page === "budget") budget();
-      else if (page === "markets") markets(p);
+        if (Object.hasOwn(listings, symbol)) stockPanel(symbol);
+        else unavailableMarket(symbol, period, true);
+      } else if (page === "budget" || page === "activity") budget();
+      else if (page === "markets") {
+        if (Object.hasOwn(names, symbol)) markets(p);
+        else unavailableMarket(symbol, period, false);
+      }
       else historyPanel(p);
     } else
       put(
         "panel",
         locked ? "Loading account…" : "Refresh to load your saved data.",
       );
-    if (page === "markets" && $("panel").querySelector(".switches")) {
-      $("panel")
-        .querySelector(".switches")
-        .append($("desk").querySelector(".syncbox"));
-    }
     if ($("resting")) {
       const visible =
         page === "history"
@@ -729,18 +773,15 @@ export function mountDesk({ ask, expire }) {
       running = false,
       index = 0;
     const before = stop;
+    const editing = () =>
+      $("modal").open ||
+      dirty ||
+      $("qty")?.value ||
+      $("thesis")?.value ||
+      $("limitPx")?.value ||
+      $("stopPx")?.value;
     const cycle = async () => {
-      if (
-        ended ||
-        running ||
-        locked ||
-        failed ||
-        document.hidden ||
-        $("modal").open ||
-        dirty ||
-        $("qty")?.value ||
-        $("thesis")?.value
-      )
+      if (ended || running || locked || failed || document.hidden || editing())
         return;
       running = true;
       const { symbol: s, source } = orders[index++ % orders.length];
@@ -768,7 +809,16 @@ export function mountDesk({ ask, expire }) {
           const value = apply(state, a, q);
           next = { state: value, unchanged: value === state, observation: q };
         }
-        if (ended || locked || prev !== revision || initial !== state) return;
+        if (ended || locked || failed || prev !== revision || initial !== state) return;
+        // A ticket or confirmation may have opened during the network call.
+        // Keep its original revision so an outdated trade cannot be submitted.
+        if (editing()) {
+          if (signed && !next.unchanged) {
+            ch?.postMessage("changed");
+            put("orderHealth", "Orders changed. Review the latest account before trading.");
+          }
+          return;
+        }
         put("orderHealth", "Last check · " + time(Date.now()));
         const q = next.observation;
         for (const o of state.orders || [])
@@ -793,16 +843,19 @@ export function mountDesk({ ask, expire }) {
         }
         const filled = next.state.fills.length > state.fills.length;
         state = next.state;
-        if ($("modal").open) $("modal").close();
         render(
           filled
             ? "Paper order filled. See History for the final price."
             : "Order status updated.",
         );
       } catch (e) {
-        if (ended || locked) return;
+        if (ended || locked || failed || prev !== revision || initial !== state) return;
         if (e.status === 401) return logout();
         if (e.status === 412) {
+          if (editing()) {
+            put("orderHealth", "Orders changed. Review the latest account before trading.");
+            return;
+          }
           await session(true);
           return;
         }
@@ -834,9 +887,14 @@ export function mountDesk({ ask, expire }) {
     );
   }
   function markets(p) {
-    const held = p.holdings[symbol];
+    const held = p.holdings[symbol],
+      available = free(state, symbol);
+    const strategy = ["BTC", "ETH"].includes(symbol)
+      ? `<a class="launch" href="#strategies/${symbol}">${ribbons()}
+          <div><small>Strategy lab · ${symbol} on Kraken</small><b>Test six rules against buy &amp; hold</b></div><span aria-hidden="true">→</span></a>`
+      : strategyChoices(symbol);
     $("panel").innerHTML =
-      switcher(symbol) +
+      switcher(symbol, period) +
       '<div class="assets">' +
       Object.entries(names)
         .filter(([s]) => isStock(s) === isStock(symbol))
@@ -881,13 +939,17 @@ export function mountDesk({ ask, expire }) {
         )
         .join("") +
       "</div></div>" +
-      '<div class="mid"><span id="mark" class="big">—</span><span id="movement"></span><div class="toggle modes"><button id="lineMode" aria-label="Line chart" title="Line chart"><svg width="21" height="18" viewBox="0 0 22 18" aria-hidden="true"><path d="M1 15 8 7l5 4 8-9" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><button id="candles" aria-label="Candlestick chart" title="Candlestick chart"><svg width="21" height="18" viewBox="0 0 22 18" stroke="currentColor" aria-hidden="true"><path d="M5 4v14m6-18v14m6-11v14"/><path stroke-width="4" d="M5 7v8m6-12v7m6-4v7"/></svg></button></div></div><div id="atPrice"></div><div class="field"><div id="plot">Loading price history…</div><div id="scale" aria-hidden="true"></div></div><div class="line axis" id="ticks"></div><div class="line key"><span id="venue">Connecting…</span><span id="seriesname"></span></div><a class="launch" href="#strategies/' +
-      (symbol === "ETH" ? "ETH" : "BTC") +
-      '">' +
-      ribbons() +
-      '<div><small>Strategy lab</small><b>Test six rules against buy &amp; hold</b></div><span aria-hidden="true">→</span></a></section>' +
-      '<aside id="orderForm"><div class="line"><h2>Order ticket</h2><small>Paper</small></div><div class="sides"><button id="buy">Buy</button><button id="sell">Sell</button></div><div class="line prices"><span>Bid <b id="bid">—</b></span><span>Ask <b id="ask">—</b></span></div>' +
+      `<div class="mid"><span id="mark" class="big">—</span><div class="toggle modes"><button id="lineMode" aria-label="Line chart" title="Line chart"><svg width="21" height="18" viewBox="0 0 22 18" aria-hidden="true"><path d="M1 15 8 7l5 4 8-9" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><button id="candles" aria-label="Candlestick chart" title="Candlestick chart"><svg width="21" height="18" viewBox="0 0 22 18" stroke="currentColor" aria-hidden="true"><path d="M5 4v14m6-18v14m6-11v14"/><path stroke-width="4" d="M5 7v8m6-12v7m6-4v7"/></svg></button></div></div>
+      <div class="caption" id="marketBasis">Waiting for a midpoint…</div>
+      <div id="atPrice"></div>
+      <div class="field"><div id="plot">Loading price history…</div><div id="scale" aria-hidden="true"></div></div>
+      <div class="line axis" id="ticks"></div>
+      <div class="line key"><span id="seriesname"></span><span id="movement"></span></div>
+      <p class="caption" id="chartStatus" hidden></p>` +
+      strategy + '</section>' +
+      '<aside id="orderForm"><div class="line"><h2>Order ticket</h2><small>Paper</small></div><div id="venue" class="caption">Connecting…</div><div class="sides"><button id="buy">Buy</button><button id="sell">Sell</button></div><div class="line prices"><span>Bid <b id="bid">—</b></span><span>Ask <b id="ask">—</b></span></div>' +
       '<select name="orderType" id="orderType" aria-label="Order type"><option value="market">Market</option><option value="limit">Limit</option><option value="stop">Stop market</option><option value="stop-limit">Stop limit</option></select><div class="thresholds"><label hidden id="stLabel">Stop · USD<input type="number" inputmode="decimal" name="stopPx" id="stopPx" min="0.000001" step="0.000001"></label><label hidden id="liLabel">Limit · USD<input type="number" inputmode="decimal" name="limitPx" id="limitPx" min="0.000001" step="0.000001"></label></div>' +
+      paperFunds("marketCash", available) +
       '<label for="qty">Quantity · ' +
       symbol +
       '<span id="available"></span></label><input id="qty" name="quantity" type="number" min="0.000001" step="0.000001" inputmode="decimal" autocomplete="off" placeholder="0.01…"><div class="fractions">' +
@@ -945,7 +1007,6 @@ export function mountDesk({ ask, expire }) {
       $("orderForm").scrollIntoView({ block: "start" });
       $("qty").focus({ preventScroll: true });
     };
-    const available = free(state, symbol);
     const readPx = (id) => Math.round($(id).valueAsNumber * 1e6);
     function ticket() {
       const kind = $("orderType").value;
@@ -960,7 +1021,7 @@ export function mountDesk({ ask, expire }) {
         $(s).setAttribute("aria-pressed", s === side);
       put(
         "available",
-        buy ? money(available.cash) : units(available.units) + " held",
+        buy ? money(available.cash) : units(available.units) + " available",
       );
       put("totalLabel", buy ? "Estimated cost" : "Est. proceeds");
       put("reviewOrder", "Review " + side);
@@ -1212,37 +1273,67 @@ export function mountDesk({ ask, expire }) {
     }
     markOthers();
     const refreshMarks = setInterval(markOthers, 8000);
+    let history = null, lastQuote = null;
+    // Chart and book requests resolve independently and a stream can supersede
+    // a snapshot. Reconcile after either update, including quote expiry.
+    function reconcileChart() {
+      if (!history) return;
+      const now = Date.now(), delayed = history.delayed || now >= history.expires;
+      const other = current && history.source !== current.source;
+      const status = [
+        delayed ? "Delayed chart. Waiting for the next completed candle." : "",
+        other ? `Chart only. Orders use ${marketName(current.source)} quotes.` : "",
+      ].filter(Boolean).join(" ");
+      put("chartStatus", status);
+      $("chartStatus").hidden = !status;
+      put("movement", matchingCloses(history, current, now) ? history.percent + " · " + history.span : "");
+    }
     function paint(q) {
       current = q;
+      if (q) lastQuote = q;
       if ($("venue")) $("venue").dataset.live = String(!!q);
       put("mark", q ? price((q.ask + q.bid) / 2) : "—");
       put("bid", q ? price(q.bid) : "—");
       put("ask", q ? price(q.ask) : "—");
+      put("marketBasis", q
+        ? `${marketName(q.source)} · Midpoint at ${time(q.at)}`
+        : lastQuote
+          ? `Last ${marketName(lastQuote.source)} quote at ${time(lastQuote.at)} · Retrying`
+          : "Waiting for a midpoint…");
       put(
         "venue",
         q
-          ? q.source + " · " + q.mode + " · " + time(q.at)
+          ? marketName(q.source) + " · " + q.mode + " · " + time(q.at)
           : venue
             ? "Waiting for " + venue + " · Position source locked"
             : "Waiting for a fresh quote…",
       );
+      reconcileChart();
       marks.set(symbol, q);
       totals();
       ticket();
     }
     ticket();
-    const stopTape = tape(symbol, period);
+    const stopTape = tape(symbol, period, s => pinned(state, s));
     const start = () =>
       stream(
         symbol,
         period,
         paint,
         (data) => {
+          drawTape(symbol, data);
           if (data) {
+            history = closeSummary(data);
+            const stamp = new Date(history.end).toISOString().slice(0, 16).replace("T", " ");
+            put("seriesname", `${history.market} · ${history.interval} closes through ${stamp} UTC` +
+              (data.fallback ? " · Fallback" : ""));
+            $("movement").style.color = history.change >= 0 ? "#62e7bb" : "#ff8496";
+            reconcileChart();
             graph(data);
             countVisit(data.delayedUntil ? "delayed" : data.fallback ? "fallback" : "chart");
-            drawTape(symbol, data.points);
           } else {
+            history = null;
+            $("chartStatus").hidden = true;
             const empty = document.createElement("div");
             empty.id = "plot";
             detachRange($("plot"));
@@ -1251,7 +1342,7 @@ export function mountDesk({ ask, expire }) {
             put("scale", "");
             $("candles").disabled = $("lineMode").disabled = true;
             countVisit("missing");
-            put("plot", "Price history unavailable. Retrying…");
+            put("plot", "Price history unavailable. Retrying every minute.");
             for (const id of ["movement", "seriesname", "ticks"]) put(id, "");
           }
         },
@@ -1289,14 +1380,14 @@ export function mountDesk({ ask, expire }) {
       </div>
       ${resultsPanel(result, money)}
       <div id="resting" hidden></div>
-      <div class="line"><h2>Fills</h2><a href="#markets">Practice a trade →</a></div>
+      <div class="line"><h2>Fills</h2><a href="${marketRoute}">${marketRoute.startsWith("#stocks") ? "Research stocks" : "Practice a trade"} →</a></div>
       <div id="trades" class="list"></div><button id="more" hidden>Show more</button>
       <p class="caption">The realized result uses average cost across the full ledger, including fees. Each sale counts once, even a partial sale. Open positions are excluded. Dates use your time zone.</p>
       <details class="scope"><summary>How the simulator works</summary>
         <p>Filters use rolling 24-hour periods. The fills export uses execution time. The orders export covers retained limit and stop orders by placement time, including cancellations. Market orders appear only in fills. Running cash includes other assets.</p>
         <p>Simulated orders require enough volume at the best observed price. The simulator cannot reproduce queue position, market impact or every price between checks. Performance here is hypothetical.</p>
       </details>
-      <div class="line history-foot"><a href="#strategies">Explore strategies →</a><button data-write id="wipe">Reset portfolio</button></div>`;
+      <div class="line history-foot"><a href="${strategyRoute(marketRoute)}">Explore strategies →</a><button data-write id="wipe">Reset portfolio</button></div>`;
     $("filter").value = filter;
     $("horizon").value = String(horizon);
     $("filter").onchange = $("horizon").onchange = () => {
@@ -1463,15 +1554,15 @@ export function mountDesk({ ask, expire }) {
       "</select></div>" +
       (plan
         ? monthOverview(plan, month, today, money)
-        : '<div class="new-month"><div><b>Start a month</b><p>Enter a plan or restore a MyFinance export.' + (signed ? ' Use practice amounts only.' : ' Save a plan to compare a bank CSV locally.') + '</p></div><input hidden type="file" accept=".csv,text/csv" id="monthFile" name="monthFile" aria-label="Budget CSV"><button id="restoreMonth">Import CSV</button><span id="importResult" role="status"></span></div>') +
+        : '<div class="new-month"><div><b>Already have a plan?</b><p>Restore a MyFinance export.' + (signed ? ' Use practice amounts only.' : ' Bank statements are reviewed separately in Activity.') + '</p></div><input hidden type="file" accept=".csv,text/csv" id="monthFile" name="monthFile" aria-label="Budget CSV"><button id="restoreMonth">Restore plan CSV</button><span id="importResult" role="status"></span></div>') +
       '<div id="flowEditor"></div><div id="planTools"></div><div class="workspace budgetgrid"><section class="sheet"><div class="line"><h2>' +
-      monthText +
+      (plan ? monthText : "Start a month") +
       '</h2><button id="edit" ' +
       (!plan ? "hidden" : "") +
       ">Edit plan</button></div>" +
       '<form id="plan" ' +
       (plan ? "hidden" : "") +
-      '><p class="caption">Set take-home income and a savings target. Assign the rest to category limits or leave a buffer.</p><div class="fields">' +
+      '><p class="caption">Enter income and savings. Leave any unassigned money as a buffer.</p><div class="fields">' +
       [
         field("income", "Take-home pay", plan?.income),
         field("goal", "Savings target", plan?.goal),
@@ -1527,7 +1618,7 @@ export function mountDesk({ ask, expire }) {
       root.innerHTML = `<summary>Compare a bank CSV${previous ? " · Receipt and undo" : ""}</summary>
         <p>Your file stays in this tab. Reloading clears guest entries and the last receipt. Use practice amounts for ${month}.</p>
         <div id="csvReceipt" hidden><p></p><div class="exports"><button id="exportReceipt">Save receipt</button><button id="undoCSV">Undo import</button></div></div>
-        <p>Use the eight RBC columns (M/D/YYYY), six Wealthsimple Cash columns or Date and Amount (YYYY-MM-DD, negative spending). Debit and Credit columns also work. We skip credits, pending rows, recognized transfers and other months.</p>
+        <p>Use the eight RBC columns (M/D/YYYY), six Wealthsimple Cash columns or Date and Amount (YYYY-MM-DD, negative spending). Debit and Credit columns also work. Review possible transfers and reserved bills before posting. Credits, pending rows, known transfers and other months are excluded.</p>
         <div class="cf-fields">
           <label>CAD per US$1<input id="csvRate" type="text" inputmode="decimal" placeholder="USD files only"></label>
           <label>Rate date<input id="csvRateDate" type="date"></label>
@@ -1551,24 +1642,41 @@ export function mountDesk({ ask, expire }) {
             if (dirty) throw Error("Finish your budget edits before changing expenses.");
             if (payload) {
               [state, lastStatement] = postBatch(state, month, payload);
-              render("Added " + payload.rows.length + " to this guest budget. Open the CSV panel to undo or save a receipt.");
+              const { releasedCents, impact } = lastStatement.receipt;
+              render((releasedCents
+                ? "Bill matched. C" + money(releasedCents) + " moved from reserved to spent. Available " + money(impact.after.available) + ". "
+                : "Added " + payload.rows.length + " to this guest budget. ") + "Open the CSV panel to undo or save a receipt.");
             } else if (previous && previous === lastStatement) {
               state = undoBatch(state, previous);
               lastStatement = null;
               render("Import undone. Edits and other entries were kept.");
             }
-          }, previous);
+          }, previous, state.months);
           for (const button of root.querySelectorAll("button[disabled]")) button.disabled = false;
         } catch {
           root.querySelector("[role=status]").textContent = "Couldn’t load the CSV reader. Close and reopen to retry.";
         }
       };
     }
+    if (page === "activity" && !plan) {
+      $("panel").innerHTML = '<section class="sheet start-activity"><h2>Start with a monthly plan</h2><p>Create the month first to record expenses' + (signed ? '.' : ' or compare your statement in this tab.') + '</p><a class="cta" href="#budget/' + month + '">Set up ' + monthText + '</a><div id="monthChoices"></div></section>';
+      for (const m of list) {
+        const a = document.createElement("a");
+        a.href = "#activity/" + m;
+        a.textContent = "Review " + m;
+        $("monthChoices").append(a);
+      }
+      return;
+    }
     const forecast = document.createElement("div");
     forecast.id = "budgetFlow";
     const before = $("panel").querySelector(".new-month") || $("flowEditor");
     const scenario = document.createElement("div");
-    before.before(forecast,scenario);
+    if (plan) before.before(forecast,scenario);
+    else {
+      const grid = $("panel").querySelector(".budgetgrid");
+      grid.after($("panel").querySelector(".new-month"),scenario,forecast);
+    }
     mountScenario(scenario,month,plan,state.months,!signed);
     if (plan?.flow) forecastView(forecast, { state, month, compact: true });
     else {
@@ -1631,7 +1739,7 @@ export function mountDesk({ ask, expire }) {
     for (const key of ["month", "saved"])
       $(key).onchange = (e) => {
         if (validMonth(e.target.value))
-          location.hash = "budget/" + e.target.value;
+          location.hash = page + "/" + e.target.value;
       };
     $("edit").onclick = () => {
       if (dirty && $("plan").hidden) {
@@ -1778,6 +1886,40 @@ export function mountDesk({ ask, expire }) {
             ),
         );
     $("budgetCSV").onclick = () => csv(month, monthRows(month, plan));
+    if (page === "activity") {
+      const panel = $("panel"), form = $("add").parentElement;
+      const rows = $("budgetCSV").closest(".bar").nextElementSibling;
+      const statement = panel.querySelector(".statement");
+      const filters = document.createElement("div");
+      filters.className = "activity-filter";
+      filters.innerHTML = '<label>Filter expenses<select id="activityKind"><option value="">All categories</option>' +
+        kinds.map((k,i) => '<option value="' + i + '">' + k + '</option>').join("") +
+        '</select></label><output id="activityTotal"></output>';
+      const showRows = () => {
+        let n=0, sum=0;
+        const choice = $("activityKind").value;
+        [...expenses].reverse().sort((a,b)=>b.day.localeCompare(a.day)).forEach((e,i) => {
+          const show = choice === "" || Number(choice) === e.kind;
+          rows.children[i].hidden = !show;
+          if (show) { n++; sum += e.amount; }
+        });
+        $("activityTotal").textContent = n + (n === 1 ? " expense" : " expenses") + " · C" + money(sum);
+      };
+      rows.before(filters);
+      $("activityKind").onchange = showRows;
+      showRows();
+      $("panel").querySelector(".balance-card").hidden = true;
+      forecast.hidden = scenario.hidden = $("flowEditor").hidden = $("planTools").hidden = true;
+      panel.querySelector(".budgetgrid .sheet").hidden = true;
+      panel.querySelector(".budgetgrid").classList.add("entry-only");
+      const editor = document.createElement("details");
+      editor.innerHTML = "<summary>Record spending</summary>";
+      form.before(editor);
+      editor.append(form);
+      form.querySelector("h2").hidden = true;
+      rows.addEventListener("click",(e)=>{if(e.target.closest("[data-adjust]")) editor.open=true;},true);
+      if (statement && (lastStatement?.month === month || location.hash.endsWith("/review"))) statement.open = true;
+    }
   }
   // Revalidate after returning from another device without overwriting a draft.
   document.addEventListener("visibilitychange", async () => {

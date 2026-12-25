@@ -81,6 +81,7 @@ export function project(
   delay = 0,
   surprise = 0,
   expenseDay = month + "-01",
+  { skipIfShort = false } = {},
 ) {
   const c = validateFlow(input, month),
     start = month + "-01";
@@ -135,6 +136,7 @@ export function project(
   let low = { date: start, balance, label: "Opening cash" },
     gap = balance < 0 ? low : null;
   let reached = c.target && savings >= c.target ? start : null;
+  const unfunded = [], skipped = [];
   for (let i = 0; i < horizon; i++) {
     const date = dateAt(start, i);
     if (monthly(date, c.rentDay)) add(date, "Rent", -c.rent);
@@ -154,20 +156,30 @@ export function project(
     )
       add(date, "Paycheque", c.pay);
     // Conservative ordering: all outflows precede a same-day deposit.
+    let minimum = balance;
     for (const entry of calendar.get(date) || []) {
+      if (entry.label === "Savings transfer" && balance + entry.amount < 0) {
+        const short = { date, required: -entry.amount, available: balance };
+        if (skipIfShort) {
+          skipped.push(short);
+          continue;
+        }
+        unfunded.push(short);
+      }
       balance += entry.amount;
+      minimum = Math.min(minimum, balance);
       if (entry.amount < 0) out -= entry.amount;
       else income += entry.amount;
       if (entry.label === "Savings transfer") {
         savings -= entry.amount;
-        if (c.target && savings >= c.target && !reached) reached = date;
+        if (c.target && savings >= c.target && !reached && !unfunded.length) reached = date;
       }
       const item = { ...entry, balance };
       events.push(item);
       if (balance < low.balance) low = item;
       if (!gap && balance < 0) gap = item;
     }
-    days.push({ date, balance });
+    days.push({ date, minimum, balance });
   }
-  return { days, events, low, gap, income, out, balance, savings, reached };
+  return { days, events, low, gap, income, out, balance, savings, reached, skipped, unfunded };
 }

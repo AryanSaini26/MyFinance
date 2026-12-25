@@ -44,6 +44,13 @@ Run migrations through `009_sync_recovery.sql` before starting the new worker. D
 
 After the underlying problem is fixed, reconnect an institution that requires authorization or request a new sync for the affected item. The user-initiated path clears the hold. Confirm the gauge drops, the next cursor commits and other accounts remain unchanged. Do not reset the cursor to force an ordinary retry.
 
+The protected worker metrics distinguish active connections from retained history.
+
+- `myfinance_sync_dead_letter_items` counts stopped items on active connections. `myfinance_sync_inactive_dead_letter_items` counts retained stops on disconnecting or disconnected connections. Exclude the latter from requeue alerts.
+- `myfinance_sync_due_items` counts eligible recovery requests and expired leases. `myfinance_sync_oldest_due_seconds` starts after both the provider delay and any previous lease expire. A growing age across scrapes calls for checking the recovery loop, pool waits and provider status. Both gauges are zero when nothing is due.
+
+Run `go test -race -count=1 -run 'TestRecoveryQueueMetrics|TestSyncObservations' ./cmd/sync` from `services/sync` with a migrated disposable `TEST_DATABASE_URL`. The metrics test uses transaction-local fixtures for expired leases, future retries, disconnects and the empty queue. The [synthetic pilot](sync-pilot.md) exercises direct delivery in its own schema. Its receipt cannot establish the health of any other queue.
+
 ## Deployment settings
 
 Use `DATABASE_SSL=verify-full` with a trusted PostgreSQL certificate in the web service. Configure the worker's connection URL separately. Local Compose uses an isolated non-TLS connection. Keep secure cookies on under HTTPS. Moving to host-only cookie names requires a new login. Only set `TRUST_PROXY_IP=true` behind a reverse proxy that replaces `X-Real-IP` and prevents direct access to the origin. Otherwise the source limit is shared across callers. Email limits still apply. Pruning runs in bounded batches on authentication requests.

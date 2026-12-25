@@ -1450,7 +1450,7 @@ export function mountDesk({ ask, expire }) {
       "</select></div>" +
       (plan
         ? monthOverview(plan, month, today, money)
-        : '<div class="new-month"><div><b>Start a month</b><p>Enter a plan below or restore a MyFinance CSV. Use practice amounts only.</p></div><input hidden type="file" accept=".csv,text/csv" id="monthFile" name="monthFile" aria-label="Budget CSV"><button id="restoreMonth">Import CSV</button><span id="importResult" role="status"></span></div>') +
+        : '<div class="new-month"><div><b>Start a month</b><p>Enter a plan or restore a MyFinance export.' + (signed ? ' Use practice amounts only.' : ' Save a plan to compare a bank CSV locally.') + '</p></div><input hidden type="file" accept=".csv,text/csv" id="monthFile" name="monthFile" aria-label="Budget CSV"><button id="restoreMonth">Import CSV</button><span id="importResult" role="status"></span></div>') +
       '<div id="flowEditor"></div><div id="planTools"></div><div class="workspace budgetgrid"><section class="sheet"><div class="line"><h2>' +
       monthText +
       '</h2><button id="edit" ' +
@@ -1507,6 +1507,36 @@ export function mountDesk({ ask, expire }) {
             .join("")
         : "<p>No expenses recorded for this month.</p>") +
       "</div>";
+    if (plan && !signed) {
+      const root = document.createElement("details");
+      root.className = "statement";
+      root.innerHTML = `<summary>Compare a bank CSV</summary>
+        <p>Your file stays in this tab. Reloading clears the entries. Use CAD amounts and YYYY-MM-DD dates for ${month}.</p>
+        <p>Use Date and Amount (negative for spending) or Date, Debit and Credit. Unrecognized categories go to Other. We skip credits, pending rows and other months.</p>
+        <input type="file" hidden id="statementFile" name="statementFile" aria-label="Bank CSV" accept=".csv,text/csv">
+        <div class="exports"><button id="chooseCSV" disabled>Choose CSV</button><button id="sampleCSV" disabled>Try sample CSV</button></div>
+        <p role="status"></p>
+        <section hidden><div class="statement-rows"></div>
+          <div class="exports"><button class="primary" id="postCSV"></button><button id="cancelCSV">Cancel</button></div>
+        </section>`;
+      $("panel").querySelector(".balance-card").after(root);
+      root.ontoggle = async () => {
+        if (!root.open || !$("chooseCSV")?.disabled) return;
+        try {
+          const { reviewStatement, postExpenses } = await import("./statement.mjs");
+          if (!root.isConnected) return;
+          reviewStatement(root, month, plan, money, (rows) => {
+            if (signed || !root.isConnected || locked || state.months[month] !== plan) return;
+            if (dirty) throw Error("Finish your budget edits before adding expenses.");
+            state = postExpenses(state, month, rows);
+            render("Added " + rows.length + " to this guest budget. Compare the same file to check for matches.");
+          });
+          $("chooseCSV").disabled = $("sampleCSV").disabled = false;
+        } catch {
+          root.querySelector("[role=status]").textContent = "Couldn’t load the CSV reader. Close and reopen to retry.";
+        }
+      };
+    }
     const forecast = document.createElement("div");
     forecast.id = "budgetFlow";
     const before = $("panel").querySelector(".new-month") || $("flowEditor");

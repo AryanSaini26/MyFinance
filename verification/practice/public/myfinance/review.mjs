@@ -46,7 +46,7 @@ export function parseMonth(text) {
     .split(/\r?\n/);
   if (lines.shift() !== header.join(",") || !lines.length)
     throw Error(
-      "Choose an unmodified MyFinance budget CSV. Bank statements are not supported.",
+      "Choose an unmodified MyFinance budget CSV. For a bank CSV, save a guest plan and choose Compare a bank CSV.",
     );
   const month = lines[0].split(",")[0];
   const data = {

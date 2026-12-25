@@ -68,6 +68,8 @@ with sync_playwright() as pw:
         click('markets')
         click('status')
         p.locator("#probe").wait_for()
+        assert p.get_by_text("100.00% of monitored requests",exact=False).count()==1
+        assert p.get_by_text("Recent coverage incomplete.",exact=False).count()==1
         assert p.get_by_text("1 entry after 2 imports",exact=False).count()==1
         assert p.locator("#panel .row").get_by_text("p95 ≤ 200 ms",exact=False).count()==4
         assert p.locator("#panel .row").first.evaluate(

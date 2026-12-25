@@ -1047,6 +1047,13 @@ body input[type="range"]::-moz-range-thumb {
 #desk .new-month > div {flex:1 1 280px}
 #desk .new-month button,#desk #tryPlan {border:1px solid var(--line-strong);color:var(--text);padding-inline:15px}
 #desk .new-month button:hover,#desk #tryPlan:hover {border-color:var(--accent);color:var(--accent)}
+#desk .statement{margin:0 0 22px;padding:16px 20px;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
+#desk .statement summary{font-size:1rem;font-weight:550;cursor:pointer}
+#desk .statement p{font-size:.92rem;color:var(--sub);line-height:1.55;margin:12px 0}
+#desk .statement p:empty{display:none}
+#desk .statement-rows{max-height:18rem;overflow:auto;margin-bottom:16px}
+#desk .statement-rows label{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);min-height:44px;padding:8px 0;margin:0;font-size:.94rem;line-height:1.5;color:var(--text);cursor:pointer}
+#desk .statement-rows input[type=checkbox]{flex:none;appearance:auto;width:18px;height:18px;min-height:0;margin:0;accent-color:var(--accent)}
 #importResult:not(:empty){color:var(--amber);width:100%}
 #desk #importResult:empty,#desk .preview-copy:empty {display:none}
 #desk .balance-title > div:first-child,#desk .result-hero>div:first-child {flex: 1 1 240px}

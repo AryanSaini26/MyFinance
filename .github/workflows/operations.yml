@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [policy, million, disaster, failures]
+        suite: [policy, million, disaster, failures, scheduling]
     runs-on: ubuntu-latest
     timeout-minutes: 28
     services:
@@ -63,6 +63,12 @@ jobs:
           cd services/sync
           if [[ "$SUITE" == disaster ]]; then
             bash ../../verification/reconnect.sh
+          fi
+          if [[ "$SUITE" == scheduling ]]; then
+            MF_ISOLATION=disposable go test -count=1 -v -timeout 6m -run '^TestRecoveryIsolation$' ./internal/syncer | tee "$RUNNER_TEMP/measure.txt"
+            grep 'POOL round=' "$RUNNER_TEMP/measure.txt" >> "$GITHUB_STEP_SUMMARY"
+            bash ../../verification/fair/run.sh | tee -a "$RUNNER_TEMP/measure.txt"
+            exit 0
           fi
           case "$SUITE" in
             policy) tests='TestContendedSync' ;;

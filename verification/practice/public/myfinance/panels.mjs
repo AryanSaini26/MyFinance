@@ -185,11 +185,11 @@ export async function statusPanel() {
             (t
               ? "<span>" +
                 t.requests.toLocaleString() +
-                " requests<br>" + t.errors + " server errors</span><span>" +
+                (t.requests === 1 ? " request<br>" : " requests<br>") + t.errors + (t.errors === 1 ? " server error" : " server errors") + "</span><span>" +
                 t.meanMs + " ms avg<br>" + t.slow + " over 2s</span><span>" +
                 (t.samples
                   ? "p95 " + (t.p95UpperMs ? "≤ " + t.p95UpperMs : "&gt; 10000") +
-                    " ms<br>" + t.samples.toLocaleString() + " samples"
+                    " ms<br>" + t.samples.toLocaleString() + (t.samples === 1 ? " sample" : " samples")
                   : "Waiting for p95 samples") + "</span>"
               : "<span>No requests yet</span>") +
             "</div>"

@@ -16,7 +16,8 @@ docker build -t "local/sync:$name" -f services/sync/Dockerfile .
 kind load docker-image "local/sync:$name" --name "$name"
 kubectl create deployment pg --image=postgres:16-bookworm
 kubectl set env deployment/pg POSTGRES_PASSWORD=disposable
-kubectl expose deployment pg --port=5432
+# Use the same cluster-local database service name as disposable Compose.
+kubectl expose deployment pg --name=db --port=5432
 kubectl rollout status deployment/pg --timeout=120s
 for i in {1..60}; do
   if kubectl exec deployment/pg -- pg_isready -U postgres -h 127.0.0.1; then break; fi
@@ -43,7 +44,7 @@ spec:
           image: local/sync:$name
           imagePullPolicy: Never
           env:
-            - {name: DATABASE_URL, value: "postgres://postgres:disposable@pg:5432/postgres?sslmode=disable"}
+            - {name: DATABASE_URL, value: "postgres://postgres:disposable@db:5432/postgres?sslmode=disable"}
             - {name: TOKEN_ENCRYPTION_KEY, value: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
             - {name: SYNC_SERVICE_SECRET, value: "disposable-cluster-health-checks-only"}
             - {name: PLAID_MODE, value: mock}

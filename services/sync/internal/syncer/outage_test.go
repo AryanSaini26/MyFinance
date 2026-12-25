@@ -14,12 +14,14 @@ import (
 var errProviderDown = errors.New("simulated provider outage")
 
 type outageFeed struct {
-	offline bool
+	retryAfter time.Duration
 }
 
 func (p outageFeed) Fetch(ctx context.Context, token, cursor string) (Page, error) {
-	if p.offline && strings.HasPrefix(token, "down-") {
-		return Page{}, errProviderDown
+	if p.retryAfter > 0 && strings.HasPrefix(token, "down-") {
+		return Page{}, errors.Join(errProviderDown, &APIError{
+			Code: "RATE_LIMIT", Retryable: true, RetryAfter: p.retryAfter,
+		})
 	}
 	return Page{Accounts: []Account{account()}, Added: []Transaction{txEntry("tx-"+token, "1.25")}, NextCursor: "ok-" + token}, nil
 }
@@ -69,12 +71,15 @@ func TestPartialProviderOutage(t *testing.T) {
 			}
 			time.Sleep(time.Duration(wait*1e9) + 30*time.Millisecond)
 		}
+		// A full-jitter retry may fire immediately. Model explicit provider
+		// minimums for this real-time test, then clear the outage in phase 3.
+		delay := [...]time.Duration{15 * time.Second, 30 * time.Second, 0}[phase-1]
 		var wg sync.WaitGroup
 		for i := 0; i < 2; i++ {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				s := Service{DB: db, Key: key, Provider: outageFeed{phase < 3}, Pressure: NewPressure()}
+				s := Service{DB: db, Key: key, Provider: outageFeed{retryAfter: delay}, Pressure: NewPressure()}
 				for ctx.Err() == nil {
 					var due bool
 					if err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM sync_state WHERE requested AND retry_at<=now())").Scan(&due); err != nil {

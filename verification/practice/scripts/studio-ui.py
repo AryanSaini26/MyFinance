@@ -15,7 +15,7 @@ def fixtures(route):
         for i in range(96):
             o=90000+math.sin(i/6)*420+i*9
             c=o+math.sin(i*11)*100
-            pts.append([int(time.time()*1000)-(96-i)*900000,c,o,max(c,o)+30,min(c,o)-30,i%13+2])
+            pts.append([int(time.time()*1000)//900000*900000-(95-i)*900000,c,o,max(c,o)+30,min(c,o)-30,i%13+2])
         route.fulfill(json=dict(source='Hyperliquid',points=pts))
     else:serve(route)
 with sync_playwright() as pw:

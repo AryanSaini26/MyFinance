@@ -35,3 +35,41 @@ assert.throws(() => simulate([1, 2], "dip"));
 console.log(
   "Verified 60 ticker parity, 6 strategies, 3 horizons, no same-close fills, fee drag and causal signals.",
 );
+import { chartHistory } from "../public/myfinance/candles.mjs";
+const realFetch = globalThis.fetch;
+try {
+  let direct = 0;
+  const now = Date.now(),
+    step = 900000,
+    end = Math.floor(now / step) * step;
+  globalThis.fetch = async (url, opt) => {
+    if (url.startsWith("/api/markets/"))
+      return new Response(null, { status: 503 });
+    assert.equal(url, "https://api.hyperliquid.xyz/info");
+    const { req } = JSON.parse(opt.body);
+    direct++;
+    return Response.json(
+      Array.from({ length: 97 }, (_, i) => ({
+        s: req.coin,
+        i: "15m",
+        t: end + (i - 96) * step,
+        c: 102,
+        o: 103,
+        h: 104,
+        l: req.coin === "AVAX" ? 105 : 100,
+        v: 25,
+      })),
+    );
+  };
+  const ac = new AbortController(),
+    get = (s) => chartHistory(s, "1D", ac.signal, now);
+  assert.equal((await get("ETH")).points.at(-1)[0], end);
+  assert.equal((await get("ETH")).points.length, 96);
+  assert.equal(direct, 1);
+  await assert.rejects(get("AVAX"));
+  console.log(
+    "Fallback excludes open bars, rejects malformed candles and reuses a completed period.",
+  );
+} finally {
+  globalThis.fetch = realFetch;
+}

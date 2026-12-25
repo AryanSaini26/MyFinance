@@ -16,7 +16,7 @@ def serve(route):
         elif kind=='book':
             route.fulfill(json=dict(symbol=sym,at=ms,ask=91000000000,bid=90999000000,buySize=3000000,sellSize=3000000,source="Hyperliquid"))
         else:
-            route.fulfill(json=dict(source="Hyperliquid",points=[[ms-(96-i)*900000,90000+i*10+math.sin(i/3)*100+math.sin(i*2)*20] for i in range(96)]))
+            route.fulfill(json=dict(source="Hyperliquid",points=[[ms//900000*900000-(95-i)*900000,90000+i*10+math.sin(i/3)*100+math.sin(i*2)*20] for i in range(96)]))
     else:
         asset=(root/path.lstrip('/')).resolve()
         if asset.is_dir():asset=asset/'index.html'

@@ -7,7 +7,7 @@ import {
   tape,
   visualize,
   incident,
-} from "./studio.mjs";
+} from "./studio.mjs?v=31";
 incident();
 setInterval(incident, 120000);
 let chartMode = "candles";
@@ -32,7 +32,7 @@ import {
   apply,
   fresh,
 } from "./ledger.mjs";
-import { stream } from "./feed.mjs";
+import { stream } from "./feed.mjs?v=31";
 const $ = (id) => document.getElementById(id);
 const put = (id, s) => {
   if ($(id) && $(id).textContent !== s) $(id).textContent = s;

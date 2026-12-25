@@ -1,3 +1,4 @@
+import { chartHistory } from "./candles.mjs";
 import { mini } from "./strategies.mjs";
 const art = {
   BTC: [
@@ -74,20 +75,30 @@ export function drawTape(symbol, points) {
 }
 export function tape(symbol, period) {
   const abort = new AbortController();
-  for (const box of document.querySelectorAll(".spark")) {
-    const s = box.id.slice(4);
-    if (s === symbol) continue;
-    fetch("/api/markets/" + s + "/" + period, {
-      signal: AbortSignal.any([abort.signal, AbortSignal.timeout(9500)]),
-      credentials: "omit",
-    })
-      .then((res) => res.json())
-      .then((data) => {
+  let pending = false;
+  async function refresh() {
+    if (pending || document.hidden) return;
+    pending = true;
+    for (const box of document.querySelectorAll(".spark")) {
+      const s = box.id.slice(4);
+      if (s === symbol) continue;
+      await new Promise((resolve) => setTimeout(resolve, 370));
+      if (abort.signal.aborted || document.hidden) break;
+      try {
+        const data = await chartHistory(s, period, abort.signal);
         if (!abort.signal.aborted) drawTape(s, data.points);
-      })
-      .catch(() => {});
+      } catch {
+        if (!abort.signal.aborted) box.textContent = "—";
+      }
+    }
+    pending = false;
   }
-  return () => abort.abort();
+  refresh();
+  const timer = setInterval(refresh, 60000);
+  return () => {
+    clearInterval(timer);
+    abort.abort();
+  };
 }
 export function visualize(series, mode) {
   const points = series.points,

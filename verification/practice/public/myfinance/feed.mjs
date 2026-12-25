@@ -1,3 +1,4 @@
+import { chartHistory } from "./candles.mjs";
 import { instrument, fresh, fromBook } from "./ledger.mjs";
 // Each visible market gets one stream. REST is used only at startup or on a gap.
 export function stream(symbol, period, render, history) {
@@ -22,7 +23,7 @@ export function stream(symbol, period, render, history) {
   }
   async function candles() {
     try {
-      const data = await get(period);
+      const data = await chartHistory(symbol, period, controller.signal);
       if (active) history(data);
     } catch {
       if (active) history(null);

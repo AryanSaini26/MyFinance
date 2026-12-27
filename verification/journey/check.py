@@ -54,6 +54,42 @@ def journey(page, url, result, production=True):
     result["stage"] = "complete"
 
 
+def forecast(page, url, result):
+    # Start without the guest plan from the import journey. The route guard
+    # and request observer stay attached. This timing is a separate warm load.
+    result["stage"] = "forecast"
+    page.goto("about:blank")
+    start = time.monotonic()
+    page.goto(url + "#overview", wait_until="domcontentloaded", timeout=20000)
+    page.wait_for_selector("#vista")
+    # A push can race publication. Daily and manual runs always require
+    # sample navigation, including the deferred workspace and undo controls.
+    if os.getenv("GITHUB_EVENT_NAME") == "push" and page.get_attribute("#activity", "href") != "#activity/sample":
+        result["forecast"] = "awaiting-release"
+        return
+    result["forecast"] = "started"
+    assert page.inner_text("#cashReadout strong") == "C$130"
+    page.click("#latePay")
+    assert page.inner_text("#cashReadout strong") == "−C$15"
+    assert page.inner_text("#tryLimit") == "Try C$140/week"
+    page.click("#tryLimit")
+    assert page.inner_text("#cashReadout strong") == "C$0"
+    result["stage"] = "forecast-activity"
+    page.click("#activity")
+    assert page.inner_text("#sampleTotals strong") == "C$0"
+    assert "May 15" in page.inner_text("#sampleList")
+    result["stage"] = "forecast-plan"
+    page.click("#budget")
+    assert page.input_value("#sampleEdit input") == "140"
+    assert page.input_value("#sampleEdit select") == "7"
+    result["stage"] = "forecast-undo"
+    page.click("#overview")
+    page.click("#tryLimit")
+    assert page.inner_text("#cashReadout strong") == "−C$15"
+    result["forecast_ms"] = elapsed(start)
+    result["forecast"] = "complete"
+
+
 def probe(browser, host, path):
     origin = "https://" + host
     result = {"host": host, "market": "unknown", "stage": "browser"}
@@ -74,6 +110,7 @@ def probe(browser, host, path):
 
         page.route("**/*", readonly)
         journey(page, origin + path, result)
+        forecast(page, origin + path, result)
         result["stage"] = "health"
         health = ctx.request.get(origin + "/api/practice-health", timeout=10000).json()
         assert health["store"] == "reachable" and health["replayOK"]
@@ -130,7 +167,13 @@ def summary(data, today):
         provider = sum(x["market"] == "provider" for x in rows)
         lines.append(f"|{host}|{len(ok)} / {len(rows)}|{expected-len(rows)}|{percentile(rows,'first_view_ms',.95)}|"
                      f"{percentile(ok,'journey_ms',.5)} / {percentile(ok,'journey_ms',.95)}|{len(failed)} ({provider})|")
-    return "\n".join(lines + ["", "First view includes a fresh browser context and bundle load. Host cold starts are unknown.",
+    lines += ["", "|Host|Forecast completed / started|Forecast p95 ms|", "|---|---:|---:|"]
+    for host in HOSTS:
+        observed = [r for day in data["dates"].values() for r in day if r["host"] == host
+                    and r.get("forecast") in ("started", "complete")]
+        done = [r for r in observed if r["forecast"] == "complete"]
+        lines.append(f"|{host}|{len(done)} / {len(observed)}|{percentile(done,'forecast_ms',.95)}|")
+    return "\n".join(lines + ["", "Forecast timing covers a separate warm navigation through the late paycheque, Activity, Plan and undo. Earlier samples have no forecast result.", "First view includes a fresh browser context and bundle load. Host cold starts are unknown.",
         "Journey timing includes loading and undo. Market results are independent. No private or sleeping service is probed.",
         "Missing slots have no outcome. These samples do not measure continuous uptime."])
 

@@ -366,7 +366,9 @@ export function forecastView(
     };
     graph.onclick = (e) => pickFromEvent(e, true);
     graph.onpointermove = (e) => {
-      if (e.pointerType === "mouse") pickFromEvent(e, true);
+      // Scrolling the linked day into view can dispatch a synthetic hover
+      // in WebKit. Keep the keyboard selection until a click or focus change.
+      if (e.pointerType === "mouse" && document.activeElement !== select) pickFromEvent(e, true);
     };
     graph.onpointerleave = () => {
       if (tip) tip.hidden = true;

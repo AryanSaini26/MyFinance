@@ -688,6 +688,10 @@ body.mf {
   max-width: calc(50% - 5px);
 }
 
+/* An estimated offscreen row height can move an action during a
+   pointer press when WebKit scrolls a keyboard target into view. */
+.mf #desk .row:has([data-adjust]) { content-visibility:visible }
+
 .mf .ledger-head,
 .mf #desk .row:has([data-adjust]) {
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(8rem, 0.85fr) 156px;
@@ -1539,4 +1543,37 @@ body.mf {
 @media(max-width:365px) and (max-height:760px){
  .mf #desk #cashReadout b{max-width:5em}
  .mf #desk #cashReadout #cashBuffer{max-width:96px;font-size:12px}
+}
+
+/* The comparison fits both the full month and the narrower sample ledger. */
+#desk #variance .vf {
+  container-type:inline-size;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:var(--mf-inner-radius);
+  margin:14px 0;
+  color:var(--ink);
+  font-size:14px;
+  overflow-wrap:anywhere;
+}
+.mf #desk #variance details.vf summary {
+  display:flex;
+  list-style:none;
+  cursor:pointer;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px 12px;
+  padding:13px 16px;
+  line-height:1.5;
+}
+.mf #desk #variance details.vf summary::-webkit-details-marker{display:none}
+.mf #desk #variance details.vf summary span:first-child{display:flex;align-items:center;gap:9px;font-weight:590}
+.mf #desk #variance details.vf summary svg,.mf #desk #variance details.vf summary span+span{color:var(--accent)}
+.mf #desk #variance details.vf summary span+span{margin-left:auto;font-size:13px}
+.mf #desk #variance details.vf summary::after{content:"";width:6px;height:6px;border:solid var(--sub);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-bottom:3px}
+#desk #variance .vf[open] summary::after{transform:rotate(225deg);margin-bottom:-3px}
+@container (max-width:400px){
+  .mf #desk #variance details.vf summary{padding:12px;column-gap:8px}
+  .mf #desk #variance details.vf summary span+span{order:3;width:100%;padding-left:28px}
+  .mf #desk #variance details.vf summary::after{margin-left:auto}
 }

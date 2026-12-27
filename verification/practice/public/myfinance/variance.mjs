@@ -49,7 +49,6 @@ const cad = new Intl.NumberFormat("en-CA",{maximumFractionDigits:2});
 const money = n => (n < 0 ? "−" : "") + "C$" + cad.format(Math.abs(n) / 100);
 const date = iso => new Date(iso+"T12:00").toLocaleDateString("en-CA",{month:"short",day:"numeric"});
 const metric = (title, amount) => `<div><span>${title}</span><b class="${amount < 0 ? "loss" : ""}">${money(amount)}</b></div>`;
-const glyph = icon => `<svg class="mf-icon" aria-hidden="true"><use href="#i-${icon}"/></svg>`;
 const option = ({kind, day, amount}, i) => new Option(
   `${i+1} · ${kinds[kind]} · ${date(day)} · ${money(amount)}`, String(i));
 
@@ -187,7 +186,7 @@ function savedView(root, options, matches) {
   root.append(group);
 }
 
-export function mountVariance(host, options) {
+export function mountVariance(root, options) {
   if (!document.getElementById("varianceStyles")) {
     const style = document.createElement("link");
     style.id = "varianceStyles";
@@ -195,19 +194,10 @@ export function mountVariance(host, options) {
     style.href = "/myfinance/variance.css?v=50";
     document.head.append(style);
   }
-  const example = !options;
-  const matches = example ? [] : matchedBills(options);
-  const hint = example ? "Try a phone bill" : matches.length ? "Review paid bills" : "Compare spending";
-  host.innerHTML = `<details class="vf"><summary><span>${glyph("chart-no-axes-combined")} Forecast vs actual</span>
-    <span>${hint}</span></summary><div class="vf-body"></div></details>`;
-  const details = host.querySelector("details"), root = host.querySelector(".vf-body");
-  details.ontoggle = () => {
-    if (!details.open || root.hasChildNodes()) return;
-    if (!example) return savedView(root, options, matches);
-    root.innerHTML = `<h3>Did the phone bill clear?</h3>
-      <p>In this separate example, you start with C$200. Is the C$88 charge your bill or a different purchase?</p>
-      <div class="vf-preview"></div>`;
-    const plan = phone.months[phone.month];
-    compareView(root.querySelector(".vf-preview"), comparePayment(phone, plan.bills[0], plan.expenses[0]),true);
-  };
+  if (options) return savedView(root, options, matchedBills(options));
+  root.innerHTML = `<h3>Did the phone bill clear?</h3>
+    <p>In this separate example, you start with C$200. Is the C$88 charge your bill or a different purchase?</p>
+    <div class="vf-preview"></div>`;
+  const plan = phone.months[phone.month];
+  compareView(root.querySelector(".vf-preview"), comparePayment(phone, plan.bills[0], plan.expenses[0]),true);
 }

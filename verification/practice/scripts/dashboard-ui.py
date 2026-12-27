@@ -88,6 +88,8 @@ def check(browser, w, theme):
     assert p.locator("#sampleList [data-low]").count()==0
     p.locator('#sampleList a[data-day="20"]').press("Enter")
     p.wait_for_selector("#inspectDay:focus")
+    # WebKit can emit a hover as the page scrolls a keyboard-selected date into view.
+    p.locator(".flow-graph").dispatch_event("pointermove", {"pointerType":"mouse","clientX":0})
     assert p.input_value("#inspectDay")=="20" and "May 21" in p.inner_text("#dailyValue")
     assert "60 days" in p.inner_text("#vista")
     p.click("#budget")

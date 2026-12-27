@@ -19,8 +19,13 @@ def check(browser,width,theme):
     def review():
         page.locator("#variance summary").press("Enter")
         page.wait_for_selector(".vf-body>*")
+    fetched = []
+    page.on("request", lambda req: fetched.append(req.url) if req.url.split("?")[0].endswith("variance.mjs") else None)
     page.goto(base+"/myfinance/#activity/sample")
+    page.wait_for_selector("#variance summary")
+    assert not fetched, "The closed comparison must render without fetching the deferred panel"
     review()
+    assert len(fetched) == 1
     assert "C$8 more" in text(".vf-delta") and "2 days" in text(".vf-delta")
     assert "C$32" in text(".vf-result")
     click("[data-decision=same]")
@@ -82,6 +87,7 @@ def check(browser,width,theme):
     click("#budget")
     page.wait_for_selector("#available")
     assert text("#available")=="$32.00"
+    assert page.locator("[data-remove]").evaluate("el => getComputedStyle(el.closest('.row')).contentVisibility === 'visible'")
     click("[data-remove]")
     click("#confirm")
     click("#editFlow summary")

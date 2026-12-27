@@ -30,12 +30,24 @@ export function pace(plan, m, today) {
 export function addVariance(anchor, options) {
   const host = document.createElement("div");
   host.id = "variance";
+  // Render the whole closed row now. Inserting it after a network request
+  // can move a payment control between pointerdown and pointerup.
+  const hint = !options ? "Try a phone bill" :
+    options.months[options.month].expenses.some(e => e.reservation) ? "Review paid bills" : "Compare spending";
+  host.innerHTML = `<details class="vf"><summary><span><svg class="mf-icon" aria-hidden="true"><use href="#i-chart-no-axes-combined"/></svg> Forecast vs actual</span>
+    <span>${hint}</span></summary><div class="vf-body"></div></details>`;
   anchor.after(host);
-  import("./variance.mjs").then(({mountVariance}) => {
-    if (host.isConnected) mountVariance(host, options);
-  }).catch(() => {
-    host.textContent = "Forecast comparison unavailable. Your plan is unchanged.";
-  });
+  const details = host.querySelector("details"), root = host.querySelector(".vf-body");
+  details.ontoggle = async () => {
+    if (!details.open || root.hasChildNodes()) return;
+    root.textContent = "Loading comparison…";
+    try {
+      const { mountVariance } = await import("./variance.mjs");
+      if (host.isConnected) mountVariance(root, options);
+    } catch {
+      root.textContent = "Forecast comparison unavailable. Your plan is unchanged.";
+    }
+  };
 }
 export function planTools(state, month, today, { commit, ask, money, dirty }) {
   const plan = state.months[month],

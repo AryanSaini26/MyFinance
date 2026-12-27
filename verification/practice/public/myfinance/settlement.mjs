@@ -15,7 +15,7 @@ function bind(item, info) {
 const daysApart = (a,b) => Math.abs(Date.parse(a)-Date.parse(b))/86400000;
 const near = (value, baseline) => 5*Math.abs(value-baseline) <= baseline;
 
-export function billChoices(row, bills = []) {
+function eligible(row, bills, outside) {
   if (row.unit && row.unit !== "CAD") return [];
   const info = keys.get(row);
   return bills.filter(b => {
@@ -23,11 +23,16 @@ export function billChoices(row, bills = []) {
     if (scope && scope !== info?.scope) return false;
     // An already linked correction can change substantially. Reconfirm the
     // original bill explicitly, even when outside the new-candidate window.
-    if (info?.previous?.bill === b) return true;
-    return daysApart(row.day,b.day) <= 5 && near(row.amount,b.amount) &&
+    if (info?.previous?.bill === b) return !outside;
+    const gap = daysApart(row.day,b.day);
+    return (outside ? gap > 5 : gap <= 5) && near(row.amount,b.amount) &&
       (b.kind === row.kind || row.kind === 5);
   });
 }
+
+// Wider dates are only for an explicit lookup. They never change suggestions.
+export const billChoices = (row, bills = []) => eligible(row,bills,false);
+export const outsideWindow = (row, bills) => eligible(row,bills,true);
 
 export function decision(row, choice, kind = row.kind, reason) {
   const next = { ...row, ...(choice === "purchase" ? {choice,kind} : {billId:choice}) };

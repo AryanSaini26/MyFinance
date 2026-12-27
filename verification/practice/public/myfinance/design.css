@@ -834,6 +834,52 @@ body.mf {
   margin-top: 12px;
 }
 
+/* Keep the date, amount and decision together even on a narrow statement. */
+.mf #desk .csv-item.other-dates {
+  grid-template-columns:minmax(0,1fr);
+  gap:8px;
+  font-variant-numeric:tabular-nums;
+}
+.mf #desk .other-dates > span {font-size:14px;line-height:1.5;color:var(--text)}
+.mf #desk .other-dates .review-choice {background:none;padding:0;box-shadow:none}
+.mf #desk .other-dates select {text-overflow:ellipsis;min-height:44px}
+.mf #desk .other-dates .bill-dates {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  min-height:44px;
+  gap:10px;
+  background:var(--mf-select);
+  color:var(--accent);
+  font-size:14px;
+  padding:8px 12px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  white-space:normal;
+  text-align:left;
+}
+.mf #desk .bill-dates::after {
+  content:"";
+  flex:none;
+  width:7px;
+  height:7px;
+  border-right:1.5px solid;
+  border-bottom:1.5px solid;
+  transform:translateY(-2px) rotate(45deg);
+}
+.mf #desk .bill-dates[aria-expanded=true]::after {transform:translateY(2px) rotate(225deg)}
+.mf #desk .bill-offsets {padding:0 10px;font-size:13px;color:var(--sub)}
+.mf #desk .bill-offsets div {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:2px 10px;
+  padding:4px 0;
+}
+.mf #desk .bill-offsets strong {color:var(--text);font-weight:580}
+.mf #desk .statement-rows:has(.other-dates) {max-height:clamp(18rem,55dvh,32rem)}
+
 /* Account links spacing */
 .mf #desk .account-mode .exports {
   justify-content: flex-start;

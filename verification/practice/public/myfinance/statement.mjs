@@ -2,7 +2,7 @@ import { apply, kinds, validMonth } from "./ledger.mjs";
 import { dateAt, dayOK, monthly, project } from "./cashflow.mjs";
 import { pace } from "./plans.mjs";
 
-import { attachScope, assertFresh, billChoices, canReserve, decision, previousMatch, remember, reviewRows } from "./settlement.mjs";
+import { attachScope, assertFresh, billChoices, canReserve, decision, outsideWindow, previousMatch, remember, reviewRows } from "./settlement.mjs";
 import { parseBank, cap, rbc, cash } from "./bank-file.mjs";
 
 function convert(cents, { rate, rateDate }) {
@@ -27,6 +27,39 @@ function availableBills(months, month, row) {
   const past = previousMatch(row);
   if (past?.bill) bills.push(past.bill);
   return billChoices(row,bills);
+}
+
+// One full calendar month on each side, including short February and year
+// boundaries. A date sort is for browsing, never a ranking of likely matches.
+export function otherBills(months, month, row) {
+  if (row.recorded || row.unit !== "CAD" || !validMonth(month) || !dayOK(row.day) ||
+      !row.day.startsWith(month)) return [];
+  const start = month + "-01";
+  const bills = [-1,0,31].flatMap(offset =>
+    months[dateAt(start,offset).slice(0,7)]?.bills ?? []);
+  return outsideWindow(row,bills).sort((a,b) =>
+    a.day.localeCompare(b.day) || a.amount-b.amount || a.id.localeCompare(b.id));
+}
+
+// A raw ID or a serialized copy cannot opt into the wider search. Bind the
+// exact reservation revision the user inspected, and check it again at post.
+const manual = new WeakMap();
+export function manualDecision(row, bill, reason) {
+  const selection = decision(row,bill.id,row.kind,reason);
+  manual.set(selection,{bill,reason});
+  return selection;
+}
+
+function resolveBill(months, month, row, choices) {
+  const selected = manual.get(row);
+  if (!selected) return choices.find(b=>b.id===row.billId);
+  const {bill,reason} = selected;
+  if (!["Checked bank record","Confirmed bill date","Confirmed payee","Updated amount or date"].includes(reason) ||
+      row.reason !== reason)
+    throw Error("Choose a reason for matching a different due date.");
+  if (bill.id !== row.billId || !otherBills(months,month,row).includes(bill))
+    throw Error("The reserved bill changed. Review your statement again.");
+  return bill;
 }
 
 // Rent recurs in the calendar without a bill ID. It already reduces the
@@ -93,7 +126,7 @@ function totals(months, month) {
 // operations. Revalidate the choices against the current month on every run.
 function prepare(state, month, rows) {
   if (!rows.length) throw Error("Choose at least one expense.");
-  const linked = [], used = new Set(), replaced = [], scheduled = [];
+  const linked = [], used = new Set(), replaced = [], scheduled = [], resolved = [];
   const inspected = Object.values(state.months).flatMap(m=>m.expenses);
   let next = state;
   for (const row of rows) {
@@ -101,6 +134,7 @@ function prepare(state, month, rows) {
     assertFresh(row,inspected);
     if (row.recorded) throw Error("This bank transaction has already been recorded.");
     const options = availableBills(state.months,month,row);
+    const bill = resolveBill(state.months,month,row,options);
     const previous = previousMatch(row);
     if (row.corrected && !previous) throw Error("Reopen this statement to confirm the correction.");
     if (previous) {
@@ -112,7 +146,6 @@ function prepare(state, month, rows) {
         linked: previous.bill ? [{bill:previous.bill,index:60}] : []});
     }
     if (row.billId) {
-      const bill = options.find(b => b.id === row.billId);
       if (!bill) throw Error("The reserved bill changed. Review your statement again.");
       if (used.has(bill.id)) throw Error("Two rows point to one bill. Match it once and review the other row.");
       used.add(bill.id);
@@ -123,12 +156,14 @@ function prepare(state, month, rows) {
       if (bill.amount !== row.amount) next = apply(next, { type:"amend", target:"expense",
         month, id:bill.id, amount:row.amount, day:row.day, kind:bill.kind });
     } else {
-      if ((options.length || row.uncertain || row.matched || plannedRent(row, state.months[month])) && row.choice !== "purchase")
+      if (row.choice !== "purchase" && (options.length || row.uncertain || row.matched ||
+          plannedRent(row, state.months[month]) || otherBills(state.months,month,row).length))
         throw Error("Choose a bill, a separate purchase or skip this row.");
       next = postExpenses(next, month, [row]);
     }
     const entry = next.months[month].expenses.at(-1);
-    remember(row,entry,options.find(b=>b.id===row.billId));
+    remember(row,entry,bill);
+    resolved.push(bill);
     inspected.push(entry);
     if (row.reserveNext) {
       const { nextDay:day, amount, kind } = row.recurring;
@@ -152,19 +187,20 @@ function prepare(state, month, rows) {
     (impact.otherMonths ??= []).push({month:key,before:from,after:to});
     impact.netCents = (impact.netCents ?? before.available-after.available) + from-to;
   }
-  return { next, linked, replaced, scheduled, impact };
+  return { next, linked, replaced, scheduled, impact, resolved };
 }
 
 export function postBatch(state, month, { rows, report }) {
-  const { next, linked, replaced, scheduled, impact } = prepare(state, month, rows);
+  const { next, linked, replaced, scheduled, impact, resolved } = prepare(state, month, rows);
   const entries = next.months[month].expenses.slice(-rows.length);
   const receipt = {
     month, ...report, batch: crypto.randomUUID(), createdAt: new Date().toISOString(),
     currency: "CAD", impact, addedCents: rows.reduce((sum, r) => sum + r.amount, 0),
     releasedCents: linked.reduce((sum, r) => sum + r.bill.amount, 0),
     rows: rows.map((row, i) => {
-      const bill = row.billId && availableBills(state.months,month,row).find(b=>b.id===row.billId);
+      const bill = resolved[i];
       return { ...row, entryId: entries[i].id, kind: entries[i].kind,
+        ...(manual.has(row) ? {manualDate:true} : {}),
         action: bill ? "settled bill" : "purchase", due: bill?.day, reservedCents:bill?.amount };
     }),
   };
@@ -301,6 +337,7 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
       const native = row.unit === "USD" ? `US${money(row.native)} → ` : "";
       const text = `Row ${row.line} · ${row.day} · ${native}${cad(row.amount)}`;
       const choices = availableBills(months,month,row);
+      const alternatives = row.recorded ? [] : otherBills(months,month,row);
       const rent = plannedRent(row, plan);
       const category = document.createElement("select");
       category.setAttribute("aria-label", "Category for row " + row.line);
@@ -308,13 +345,13 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
       category.value = String(row.kind);
       item.append(label, category);
       list.append(item);
-      let read, reason;
+      let read, reason, classify;
       if (row.recorded) {
         label.textContent = text + " · Already posted · bank reference matched" +
           (row.edited ? " · Kept your later edit" : "") +
           (row.previousReason ? " · " + row.previousReason : "");
         read = () => "skip";
-      } else if (choices.length || row.uncertain || row.corrected || row.recurring || rent) {
+      } else if (choices.length || alternatives.length || row.uncertain || row.corrected || row.recurring || rent) {
         label.className = "review-choice";
         const caption = document.createElement("span"), select = document.createElement("select");
         const prior = previousMatch(row);
@@ -324,46 +361,116 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
           (row.recurring ? " · 3 monthly payments · expected " + cad(row.recurring.amount) + " on " + row.recurring.day : "") +
           (choices.length ? choices.every(b=>b.amount === row.amount) ? " · Same amount as a reserved bill" : " · Possible variable bill" : "") +
           (rent ? ` · Rent is already scheduled for ${rent}. Skip the same payment to keep that date.` : "");
+        if (alternatives.length) caption.textContent += " · Other due dates available. Check the payee.";
         select.name = "decision" + row.line;
         select.required = true;
         select.add(new Option("Choose how to record", ""));
+        const shortDate = day => new Date(day+"T12:00").toLocaleDateString("en-CA",{
+          month:"short",day:"numeric",...(day.slice(0,4)===month.slice(0,4) ? {} : {year:"numeric"})
+        });
+        const labelFor = b => shortDate(b.day) + " · " + cad(b.amount).replace(/\.00$/,"") + " · " + kinds[b.kind];
         for (const bill of choices) {
           const number = choices.length > 1 ? " #" + (choices.indexOf(bill)+1) : "";
-          select.add(new Option("Match " + kinds[bill.kind] + number + " · " + bill.day + " · " + cad(bill.amount), bill.id));
+          const name = alternatives.length ? labelFor(bill) + number :
+            "Match " + kinds[bill.kind] + number + " · " + bill.day + " · " + cad(bill.amount);
+          select.add(new Option(name, bill.id));
         }
         select.add(new Option(prior?.bill ? "Replace expense and reopen bill" : prior ? "Replace expense" :
-          choices.length || row.matched || rent ? "Separate purchase" : "Record purchase", "purchase"));
+          choices.length || alternatives.length || row.matched || rent ? "Separate purchase" : "Record purchase", "purchase"));
         select.add(new Option(rent ? "Already planned · skip" : "Skip this row", "skip"));
         label.append(caption, select);
-        if (choices.length > 1 || row.corrected) {
+        const options = new Map(alternatives.map(b => [b.id,b]));
+        classify = (id, kind, why) => options.has(id)
+          ? manualDecision(row, options.get(id), why)
+          : decision(row, id, kind, why);
+        let refresh;
+        if (alternatives.length) {
+          item.classList.add("other-dates");
+          const toggle = document.createElement("button"), dates = document.createElement("div");
+          const group = document.createElement("optgroup");
+          group.label = "Outside five days · verify manually";
+          const title = "Check other due dates (" + alternatives.length + ")";
+          toggle.type = "button";
+          toggle.className = "bill-dates";
+          toggle.setAttribute("aria-expanded","false");
+          toggle.textContent = title;
+          dates.id = "billDates-" + row.line;
+          dates.className = "bill-offsets";
+          dates.hidden = true;
+          toggle.setAttribute("aria-controls", dates.id);
+          toggle.setAttribute("aria-label", title + " for row " + row.line);
+          toggle.onclick = () => {
+            const show = dates.hidden;
+            if (show && !group.childElementCount) {
+              for (const b of alternatives) {
+                const diff = Math.round((Date.parse(row.day)-Date.parse(b.day))/86400000);
+                const gap = Math.abs(diff) + " days " + (diff < 0 ? "early" : "late");
+                const name = labelFor(b);
+                group.append(new Option(name,b.id));
+                const line = document.createElement("div"), due = document.createElement("strong");
+                due.textContent = b.day;
+                line.append(due,document.createTextNode(cad(b.amount) + " · " + gap));
+                dates.append(line);
+              }
+            }
+            if (show) select.insertBefore(group, select.querySelector('option[value="purchase"]'));
+            else {
+              if (options.has(select.value)) {
+                select.value = "";
+                reason.value = "";
+              }
+              group.remove();
+            }
+            dates.hidden = !show;
+            toggle.setAttribute("aria-expanded",String(show));
+            toggle.textContent = show ? "Hide other due dates" : title;
+            toggle.setAttribute("aria-label",toggle.textContent + " for row " + row.line);
+            refresh();
+            update();
+          };
+          // Keep the decision after the disclosure in the tab order.
+          label.before(caption,toggle,dates);
+          caption.id = "debit-" + row.line;
+          select.setAttribute("aria-labelledby",caption.id);
+        }
+        if (choices.length > 1 || alternatives.length || row.corrected) {
           reason = document.createElement("select");
           reason.setAttribute("aria-label","Reason for row " + row.line);
           reason.add(new Option("Choose a reason",""));
           for (const option of ["Checked bank record","Confirmed bill date","Confirmed payee","Separate charge","Updated amount or date"])
             reason.add(new Option(option,option));
+          select.onchange = () => {
+            reason.value = "";
+            for (const option of reason.options)
+              if (option.value === "Separate charge") option.disabled = select.value !== "purchase";
+          };
           item.append(reason);
         }
-        if (choices.length) {
+        if (choices.length || alternatives.length) {
           const detail = document.createElement("details"), summary = document.createElement("summary");
           summary.textContent = "Compare cash impact";
           detail.append(summary);
           detail.style.gridColumn = "1 / -1";
-          detail.ontoggle = () => {
-            if (!detail.open || detail.children.length>1) return;
-            for (const [i,choice] of [...choices.map(b=>b.id),"purchase"].entries()) {
+          refresh = () => {
+            detail.querySelectorAll("p").forEach(p => p.remove());
+            if (!detail.open) return;
+            const bills = item.querySelector(".bill-dates[aria-expanded=true]") ? [...choices,...alternatives] : choices;
+            for (const [i,choice] of [...bills.map(b=>b.id),"purchase"].entries()) {
               const p = document.createElement("p");
-              const label = choices[i] ? "Bill " + (i+1) + " · " + choices[i].day : "Separate";
+              const label = bills[i] ? "Bill " + (i+1) + " · " + bills[i].day : "Separate";
               try {
-                const {impact} = prepare({months},month,[decision(row,choice)]);
+                const {impact} = prepare({months},month,[classify(choice,row.kind,"Confirmed bill date")]);
                 p.textContent = label + " · " + explain(impact);
               } catch(e) { p.textContent = e.message; }
               detail.append(p);
             }
           };
+          detail.ontoggle = refresh;
           item.append(detail);
         }
         read = () => {
-          if (reason) reason.hidden = !select.value || select.value === "skip";
+          if (reason) reason.hidden = !select.value || select.value === "skip" ||
+            (select.value === "purchase" && !row.corrected && choices.length < 2);
           return reason && !reason.hidden && !reason.value ? "" : select.value;
         };
       } else {
@@ -385,7 +492,7 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
           item.append(label);
         }
       }
-      return { read, item, category, rent, reason, reserve };
+      return { read, item, category, rent, reason, reserve, classify };
     });
     const views = { all: "All debits", review: "Needs decision", picked: "Selected", skip: "Skipped", excluded: "Excluded by file rules" };
     for (const key of Object.keys(views)) filter.add(new Option(views[key], key));
@@ -438,7 +545,9 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
           ignored.push({ line: row.line, reason: controls[i].rent ? "scheduled rent" : row.matched ? "possible recorded expense" :
             row.uncertain ? "possible transfer" : "not selected" });
         } else {
-          const selected = decision(row,choice,Number(controls[i].category.value),controls[i].reason?.value);
+          const {classify,category,reason} = controls[i];
+          const selected = classify ? classify(choice,Number(category.value),reason?.value)
+            : decision(row,choice,Number(category.value));
           if (controls[i].reserve?.checked) selected.reserveNext = true;
           picked.push(selected);
         }

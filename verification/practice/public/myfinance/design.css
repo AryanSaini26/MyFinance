@@ -437,7 +437,9 @@ body.mf {
 .mf .cta:active,
 .mf .seg a:active,
 .mf .toggle a:active {
-  transform: scale(0.97);
+  /* Keep the complete hit area under a held finger, including reduced motion. */
+  transform: none;
+  filter: brightness(.94);
 }
 
 .mf #desk :is(button.primary, .cta, #reviewOrder, .tradeLink),

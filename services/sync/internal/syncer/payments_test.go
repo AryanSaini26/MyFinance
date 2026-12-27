@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -33,12 +35,20 @@ func (p paymentBatch) Fetch(ctx context.Context, token, cursor string) (Page, er
 	return Page{NextCursor: cursor + "x", Accounts: []Account{a}, Added: p.rows}, nil
 }
 
+// The exporter writes canonical USD strings for a numeric(18,2) column.
+// Individual rows fit, but the sum across the sample can exceed int64.
+var paymentAmount = regexp.MustCompile(`^-?(0|[1-9][0-9]{0,15})\.[0-9]{2}$`)
+
 // Read exactly the bytes that will be replayed. Row count and net amount alone
 // miss reordering, offsetting changes, and substitution of a different date.
 func paymentRecords(data, manifest []byte) ([][]string, error) {
 	var source struct {
-		Digest string `json:"normalized_sha256"`
-		Rows   int    `json:"rows"`
+		Digest string   `json:"normalized_sha256"`
+		Rows   int      `json:"rows"`
+		First  string   `json:"first"`
+		Last   string   `json:"last"`
+		Days   int      `json:"days"`
+		Net    *big.Int `json:"net_cents"`
 	}
 	if err := json.Unmarshal(manifest, &source); err != nil {
 		return nil, fmt.Errorf("payment manifest: %w", err)
@@ -55,13 +65,41 @@ func paymentRecords(data, manifest []byte) ([][]string, error) {
 	if source.Rows != len(rows) || len(rows) == 0 {
 		return nil, fmt.Errorf("manifest describes %d payments, received %d", source.Rows, len(rows))
 	}
+	// Verify the independent Python summary before any replay writes. The
+	// upstream query sorts date text, so neither endpoint is necessarily the
+	// chronological minimum or maximum. Equal rows both contribute to net.
+	days := make(map[string]struct{})
+	first, last := rows[0][0], rows[0][0]
+	var total, cents big.Int
+	for i, row := range rows {
+		date, amount := row[0], row[1]
+		if _, err := time.Parse(time.DateOnly, date); err != nil || strings.HasPrefix(date, "0000-") {
+			return nil, fmt.Errorf("invalid payment date at row %d", i+1)
+		}
+		if !paymentAmount.MatchString(amount) || amount == "-0.00" {
+			return nil, fmt.Errorf("invalid normalized payment at row %d", i+1)
+		}
+		if _, ok := cents.SetString(strings.Replace(amount, ".", "", 1), 10); !ok {
+			return nil, fmt.Errorf("invalid cents at row %d", i+1)
+		}
+		total.Add(&total, &cents)
+		first = min(first, date)
+		last = max(last, date)
+		days[date] = struct{}{}
+	}
+	if source.First != first || source.Last != last || source.Days != len(days) {
+		return nil, errors.New("payment date coverage differs from manifest")
+	}
+	if source.Net == nil || total.Cmp(source.Net) != 0 {
+		return nil, errors.New("payment net cents differ from manifest")
+	}
 	return rows, nil
 }
 
 func TestPaymentRecords(t *testing.T) {
 	const data = "2026-05-07,9.00\r\n2026-05-07,9.00\r\n2026-05-08,-3.00\r\n"
 	manifest := func(text string, n int) []byte {
-		return []byte(fmt.Sprintf(`{"normalized_sha256":"%x","rows":%d}`, sha256.Sum256([]byte(text)), n))
+		return []byte(fmt.Sprintf(`{"normalized_sha256":"%x","rows":%d,"first":"2026-05-07","last":"2026-05-08","days":2,"net_cents":1500}`, sha256.Sum256([]byte(text)), n))
 	}
 	proof := manifest(data, 3)
 	rows, err := paymentRecords([]byte(data), proof)
@@ -85,6 +123,47 @@ func TestPaymentRecords(t *testing.T) {
 				t.Fatal("accepted inconsistent payment evidence")
 			}
 		})
+	}
+}
+
+func TestPaymentRecordsSummary(t *testing.T) {
+	// The first and last observations are intentionally not the date bounds.
+	const day = "2024-02-29"
+	makeProof := func(csv string) string {
+		return fmt.Sprintf(`{"normalized_sha256":"%x","rows":4,"first":"2023-12-31","last":"2025-01-01","days":3,"net_cents":0}`, sha256.Sum256([]byte(csv)))
+	}
+	const text = day + ",0.01\n2025-01-01,9.00\n2023-12-31,-9.01\n" + day + ",0.00\n"
+	proof := makeProof(text)
+	if _, err := paymentRecords([]byte(text), []byte(proof)); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ field, from, to string }{
+		{"minimum", "2023-12-31", "2024-02-29"},
+		{"maximum", "2025-01-01", "2025-01-02"},
+		{"distinct days", `"days":3`, `"days":4`},
+		{"one cent", `"net_cents":0`, `"net_cents":1`},
+		{"missing total", `,"net_cents":0`, ""},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			if _, err := paymentRecords([]byte(text), []byte(strings.Replace(proof, tc.from, tc.to, 1))); err == nil {
+				t.Fatal("accepted mismatched summary")
+			}
+		})
+	}
+	for _, amount := range []string{"-0.00", "00.00", "0.000", "+0.00", "0e0", "10000000000000000.00"} {
+		bad := strings.Replace(text, ",0.00", ","+amount, 1)
+		if _, err := paymentRecords([]byte(bad), []byte(makeProof(bad))); err == nil || !strings.Contains(err.Error(), "invalid normalized payment") {
+			t.Fatalf("accepted noncanonical amount %q: %v", amount, err)
+		}
+	}
+	badDay := strings.ReplaceAll(text, day, "2023-02-29")
+	if _, err := paymentRecords([]byte(badDay), []byte(makeProof(badDay))); err == nil {
+		t.Fatal("accepted invalid leap day")
+	}
+	large := strings.Repeat(day+",9999999999999999.99\n", 10)
+	largeProof := fmt.Sprintf(`{"normalized_sha256":"%x","rows":10,"first":"%s","last":"%s","days":1,"net_cents":9999999999999999990}`, sha256.Sum256([]byte(large)), day, day)
+	if _, err := paymentRecords([]byte(large), []byte(largeProof)); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -4,6 +4,10 @@ on:
     - cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
   workflow_dispatch:
     inputs:
+      expected_revision:
+        description: Optional merged MyFinance SHA to verify after publishing
+        type: string
+        required: false
       check_replay:
         description: Also check the optional synthetic Go replay (may wake the worker)
         type: boolean
@@ -21,11 +25,13 @@ jobs:
   production:
     runs-on: ubuntu-latest
     timeout-minutes: 4
+    env:
+      EXPECTED_REVISION: ${{ inputs.expected_revision }}
     steps:
       - name: Check deployed UI, storage, order monitor and market contracts
         run: |
           python3 - <<'PY'
-          import json, math, re, time, urllib.request
+          import json, math, os, re, time, urllib.request
           from concurrent.futures import ThreadPoolExecutor
           from datetime import datetime, timezone, timedelta
           def check(host, entry):
@@ -41,6 +47,18 @@ jobs:
               assert health['store'] == 'reachable', 'storage'
               assert health.get('replayOK') is True, 'budget retry invariant'
               assert re.fullmatch('[0-9a-f]{40}', health['revision']), 'missing practice revision'
+              revision = health['revision']
+              print(host, 'serving', revision)
+              expected = os.environ.get('EXPECTED_REVISION')
+              if expected:
+                  assert revision == expected, 'unexpected practice revision'
+                  assert 'href="#reconcile"' in page, 'missing statement check'
+                  bundle = re.search(r'src="(/myfinance/guest-app[.]mjs[?]v=[a-f0-9]+)"', page)
+                  assert bundle, 'missing guest application'
+                  code = read(bundle[1])
+                  for module in ['reconcile', 'fill-receipt']:
+                      chunk = re.search(r'(/myfinance/guest-' + module + r'[.]mjs[?]v=[a-f0-9]+)', code)
+                      assert chunk and 'export{' in read(chunk[1]), 'missing ' + module
               watch = health['watch']
               assert watch['status'] == 'healthy', 'order monitor is ' + watch['status']
               assert abs(time.time() - watch['beat']/1000) < 1800, 'heartbeat delayed'

@@ -1,3 +1,4 @@
+import "./test-reconciliation.mjs";
 import assert from "node:assert/strict";
 import { compareStatement, postBatch, postExpenses, undoBatch } from "../public/myfinance/statement.mjs";
 import { apply, blank, kinds } from "../public/myfinance/ledger.mjs";

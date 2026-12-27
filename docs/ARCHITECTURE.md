@@ -1,4 +1,6 @@
-# Implemented architecture
+# Self-hosted architecture
+
+The [public practice workspace](../verification/practice) is separate. The internal Go service also supports a [read-only statement check](STATEMENT_CHECK.md) on a single PostgreSQL snapshot.
 
 ## Processes and trust boundaries
 

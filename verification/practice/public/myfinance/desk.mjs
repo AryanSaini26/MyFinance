@@ -583,6 +583,7 @@ export function mountDesk({ ask, expire }) {
       "classic",
       "stocks",
       "strategies",
+      "reconcile",
       "status",
     ].includes(tab)
       ? tab
@@ -632,6 +633,7 @@ export function mountDesk({ ask, expire }) {
       markets: "Paper trading",
       classic: "Classic terminal",
       stocks: "US stocks",
+      reconcile: "Statement check",
       status: "Service health",
       history: "Trade history",
       budget: "Monthly plan",
@@ -642,7 +644,7 @@ export function mountDesk({ ask, expire }) {
     }[page];
     $("desk").innerHTML =
       '<div class="mast"><div><small>' +
-      (["status", "account"].includes(page)
+      (["status", "account", "reconcile"].includes(page)
         ? "Workspace"
         : page === "stocks"
           ? "Research &nbsp; / &nbsp; USD"
@@ -669,6 +671,14 @@ export function mountDesk({ ask, expire }) {
     if ($("connect")) $("connect").onclick = () => $("signin").click();
     if (page === "account") {
       $("panel").innerHTML = '<section class="sheet account-mode"><h2>' + (signed ? 'Saved practice account' : 'Temporary guest workspace') + '</h2><p>' + (signed ? 'Your plan and paper trades save to this account. Export a copy before resetting a month or portfolio.' : 'Guest work clears when you leave or reload. Export each saved plan before switching to sign-in. Use fictional amounts only.') + '</p><div class="exports"><a href="#budget/' + month + '">Manage plan</a><a href="#history">Export orders</a><a href="/myfinance/privacy/" target="_blank" rel="noopener">Privacy policy ↗</a></div></section>';
+    } else if (page === "reconcile") {
+      const root = $("panel");
+      root.textContent = "Opening statement check…";
+      import("./reconcile.mjs").then(({ statementView }) => {
+        if (root.isConnected) statementView(root);
+      }).catch(() => {
+        if (root.isConnected) root.textContent = "Statement check could not load. Reopen it to try again.";
+      });
     } else if (page === "status") {
       statusPanel();
     } else if (page === "payday" || page === "household") {
@@ -1386,7 +1396,7 @@ export function mountDesk({ ask, expire }) {
       <div id="resting" hidden></div>
       <div class="line"><h2>Fills</h2><a href="${marketRoute}">${marketRoute.startsWith("#stocks") ? "Research stocks" : "Practice a trade"} →</a></div>
       <div id="trades" class="list"></div><button id="more" hidden>Show more</button>
-      <p class="caption">The realized result uses average cost across the full ledger, including fees. Each sale counts once, even a partial sale. Open positions are excluded. Dates use your time zone.</p>
+      <p class="caption">Realized results use average cost including fees across all fills. Each sale counts once. Open positions are excluded. Times are local unless marked UTC.</p>
       <details class="scope"><summary>How the simulator works</summary>
         <p>Filters use rolling 24-hour periods. The fills export uses execution time. The orders export covers retained limit and stop orders by placement time, including cancellations. Market orders appear only in fills. Running cash includes other assets.</p>
         <p>Simulated orders require enough volume at the best observed price. The simulator cannot reproduce queue position, market impact or every price between checks. Performance here is hypothetical.</p>
@@ -1410,48 +1420,19 @@ export function mountDesk({ ask, expire }) {
     if (!rows.length)
       $("trades").innerHTML =
         '<div class="empty">No fills in this view. <a href="#history">Show all history</a></div>';
-    let shown = 0;
-    function more() {
-      $("trades").insertAdjacentHTML(
-        "beforeend",
-        rows
-          .slice(shown, shown + 25)
-          .map(
-            (r) =>
-              '<div class="row"><div><b>' +
-              r.side.toUpperCase() +
-              " · " +
-              r.symbol +
-              "</b><p>" +
-              new Date(r.at).toLocaleString() +
-              "</p></div><div>" +
-              units(r.units) +
-              " × " +
-              price(r.px) +
-              "<p>" +
-              r.source +
-              (r.levelSize
-                ? " · " + units(r.levelSize) + " shown at " + time(r.quotedAt)
-                : "") +
-              "</p></div><div>" +
-              money(r.amount) +
-              "<p>" +
-              money(r.fee) +
-              " fee</p></div><div>" +
-              money(r.cash) +
-              " cash<p>" +
-              (r.side === "sell"
-                ? money(r.pnl) + " realized"
-                : "Position added") +
-              "</p></div></div>",
-          )
-          .join(""),
-      );
-      shown += 25;
-      $("more").hidden = shown >= rows.length;
+    else {
+      const root = $("trades"), more = $("more"), orders = state.orders || [];
+      root.innerHTML = '<p role="status">Loading fills…</p>';
+      import("./fill-receipt.mjs")
+        .then(({ mountFills }) => {
+          if (root.isConnected) mountFills(root, more, rows, orders, p.rows);
+        })
+        .catch(() => {
+          if (root.isConnected)
+            root.innerHTML = '<p role="status">Could not load fills. CSV export is still available.</p>';
+        });
     }
-    more();
-    $("more").onclick = more;
+    const utc = t => Number.isSafeInteger(t) && t > 0 && t <= 8.64e15 ? new Date(t).toISOString() : "";
     $("tradeCSV").onclick = () =>
       csv("trades", [
         [
@@ -1469,7 +1450,7 @@ export function mountDesk({ ask, expire }) {
           "order_type",
         ],
         ...rows.map((r) => [
-          new Date(r.at).toISOString(),
+          utc(r.at),
           r.symbol,
           r.side,
           r.units / 1e6,
@@ -1478,7 +1459,7 @@ export function mountDesk({ ask, expire }) {
           r.cash / 100,
           r.pnl / 100,
           r.source,
-          new Date(r.quotedAt).toISOString(),
+          utc(r.quotedAt),
           r.id,
           r.kind || "market",
         ]),
@@ -1640,7 +1621,9 @@ export function mountDesk({ ask, expire }) {
       root.ontoggle = async () => {
         if (!root.open || !$("chooseCSV")?.disabled) return;
         try {
-          const { reviewStatement, postBatch, undoBatch } = await import("./statement.mjs");
+          const [{ reviewStatement, postBatch, undoBatch }, { checkFile }] = await Promise.all([
+            import("./statement.mjs"), import("./reconcile.mjs")
+          ]);
           if (!root.isConnected) return;
           reviewStatement(root, month, plan, money, (payload) => {
             if (signed || !root.isConnected || locked || state.months[month] !== plan) return;
@@ -1656,7 +1639,7 @@ export function mountDesk({ ask, expire }) {
               lastStatement = null;
               render("Import undone. Edits and other entries were kept.");
             }
-          }, previous, state.months);
+          }, previous, state.months, checkFile);
           for (const button of root.querySelectorAll("button[disabled]")) button.disabled = false;
         } catch {
           root.querySelector("[role=status]").textContent = "Couldn’t load the CSV reader. Close and reopen to retry.";

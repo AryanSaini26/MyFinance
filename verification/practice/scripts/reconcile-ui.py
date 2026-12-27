@@ -1,0 +1,188 @@
+"""Exercise the local statement check and its budget disclosure with synthetic bank data."""
+import json
+from pathlib import Path
+
+exec(Path("scripts/account-ui.py").read_text().split("with sync_playwright()")[0])
+
+account = "SyntheticAcct784231"
+merchant = "FictionalShop513628"
+filename = "PrivatePractice7913.csv"
+mixed = f"""Date,Account Number,Description,Amount,Balance,Currency,Status
+2027-05-01,{account},{merchant},50.00,150.00,CAD,posted
+2027-05-02,{account},TRANSFER_OUT,-25.50,124.50,CAD,completed
+2027-05-03,{account},{merchant},-999.23,,CAD,pending
+2027-05-04,{account},{merchant},-10.30,49.70,USD,posted
+2027-05-05,{account},{merchant},5.55,55.25,USD,cleared"""
+
+
+def check(browser, width):
+    p = browser.new_page(viewport=dict(width=width, height=844 if width < 500 else 900),
+                         reduced_motion="reduce", locale="en-CA")
+    p.set_default_timeout(6000)
+    errors, requests, downloads = [], [], []
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.on("request", lambda r: requests.append((r.method, r.url, r.post_data)))
+    p.on("download", lambda d: downloads.append(d.suggested_filename))
+
+    def fixture(route):
+        if route.request.url.endswith("/api/practice-health"):
+            now = int(time.time() * 1000)
+            route.fulfill(json=dict(routes=[], at=now, watch=dict(status="healthy", beat=now)))
+        else:
+            serve(route)
+
+    p.route("**/*", fixture)
+    p.add_init_script("window.WebSocket=class {constructor(){throw Error()} }")
+    p.goto(base + "/myfinance/#reconcile")
+    p.wait_for_selector("#rcDownload")
+    p.evaluate("document.fonts.ready")
+
+    def fits(label):
+        assert not errors, errors
+        assert p.evaluate("""() => document.documentElement.scrollWidth <= innerWidth &&
+          [...document.querySelectorAll('.rc-line, .rc-outcome, .rc dl, .rc-sheet, .rc-toolbar, .rc-inputs input')]
+            .every(el => el.scrollWidth <= el.clientWidth + 1)"""), (width, label)
+
+    def outcome(state, phrase):
+        p.locator(f'.rc-answers[data-state="{state}"]').wait_for()
+        assert phrase in p.inner_text(".rc-answers"), (width, state, p.inner_text(".rc-answers"))
+        fits(state)
+
+    def storage():
+        return (p.context.storage_state(indexed_db=True), p.evaluate("JSON.stringify(sessionStorage)"))
+
+    def report(currency):
+        with p.expect_download() as result:
+            p.press("#rcDownload", "Enter")
+        assert result.value.suggested_filename == f"MyFinance-check-{currency}.json"
+        raw = result.value.path().read_text()
+        assert all(s not in raw for s in (merchant, account, filename, "TRANSFER_OUT", "999.23", "99923"))
+        data = json.loads(raw)
+        assert data["schema"] == "myfinance.statement.v1" and data["amounts"] == "integer cents"
+        assert data["currency"] == currency and "trace" not in data
+        assert all(set(day) <= {"date", "count", "net", "balance"} for day in data["daily"])
+        return data
+
+    def upload(source, bad=None):
+        with p.expect_file_chooser() as chooser:
+            p.press("#rcChoose", "Enter")
+        chooser.value.set_files(dict(name=filename, mimeType="text/csv", buffer=source.encode()))
+        if bad:
+            p.locator("#rcError").get_by_text(bad, exact=False).wait_for()
+            assert not p.locator("#rcDownload").count()
+        else:
+            p.wait_for_selector("#rcDownload")
+            assert not p.inner_text("#rcError")
+            assert not p.locator('[data-case][aria-pressed="true"]').count()
+        assert p.input_value("#rcFile") == ""
+        assert all(s not in p.inner_text("#desk") for s in (merchant, account, filename))
+        fits("file")
+
+    outcome("difference", "Row 3 is the first mismatch")
+    assert p.inner_text(".rc-outcome strong") == "C$50.00"
+    assert p.locator(".rc-break").count() == 1
+    if width in (390, 1440) and os.getenv("RC_SHOTS"):
+        p.evaluate("scrollTo(0,0)")
+        p.screenshot(path=Path(os.environ["RC_SHOTS"]) / f"rc{width}.png", animations="disabled")
+    p.press("#themeToggle", "Enter")
+    outcome("difference", "Row 3 is the first mismatch")
+    p.press('[data-case="complete"]', "Enter")
+    outcome("balanced", "Balances agree")
+    assert p.locator(".rc-break").count() == 0
+    p.press('[data-case="offset"]', "Space")
+    outcome("difference", "ending totals agree")
+    assert p.inner_text(".rc-outcome strong") == "C$0.00"
+    assert p.locator(".rc-break").count() == 2
+    p.press("#rcOpen", "Tab")
+    assert p.evaluate("document.activeElement.id") == "rcEnd"
+
+    # No new HTTP request, storage entry or unsolicited download while processing files.
+    before = storage()
+    requests.clear()
+    upload(mixed)
+    outcome("unverified", "Enter both balances")
+    assert "2 posted · 1 pending" in p.inner_text(".rc-steps")
+    p.fill("#rcOpen", "100")
+    p.fill("#rcEnd", "124.50")
+    outcome("balanced", "C$124.50")
+    assert downloads == []
+    cad = report("CAD")
+    assert not cad["example"] and cad["credits"] == 5000 and cad["debits"] == 2550
+    assert cad["net"] == 2450 and cad["pending"] == 1 and cad["checked"] == 2
+    assert len(cad["daily"]) == 2 and cad["difference"] == 0
+    p.select_option("#rcUnit", "USD")
+    assert p.input_value("#rcOpen") == "" and p.input_value("#rcEnd") == ""
+    p.fill("#rcOpen", "60")
+    p.fill("#rcEnd", "55.255")
+    outcome("difference", "two decimal places")
+    assert p.is_disabled("#rcDownload") and not p.locator(".rc-line").count()
+    p.fill("#rcEnd", "55.25")
+    outcome("balanced", "US$55.25")
+    usd = report("USD")
+    assert usd["debits"] == 1030 and usd["net"] == -475 and usd["pending"] == 0
+    p.select_option("#rcUnit", "CAD")
+    assert p.input_value("#rcOpen") == "100" and p.input_value("#rcEnd") == "124.50"
+    outcome("balanced", "C$124.50")
+
+    upload("Date,Amount\n", "No rows found")
+    upload(mixed.replace(account, "OtherAccount", 1), "one account per file")
+    upload(mixed.replace("CAD", "EUR", 1), "CAD or USD")
+    upload("Date,Amount\n2027-05-08,3.141", "amount on line 2")
+    upload("x" * 512001, "500 KB")
+    upload("Date,Amount,Status\n2027-05-03,-11,pending")
+    outcome("unverified", "no posted rows")
+    assert p.is_disabled("#rcDownload")
+    upload("Date,Amount\n2027-05-03,-11\n2027-05-03,25")
+    p.fill("#rcOpen", "-14")
+    p.fill("#rcEnd", "0")
+    outcome("totals", "ambiguous")
+
+    # Jump to the first mismatch even if it is beyond the first ten rows.
+    upload("Date,Amount,Balance\n" + "\n".join(
+        f"2027-05-{i:02},1,{i if i <= 10 else i - 1}" for i in range(1, 13)))
+    p.fill("#rcOpen", "0")
+    p.fill("#rcEnd", "11")
+    outcome("difference", "Row 12 is the first mismatch")
+    assert p.locator(".rc-line").count() == 2 and p.locator(".rc-break").count() == 1
+    p.get_by_role("button", name="Previous", exact=True).press("Enter")
+    assert p.locator(".rc-line").count() == 10 and not p.locator(".rc-break").count()
+    p.get_by_role("button", name="Next", exact=True).press("Enter")
+    assert p.get_by_role("button", name="Next", exact=True).is_disabled()
+    assert storage() == before
+    assert not requests, [(method, url.split("?")[0]) for method, url, _ in requests]
+    assert downloads == ["MyFinance-check-CAD.json", "MyFinance-check-USD.json"]
+
+    # The cash ledger includes transfers, while only purchases become expenses.
+    p.click("#budget")
+    p.click("#tryPlan")
+    p.click("#plan [data-write]")
+    p.click(".statement > summary")
+    p.click("#cashCSV")
+    assert p.inner_text("#available") == "$2,900.00"
+    assert p.inner_text("#postCSV") == "Add 3 · $30.00"
+    p.press(".rc-inline > summary", "Enter")
+    assert p.input_value("#rcOpen") == "" and p.input_value("#rcEnd") == ""
+    p.fill("#rcOpen", "100")
+    p.fill("#rcEnd", "25")
+    outcome("balanced", "C$75.00")
+    assert p.locator(".rc-line").count() == 4 and p.inner_text("#available") == "$2,900.00"
+    p.click("#postCSV")
+    assert p.inner_text("#available") == "$2,870.00"
+    p.click(".statement > summary")
+    p.click("#undoCSV")
+    assert p.inner_text("#available") == "$2,900.00"
+    p.press("#moreTools summary", "Enter")
+    p.wait_for_selector("#toolsMenu")
+    p.press('#toolsMenu a[href="#reconcile"]', "Enter")
+    outcome("difference", "Row 3 is the first mismatch")
+    assert p.input_value("#rcOpen") == "1000.00"
+    assert p.locator('[data-case="missing"][aria-pressed="true"]').count() == 1
+    p.close()
+    print(width, "statement checks passed", flush=True)
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+    for size in (390, 1440, 320, 768):
+        check(browser, size)
+    browser.close()

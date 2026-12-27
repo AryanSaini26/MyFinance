@@ -2,28 +2,8 @@ import { apply, kinds, validMonth } from "./ledger.mjs";
 import { dateAt, dayOK, monthly, project } from "./cashflow.mjs";
 import { pace } from "./plans.mjs";
 
-// Read a single record at a time. Reject ambiguous fields, including multiline
-// descriptions. Never copy descriptions or bank identifiers to the preview.
-const cap = 512000;
-const rbc = "Account Type,Account Number,Transaction Date,Cheque Number,Description 1,Description 2,CAD$,USD$";
-const cash = "date,transaction,description,amount,balance,currency";
-function fields(line, number) {
-  const cells = [];
-  const column = /(?:"((?:[^"]|"")*)"|([^",]*)),/y;
-  const input = line + ",";
-  while (column.lastIndex < input.length) {
-    const match = column.exec(input);
-    if (!match || cells.length >= 64) throw Error(`Check the CSV format on line ${number}.`);
-    cells.push((match[1] ?? match[2]).trim());
-  }
-  return cells;
-}
-function cents(raw, line) {
-  if (!/^-?(?:\d{1,8}|\d{1,3}(?:,\d{3}){1,2})(?:\.\d{1,2})?$/.test(raw))
-    throw Error(`Check the amount on line ${line}.`);
-  const [d, c = ""] = raw.replaceAll(",", "").replace("-", "").split(".");
-  return (Number(d) * 100 + Number(c.padEnd(2, "0"))) * (raw.startsWith("-") ? -1 : 1);
-}
+import { parseBank, cap, rbc, cash } from "./bank-file.mjs";
+
 function convert(cents, { rate, rateDate }) {
   if (typeof rate !== "string" || !/^(?:0|[1-9])(?:\.\d{1,6})?$/.test(rate) || !Number(rate) || !dayOK(rateDate))
     throw Error("Enter a dated CAD rate per US$1, then choose the file again.");
@@ -38,16 +18,6 @@ function difference(rows) {
   if (rows[0].day > rows.at(-1).day) rows.reverse();
   if (rows[0].day === rows.at(-1).day || rows.some((r, i) => i && rows[i-1].day > r.day)) return null;
   return rows.slice(1).reduce((sum, r, i) => sum + Math.abs(r.balance - rows[i].balance - r.amount), 0);
-}
-
-// Keep recognized movements out of spending. Less specific wording, such
-// as an e-transfer to a merchant, needs a decision from the account holder.
-function classify(tags) {
-  const values = tags.filter(Boolean).map(t => t.toLowerCase().replace(/[\s_-]+/g, " ").trim());
-  if (values.some(t => /^(?:transfer|(?:internal|online banking) transfer(?: in| out)?|transfer (?:in|out|between|to|from)|credit card payment)$/.test(t)))
-    return "transfer or card payment";
-  if (values.some(t => /\b(?:transfer|etransfer|card payment|payment to card)\b/.test(t))) return "review";
-  return null;
 }
 
 // A debit can settle a same-amount reservation in the same month. Date and
@@ -70,24 +40,8 @@ function plannedRent(row, { flow }) {
 
 export function compareStatement(text, month, expenses, options = {}) {
   if (!validMonth(month) || text.length > cap) throw Error("Choose a month and a CSV under 500 KB.");
-  const lines = text.replace(/^\uFEFF/, "").trimEnd().split(/\r?\n/);
-  if (lines.length > 5001) throw Error("Use up to 5,000 statement rows.");
-  const headers = fields(lines.shift(), 1).map(h => h.toLowerCase());
-  const isRBC = headers.join(",") === rbc.toLowerCase();
-  const isCash = headers.join(",") === cash;
-  function find(...options) {
-    const hits = headers.flatMap((h, i) => options.includes(h) ? [i] : []);
-    if (hits.length > 1) throw Error(`Use one ${options[0]} column.`);
-    return hits[0];
-  }
-  const date = find("date", "transaction date", "posting date");
-  const amount = find("amount", "cad$", "amount (cad)"), debit = find("debit"), credit = find("credit");
-  const currency = find("currency"), category = find("category"), status = find("status");
-  const transaction = find("transaction"), description = find("description", "description 1");
-  if (!isRBC && (find("usd$") != null || headers.includes("description 2") && headers.includes("cad$")))
-    throw Error("Use all eight RBC columns in their original order.");
-  if (date == null || (amount == null ? debit == null : debit != null || credit != null))
-    throw Error("Use Date and Amount, or Date with Debit and optional Credit.");
+  const { entries, format } = parseBank(text);
+  options.inspect?.(entries);
   const counts = new Map();
   for (const e of expenses) {
     const key = e.day + "/" + e.amount;
@@ -95,30 +49,11 @@ export function compareStatement(text, month, expenses, options = {}) {
   }
   const rows = [], excluded = {}, exclusions = [], balances = { CAD: [], USD: [] };
   let skipped = 0, fx;
-  for (const [i, line] of lines.entries()) {
-    const n = i + 2;
-    if (!line.trim()) continue;
-    const cells = fields(line, n);
-    let day = cells[date];
-    if (isRBC) day = day?.replace(/^(\d\d?)\/(\d\d?)\/(20\d\d)$/, (_, m, d, y) =>
-      y + "-" + m.padStart(2, "0") + "-" + d.padStart(2, "0"));
-    if (cells.length !== headers.length || !dayOK(day))
-      throw Error(`Check line ${n}. Use ${isRBC ? "M/D/YYYY" : "YYYY-MM-DD"} dates and one entry per line.`);
-    if (isRBC && !!cells[6] === !!cells[7]) throw Error(`Use either CAD$ or USD$ on line ${n}.`);
-    const unit = isRBC ? (cells[7] ? "USD" : "CAD") : cells[currency]?.toUpperCase() ?? "CAD";
-    if (!["CAD","USD"].includes(unit)) throw Error(`Use CAD or USD on line ${n}.`);
-    if (!isRBC && unit === "USD" && ["cad$", "amount (cad)"].includes(headers[amount]))
-      throw Error(`Conflicting currency on line ${n}.`);
-    const cost = amount != null ? -cents(isRBC ? cells[6] || cells[7] : cells[amount], n) : cents(cells[debit] || "0", n);
-    if (debit != null) {
-      const paid = cents(cells[credit] || "0", n);
-      if (cost < 0 || paid < 0 || (cost && paid) || (!cost && !paid && !cells[debit] && !cells[credit]))
-        throw Error(`Use a positive debit or credit on line ${n}.`);
-    }
-    if (isCash) balances[unit].push({ day, amount: -cost, balance: cells[4] ? cents(cells[4], n) : null });
-    const tags = [cells[category], cells[transaction], cells[description], isRBC && cells[5]];
-    const movement = classify(tags);
-    const reason = !day.startsWith(month) ? "other month" : cells[status]?.toLowerCase() === "pending" ? "pending"
+  for (const row of entries) {
+    const { day, unit, amount, line: n, kind, movement, pending } = row;
+    if (!pending) balances[unit].push(row);
+    const cost = -amount;
+    const reason = !day.startsWith(month) ? "other month" : pending ? "pending"
       : movement && movement !== "review" ? movement : cost <= 0 ? "credit or zero" : null;
     if (reason) {
       excluded[reason] = (excluded[reason] || 0) + 1;
@@ -131,12 +66,11 @@ export function compareStatement(text, month, expenses, options = {}) {
     if (rows.length === 300 || value > 1e9 || !value) throw Error("Use up to 300 expenses of C$0.01 to C$10,000,000 each.");
     const key = day + "/" + value, left = counts.get(key) || 0;
     if (left) counts.set(key, left - 1);
-    const kind = kinds.findIndex(k => k.toLowerCase() === cells[category]?.toLowerCase());
     rows.push({ line: n, day, amount: value, unit, native: cost,
-      kind: kind < 0 ? kinds.indexOf("Other") : kind, matched: left > 0,
+      kind, matched: left > 0,
       uncertain: movement === "review" });
   }
-  return { rows, skipped, excluded, exclusions, fx, format: isRBC ? "RBC" : isCash ? "Wealthsimple Cash" : "CSV",
+  return { rows, skipped, excluded, exclusions, fx, format,
     differences: { CAD: difference(balances.CAD), USD: difference(balances.USD) } };
 }
 
@@ -218,10 +152,12 @@ export function undoBatch(state, { month, entries, linked = [] }) {
   return { ...state, months: { ...state.months, [month]: result } };
 }
 
-export function reviewStatement(root, month, plan, money, publish, previous, months = { [month]: plan }) {
+export function reviewStatement(root, month, plan, money, publish, previous, months = { [month]: plan }, checkFile) {
   const file = root.querySelector("#statementFile"), output = root.querySelector("[role=status]");
   const preview = root.querySelector("section"), choose = root.querySelector("#chooseCSV");
   const list = root.querySelector(".statement-rows"), add = root.querySelector("#postCSV");
+  const reconciliation = document.createElement("div");
+  list.before(reconciliation);
   const impactText = document.createElement("p");
   impactText.id = "csvImpact";
   impactText.setAttribute("aria-live", "polite");
@@ -249,6 +185,7 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
     filter.replaceChildren();
     excludedRows.textContent = "";
     impactText.textContent = "";
+    reconciliation.replaceChildren();
     list.replaceChildren();
     preview.hidden = true;
     add.onclick = null;
@@ -275,16 +212,18 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
   }
 
   function show(text) {
-    const { rows, ...report } = compareStatement(text, month, plan.expenses, { rate: rate.value, rateDate: rateDate.value });
-    const { skipped, excluded, format, fx, differences } = report;
+    let ledger;
+    const { rows, ...report } = compareStatement(text, month, plan.expenses, {
+      rate: rate.value, rateDate: rateDate.value, inspect: entries => { ledger = entries; }
+    });
+    checkFile?.(reconciliation, ledger);
+    const { skipped, excluded, format, fx } = report;
     const matched = rows.filter(r => r.matched).length;
     const why = Object.entries(excluded).map(([reason, count]) => count + " " + reason).join(", ");
-    const gaps = Object.entries(differences).filter(([, n]) => n != null).map(([unit, n]) => unit + " " + money(n));
     output.textContent = `${format} · ${rows.length} ${rows.length === 1 ? "debit" : "debits"} · ` +
       (matched ? `${matched} possible ${matched === 1 ? "match" : "matches"} with past expenses · ` : "") +
       `${skipped} excluded${why ? " (" + why + ")" : ""}. ` +
       (fx ? `US$1 = C$${fx.rate} on ${fx.rateDate} (manual). ` : "") +
-      (gaps.length ? "Adjacent balance differences · " + gaps.join(", ") + ". Opening balance unverified. " : "No verifiable balance sequence. ") +
       (fx ? "Converted amounts are estimates rounded to the nearest cent. " : "") +
       (matched ? "Same date and CAD amount as a recorded expense. Tick only for another purchase." : "");
     const controls = rows.map(row => {

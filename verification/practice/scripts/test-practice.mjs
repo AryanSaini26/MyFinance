@@ -231,6 +231,7 @@ console.log(
 import { watchTests } from "./test-watch.mjs";
 await watchTests(db);
 import "./test-strategies.mjs";
+import "./test-fill-receipt.mjs";
 await import("./test-outlook.mjs");
 await import("./check-chart-edge.mjs");
 

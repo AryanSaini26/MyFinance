@@ -1,6 +1,8 @@
 import { validateFlow } from "./cashflow.mjs";
 import {
-  submit, snapshot, reviewed,
+  submit,
+  snapshot,
+  reviewed,
   match,
   cancel,
   free,
@@ -115,23 +117,63 @@ export const validMonth = (m) =>
   typeof m === "string" && /^20\d\d-(0[1-9]|1[0-2])$/.test(m);
 export const validId = (id) =>
   typeof id === "string" && /^[0-9a-f-]{36}$/.test(id);
-export function duplicate(s, a) {
-  if (["trade", "submit"].includes(a?.type))
-    return (
-      s.fills.some((f) => f.id === a.id) || s.orders?.some((o) => o.id === a.id)
-    );
-  if (!["bill", "expense"].includes(a?.type) || !validMonth(a.month))
+export const orderConflict =
+  "This order ID already belongs to a different request. Check your order history.";
+
+// Compare accepted inputs only. Execution price, a later note and order status
+// can all differ from the original request. A fill retains this evidence after
+// its closed order leaves the bounded history.
+function sameIntent(saved, action) {
+  const trade = !saved.kind || saved.kind === "market";
+  if (trade !== (action.type === "trade")) return false;
+  const keys = ["side", "symbol", "units", "source"];
+  if (!trade) keys.push("kind", "stop", "limit");
+  if (!keys.every((key) => saved[key] === action[key])) return false;
+  const thesis = action.thesis ?? "";
+  if (
+    typeof thesis !== "string" ||
+    /[\x00-\x1f]/.test(thesis) ||
+    (saved.thesis ?? "") !== thesis.trim()
+  )
     return false;
+  const book = saved.reviewed;
+  // Older receipts captured the reviewed price in the book only. If neither
+  // is available a market retry cannot be confirmed from its execution price.
+  const reference = saved.reference ?? book?.[saved.side === "buy" ? 2 : 1];
+  if ((trade && reference === undefined) || action.reference !== reference)
+    return false;
+  return book === undefined
+    ? action.reviewed === undefined
+    : Array.isArray(action.reviewed) &&
+        action.reviewed.length === 3 &&
+        book.every((value, i) => value === action.reviewed[i]);
+}
+
+export function retryStatus(s, a) {
+  if (["trade", "submit"].includes(a?.type)) {
+    if (!validId(a.id)) return "new";
+    const prior =
+      s.orders?.find((o) => o.id === a.id) ??
+      s.fills.find((f) => f.id === a.id);
+    if (!prior) return "new";
+    return sameIntent(prior, a) ? "replay" : "conflict";
+  }
+  if (!["bill", "expense"].includes(a?.type) || !validMonth(a.month))
+    return "new";
   const plan = s.months[a.month];
   const rows = a.type === "bill" ? plan?.bills : plan?.expenses;
-  return !!rows?.some(
+  return rows?.some(
     (e) =>
       e.id === a.id &&
       e.day === a.day &&
       e.kind === a.kind &&
       e.amount === a.amount,
-  );
+  )
+    ? "replay"
+    : "new";
 }
+
+export const duplicate = (s, a) => retryStatus(s, a) === "replay";
 
 function entry(day, kind, amount, month) {
   check(
@@ -148,7 +190,9 @@ function entry(day, kind, amount, month) {
 }
 export function apply(s, a, q, now = Date.now()) {
   check(a && typeof a === "object");
-  if (duplicate(s, a)) return s;
+  const retry = retryStatus(s, a);
+  check(retry !== "conflict", orderConflict);
+  if (retry === "replay") return s;
   if (a.type === "reset") return { months: s.months, fills: [] };
   if (a.type === "note") {
     check(
@@ -213,7 +257,8 @@ export function apply(s, a, q, now = Date.now()) {
           source,
           at: now,
           quotedAt: q.at,
-          reviewed: reviewed(a,now),
+          reference,
+          reviewed: reviewed(a, now),
           executed: snapshot(q),
           feeBps: 5,
           levelSize: buy ? q.buySize : q.sellSize,

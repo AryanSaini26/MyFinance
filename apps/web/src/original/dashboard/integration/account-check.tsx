@@ -14,53 +14,30 @@ import {
   Stack,
   Text,
 } from "@chakra-ui/react";
-import { MdOutlineFactCheck } from "react-icons/md";
+import { FileSearch, CircleCheck, CircleAlert } from "lucide-react";
 import { api } from "@/lib/client-api";
 import Card from "../components/card/Card";
 import { useWorkspace } from "./context";
 import {
+  accountEvidence,
   parseBank,
   cap,
 } from "../../../../../../verification/practice/public/myfinance/bank-file.mjs";
 import {
-  compareDays,
   readBalance,
   reconcile,
 } from "../../../../../../verification/practice/public/myfinance/reconciliation.mjs";
 
-type Day = {
-  date: string;
-  count: number;
-  credits: number;
-  debits: number;
-  net: number;
-  balance: number;
-};
-type Ledger = {
-  from: string;
-  to: string;
-  currency: string;
-  opening: number;
-  closing: number;
-  count: number;
-  credits: number;
-  debits: number;
-  net: number;
-  computed: number;
-  difference: number;
-  daily: Day[];
-};
+import {
+  reviewCases,
+  type Ledger,
+  type Movement,
+  type ReviewCase,
+} from "@/lib/statement-evidence";
 type Comparison = {
-  statement: Omit<ReturnType<typeof reconcile>, "firstGap"> & {
-    firstGap: {
-      day: string;
-      line: number;
-      expected: number;
-      balance: number;
-    } | null;
-  };
+  statement: ReturnType<typeof reconcile>;
   ledger: Ledger;
-  differences: ReturnType<typeof compareDays>;
+  differences: ReviewCase[];
 };
 type Statement = ReturnType<typeof parseBank>;
 const blank = { from: "", to: "", opening: "", closing: "" };
@@ -75,6 +52,7 @@ type Review = {
   decision: "open" | "delay" | "correction" | "unresolved";
   revision: number;
   canUndo: boolean;
+  prior?: { decision: Review["decision"]; revision: number; at: string } | null;
 };
 const labels = {
   open: "Awaiting review",
@@ -84,39 +62,27 @@ const labels = {
 } as const;
 function Decision({
   accountId,
-  source,
-  day,
+  item,
 }: {
   accountId: string;
-  source: string;
-  day: string;
+  item: ReviewCase;
 }) {
   const [saved, setSaved] = useState<Review | null>(null);
-  const [key, setKey] = useState("");
+  const { date: day, evidence, snapshot } = item;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
     async function read() {
       try {
-        const bytes = await crypto.subtle.digest(
-          "SHA-256",
-          new TextEncoder().encode(source),
-        );
-        const evidence = Array.from(new Uint8Array(bytes), (x) =>
-          x.toString(16).padStart(2, "0"),
-        ).join("");
-        if (!active) return;
         const result = await api<Review>("accounts/reviews", "POST", {
           accountId,
           day,
           evidence,
+          snapshot,
           action: "read",
         });
-        if (active) {
-          setKey(evidence);
-          setSaved(result);
-        }
+        if (active) setSaved(result);
       } catch (e) {
         if (active)
           setError(
@@ -128,7 +94,7 @@ function Decision({
     return () => {
       active = false;
     };
-  }, [accountId, source, day]);
+  }, [accountId, evidence, day, snapshot]);
   async function submit(
     action: Exclude<Review["decision"], "open"> | "undo" | "read",
   ) {
@@ -142,11 +108,12 @@ function Decision({
       const result = await api<Review>("accounts/reviews", "POST", {
         accountId,
         day,
-        evidence: key,
+        evidence,
+        snapshot,
         action,
         ...change,
       });
-      setSaved(result);
+      setSaved({ ...saved, ...result });
       setError("");
     } catch (e) {
       setError(
@@ -165,8 +132,16 @@ function Decision({
             ? "Review unavailable"
             : "Checking for a saved decision…"}
       </Text>
+      {saved?.prior && (
+        <Text fontSize="sm" color="var(--mf-muted)">
+          {saved.revision === 0 ? "Evidence changed. Review again. " : ""}
+          Previous evidence · {labels[saved.prior.decision]} · Revision{" "}
+          {saved.prior.revision} ·{" "}
+          {new Date(saved.prior.at).toLocaleDateString("en-CA")}
+        </Text>
+      )}
       {error && (
-        <Text role="alert" color="orange.200">
+        <Text role="alert" color="var(--mf-warn)">
           {error}
         </Text>
       )}
@@ -205,14 +180,14 @@ function Decision({
         </Flex>
       )}
       <Text fontSize="xs">
-        Save a review for this comparison only. Corrections flag the date for
-        follow-up and leave all balances unchanged.
+        These labels record follow-up. They leave the discrepancy and balances
+        unchanged.
       </Text>
     </Stack>
   );
 }
 
-// The browser compares the daily summaries. No statement rows go to the API.
+// The browser compares daily summaries and sorted posting evidence. No statement rows go to the API.
 function Result({
   statement,
   ledger,
@@ -221,28 +196,11 @@ function Result({
 }: Comparison & { accountId: string }) {
   const [index, setIndex] = useState(0);
   const first = differences[index];
-  const evidence = (day: Day | null) =>
-    day ? [day.count, day.credits, day.debits] : null;
-  const source = first
-    ? JSON.stringify([
-        accountId,
-        ledger.from,
-        ledger.to,
-        ledger.currency,
-        first.date,
-        evidence(first.statement),
-        evidence(first.ledger),
-      ])
-    : "";
-  const gap = statement.firstGap;
-  const review =
-    first ||
-    gap ||
-    statement.difference ||
-    ledger.difference ||
-    statement.count !== ledger.count ||
-    statement.credits !== ledger.credits ||
-    statement.debits !== ledger.debits;
+  const review = Boolean(first);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    panel.current?.focus();
+  }, [index]);
   const checked = statement.checked === statement.count;
   const state = review ? "review" : checked ? "matched" : "totals";
   const fmt = new Intl.NumberFormat("en-CA", {
@@ -251,7 +209,7 @@ function Result({
     currencyDisplay: "narrowSymbol",
   });
   const money = (cents: number) => fmt.format(cents / 100);
-  const activity = (day: Day | null) =>
+  const activity = (day: Movement | null) =>
     day
       ? `${day.count} posted · ${money(day.credits)} in · ${money(day.debits)} out`
       : "No posted entries";
@@ -265,26 +223,123 @@ function Result({
   return (
     <Stack
       id="account-check-result"
+      ref={panel}
+      tabIndex={-1}
+      className="mf-check-result"
       data-state={state}
       role="status"
       spacing="3"
       mt="5"
-      bg="navy.700"
+      bg="var(--mf-raised)"
       borderRadius="12px"
       p={{ base: "3", md: "5" }}
       fontSize="sm"
     >
-      <Heading
-        as="h3"
-        size="sm"
-        color={review ? "orange.200" : "brandScheme.200"}
+      <Flex
+        align="center"
+        gap="2"
+        color={review ? "var(--mf-warn)" : "var(--mf-gain)"}
       >
-        {review
-          ? "Needs review"
-          : checked
-            ? "Daily totals and running balances agree"
-            : "Daily totals agree only"}
-      </Heading>
+        {review ? (
+          <CircleAlert size={20} aria-hidden />
+        ) : (
+          <CircleCheck size={20} aria-hidden />
+        )}
+        <Heading as="h3" size="md">
+          {review
+            ? "Needs review"
+            : checked
+              ? "Posted amounts and running balances agree"
+              : "Posted amounts agree"}
+        </Heading>
+      </Flex>
+      {first && (
+        <Stack spacing="2">
+          <Text fontWeight="600">
+            Review {index + 1} of {differences.length} ·{" "}
+            {first.reason === "close" ? "Closing balance" : first.date}
+          </Text>
+          {first.reason === "split" && (
+            <Text>
+              Same daily totals, different purchases. The amounts or their
+              repeat counts differ.
+            </Text>
+          )}
+          {first.reason === "activity" && (
+            <>
+              <Text>Statement · {activity(first.statement)}</Text>
+              <Text>Account · {activity(first.ledger)}</Text>
+              {statement.difference === 0 && ledger.difference === 0 && (
+                <Text>
+                  Both closing totals agree, but the daily entries differ.
+                </Text>
+              )}
+            </>
+          )}
+          {first.reason === "close" && (
+            <Text>
+              Your entered close is {money(ledger.closing)}. The statement ends
+              at {money(statement.computed!)} and the account at{" "}
+              {money(ledger.computed)}.
+            </Text>
+          )}
+          {first.amounts.length > 0 && first.reason !== "checkpoint" && (
+            <Text fontSize="sm">
+              Statement amounts ·{" "}
+              {first.amounts.slice(0, 6).map(money).join(" · ")}
+              {first.amounts.length > 6
+                ? " and " + (first.amounts.length - 6) + " more"
+                : ""}
+            </Text>
+          )}
+          {first.gaps.length > 0 && (
+            <Box>
+              <Text fontWeight="600">
+                Running balance · {first.gaps.length}{" "}
+                {first.gaps.length === 1 ? "mismatch" : "mismatches"}
+              </Text>
+              {first.gaps.slice(0, 3).map((gap) => (
+                <Text key={gap.line}>
+                  Row {gap.line} · Expected {money(gap.expected)}, found{" "}
+                  {money(gap.balance)}.
+                </Text>
+              ))}
+              {first.gaps.length > 3 && (
+                <details>
+                  <summary>See remaining mismatches</summary>
+                  {first.gaps.slice(3).map((gap) => (
+                    <Text key={gap.line}>
+                      Row {gap.line} · Expected {money(gap.expected)}, found{" "}
+                      {money(gap.balance)}.
+                    </Text>
+                  ))}
+                </details>
+              )}
+            </Box>
+          )}
+          <Decision key={first.evidence} item={first} accountId={accountId} />
+          {differences.length > 1 && (
+            <Flex wrap="wrap" gap="2" mt="2">
+              <Button
+                size="sm"
+                isDisabled={!index}
+                onClick={() => setIndex(index - 1)}
+              >
+                Earlier date
+              </Button>
+              <Button
+                size="sm"
+                isDisabled={index + 1 === differences.length}
+                onClick={() => setIndex(index + 1)}
+              >
+                {differences[index + 1]?.reason === "close"
+                  ? "Check closing balance"
+                  : "Later date"}
+              </Button>
+            </Flex>
+          )}
+        </Stack>
+      )}
       <Grid
         templateColumns={{
           base: "minmax(0,1fr)",
@@ -299,7 +354,7 @@ function Result({
             textAlign="right"
             sx={{
               "th, td": { paddingBlock: "4px", fontWeight: "normal" },
-              th: { color: "secondaryGray.600" },
+              th: { color: "var(--mf-muted)" },
               "th:first-of-type": { textAlign: "left" },
               td: { whiteSpace: "nowrap", paddingLeft: "6px" },
             }}
@@ -324,55 +379,6 @@ function Result({
           </Box>
         </Box>
         <Stack spacing="2">
-          {first && (
-            <Box>
-              <Text fontWeight="600">
-                Review {index + 1} of {differences.length} · {first.date}
-              </Text>
-              <Text>Statement · {activity(first.statement)}</Text>
-              <Text>Account · {activity(first.ledger)}</Text>
-              {statement.difference === 0 && ledger.difference === 0 && (
-                <Text>
-                  Both closing totals agree, but the daily entries differ.
-                </Text>
-              )}
-              <Text color="secondaryGray.600">
-                {differences.length}{" "}
-                {differences.length === 1 ? "day differs" : "days differ"} in
-                posted counts, credits or debits.
-              </Text>
-              <Decision
-                key={source}
-                source={source}
-                day={first.date}
-                accountId={accountId}
-              />
-              {differences.length > 1 && (
-                <Flex gap="2" mt="3" wrap="wrap">
-                  <Button
-                    size="sm"
-                    isDisabled={!index}
-                    onClick={() => setIndex(index - 1)}
-                  >
-                    Earlier date
-                  </Button>
-                  <Button
-                    size="sm"
-                    isDisabled={index + 1 === differences.length}
-                    onClick={() => setIndex(index + 1)}
-                  >
-                    Later date
-                  </Button>
-                </Flex>
-              )}
-            </Box>
-          )}
-          {gap && (
-            <Text>
-              First balance mismatch on {gap.day}, row {gap.line}. Expected{" "}
-              {money(gap.expected)}, found {money(gap.balance)}.
-            </Text>
-          )}
           {(ledger.difference !== 0 || statement.difference !== 0) && (
             <Text>
               Each gap is the calculated close minus your entered close of{" "}
@@ -389,9 +395,9 @@ function Result({
                 : "The file has no clear chronological order."}
             </Text>
           )}
-          <Text color="secondaryGray.600">
-            Daily totals can hide offsetting errors. This check does not match
-            individual transactions.
+          <Text color="var(--mf-muted)">
+            This compares signed amounts and repeat counts by posting date.
+            Confirm the account and merchants separately.
           </Text>
         </Stack>
       </Grid>
@@ -519,7 +525,13 @@ export default function AccountCheck() {
         throw Error(
           "The account report did not match this request. Try again.",
         );
-      const differences = compareDays(file.daily, ledger.daily);
+      const differences = await reviewCases(
+        accountId,
+        await accountEvidence(statement.entries),
+        file,
+        ledger,
+      );
+      if (controller.signal.aborted) return;
       setResult({ statement: file, ledger, differences });
     } catch (e) {
       if (!controller.signal.aborted)
@@ -543,11 +555,10 @@ export default function AccountCheck() {
           <Heading as="h2" fontSize="22px">
             Check statement against account
           </Heading>
-          <Text fontSize="sm" mt="1" color="secondaryGray.600">
-            Compare posted entries without importing them. The CSV stays in this
-            tab. Comparison sends the account, dates, currency and balances.
-            Reviews use a fingerprint of daily totals and save each decision on
-            your server.
+          <Text fontSize="sm" mt="1" color="var(--mf-muted)">
+            Compare signed amounts by date without importing the CSV. Only the
+            account, dates, currency and balances go to the comparison service.
+            The server stores decisions with evidence fingerprints.
           </Text>
         </Box>
         <FormControl
@@ -591,7 +602,7 @@ export default function AccountCheck() {
           <Button
             ref={picker}
             variant="outline"
-            leftIcon={<MdOutlineFactCheck />}
+            leftIcon={<FileSearch size={18} />}
             onClick={() => input.current?.click()}
           >
             {statement ? "Choose another CSV" : "Choose statement CSV"}
@@ -657,7 +668,7 @@ export default function AccountCheck() {
             >
               Compare balances
             </Button>
-            <Text fontSize="sm" color="secondaryGray.600" flex="1 1 300px">
+            <Text fontSize="sm" color="var(--mf-muted)" flex="1 1 300px">
               {!accounts.length
                 ? "Add an active CAD or USD account to compare balances."
                 : `${statement.entries.filter((r) => !r.pending).length} posted · ${statement.entries.filter((r) => r.pending).length} pending excluded. Include both dates, transfers and refunds.`}
@@ -666,7 +677,12 @@ export default function AccountCheck() {
         </Box>
       )}
       {error && (
-        <Text id="account-check-error" color="orange.200" role="alert" mt="3">
+        <Text
+          id="account-check-error"
+          color="var(--mf-warn)"
+          role="alert"
+          mt="3"
+        >
           {error}
         </Text>
       )}

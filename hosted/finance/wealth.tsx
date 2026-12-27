@@ -197,9 +197,9 @@ export default function Wealth({
         </p>
       )}
       <div className="wp-layout">
-        <aside className="wp-panel">
+        <section className="wp-panel">
           <div className="panel-heading">
-            <h3>Plan inputs</h3>
+            <h2>Plan inputs</h2>
             <button
               className="open-budget"
               onClick={() => {
@@ -270,7 +270,7 @@ export default function Wealth({
           <button className="open-budget" onClick={() => go(18)}>
             Manage goals <ArrowRight size={15} />
           </button>
-        </aside>
+        </section>
         <div className="wp-main">
           {r && (
             <>

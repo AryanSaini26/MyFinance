@@ -21,6 +21,7 @@ jobs:
           cache-dependency-path: verification/practice/package-lock.json
       - run: npm ci --ignore-scripts
       - run: python3 -m unittest discover -s ../journey
+      - run: python3 -m unittest discover -s ../field
       - run: python3 ../skew/report.py | diff - ../skew/README.md
       - name: Verify the public budget, order ledger and interrupted writes
         run: npm test
@@ -29,6 +30,7 @@ jobs:
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps --only-shell chromium
           python scripts/reconcile-ui.py
+          python scripts/dashboard-ui.py
           python scripts/review-ui.py
           python scripts/advanced-ui.py
           python scripts/range-ui.py

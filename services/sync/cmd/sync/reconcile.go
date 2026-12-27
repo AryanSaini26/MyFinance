@@ -20,13 +20,14 @@ var (
 )
 
 type statementRequest struct {
-	User     string `json:"user_id"`
-	Account  string `json:"account_id"`
-	From     string `json:"from"`
-	To       string `json:"to"`
-	Currency string `json:"currency"`
-	Opening  *int64 `json:"opening"`
-	Closing  *int64 `json:"closing"`
+	User            string `json:"user_id"`
+	Account         string `json:"account_id"`
+	From            string `json:"from"`
+	To              string `json:"to"`
+	Currency        string `json:"currency"`
+	Opening         *int64 `json:"opening"`
+	Closing         *int64 `json:"closing"`
+	ComparePostings bool   `json:"compare_postings,omitempty"`
 }
 
 func safeCents(n int64) bool { return n >= -maxStatementCents && n <= maxStatementCents }
@@ -51,36 +52,46 @@ type statementDay struct {
 }
 
 type statementReport struct {
-	Currency   string         `json:"currency"`
-	From       string         `json:"from"`
-	To         string         `json:"to"`
-	Opening    int64          `json:"opening"`
-	Closing    int64          `json:"closing"`
-	Count      int64          `json:"count"`
-	Credits    int64          `json:"credits"`
-	Debits     int64          `json:"debits"`
-	Net        int64          `json:"net"`
-	Computed   int64          `json:"computed"`
-	Difference int64          `json:"difference"`
-	Matched    bool           `json:"matched"`
-	Daily      []statementDay `json:"daily"`
-	Scope      string         `json:"scope"`
+	Currency        string            `json:"currency"`
+	From            string            `json:"from"`
+	To              string            `json:"to"`
+	Opening         int64             `json:"opening"`
+	Closing         int64             `json:"closing"`
+	Count           int64             `json:"count"`
+	Credits         int64             `json:"credits"`
+	Debits          int64             `json:"debits"`
+	Net             int64             `json:"net"`
+	Computed        int64             `json:"computed"`
+	Difference      int64             `json:"difference"`
+	Matched         bool              `json:"matched"`
+	Daily           []statementDay    `json:"daily"`
+	Scope           string            `json:"scope"`
+	PostingVersions map[string]string `json:"postingVersions,omitempty"`
 }
 
 // A single SELECT sees one PostgreSQL snapshot, including ownership and currency.
 // The left join distinguishes an empty period from an unknown account. Sum exact
 // numeric cents before conversion so oversized totals cannot wrap in bigint.
-const statementSQL = `
+const statementColumns = `
 SELECT a.currency = $5 AND coalesce(bool_and(t.currency = a.currency), true),
        coalesce(to_char(t.date, 'YYYY-MM-DD'), ''), count(t.id),
        trunc(coalesce(sum(t.amount) FILTER (WHERE t.amount > 0), 0) * 100)::text,
-       trunc(coalesce(sum(-t.amount) FILTER (WHERE t.amount < 0), 0) * 100)::text
+       trunc(coalesce(sum(-t.amount) FILTER (WHERE t.amount < 0), 0) * 100)::text`
+
+const statementRows = `
 FROM accounts a
 LEFT JOIN transactions t ON t.user_id = a.user_id AND t.account_id = a.id
   AND t.date BETWEEN $3::date AND $4::date AND NOT t.pending AND t.removed_at IS NULL
 WHERE a.user_id = $1 AND a.id = $2
 GROUP BY a.currency, t.date
 ORDER BY t.date`
+
+// Optional per-day evidence uses the same SELECT as ownership, currency and
+// totals. Aggregate-only callers pay no sorting cost and keep the old payload.
+const statementSQL = statementColumns + statementRows
+const statementEvidenceSQL = statementColumns + `,
+ coalesce(statement_posting_version($2::uuid, a.currency, t.date,
+ array_agg(t.amount)), '')` + statementRows
 
 type statementReader interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
@@ -107,7 +118,11 @@ func (r *statementReport) addDay(date string, count, credits, debits int64) erro
 }
 
 func (s statementRequest) report(ctx context.Context, db statementReader) (statementReport, error) {
-	rows, err := db.QueryContext(ctx, statementSQL, s.User, s.Account, s.From, s.To, s.Currency)
+	query := statementSQL
+	if s.ComparePostings {
+		query = statementEvidenceSQL
+	}
+	rows, err := db.QueryContext(ctx, query, s.User, s.Account, s.From, s.To, s.Currency)
 	if err != nil {
 		return statementReport{}, err
 	}
@@ -118,13 +133,21 @@ func (s statementRequest) report(ctx context.Context, db statementReader) (state
 		Scope: "One account in cents, inclusive dates. Posted entries include transfers and refunds. Pending and removed entries are excluded. " +
 			"Daily balances cover activity dates only. Difference is computed balance minus statement close. A matching close can hide offsetting errors.",
 	}
+	if s.ComparePostings {
+		r.PostingVersions = make(map[string]string)
+	}
 	found := false
 	for rows.Next() {
 		found = true
 		var sameCurrency bool
 		var date, creditText, debitText string
 		var count int64
-		if err := rows.Scan(&sameCurrency, &date, &count, &creditText, &debitText); err != nil {
+		var version string
+		targets := []any{&sameCurrency, &date, &count, &creditText, &debitText}
+		if s.ComparePostings {
+			targets = append(targets, &version)
+		}
+		if err := rows.Scan(targets...); err != nil {
 			return statementReport{}, err
 		}
 		if !sameCurrency {
@@ -132,6 +155,9 @@ func (s statementRequest) report(ctx context.Context, db statementReader) (state
 		}
 		if count == 0 {
 			continue
+		}
+		if s.ComparePostings {
+			r.PostingVersions[date] = version
 		}
 		credits, creditErr := strconv.ParseInt(creditText, 10, 64)
 		debits, debitErr := strconv.ParseInt(debitText, 10, 64)

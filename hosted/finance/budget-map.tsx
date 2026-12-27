@@ -77,12 +77,12 @@ export function BudgetMap({
           <small>
             {label} · {currency} · Posted purchases
           </small>
-          <h3 className={info.net < 0n ? "negative" : ""} aria-live="polite">
+          <h2 className={info.net < 0n ? "negative" : ""} aria-live="polite">
             {info.count
               ? money(info.net) +
                 (info.net < 0n ? " over budget" : " remaining")
               : money(info.unassigned) + " without limits"}
-          </h3>
+          </h2>
           <p>
             {!info.count
               ? "Set limits below to compare spending with your plan."
@@ -152,7 +152,7 @@ export function BudgetMap({
       {rows.length > 0 && (
         <div className="bm-grid">
           <div>
-            <h4>Categories</h4>
+            <h3>Categories</h3>
             {rows.slice(0, limit).map((row) => {
               const { Icon, tone } = categoryStyle(row.category);
               const over = row.left !== null && row.left < 0n;
@@ -219,7 +219,7 @@ export function BudgetMap({
             )}
           </div>
           <div id="bm-detail" aria-live="polite">
-            <h4>{chosen.category}</h4>
+            <h3>{chosen.category}</h3>
             <strong>{money(chosen.amount)} spent</strong>
             <p>
               {chosen.limit === null

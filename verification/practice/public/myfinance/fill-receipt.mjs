@@ -1,5 +1,5 @@
 import { fresh, venues, gross, fee } from "./ledger.mjs";
-import { styles } from "./orders.mjs";
+import { stopQuoteIssue, styles } from "./orders.mjs";
 import { marketName } from "./candles.mjs";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -54,6 +54,24 @@ const describe = v => validBook(v)
   ? utc(v[0]) + " · Bid " + price(v[1]) + " · Ask " + price(v[2]) + " · Spread " + price(v[2]-v[1])
   : "Unavailable";
 
+function stopTiming(row) {
+  const { trigger, executed, triggeredAt, at } = row;
+  if (!row.kind?.includes("stop") || !validBook(trigger) || !validBook(executed) ||
+      !timestamp(triggeredAt) || !timestamp(at)) return null;
+  const issue = stopQuoteIssue(trigger, triggeredAt, executed, at, true);
+  const gap = executed[0] - trigger[0];
+  const elapsed = Math.abs(gap).toLocaleString("en-US") + " ms";
+  let text;
+  if (at < triggeredAt) text = "The fill was processed before the stop was triggered.";
+  else if (gap < 0) text = "The fill quote came " + elapsed + " before the trigger quote.";
+  else if (gap > 0) text = "The fill quote came " + elapsed + " after the trigger quote.";
+  else if (issue) text = (trigger[1] !== executed[1] || trigger[2] !== executed[2]
+    ? "Conflicting quotes share the trigger time."
+    : "The same quote was reused during a later check.") + " A newer quote was required.";
+  else text = "One quote triggered and filled this order.";
+  return { issue, text };
+}
+
 // Rebuild a paper order from the stored observations even after the closed
 // order rolls out of the 100-order history. No live provider or current book.
 export function replayFill(row) {
@@ -70,7 +88,8 @@ export function replayFill(row) {
   if(kind==="market") met &&= Math.abs(px-r[index])*200<=r[index];
   else met &&= e[0]>=created && row.at>=created && row.at<created+86400000;
   if(kind.includes("limit")) met &&= buy?px<=row.limit:px>=row.limit;
-  if(kind.includes("stop")) met &&= t[0]>=created && triggeredAt<=row.at && triggeredAt>=created &&
+  if(kind.includes("stop")) met &&= t[0]>=created && triggeredAt>=created &&
+    !stopQuoteIssue(t,triggeredAt,e,row.at,true) &&
     fresh({at:t[0]},triggeredAt) && (buy?t[index]>=row.stop:t[index]<=row.stop);
   return {kind,side,symbol:row.symbol,units,source,px,amount,fee:cost,
     cashChange:(buy?-amount:amount)-cost,met:met&&px===row.px};
@@ -126,9 +145,11 @@ export function fillReceipt(row, orders = [], allRows = []) {
   ];
   const replay = replayFill(row);
   const order = orderEvidence(row, orders);
-  order.push(["Review book · client", describe(row.reviewed)],
-    ["Fill book", describe(row.executed)]);
+  const timing = stopTiming(row);
+  if (timing) order.unshift([timing.issue ? "Timing mismatch" : "Stop timing", timing.text]);
+  order.push(["Review book · client", describe(row.reviewed)]);
   if (row.kind?.includes("stop")) order.push(["Trigger book",describe(row.trigger)]);
+  order.push(["Fill book", describe(row.executed)]);
   order.push(["Recorded fee policy",row.feeBps===5?"5 bps · nearest cent, half up":"Unavailable"],
     ["Price and fee replay",!replay ? "Unavailable" :
       replay.met && replay.amount===row.amount && replay.fee===row.fee
@@ -175,7 +196,7 @@ export function mountFills(root, moreButton, rows, orders, allRows) {
         cell.append(element("small", subtitle));
         summary.append(cell);
       }
-      summary.append(element("span", "Why this fill?", "fill-prompt"));
+      summary.append(element("span", stopTiming(row)?.issue ? "Timing mismatch" : "Why this fill?", "fill-prompt"));
       detail.append(summary);
       detail.addEventListener("toggle", () => {
         if (!detail.open || detail.childElementCount > 1) return;

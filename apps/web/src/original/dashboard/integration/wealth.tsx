@@ -112,8 +112,12 @@ function Chart({ r }: { r: WealthResult }) {
         >
           <defs>
             <linearGradient id="wp-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop stopColor="#30daa9" stopOpacity=".28" />
-              <stop offset="1" stopColor="#30daa9" stopOpacity="0" />
+              <stop stopColor="var(--chart-base, #30daa9)" stopOpacity=".28" />
+              <stop
+                offset="1"
+                stopColor="var(--chart-base, #30daa9)"
+                stopOpacity="0"
+              />
             </linearGradient>
           </defs>
           <path d={line(r.path) + " L100 100 L0 100 Z"} fill="url(#wp-fill)" />
@@ -124,7 +128,11 @@ function Chart({ r }: { r: WealthResult }) {
                   key={k}
                   d={line(values)}
                   fill="none"
-                  stroke={k ? "#b1b6ff" : "#60e3bf"}
+                  stroke={
+                    k
+                      ? "var(--chart-compare, #b1b6ff)"
+                      : "var(--chart-base, #60e3bf)"
+                  }
                   strokeWidth="3"
                   strokeDasharray={k ? "6 5" : undefined}
                   vectorEffect="non-scaling-stroke"
@@ -142,7 +150,9 @@ function Chart({ r }: { r: WealthResult }) {
                 style={{
                   top: y(v[i]) + "%",
                   left: (i * 100) / years + "%",
-                  background: k ? "#b1b6ff" : "#60e3bf",
+                  background: k
+                    ? "var(--chart-compare, #b1b6ff)"
+                    : "var(--chart-base, #60e3bf)",
                 }}
               />
             ),
@@ -275,7 +285,7 @@ export default function Wealth({
         </div>
       </div>
       <div className="wp-layout">
-        <aside className="wp-panel">
+        <section className="wp-panel">
           <h3>Plan assumptions</h3>
           <p>Sample values. Enter your own figures.</p>
           <div className="wp-fields">
@@ -336,7 +346,7 @@ export default function Wealth({
             Exclude money already set aside for goals from starting investments.
             Changes last until you leave this view.
           </p>
-        </aside>
+        </section>
         <div className="wp-main">
           {error ? (
             <div className="wp-panel" role="alert">

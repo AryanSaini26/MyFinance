@@ -1,251 +1,304 @@
 "use client";
+import Link from "next/link";
+import { useState } from "react";
 import {
-  Box,
-  Button,
-  Flex,
-  Icon,
-  SimpleGrid,
-  Text,
-  useColorModeValue,
-} from "@chakra-ui/react";
-import {
-  MdAddTask,
-  MdAttachMoney,
-  MdBarChart,
-  MdFileCopy,
-  MdOutlineCalendarToday,
-} from "react-icons/md";
-import Chart from "react-apexcharts";
-import type { ApexOptions } from "apexcharts";
-import Card from "../components/card/Card";
-import MiniStatistics from "../components/card/MiniStatistics";
-import IconBox from "../components/icons/IconBox";
-import MiniCalendar from "../components/calendar/MiniCalendar";
+  ArrowUpRight,
+  ArrowDownLeft,
+  ChevronRight,
+  FileCheck2,
+  Landmark,
+  ChartNoAxesCombined,
+  ArrowRight,
+} from "lucide-react";
 import { useWorkspace, formatMoney } from "./context";
-import { lineChartOptionsTotalSpent } from "../variables/charts";
-export default function Overview() {
-  const w = useWorkspace(),
-    brandColor = useColorModeValue("brand.500", "white"),
-    boxBg = useColorModeValue("secondaryGray.300", "whiteAlpha.100");
-  const totals = w.summary.totals.find((t) => t.currency === w.currency),
-    expenses = Number(totals?.expenses ?? 0),
-    income = Number(totals?.income ?? 0);
-  const spending = w.summary.spending.filter((s) => s.currency === w.currency),
-    largest = [...spending].sort(
-      (a, b) => Number(b.amount) - Number(a.amount),
-    )[0];
-  const months = w.analytics.months,
-    previous = Number(months.at(-2)?.expenses ?? 0),
-    growth =
-      previous > 0
-        ? (((expenses - previous) / previous) * 100).toFixed(1) + "%"
-        : null;
-  const pieOptions = {
-    labels: spending.map((s) => w.categoryName(s.category_id)),
-    colors: [
-      "#00008B",
-      "#1F75FE",
-      "#74BBFB",
-      "#0B0B3B",
-      "#0000FF",
-      "#0755b3",
-      "#D633FF",
-      "#33EFFF",
-    ],
-    chart: { background: "transparent" },
-    legend: { show: false },
-    dataLabels: { enabled: false },
-    tooltip: { theme: "dark" as const },
-    stroke: { colors: ["#fff"] },
-  };
-  const originalOptions = lineChartOptionsTotalSpent as ApexOptions;
-  const lineOptions: ApexOptions = {
-    ...originalOptions,
-    xaxis: {
-      ...originalOptions.xaxis,
-      type: "category",
-      categories: months.map((m) =>
-        new Date(m.month + "-01T00:00:00Z").toLocaleString("en-CA", {
-          month: "short",
-          timeZone: "UTC",
-        }),
-      ),
-    },
-  };
+import { cents, decimal } from "@/lib/goal-plan";
+
+function label(value: string, format: "long" | "short" = "short") {
+  return new Date(value + "-01T00:00:00Z").toLocaleDateString("en-CA", {
+    month: format,
+    year: format === "long" ? "numeric" : undefined,
+    timeZone: "UTC",
+  });
+}
+function Chart() {
+  const {
+    currency,
+    analytics: { months },
+    month,
+    setMonth,
+  } = useWorkspace();
+  const [focus, highlight] = useState("");
+  const selected = months.find((m) => m.month === focus) ?? months.at(-1);
+  const roof = Math.max(
+    1,
+    ...months.flatMap((m) => [Number(m.income), Number(m.expenses)]),
+  );
+  const total = (n: string) => formatMoney(n, currency);
+  const today = new Date().toISOString().slice(0, 7);
   return (
-    <Box>
-      <SimpleGrid
-        columns={{ base: 1, md: 2, lg: 3, "2xl": 6 }}
-        gap="20px"
-        mb="20px"
-      >
-        <MiniStatistics
-          startContent={
-            <IconBox
-              w="56px"
-              h="56px"
-              bg={boxBg}
-              icon={
-                <Icon w="32px" h="32px" as={MdBarChart} color={brandColor} />
-              }
-            />
-          }
-          name="Earnings"
-          value={formatMoney(income, w.currency)}
-        />
-        <MiniStatistics
-          startContent={
-            <IconBox
-              w="56px"
-              h="56px"
-              bg={boxBg}
-              icon={
-                <Icon w="32px" h="32px" as={MdAttachMoney} color={brandColor} />
-              }
-            />
-          }
-          name="Expenses"
-          value={formatMoney(expenses, w.currency)}
-        />
-        <MiniStatistics
-          name="+/-"
-          value={formatMoney(income - expenses, w.currency)}
-        />
-        <MiniStatistics
-          name="Favourite Expense"
-          value={largest ? w.categoryName(largest.category_id) : "—"}
-        />
-        <MiniStatistics
-          startContent={
-            <IconBox
-              w="56px"
-              h="56px"
-              bg="linear-gradient(90deg, #4481EB 0%, #04BEFE 100%)"
-              icon={<Icon w="28px" h="28px" as={MdAddTask} color="white" />}
-            />
-          }
-          name="Transactions This Month"
-          value={totals?.count ?? 0}
-        />
-        <MiniStatistics
-          startContent={
-            <IconBox
-              w="56px"
-              h="56px"
-              bg={boxBg}
-              icon={
-                <Icon w="32px" h="32px" as={MdFileCopy} color={brandColor} />
-              }
-            />
-          }
-          name="Overall Transactions"
-          value={w.analytics.allTimeCount}
-        />
-      </SimpleGrid>
-      <SimpleGrid columns={{ base: 1, md: 2, xl: 2 }} gap="20px" mb="20px">
-        <Card p="20px" align="center" direction="column" w="100%">
-          <Flex
-            px={{ base: "0px", "2xl": "10px" }}
-            justify="space-between"
-            w="100%"
-            mb="8px"
+    <section className="mf-panel mf-chart">
+      <div className="mf-pair">
+        <h2>Cash flow</h2>
+        {month !== today ? (
+          <button onClick={() => setMonth(today)}>This month</button>
+        ) : (
+          <span>Last six months</span>
+        )}
+      </div>
+      {selected && (
+        <>
+          <div className="mf-legend">
+            <span>{label(selected.month, "long")}</span>
+            <span>
+              <i />
+              Income <strong>{total(selected.income)}</strong>
+            </span>
+            <span>
+              <i />
+              Expenses <strong>{total(selected.expenses)}</strong>
+            </span>
+          </div>
+          <div
+            className="mf-columns"
+            role="group"
+            aria-label="Compare monthly income and expenses"
           >
-            <Text fontSize="md" fontWeight="600" mt="4px">
-              Breakdown
-            </Text>
-            <Text fontSize="sm" fontWeight="700" color="secondaryGray.600">
-              Monthly · {w.currency}
-            </Text>
-          </Flex>
-          {spending.length ? (
-            <Box w="100%" minH="260px">
-              <Chart
-                type="pie"
-                series={spending.map((s) => Number(s.amount))}
-                options={pieOptions}
-                height={280}
-              />
-            </Box>
-          ) : (
-            <Text py="80px" color="secondaryGray.600">
-              No posted spending this month.
-            </Text>
-          )}
-          <Card
-            bg="navy.700"
-            flexDirection="row"
-            w="100%"
-            p="15px"
-            px="20px"
-            mt="15px"
-          >
-            <Flex direction="column">
-              <Text
-                fontSize="xs"
-                color="secondaryGray.600"
-                fontWeight="700"
-                mb="5px"
+            {months.map((row) => (
+              <button
+                type="button"
+                key={row.month}
+                aria-pressed={row.month === selected.month}
+                aria-label={
+                  label(row.month, "long") +
+                  " · Income " +
+                  total(row.income) +
+                  " · Expenses " +
+                  total(row.expenses)
+                }
+                onClick={() => highlight(row.month)}
+                onFocus={() => highlight(row.month)}
+                onMouseEnter={() => highlight(row.month)}
               >
-                Highest
-              </Text>
-              <Text fontSize="lg" fontWeight="700">
-                {largest && expenses > 0
-                  ? ((Number(largest.amount) / expenses) * 100).toFixed(2) + "%"
-                  : "—"}
-              </Text>
-            </Flex>
-          </Card>
-        </Card>
-        <Card
-          justifyContent="center"
-          align="center"
-          direction="column"
-          w="100%"
-        >
-          <Flex justify="space-between" ps="0px" pe="20px" pt="5px" w="100%">
-            <Button
-              bg={boxBg}
-              fontSize="sm"
-              fontWeight="500"
-              color="secondaryGray.600"
-              borderRadius="7px"
-              leftIcon={<Icon as={MdOutlineCalendarToday} />}
-              onClick={() => w.setMonth(new Date().toISOString().slice(0, 7))}
-            >
-              This month
-            </Button>
-            <Icon as={MdBarChart} w="24px" h="24px" />
-          </Flex>
-          <Flex w="100%" flexDirection={{ base: "column", lg: "row" }}>
-            <Flex flexDirection="column" me="20px" mt="28px">
-              <Text fontSize="34px" fontWeight="700" lineHeight="100%">
-                {formatMoney(expenses, w.currency)}
-              </Text>
-              <Text fontSize="sm" fontWeight="700" color="green.500" mt="8px">
-                {growth ?? "No previous-month comparison"}
-              </Text>
-            </Flex>
-            <Box minH="260px" minW="70%" flex="1" mt="auto">
-              <Chart
-                type="line"
-                series={[
-                  {
-                    name: "Earnings",
-                    data: months.map((m) => Number(m.income)),
-                  },
-                  {
-                    name: "Expenses",
-                    data: months.map((m) => Number(m.expenses)),
-                  },
-                ]}
-                options={lineOptions}
-                height={280}
-              />
-            </Box>
-          </Flex>
-        </Card>
-        <MiniCalendar h="100%" minW="100%" selectRange={false} />
-      </SimpleGrid>
-    </Box>
+                <span className="mf-bars">
+                  {[row.income, row.expenses].map((v, i) => (
+                    <i
+                      key={i}
+                      style={{ height: (Number(v) * 100) / roof + "%" }}
+                    />
+                  ))}
+                </span>
+                <span>{label(row.month)}</span>
+              </button>
+            ))}
+          </div>
+          <p>
+            Choose a month to inspect posted totals. Transfers are excluded.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+export default function Overview() {
+  const w = useWorkspace();
+  const summary = w.summary.totals.find((t) => t.currency === w.currency);
+  const income = summary?.income ?? "0",
+    expenses = summary?.expenses ?? "0";
+  const net = decimal(cents(income) - cents(expenses));
+  const spend = w.summary.spending
+    .filter((s) => s.currency === w.currency)
+    .sort((a, b) => Number(b.amount) - Number(a.amount));
+  const count = w.analytics.allTimeCount;
+  const format = (n: string) => formatMoney(n, w.currency);
+  const first = !count;
+  const filtered = Boolean(
+    w.search || w.accountFilter || w.categoryFilter || w.offset,
+  );
+  const accounts = w.accounts.filter(
+    (a) => a.active && a.currency === w.currency,
+  );
+  const brand = [
+    "var(--mf-primary)",
+    "#55a9db",
+    "#6a64b7",
+    "#1b967b",
+    "#b68b43",
+  ];
+  return (
+    <div className="mf-overview">
+      <section className="mf-scenery">
+        <img className="mf-art" src="/original/alpine.webp" alt="" />
+        <p>
+          {label(w.month, "long")} · {w.currency}
+        </p>
+        <h2>Net cash flow</h2>
+        <strong>{format(net)}</strong>
+        <div className="mf-flow">
+          <span>
+            <ArrowDownLeft size={17} aria-hidden />
+            Income <b>{format(income)}</b>
+          </span>
+          <span>
+            <ArrowUpRight size={17} aria-hidden />
+            Expenses <b>{format(expenses)}</b>
+          </span>
+        </div>
+      </section>
+      {first ? (
+        <section className="mf-panel mf-intro">
+          <h2>Start with a test account</h2>
+          <p>
+            Connect a simulated bank or add a transaction to see your{" "}
+            {w.currency} cash flow.
+          </p>
+          <div>
+            <Link className="mf-primary" href="/dashboard/profile">
+              <Landmark size={17} />
+              Connect a bank
+            </Link>
+            <Link href="/dashboard/transactions">
+              Add a transaction <ArrowRight size={16} />
+            </Link>
+          </div>
+        </section>
+      ) : null}
+      <div className="mf-grid">
+        {first ? (
+          <section className="mf-panel mf-tools">
+            <h2>Explore the workspace</h2>
+            <Link href="/dashboard/transactions">
+              <FileCheck2 />
+              <span>
+                <strong>Check a statement</strong>Compare a CSV with posted
+                amounts before importing.
+              </span>
+              <ChevronRight />
+            </Link>
+            <Link href="/dashboard/goals">
+              <ChartNoAxesCombined />
+              <span>
+                <strong>Plan for a goal</strong>Estimate when your monthly
+                surplus can cover a target.
+              </span>
+              <ChevronRight />
+            </Link>
+          </section>
+        ) : (
+          <Chart />
+        )}
+        <section className="mf-panel mf-breakdown">
+          <div className="mf-pair">
+            <h2>Spending</h2>
+            <Link href="/dashboard/budget">
+              Edit limits <ChevronRight size={15} />
+            </Link>
+          </div>
+          {spend.length ? (
+            <>
+              <div className="mf-money">{format(expenses)}</div>
+              <div className="mf-strip" aria-hidden>
+                {spend.map((s, i) => (
+                  <i
+                    key={s.category_id}
+                    style={{
+                      flexGrow: Number(s.amount),
+                      background: brand[i] ?? "var(--mf-muted)",
+                    }}
+                  />
+                ))}
+              </div>
+              {spend.slice(0, 5).map((s, i) => (
+                <Link
+                  className="mf-category"
+                  key={s.category_id}
+                  href="/dashboard/transactions"
+                  onClick={() => {
+                    w.setSearch("");
+                    w.setAccountFilter("");
+                    w.setCategoryFilter(s.category_id);
+                  }}
+                >
+                  <i style={{ background: brand[i] }} />
+                  <span>{w.categoryName(s.category_id)}</span>
+                  <b>{format(s.amount)}</b>
+                  <ChevronRight size={15} />
+                </Link>
+              ))}
+              {spend.length > 5 && <p>+ {spend.length - 5} more categories</p>}
+            </>
+          ) : (
+            <div className="mf-no-spend">
+              <ChartNoAxesCombined size={28} aria-hidden />
+              <p>No posted spending this month.</p>
+              <Link href="/dashboard/budget">
+                Set a monthly limit <ArrowRight size={15} />
+              </Link>
+            </div>
+          )}
+        </section>
+      </div>
+      <div className="mf-grid">
+        <section className="mf-panel">
+          <div className="mf-pair">
+            <h2>
+              {filtered ? "Filtered transactions" : "Recent transactions"}
+            </h2>
+            <Link href="/dashboard/transactions">
+              View list <ChevronRight size={15} />
+            </Link>
+          </div>
+          {w.entries.length ? (
+            w.entries.slice(0, 5).map((t) => (
+              <div className="mf-row" key={t.id}>
+                <span>
+                  {t.description}
+                  <small>
+                    {t.date} ·{" "}
+                    {t.pending ? "Pending" : w.categoryName(t.category_id)}
+                  </small>
+                </span>
+                <strong className={Number(t.amount) > 0 ? "mf-in" : ""}>
+                  {format(t.amount)}
+                </strong>
+              </div>
+            ))
+          ) : (
+            <p>
+              {filtered
+                ? "No transactions match your filters."
+                : "No entries this month."}
+            </p>
+          )}
+        </section>
+        <section className="mf-panel">
+          <div className="mf-pair">
+            <h2>Accounts</h2>
+            <Link href="/dashboard/profile">
+              Manage <ChevronRight size={15} />
+            </Link>
+          </div>
+          {accounts.map((a) => (
+            <div key={a.id} className="mf-row">
+              <span>{a.name}</span>
+              <strong>
+                {a.current_balance === null
+                  ? "Manual"
+                  : format(a.current_balance)}
+              </strong>
+            </div>
+          ))}
+          {!accounts.length && <p>No active {w.currency} accounts.</p>}
+          <div className="mf-row">
+            <span>Posted this month</span>
+            <strong>{summary?.count ?? 0}</strong>
+          </div>
+          <div className="mf-row">
+            <span>Overall Transactions</span>
+            <strong>{count}</strong>
+          </div>
+        </section>
+      </div>
+    </div>
   );
 }

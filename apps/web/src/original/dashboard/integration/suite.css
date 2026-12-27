@@ -499,17 +499,17 @@
   background-size: 12px 12px;
   mask-image: linear-gradient(110deg, transparent 30%, black);
 }
-.mx-hero aside {
+.mx-hero .mx-funding {
   display: flex;
   gap: 14px;
   align-items: center;
   flex-wrap: wrap;
 }
-.mx-hero aside svg {
+.mx-hero .mx-funding svg {
   width: clamp(110px, 12vw, 154px);
   flex: none;
 }
-.mx-hero aside h3 {
+.mx-hero .mx-funding h3 {
   font-size: clamp(20px, 2vw, 27px);
   font-weight: 600;
   letter-spacing: -0.8px;
@@ -648,7 +648,7 @@
     grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
-  .mx-hero aside {
+  .mx-hero .mx-funding {
     justify-content: center;
     text-align: center;
   }
@@ -680,13 +680,13 @@
   .mx-hero {
     grid-template-columns: 1fr;
   }
-  .mx-hero aside {
+  .mx-hero .mx-funding {
     justify-content: flex-start;
     text-align: left;
     border-top: 1px solid #3b595e;
     padding-top: 12px;
   }
-  .mx-hero aside svg {
+  .mx-hero .mx-funding svg {
     width: 85px;
   }
   .mx .mx-metrics {

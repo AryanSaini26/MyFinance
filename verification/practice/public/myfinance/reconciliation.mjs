@@ -122,15 +122,16 @@ export function comparePostings(statement, ledger) {
     return days;
   }
   function residual(left, right) {
-    let count = 0, first = null;
+    let count = 0;
+    const amounts = [];
     for (const [amount, n] of left ?? []) {
       const extra = n - (right?.get(amount) ?? 0);
       if (extra > 0) {
         count += extra;
-        first ??= amount;
+        amounts.push([amount, extra]);
       }
     }
-    return { count, first };
+    return { count, first: amounts[0]?.[0] ?? null, amounts };
   }
   // reconcile() already selected posted rows in one currency for each trace.
   if (statement.currency !== ledger.currency) throw Error("Select the same currency.");
@@ -141,7 +142,14 @@ export function comparePostings(statement, ledger) {
     const left = residual(a.get(date), b.get(date));
     const right = residual(b.get(date), a.get(date));
     if (left.count || right.count) result.push({
-      date, statement: file.get(date) ?? null, ledger: book.get(date) ?? null, left, right
+      date, statement: file.get(date) ?? null, ledger: book.get(date) ?? null,
+      left: {count:left.count, first:left.first}, right: {count:right.count, first:right.first},
+      dayKey: statement.currency + "/" + date,
+      amounts: [left.amounts, right.amounts],
+      // Include even matching postings. A change to both files can leave
+      // exactly the same residual, while the evidence behind it is new.
+      evidence: JSON.stringify(["postings.v1", statement.currency, date,
+        ...[a, b].map(days => [...(days.get(date) ?? [])].sort(([x], [y]) => x - y))])
     });
   }
   return result;

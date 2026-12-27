@@ -1,13 +1,13 @@
-/* MyFinance canonical design tokens — Dark (Linear/Wealthsimple obsidian) & Light (Mercury alabaster). */
+/* Shared surfaces, controls and chart colors for both themes. */
 :root {
   color-scheme: dark;
   /* Surface elevation ladder — one neutral ink hue, whisper-quiet shifts */
-  --mf-canvas: #090c10;
-  --mf-surface: #0f141b;
-  --mf-raised: #161d26;
-  --mf-hover: #1b232e;
-  --mf-inset: #06090c;
-  --mf-popover: #131922;
+  --mf-canvas: #0b1221;
+  --mf-surface: #121c30;
+  --mf-raised: #1b2943;
+  --mf-hover: #243756;
+  --mf-inset: #10192a;
+  --mf-popover: #18243d;
 
   /* Borders — low-opacity rgba so structure recedes on the squint test */
   --mf-line: rgba(255, 255, 255, 0.075);
@@ -16,21 +16,21 @@
 
   /* Four-tier typography ramp */
   --mf-text: #f2f5f8;
-  --mf-muted: #98a6b4;
-  --mf-tertiary: #8d9cac;
+  --mf-muted: #acbbd2;
+  --mf-tertiary: #a4b5d0;
   --mf-disabled: #495563;
 
   /* State-only semantic palette */
-  --mf-action: #34d399;
-  --mf-action-hover: #4ee3ad;
-  --mf-action-ink: #041d15;
-  --mf-select: color-mix(in oklab, #34d399 13%, #0f141b);
-  --mf-select-border: color-mix(in oklab, #34d399 34%, transparent);
+  --mf-action: #96b5ff;
+  --mf-action-hover: #acc8ff;
+  --mf-action-ink: #091634;
+  --mf-select: color-mix(in oklab, #96b5ff 13%, #121c30);
+  --mf-select-border: color-mix(in oklab, #96b5ff 34%, transparent);
   --mf-focus: #60a5fa;
   --mf-warn: #fbbf24;
-  --mf-warn-soft: color-mix(in oklab, #fbbf24 12%, #0f141b);
+  --mf-warn-soft: color-mix(in oklab, #fbbf24 12%, #121c30);
   --mf-loss: #fb7185;
-  --mf-loss-soft: color-mix(in oklab, #fb7185 12%, #0f141b);
+  --mf-loss-soft: color-mix(in oklab, #fb7185 12%, #121c30);
   --mf-compare: #a78bfa;
   --mf-blue: #60a5fa;
   --mf-amber: #fbbf24;
@@ -64,6 +64,10 @@
   --dur-base: 180ms;
 
   /* Legacy alias bridge consumed by shared modules */
+  --green: #63dcb8;
+  --ink: var(--mf-text);
+  --muted: var(--mf-tertiary);
+  --red: var(--mf-loss);
   --bg: var(--mf-canvas);
   --paper: var(--mf-surface);
   --panel: var(--mf-surface);
@@ -72,7 +76,7 @@
   --sub: var(--mf-muted);
   --mut: var(--mf-muted);
   --accent: var(--mf-action);
-  --up: var(--mf-action);
+  --up: var(--green);
   --down: var(--mf-loss);
   --loss: var(--mf-loss);
   --line: var(--mf-line);
@@ -85,31 +89,32 @@
 
 html[data-theme="light"] {
   color-scheme: light;
-  --mf-canvas: #f6f7f9;
+  --green: #107859;
+  --mf-canvas: #f4f6fa;
   --mf-surface: #ffffff;
-  --mf-raised: #eef1f5;
-  --mf-hover: #e6ebf1;
-  --mf-inset: #f9fafb;
+  --mf-raised: #f0f3fa;
+  --mf-hover: #e9edf6;
+  --mf-inset: #f9fafe;
   --mf-popover: #ffffff;
 
-  --mf-line: rgba(15, 23, 42, 0.085);
+  --mf-line: #e4e8f0;
   --mf-line-strong: rgba(15, 23, 42, 0.16);
   --mf-line-hover: rgba(15, 23, 42, 0.28);
 
-  --mf-text: #0f172a;
-  --mf-muted: #475569;
-  --mf-tertiary: #5b6b80;
+  --mf-text: #151e33;
+  --mf-muted: #535f79;
+  --mf-tertiary: #5c6780;
   --mf-disabled: #94a3b8;
 
-  --mf-action: #047857;
-  --mf-action-hover: #065f46;
+  --mf-action: #2449cd;
+  --mf-action-hover: #1939b9;
   --mf-action-ink: #ffffff;
-  --mf-select: color-mix(in oklab, #059669 10%, #ffffff);
-  --mf-select-border: color-mix(in oklab, #059669 32%, transparent);
+  --mf-select: color-mix(in oklab, #2449cd 10%, #ffffff);
+  --mf-select-border: color-mix(in oklab, #2449cd 32%, transparent);
   --mf-focus: #2563eb;
   --mf-warn: #b45309;
   --mf-warn-soft: color-mix(in oklab, #f59e0b 12%, #ffffff);
-  --mf-loss: #b91c1c;
+  --mf-loss: #b03a50;
   --mf-loss-soft: color-mix(in oklab, #dc2626 9%, #ffffff);
   --mf-compare: #7c3aed;
   --mf-blue: #2563eb;
@@ -126,7 +131,7 @@ html[data-theme="light"] {
   --rule-pulse: #be185d;
   --rule-buffer: #456d0d;
 
-  --mf-shadow-card: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -2px rgba(15, 23, 42, 0.03);
+  --mf-shadow-card: 0 0 0 1px var(--mf-line), 0 2px 5px rgba(27, 46, 94, .035);
   --mf-shadow-popover: 0 16px 40px -8px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.08);
   --mf-shadow-hud: 0 8px 24px -4px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.09);
 }

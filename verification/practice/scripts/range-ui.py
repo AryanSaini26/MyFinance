@@ -19,7 +19,7 @@ def check_hud(chart):
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
     for width in (390,1440):
-        p=browser.new_page(viewport={'width':width,'height':940},has_touch=True)
+        p=browser.new_page(viewport={'width':width,'height':940},has_touch=True,color_scheme="dark")
         p.set_default_timeout(5500)
         errors=[]
         p.on('pageerror',lambda e:errors.append(str(e)))

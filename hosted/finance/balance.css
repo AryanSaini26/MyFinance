@@ -109,7 +109,7 @@ body .mx {
   color: var(--mx-mint);
   font-size: 14px;
 }
-.mx .bm-head h3 {
+.mx .bm-head h2 {
   margin: 10px 0;
   font-size: clamp(29px, 5cqw, 50px);
   line-height: 1.09;
@@ -162,7 +162,7 @@ body .mx {
   height: 18px;
   margin: 0;
 }
-.mx .bm h4 {
+.mx .bm h3 {
   font-size: 16px;
   margin: 0 0 10px;
 }

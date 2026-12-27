@@ -231,7 +231,16 @@ async function checkStream(page) {
   await page.click("#practice button:has-text('Next round')");
   await page.click("#practice button:has-text('Invest')");
   await page.click("#practice button:has-text('Close')");
-  await page.click("#watch [data-name='AAPL']");
+  // A quote can arrive between pointerdown and pointerup. Redrawing the
+  // whole watchlist here used to lose the AAPL selection and trade NVDA.
+  const apple = page.locator("#watch [data-name='AAPL']");
+  await apple.evaluate((button) => {
+    button.addEventListener("pointerdown", () => {
+      document.getElementById("step").click();
+    }, { once: true });
+  });
+  await apple.click();
+  assert.match(await page.textContent("#instrument"), /^AAPL /);
   await page.click("#iv-open");
   await page.locator("#iv-risk strong").waitFor();
   await page.locator("#iv-body").waitFor();
@@ -348,6 +357,7 @@ async function checkStream(page) {
   await page.click("#search");
   await page.fill("#filter", "AAPL POS");
   await page.press("#filter", "Enter");
+  assert.match(await page.textContent("#instrument"), /^AAPL /);
   await page.click("#candles");
   await page.check("#guard");
   await page.click("#costs summary");
@@ -360,6 +370,7 @@ async function checkStream(page) {
   assert.match(await page.textContent("#grid"), /\$0\.10/);
   await page.click('[data-tab="Positions"]');
   assert.equal(await units.textContent(), "20");
+  assert.equal(await page.locator("#grid [data-name]").first().textContent(), "AAPL");
   await page.click("#connect");
   await page.fill("#key", "PKfixture12345");
   await page.fill("#secret", "stream-fixture-12345");
@@ -397,6 +408,7 @@ async function checkStream(page) {
   );
   await page.click("#connect");
   assert.equal(await units.textContent(), "20");
+  assert.equal(await page.locator("#grid [data-name]").first().textContent(), "AAPL");
   assert(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

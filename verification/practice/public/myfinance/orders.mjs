@@ -19,13 +19,45 @@ const ensure = (x, msg) => {
 };
 // Client observations document the review only. Execution always uses the
 // independently selected book (server book for signed-in orders).
-export const snapshot = q => [q.at,q.bid,q.ask];
+export const snapshot = (q) => [q.at, q.bid, q.ask];
+// Observation time and arrival time are distinct. A single pass may trigger
+// and fill on one book. Once that pass ends, another check needs a later book,
+// even if the provider changes its prices or size at the same timestamp.
+export function stopQuoteIssue(
+  trigger,
+  triggeredAt,
+  book,
+  now,
+  samePass = false,
+) {
+  if (
+    !Array.isArray(trigger) ||
+    trigger.length !== 3 ||
+    !trigger.every(safe) ||
+    trigger[2] <= trigger[1] ||
+    !safe(triggeredAt)
+  )
+    return "Stop time unavailable · cancel and replace";
+  if (now < triggeredAt || book[0] < trigger[0])
+    return "Quote predates stop trigger";
+  if (book[0] === trigger[0]) {
+    if (book[1] !== trigger[1] || book[2] !== trigger[2])
+      return "Conflicting quote at stop trigger time";
+    if (!samePass || now !== triggeredAt) return "Waiting for a newer quote";
+  }
+}
 export function reviewed(a, now) {
   if (a.reviewed === undefined) return;
-  const v=a.reviewed;
-  ensure(Array.isArray(v) && v.length===3 && v.every(safe) && v[2]>v[1] &&
-    fresh({at:v[0]},now) && v[a.side==="buy"?2:1]===a.reference,
-    "Review quote expired or changed. Review the order again.");
+  const v = a.reviewed;
+  ensure(
+    Array.isArray(v) &&
+      v.length === 3 &&
+      v.every(safe) &&
+      v[2] > v[1] &&
+      fresh({ at: v[0] }, now) &&
+      v[a.side === "buy" ? 2 : 1] === a.reference,
+    "Review quote expired or changed. Review the order again.",
+  );
   return v.slice();
 }
 export const open = (o) => o.status === "waiting" || o.status === "triggered";
@@ -81,6 +113,10 @@ export function skipReason(o, q, fills, now = Date.now()) {
   if (!fresh(q, now) || q.source !== o.source || q.symbol !== o.symbol)
     return "Waiting for a fresh " + o.source + " quote";
   if (q.at < o.created) return "Quote predates order";
+  if (o.status === "triggered") {
+    const wait = stopQuoteIssue(o.trigger, o.triggeredAt, snapshot(q), now);
+    if (wait) return wait;
+  }
   const buy = o.side === "buy",
     px = buy ? q.ask : q.bid;
   if (o.stop && o.status === "waiting" && (buy ? px < o.stop : px > o.stop))
@@ -126,6 +162,10 @@ export function submit(state, a, q, now) {
     "Check the quote and try again.",
   );
   sameMarket(state, symbol, source);
+  ensure(
+    a.reference === undefined || safe(a.reference),
+    "Check the reference price.",
+  );
   const buy = side === "buy";
   ensure(kind === "stop" ? limit === 0 : safe(limit), "Enter a limit price.");
   ensure(kind === "limit" ? stop === 0 : safe(stop), "Enter a stop price.");
@@ -160,6 +200,7 @@ export function submit(state, a, q, now) {
     stop,
     reserve,
     thesis: reason(a.thesis),
+    reference: a.reference,
     reviewed: reviewed(a, now),
     created: now,
     expires: now + 86400000,
@@ -208,7 +249,9 @@ export function match(state, q, now = Date.now()) {
       o.source !== q.source ||
       (locked && locked !== o.source) ||
       o.symbol !== q.symbol ||
-      q.at < o.created
+      q.at < o.created ||
+      (o.status === "triggered" &&
+        stopQuoteIssue(o.trigger, o.triggeredAt, snapshot(q), now))
     )
       return o;
     const buy = o.side === "buy",
@@ -250,6 +293,7 @@ export function match(state, q, now = Date.now()) {
       at: now,
       quotedAt: q.at,
       kind: o.kind,
+      reference: o.reference,
       reviewed: o.reviewed,
       executed: snapshot(q),
       feeBps: 5,

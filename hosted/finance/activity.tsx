@@ -1,6 +1,6 @@
 "use client";
 import { useState, useMemo, useId } from "react";
-import { ChevronLeft, ChevronRight, Search, ArrowRight, X } from "lucide-react";
+import { BriefcaseBusiness, CalendarDays, Clock3, ReceiptText, ChevronLeft, ChevronRight, Search, ArrowRight, X } from "lucide-react";
 import { cents, decimal } from "@/lib/goal-plan";
 import { recurring } from "@/lib/timeline";
 import { spendingPace } from "@/lib/activity";
@@ -282,25 +282,30 @@ function Monthly({
   };
   return (
     <>
-      <dl
-        className="cash-strip"
-        aria-label="All categories, posted transactions"
-      >
-        <div>
-          <dt>Money in</dt>
-          <dd>{money(income)}</dd>
+      <section className="overview-grid statement-summary" aria-label="Statement summary, all categories">
+        <div className="net-banner" style={{
+          backgroundImage:"linear-gradient(90deg, #071d43ef, #071d4375 55%, transparent), url('/alpine.webp')"
+        }}>
+          <h2>Net cash flow</h2>
+          <strong>{money(income - spent)}</strong>
+          <span>{total.now.posted} posted {total.now.posted === 1 ? "transaction" : "transactions"}</span>
+          <span><CalendarDays aria-hidden size={16} />{monthName(month, true)}</span>
         </div>
-        <div>
-          <dt>Money out</dt>
-          <dd>{money(spent)}</dd>
-        </div>
-        <div>
-          <dt>Net cash flow</dt>
-          <dd className={income >= spent ? "down-spend" : "up-spend"}>
-            {money(income - spent)}
-          </dd>
-        </div>
-      </dl>
+        <dl className="summary-totals">
+          <div>
+            <dt><BriefcaseBusiness aria-hidden size={18} />Money in</dt>
+            <dd>{money(income)}</dd>
+          </div>
+          <div>
+            <dt><ReceiptText aria-hidden size={18} />Money out</dt>
+            <dd>{money(spent)}</dd>
+          </div>
+          <div>
+            <dt><Clock3 aria-hidden size={18} />Pending debits</dt>
+            <dd>{money(pendingTotal)}</dd>
+          </div>
+        </dl>
+      </section>
       <div className="overview-grid activity-grid">
         <section className="surface projection">
           <div className="panel-heading">

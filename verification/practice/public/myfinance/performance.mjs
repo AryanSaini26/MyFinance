@@ -88,13 +88,13 @@ export function performanceView(root, { state, rows, period, commit, dirty, mark
   const funds = free(state);
   const balances = paperFunds("performanceCash", funds);
   if (!rows.length) {
-    root.innerHTML = `<section class="start-invest"><span class="eyebrow">USD · Practice account</span>
-    <h2>${money(funds.cash)} ready to invest</h2>
-    ${balances}
+    root.innerHTML = `<section class="start-invest"><div class="practice-balance"><span>Paper buying power · USD</span>
+    <h2>${money(funds.cash)} <span>ready to invest</span></h2>
+    ${balances}</div><div class="practice-next"><h3>${funds.pending ? "Your open orders" : "Try your first paper trade"}</h3>
     <p>No completed trades. ${funds.pending
       ? "Open buy orders reserve cash for the purchase and its fee. Review or cancel them in Trade history."
       : "After your first paper buy, compare your results with buying and holding that asset, including fees."}</p>
-    <a class="cta" href="${marketRoute}">${marketRoute.startsWith("#stocks") ? "Research stocks" : "Practise a trade"}</a> <a href="#replay">Try six historical decisions</a></section>`;
+    <a class="cta" href="${marketRoute}">${marketRoute.startsWith("#stocks") ? "Research stocks" : "Practise a trade"}</a> <a href="#replay">Replay six decisions</a></div></section>`;
     return () => {};
   }
   root.innerHTML = `<section class="flow-wrap perf-grid"><div class="flow-main">

@@ -1,6 +1,4 @@
-import {showReplay} from "./receipt.mjs";
 import { listings } from "./universe.mjs";
-import { attachIex } from "./iex.mjs?v=30";
 import { names, stocks, isStock } from "./ledger.mjs";
 import { open, styles } from "./orders.mjs";
 export const $ = (id) => document.getElementById(id);
@@ -155,118 +153,15 @@ export function stockPanel(s) {
       " stock chart by TradingView ↗</a>",
   );
   $("widget").append(frame);
-  attachIex(s);
+  import("./iex.mjs").then(({attachIex})=>{
+    if (frame.isConnected) attachIex(s);
+  }).catch(()=>{
+    if (frame.isConnected) frame.parentElement.insertAdjacentHTML("afterend","<p>Optional IEX tools unavailable.</p>");
+  });
 }
 export function classicPanel() {
   $("panel").innerHTML =
     '<div class="line"><p>Open <b>Account</b> inside the terminal to save or restore Practice A and B. Synthetic trades stay separate from the live paper balance.</p><a href="/terminal/" target="_blank" rel="noopener">Full screen ↗</a></div><iframe class="classic-view" src="/terminal/" title="Classic paper trading terminal"></iframe>';
-}
-export async function statusPanel() {
-  const panel = $("panel"),
-    checks = document.createElement("div"),
-    view = document.createElement("section");
-  view.className = "sheet";
-  view.textContent = "Checking service health…";
-  checks.append(view);
-  panel.append(checks);
-  // The replay has its own datastore, deadline and historical fallback.
-  // Replacing the practice result must never erase a completed replay.
-  void showReplay(checks);
-  try {
-    const r = await fetch("/api/practice-health", {
-      cache: "no-store",
-      credentials: "omit",
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!r.ok) throw Error();
-    const { routes, at, watch, replayOK, revision, coverage, diagnostics = [] } = await r.json();
-    const probes = routes.filter((t) => t.route.startsWith("smoke_"));
-    const total = probes.reduce((sum, t) => sum + t.requests, 0);
-    const errors = probes.reduce((sum, t) => sum + t.errors, 0);
-    const recent = ["smoke_books", "smoke_markets", "smoke_history"].every(
-      key => probes.some(t => t.route === key && t.latest >= Math.floor(at / 900000) - 1),
-    );
-    const monitor = total
-      ? `${((total - errors) * 100 / total).toFixed(2)}% of monitored requests avoided server errors (${total - errors} of ${total}). ${recent ? "All three routes sampled in the last two intervals." : "Recent coverage incomplete."}`
-      : "Waiting for monitor requests.";
-    const build = /^[0-9a-f]{40}$/.test(revision)
-      ? ` · <a href="https://github.com/AryanSaini26/MyFinance/commit/${revision}" target="_blank" rel="noopener">Practice source ${revision.slice(0, 8)}</a>`
-      : "";
-    view.innerHTML =
-      '<div class="line"><h2>Storage reachable</h2><button id="probe">Refresh status</button></div><p class="caption">Rolling day · Updated ' +
-      new Date(at).toLocaleString() +
-      build + "</p><p>" +
-      monitor +
-      (Number.isInteger(coverage) ? ` ${coverage}/96 quarter-hours sampled across all three routes.` : "") +
-      (diagnostics.length ? "</p><p>Provider signals · " + diagnostics
-        .filter(d => /^[a-z_]+$/.test(d.route) && /^[a-z]+$/.test(d.outcome) && /^[a-z]+$/.test(d.cause) && Number.isInteger(d.count))
-        .map(d => `${d.route} ${d.outcome} (${d.cause}) × ${d.count}`).join(" · ") : "") +
-      " · Budget retry test · " +
-      (replayOK === true ? "1 entry after 2 imports" : replayOK === false ? "Check failed" : "No result") +
-      "</p><p>Background checks · " +
-      watch.status +
-      " · " +
-      (watch.beat
-        ? new Date(watch.beat).toLocaleString()
-        : "Waiting for the first check") +
-      " · " +
-      (watch.waiting ?? 0) +
-      " accounts due · Oldest wait " +
-      Math.ceil((watch.oldestMs ?? 0) / 60000) +
-      " min" +
-      (watch.incident
-        ? " · Incident since " + new Date(watch.incident).toLocaleString()
-        : watch.recovered
-          ? " · Recovered " + new Date(watch.recovered).toLocaleString()
-          : "") +
-      "</p>" +
-      [
-        "books",
-        "markets",
-        "history",
-        "account",
-        "smoke_books",
-        "smoke_markets",
-        "smoke_history",
-      ]
-        .map((key, i) => {
-          const t = routes.find((r) => r.route === key);
-          return (
-            '<div class="row"><b>' +
-            [
-              "Order book snapshots",
-              "Market series",
-              "Daily history",
-              "Account & sync",
-              "Monitor · Order book",
-              "Monitor · Charts",
-              "Monitor · Daily history",
-            ][i] +
-            "</b>" +
-            (t
-              ? "<span>" +
-                t.requests.toLocaleString() +
-                (t.requests === 1 ? " request<br>" : " requests<br>") + t.errors + (t.errors === 1 ? " server error" : " server errors") + "</span><span>" +
-                t.meanMs + " ms avg<br>" + t.slow + " over 2s</span><span>" +
-                (t.samples
-                  ? "p95 " + (t.p95UpperMs ? "≤ " + t.p95UpperMs : "&gt; 10000") +
-                    " ms<br>" + t.samples.toLocaleString() + (t.samples === 1 ? " sample" : " samples")
-                  : "Waiting for p95 samples") + "</span>"
-              : "<span>No requests yet</span>") +
-            "</div>"
-          );
-        })
-        .join("") +
-      '<p class="caption">API p95 shows the upper edge of a latency bucket. Monitor percentages cover sampled requests in 15-minute intervals. They do not measure continuous uptime. The retry test uses an isolated example budget. Empty periods have no samples. Counts exclude direct WebSocket and TradingView traffic. Client validation and expired sign-ins are excluded from the server error count.</p>';
-  } catch {
-    view.innerHTML =
-      '<div class="line"><h2>Practice service</h2><button id="probe">Refresh status</button></div>' +
-      '<p role="status">Status unavailable. Storage, market and order checks could not be read.</p>';
-  }
-  view.querySelector("#probe").onclick = () => {
-    checks.remove();
-    statusPanel();
-  };
 }
 export function pendingOrders(
   state,
@@ -298,7 +193,7 @@ export function pendingOrders(
           styles[o.kind] +
           " · " +
           units(o.units) +
-          " units</p>" +
+          (o.units === 1000000 ? " unit</p>" : " units</p>") +
           (open(o) ? '<p class="order-reserve">Reserved ' +
             (o.side === "buy" ? "US$" + (o.reserve / 100).toLocaleString("en-US", {
               minimumFractionDigits: 2, maximumFractionDigits: 2,
@@ -323,7 +218,7 @@ export function pendingOrders(
           "</div>",
       )
       .join("") +
-    '<p class="caption">Orders expire after 24 hours. Signed-in orders also get periodic background checks. Guests need Markets or History open. Gaps between checks can miss crossings. Stops use the next observed quote and can slip. The first eligible full order uses the displayed size. A larger order waits when only a smaller one fits. Rechecking the same observation never adds size.</p>';
+    '<details class="order-guide"><summary>When orders fill and expire</summary><p class="caption">Orders expire after 24 hours. Signed-in orders also get periodic background checks. Guests need Markets or History open. Gaps between checks can miss crossings. Stops use the next observed quote and can slip. The first eligible full order uses the displayed size. A larger order waits when only a smaller one fits. Rechecking the same observation never adds size.</p></details>';
   if (!list.some(open)) $("orderHealth").hidden = true;
   for (const b of box.querySelectorAll("[data-drop]"))
     b.onclick = () =>

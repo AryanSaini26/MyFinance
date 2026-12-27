@@ -1,3 +1,36 @@
+body:not(.mf):has(.demo7) {
+  --mf-action:#2449cd;
+  --mf-muted:#5c6780;
+  --mf-line:#dbe1ec;
+  --mf-canvas:#f4f6fa;
+  --mf-text:#151e33;
+  --mf-surface:#fff;
+  --mf-raised:#fff;
+  --mf-select:#e7eeff;
+  --mf-warn:#8b490d;
+  --mf-focus:#315dde;
+  --mf-panel-radius:16px;
+  --mf-control-radius:9px;
+  --demo-on:#fff;
+  color-scheme:light;
+  background:var(--mf-canvas);
+}
+@media(prefers-color-scheme:dark){
+ body:not(.mf):has(.demo7){
+  --mf-action:#96b5ff;
+  --mf-muted:#acbbd2;
+  --mf-line:#283755;
+  --mf-canvas:#0b1221;
+  --mf-text:#f2f5f8;
+  --mf-surface:#121c30;
+  --mf-raised:#1b2943;
+  --mf-select:#1f335c;
+  --mf-warn:#fbbf24;
+  --mf-focus:#94bfff;
+  --demo-on:#091634;
+  color-scheme:dark;
+ }
+}
 .demo7 {
   --accent: var(--mf-action, #69dfc2);
   --dim: var(--mf-muted, #a7b7c2);
@@ -125,7 +158,7 @@
 }
 .demo7 button.dSolid {
   background: var(--accent);
-  color: var(--mf-canvas, #0d1318);
+  color: var(--demo-on, var(--mf-canvas, #0b1221));
   font-weight: 650;
   border-color: var(--accent);
 }
@@ -154,7 +187,7 @@
   margin-bottom: 10px;
 }
 .demo7 .dTape .dDone {
-  background: #307d6c;
+  background: color-mix(in srgb, var(--accent) 55%, var(--surface));
 }
 .demo7 .dTape button[aria-pressed="true"] span {
   background: var(--accent);
@@ -376,7 +409,6 @@
 }
 @font-face{font-family:Geist;src:url(/web-geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
 .demo7 .dBrand{display:flex;align-items:center;gap:9px}
-.demo7 .dBrand:before{content:"";width:28px;height:28px;background:url(/favicon.svg) center/contain no-repeat}
 .demo7 :is(h1,h2,h3){font-weight:560;letter-spacing:-.035em}
 .demo7 button{font-weight:500}
 
@@ -385,7 +417,7 @@
 .demo7 summary:before{content:"+";margin-right:8px;color:var(--accent)}
 .demo7 details[open]>summary:before{content:"−"}
 .demo7 h1,.demo7 h2{text-wrap:balance}
-.demo7 button:hover,.demo7 a:hover,.demo7 summary:hover{color:#fff;background-color:var(--selected)}
+.demo7 button:hover,.demo7 a:hover,.demo7 summary:hover{color:var(--accent);background-color:var(--selected)}
 .demo7 .dStats{gap:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
 .demo7 .dStats>div{border:none;border-radius:0;background:none;padding:18px 24px}
 .demo7 .dStats>div:first-child{background:none}

@@ -1062,50 +1062,54 @@ function draw() {
   const shown = movers.filter(
     (m) => params.sort !== "pins" || params.pins.includes(m.n),
   );
-  const watch =
-    shown
-      .map(({ n, p, d }) => {
-        const stale = live && (!fresh[n] || !p || Date.now() - p.time > 15000);
-        const values = (history[n] || []).slice(-42).map((q) => q.bid),
-          min = Math.min(...values),
-          span = Math.max(1, Math.max(...values) - min);
-        const trace = values
-          .map((v, i) => i + "," + (20 - (18 * (v - min)) / span).toFixed(1))
-          .join(" ");
-        return (
-          '<button data-name="' +
-          n +
-          '" class="' +
-          (n === s ? "chosen" : "") +
-          '"><strong>' +
-          (params.pins.includes(n) ? "★ " : "") +
-          n +
-          '</strong><svg aria-hidden="true" viewBox="0 0 42 22" class="' +
-          tone(d) +
-          '"><polyline fill="none" stroke="currentColor" stroke-width="1.4" points="' +
-          trace +
-          '"/></svg><span>' +
-          (p ? (p.bid / 100).toFixed(2) : "—") +
-          '</span><span class="' +
-          tone(d) +
-          '">' +
-          (stale ? "stale" : pct(d)) +
-          "</span></button>"
-        );
-      })
-      .join("") || "<p>Pin a ticker using the star beside its name.</p>";
+  // Patch quotes in place. Replacing a button between pointerdown and
+  // pointerup can swallow a click and leave the old order symbol active.
   const list = $("watch");
-  if (list.dataset.value !== watch) {
-    const focused = list.contains(document.activeElement)
-      ? document.activeElement.dataset.name
-      : null;
-    list.innerHTML = watch;
-    list.dataset.value = watch;
-    if (focused)
-      list
-        .querySelector('[data-name="' + focused + '"]')
-        ?.focus({ preventScroll: true });
+  const rows = new Map(
+    Array.from(list.children, (button) => [button.dataset.name, button]),
+  );
+  const focused = list.contains(document.activeElement)
+    ? document.activeElement
+    : null;
+  const holdOrder = list.querySelector("button:active") && shown.length === rows.size;
+  shown.forEach(({ n, p, d }, i) => {
+    let button = rows.get(n);
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      button.dataset.name = n;
+      button.innerHTML =
+        '<strong></strong><svg aria-hidden="true" viewBox="0 0 42 22">' +
+        '<polyline fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+        "</svg><span></span><span></span>";
+    }
+    rows.delete(n);
+    if (list.children[i] !== button && (!holdOrder || !button.isConnected))
+      list.insertBefore(button, list.children[i] || null);
+    button.classList.toggle("chosen", n === s);
+    const [label, graph, price, change] = button.children;
+    const stale = live && (!fresh[n] || !p || Date.now() - p.time > 15000);
+    const values = (history[n] || []).slice(-42).map((q) => q.bid);
+    const min = Math.min(...values);
+    const span = Math.max(1, Math.max(...values) - min);
+    const trace = values
+      .map((v, j) => j + "," + (20 - (18 * (v - min)) / span).toFixed(1))
+      .join(" ");
+    label.textContent = (params.pins.includes(n) ? "★ " : "") + n;
+    graph.setAttribute("class", tone(d));
+    graph.firstElementChild.setAttribute("points", trace);
+    price.textContent = p ? (p.bid / 100).toFixed(2) : "—";
+    change.className = tone(d);
+    change.textContent = stale ? "stale" : pct(d);
+  });
+  for (const removed of rows.values()) removed.remove();
+  if (!shown.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "Pin a ticker using the star beside its name.";
+    list.replaceChildren(empty);
   }
+  if (focused?.isConnected && focused !== document.activeElement)
+    focused.focus({ preventScroll: true });
   // Keep sector buttons stable as quotes arrive, including keyboard focus.
   const heat=$("heat");
   const groups=[...new Set(sectors)];

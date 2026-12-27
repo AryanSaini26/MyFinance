@@ -11,6 +11,7 @@ import { free, match } from "../public/myfinance/orders.mjs";
 import { pace } from "../public/myfinance/plans.mjs";
 import { checkTape } from "../worker/classic.js";
 import { measure, health } from "../worker/health.js";
+import "./test-order-evidence.mjs";
 export async function orderTests(req, a, a2, b, db) {
   const uuid = () => crypto.randomUUID();
   const t = Date.now(),
@@ -69,7 +70,12 @@ export async function orderTests(req, a, a2, b, db) {
   assert.throws(() => place(s, { ...sell, id: uuid() }));
   const triggered = match(s, q(92), t);
   assert.equal(triggered.orders.at(-1).status, "triggered");
-  const recovered = match(triggered, q(99), t);
+  assert.equal(
+    match(triggered, q(99), t),
+    triggered,
+    "conflicting same-time prices",
+  );
+  const recovered = match(triggered, { ...q(99), at: t + 1 }, t + 1);
   assert.equal(recovered.fills.at(-1).px, 98e6);
   assert.equal(portfolio(recovered.fills).holdings.BTC.units, 0);
   s = place(blank(), { ...base, kind: "stop", stop: 105e6, limit: 0 });
@@ -148,9 +154,20 @@ export async function orderTests(req, a, a2, b, db) {
     };
     const acct = await req("account", 200, a);
     const first = await req("account", 200, a, base, acct.revision);
+    await req("account", 409, a2, { ...base, limit: 97e6 }, acct.revision);
+    await req("account", 409, a2, { ...base, type: "trade" }, first.revision);
+    assert.equal(
+      (await req("account", 200, a2, base, acct.revision)).revision,
+      first.revision,
+    );
     const check = { type: "check", symbol: "BTC", source: "Hyperliquid" };
     const fill = await req("account", 200, a2, check, first.revision);
     assert.equal(fill.state.fills.length, 1);
+    assert.equal(
+      (await req("account", 200, a, base, first.revision)).revision,
+      fill.revision,
+    );
+    await req("account", 409, a, { ...base, units: 2e6 }, fill.revision);
     assert.equal(
       (await req("account", 200, a, check, fill.revision)).unchanged,
       true,

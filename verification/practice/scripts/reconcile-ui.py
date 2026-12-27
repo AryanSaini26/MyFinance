@@ -60,6 +60,9 @@ def check(browser, width):
         data = json.loads(raw)
         assert data["schema"] == "myfinance.statement.v1" and data["amounts"] == "integer cents"
         assert data["currency"] == currency and "trace" not in data
+        assert data["scope"] == "statement-only"
+        assert not set(data).intersection({"ledger","evidence","decisions","amountPairs","account"})
+        assert "statement only" in p.inner_text("#rcDownload").lower()
         assert all(set(day) <= {"date", "count", "credits", "debits", "net", "balance"} for day in data["daily"])
         return data
 
@@ -115,6 +118,26 @@ def check(browser, width):
     outcome("balanced", "Balances agree")
     assert "1 date differs" in p.inner_text("#rcBoth")
     assert "C$12.50 twice" in p.inner_text("#rcBoth") and "2 unmatched" in p.inner_text("#rcBoth")
+    p.evaluate("window.scrollTo(0,0)")
+    p.wait_for_function("document.documentElement.scrollTop===0")
+    top = p.locator("#rcVerdict").bounding_box()
+    assert top["y"] >= 0 and top["y"] + top["height"] < p.viewport_size["height"] - 65
+    assert top["y"] < p.locator(".rc-outcome").bounding_box()["y"]
+    assert "C$0.00" in p.inner_text("#rcVerdict")
+    assert p.locator("#rcChoose svg").bounding_box()["height"] < 30
+    p.press('[data-reason="unresolved"]', "Enter")
+    assert "1 unresolved" in p.inner_text(".rc-review span")
+    p.press("#rcRevision", "Enter")
+    assert "C$11 and C$14" in p.inner_text("#rcVerdict")
+    assert "Reopened" in p.inner_text(".rc-review p")
+    assert p.is_disabled("#rcUndo")
+    p.press('[data-reason="correction"]', "Enter")
+    p.press("#rcRevision", "Enter")
+    assert "Unresolved" in p.inner_text(".rc-review p")
+    p.press("#rcUndo", "Enter")
+    assert "1 unreviewed" in p.inner_text(".rc-review span")
+    p.press("#rcRevision", "Enter")
+    assert "Correction needed" in p.inner_text(".rc-review p")
     fits("same daily totals")
     p.press("#rcOpen", "Tab")
     assert p.evaluate("document.activeElement.id") == "rcEnd"
@@ -158,6 +181,69 @@ def check(browser, width):
     p.select_option("#rcUnit", "CAD")
     assert p.input_value("#rcOpen") == "100" and p.input_value("#rcEnd") == "124.50"
     outcome("balanced", "C$124.50")
+
+    # Equal totals in unrelated accounts are not evidence of a match.
+    pair(mixed.replace(account, "OtherAccount"))
+    p.get_by_text("Different accounts", exact=True).wait_for()
+    assert "Daily activity agrees" not in p.inner_text("#rcBoth")
+    assert not p.locator("#rcConfirm").count()
+    assert not p.locator("#rcUndo").count()
+    assert "OtherAccount" not in p.inner_text("#desk")
+    pair(mixed.replace(account, ""))
+    p.locator("#rcConfirm").wait_for()
+    assert "Daily activity agrees" not in p.inner_text("#rcBoth")
+    p.press("#rcConfirm", "Enter")
+    assert "Account confirmed manually" in p.inner_text("#rcBoth")
+    assert "Daily activity agrees" in p.inner_text("#rcBoth")
+    pair(mixed.replace(account, "****4231"))
+    p.locator("#rcConfirm").wait_for()
+    assert "Daily activity agrees" not in p.inner_text("#rcBoth")
+
+    # A close-only mismatch and a row-only mismatch can both be reviewed.
+    pair(mixed)
+    p.get_by_text("Daily activity agrees", exact=True).wait_for()
+    p.fill("#rcEnd", "124.51")
+    assert "Balance needs review" in p.inner_text("#rcVerdict")
+    p.press('[data-reason="correction"]', "Enter")
+    assert "Correction needed" in p.inner_text(".rc-review p")
+    p.fill("#rcEnd", "124.52")
+    assert p.is_disabled("#rcUndo")
+    p.fill("#rcEnd", "124.51")
+    assert "Correction needed" in p.inner_text(".rc-review p")
+    p.press("#rcUndo", "Enter")
+    assert p.is_disabled("#rcUndo")
+    p.fill("#rcEnd", "124.50")
+    assert "Daily activity agrees" in p.inner_text("#rcBoth")
+    upload(mixed.replace("150.00", "150.01"))
+    p.fill("#rcOpen", "100")
+    p.fill("#rcEnd", "124.50")
+    assert "Running balance" in p.inner_text("#rcBoth")
+    p.press('[data-reason="unresolved"]', "Enter")
+    assert "1 unresolved" in p.inner_text(".rc-review span")
+
+    # Equal totals with two changed amounts reopen only the affected date.
+    def rows(payments):
+        return "Date,Amount,Account ID\n" + "\n".join(
+            f"2027-05-{day:02},{price},{account}" for day, price in payments)
+    upload(rows([(2,-20),(3,-12.50),(3,-12.50)]))
+    p.press("#rcCompare > summary", "Enter")
+    pair(rows([(2,-30),(3,-5),(3,-20)]))
+    p.get_by_text("2 dates differ", exact=True).wait_for()
+    p.press('[data-reason="delay"]', "Enter")
+    p.press("#rcBoth .rc-nav button:last-child", "Enter")
+    p.press('[data-reason="correction"]', "Enter")
+    pair(rows([(3,-20),(3,-5),(2,-30)]))
+    p.get_by_text("2 dates differ", exact=True).wait_for()
+    assert "Posting delay" in p.inner_text(".rc-review p")
+    p.press("#rcBoth .rc-nav button:last-child", "Enter")
+    assert "Correction needed" in p.inner_text(".rc-review p")
+    pair(rows([(2,-30),(3,-11),(3,-14)]))
+    p.get_by_text("2 dates differ", exact=True).wait_for()
+    assert "Posting delay" in p.inner_text(".rc-review p")
+    p.press("#rcBoth .rc-nav button:last-child", "Enter")
+    assert "Reopened" in p.inner_text(".rc-review p")
+    assert p.is_disabled("#rcUndo")
+    fits("updated evidence")
 
     upload("Date,Amount\n", "No rows found")
     upload(mixed.replace(account, "OtherAccount", 1), "one account per file")

@@ -387,17 +387,21 @@ export default function Suite({
   );
   const calendar = following?.base.calendar ?? manualCalendar;
   const [base, branch] = useState<number>();
-  const [dark, setDark] = useState(true);
+  const [dark, setDark] = useState(false);
   useEffect(() => {
     const sync = () => {
       try {
-        setDark(localStorage.getItem("mf-appearance") !== "light");
+        const saved = localStorage.getItem("mf-appearance");
+        setDark(saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
       } catch {}
     };
     const frame = requestAnimationFrame(sync);
+    const preference = matchMedia("(prefers-color-scheme: dark)");
+    preference.addEventListener("change", sync);
     window.addEventListener("storage", sync);
     return () => {
       cancelAnimationFrame(frame);
+      preference.removeEventListener("change", sync);
       window.removeEventListener("storage", sync);
     };
   }, []);
@@ -738,11 +742,7 @@ export default function Suite({
   const mean = (k: "income" | "expenses") =>
     decimal(monthlyMean(actuals, k) ?? 0n);
   return (
-    <section
-      className="mx studio"
-      data-scheme={dark ? "dark" : "light"}
-      aria-label="Finance workspace"
-    >
+    <div className="mx studio" data-scheme={dark ? "dark" : "light"}>
       <a
         className="skip-workspace"
         href="#workspace"
@@ -766,9 +766,8 @@ export default function Suite({
             fill="none"
             aria-hidden="true"
           >
-            <path d="M2 28V11l10-6v17z" fill="currentColor" />
-            <path d="M13.5 31V14l10-6v17z" fill="#29ad83" />
-            <path d="M25 23V6l9-5v17z" fill="#7bd8b5" />
+            <path fill="#3359e4" d="M2 27V14L14 2v13L2 27Zm10 6V20L24 8v13L12 33Z"/>
+            <path fill="#7e9ffe" d="M22 34V25L34 13v9L22 34Z"/>
           </svg>
           MyFinance
         </button>
@@ -778,10 +777,10 @@ export default function Suite({
             <button
               className="bar-ask"
               onClick={() => go(17)}
-              aria-label="Ask MyFinance"
+              aria-label="Monthly review"
             >
               <MessageCircle size={16} />
-              <span>Ask MyFinance</span>
+              <span>Monthly review</span>
             </button>
             {!offline && (
               <a
@@ -1606,6 +1605,6 @@ export default function Suite({
           </footer>
         </main>
       </div>
-    </section>
+    </div>
   );
 }

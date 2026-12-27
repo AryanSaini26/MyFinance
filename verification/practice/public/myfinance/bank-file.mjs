@@ -34,6 +34,34 @@ function classify(tags) {
   return null;
 }
 
+// Keep identity out of the parsed rows, UI and exports. A clone has no
+// identity attached. Never infer identity from merchants or coincident totals.
+const accounts = new WeakMap();
+
+function clearIdentifier(id) {
+  return id && !/[*•…]|x{2,}|^(?:n\/?a|unknown|redacted|-+)$/i.test(id);
+}
+
+// An input to the private dashboard's per-case fingerprint only. This is
+// sensitive metadata and must never be displayed, logged or exported.
+export async function accountEvidence(entries) {
+  const account = accounts.get(entries);
+  if (!account?.explicit || !clearIdentifier(account.id)) return null;
+  const data = JSON.stringify(["account.v1", account.type || "", account.id]);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function accountScope(statementEntries, ledgerEntries) {
+  const a = accounts.get(statementEntries), b = accounts.get(ledgerEntries);
+  if (!a || !b) return "unknown";
+  if (a.type && b.type && a.type !== b.type) return "different";
+  if (!clearIdentifier(a.id) || !clearIdentifier(b.id)) return "unknown";
+  if (a.id !== b.id) return "different";
+  // "Account" can contain a friendly name instead of an ID.
+  return a.explicit && b.explicit ? "same" : "unknown";
+}
+
 // Keep one signed cash ledger for both statement checks and spending review.
 // Never send this ledger to the backend or attach it to a budget receipt.
 export function parseBank(text) {
@@ -104,5 +132,10 @@ export function parseBank(text) {
       kind: kind < 0 ? kinds.indexOf("Other") : kind, movement,
     });
   }
+  accounts.set(entries, {
+    id: firstAccount,
+    type: firstType?.toLowerCase(),
+    explicit: account != null && headers[account] !== "account"
+  });
   return { entries, format: isRBC ? "RBC" : isCash ? "Wealthsimple Cash" : "CSV" };
 }

@@ -1,11 +1,18 @@
 import { due } from "./watch.js";
-import { apply, duplicate, blank } from "../public/myfinance/ledger.mjs";
+import {
+  apply,
+  retryStatus,
+  orderConflict,
+  blank,
+} from "../public/myfinance/ledger.mjs";
 import { book } from "./market.js";
 export async function accountAction({ r, owner, db, reply, readBody }) {
-  const prior = await db(
-    "SELECT revision,state FROM practice_accounts WHERE owner=?",
-    owner,
-  ).first();
+  const readAccount = () =>
+    db(
+      "SELECT revision,state FROM practice_accounts WHERE owner=?",
+      owner,
+    ).first();
+  const prior = await readAccount();
   const revision = prior?.revision ?? "new",
     state = prior ? JSON.parse(prior.state) : blank();
   if (r.method === "GET") return reply(200, { revision, state });
@@ -16,7 +23,13 @@ export async function accountAction({ r, owner, db, reply, readBody }) {
   if (a.type !== "restoreMonth" && JSON.stringify(a).length > 1024)
     return reply(422);
   if (!r.headers.get("If-Match")) return reply(428);
-  if (duplicate(state, a)) return reply(200, { revision, state });
+  const replay = (state, revision) => {
+    const retry = retryStatus(state, a);
+    if (retry === "conflict") return reply(409, { error: orderConflict });
+    if (retry === "replay") return reply(200, { revision, state });
+  };
+  const existing = replay(state, revision);
+  if (existing) return existing;
   if (r.headers.get("If-Match") !== '"' + revision + '"') return reply(412);
   let q, next;
   if (["trade", "submit", "check"].includes(a.type)) {
@@ -61,11 +74,18 @@ export async function accountAction({ r, owner, db, reply, readBody }) {
         data,
         due(next),
       ).first();
-  return saved
-    ? reply(200, {
-        revision: v,
-        state: next,
-        ...(a.type === "check" ? { observation: q } : {}),
-      })
-    : reply(412);
+  if (saved)
+    return reply(200, {
+      revision: v,
+      state: next,
+      ...(a.type === "check" ? { observation: q } : {}),
+    });
+  // Two devices can both read the old revision before either writes. Read
+  // the winner once. A different ID still requires review of the new state.
+  if (a.type === "trade" || a.type === "submit") {
+    const latest = await readAccount();
+    if (latest)
+      return replay(JSON.parse(latest.state), latest.revision) ?? reply(412);
+  }
+  return reply(412);
 }

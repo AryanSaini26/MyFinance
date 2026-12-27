@@ -32,6 +32,9 @@ const report = z.strictObject({
   daily: z
     .array(z.strictObject({ date, ...movement, balance: z.int() }))
     .max(366),
+  postingVersions: z
+    .record(date, z.string().regex(/^[a-f0-9]{64}$/))
+    .default({}),
   scope: z.string().min(1).max(512),
 });
 const errors: Record<number, string> = {
@@ -66,6 +69,7 @@ export async function reconcile(req: Request, user: string) {
         ...statement,
         account_id: accountId.toLowerCase(),
         user_id: user,
+        compare_postings: true,
       }),
       signal: AbortSignal.any([req.signal, AbortSignal.timeout(7000)]),
       cache: "no-store",
@@ -88,7 +92,10 @@ export async function reconcile(req: Request, user: string) {
     result.data.from !== statement.from ||
     result.data.to !== statement.to ||
     result.data.opening !== statement.opening ||
-    result.data.closing !== statement.closing
+    result.data.closing !== statement.closing ||
+    result.data.daily.length !==
+      Object.keys(result.data.postingVersions).length ||
+    result.data.daily.some((d) => !result.data.postingVersions[d.date])
   )
     throw unavailable;
   return ok(result.data);

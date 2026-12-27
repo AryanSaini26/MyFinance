@@ -145,6 +145,22 @@ func TestReconcilePostgreSQL(t *testing.T) {
 	if !r.Matched || r.Difference != 0 || r.Credits != 6021 || r.Debits != 2840 || r.Count != 5 || r.Net != 3181 || r.Computed != 3181 || !slices.Equal(r.Daily, want) || r.Scope == "" {
 		t.Fatalf("unexpected report %+v", r)
 	}
+	if r.PostingVersions != nil {
+		t.Fatal("aggregate response included posting evidence")
+	}
+	detailed := strings.Replace(body, `"opening":0`, `"opening":0,"compare_postings":true`, 1)
+	snapshot := query(detailed, 200)
+	if !slices.Equal(snapshot.Daily, r.Daily) || len(snapshot.PostingVersions) != 3 || len(snapshot.PostingVersions["2024-01-02"]) != 64 {
+		t.Fatal("detailed account snapshot", snapshot)
+	}
+	// Move a dollar between two expenses. Counts, net and gross totals stay equal.
+	exec(`UPDATE transactions SET amount=amount+CASE description WHEN 'Transfer' THEN -1 ELSE 1 END
+ WHERE account_id='20000000-0000-0000-0000-000000000001' AND description IN ('Transfer','Purchase')`)
+	changed := query(detailed, 200)
+	if !slices.Equal(changed.Daily, r.Daily) || changed.PostingVersions["2024-01-02"] == snapshot.PostingVersions["2024-01-02"] ||
+		changed.PostingVersions["2024-01-01"] != snapshot.PostingVersions["2024-01-01"] {
+		t.Fatal("changed split did not affect exactly one day", changed)
+	}
 	overdraft := strings.NewReplacer(`"opening":0`, `"opening":-5000`, `"closing":3181`, `"closing":-1819`).Replace(body)
 	if r = query(overdraft, 200); !r.Matched || r.Computed != -1819 || r.Daily[0].Balance != 1 {
 		t.Fatal("signed opening", r)

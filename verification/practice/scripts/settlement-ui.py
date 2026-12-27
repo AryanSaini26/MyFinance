@@ -130,9 +130,11 @@ def cross_month(browser,width,theme):
     bill=p.get_attribute("[data-pay]","data-pay")
     due=("same","05-31",80)
     load(("unrelated","05-10",80),due)
-    assert p.locator(".review-choice select").count()==1
-    p.uncheck(".csv-item input[type=checkbox]")
-    p.select_option(".review-choice select",bill)
+    assert p.locator(".review-choice select").count()==2
+    assert p.locator("[name=decision2] option").filter(has_text="May 31").count()==0
+    assert p.locator(".bill-dates").count()==1
+    p.select_option("[name=decision2]","skip")
+    p.select_option("[name=decision3]",bill)
     use("#postCSV")
     p.wait_for_selector("[data-remove]")
     month("06",True)
@@ -158,9 +160,92 @@ def cross_month(browser,width,theme):
     fits()
     p.close()
 
+def manual_bill_dates(browser,width,theme):
+    p=browser.new_page(viewport={"width":width,"height":844},color_scheme=theme,
+                       reduced_motion="reduce",has_touch=width<500)
+    p.set_default_timeout(5500)
+    p.add_init_script("window.WebSocket=class {constructor(){throw Error()} }")
+    errors=[]
+    p.on("pageerror",lambda e:errors.append(str(e)))
+    p.on("request",lambda r:errors.append(r.method) if r.method!="GET" else None)
+    p.route("**/*",fixtures)
+    use=p.tap if width<500 else p.click
+    def fits():
+        assert not errors,errors
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"),width
+        assert p.locator(".csv-item,.bill-dates").evaluate_all(
+            "els=>els.every(el=>el.scrollWidth<=el.clientWidth+2)"),width
+    def reserved():
+        return p.locator("#dueList [data-pay]").evaluate_all("els=>els.map(el=>el.dataset.pay)")
+    p.goto(base+"/myfinance/#budget/2027-05")
+    p.fill("#income","200")
+    use("#plan [data-write]")
+    use("#dueList summary")
+    for day in ("03","14"):
+        p.select_option("#billKind",label="Bills")
+        p.fill("#billAmount","80")
+        p.fill("#due","2027-05-"+day)
+        use("#billForm [data-write]")
+        p.locator("#dueList .row").filter(has_text="2027-05-"+day).wait_for()
+    first,second=reserved()
+    assert first!=second and "$40.00" in p.inner_text("#available")
+    use(".statement summary")
+    p.wait_for_selector("#chooseCSV:enabled")
+    p.set_input_files("#statementFile",dict(name="bills.csv",mimeType="text/csv",
+                      buffer=b"Date,Amount,Category\n2027-05-07,-80,Bills"))
+    dates=p.locator(".csv-item .bill-dates")
+    choice=p.locator(".review-choice select[name=decision2]")
+    reason=p.locator("[aria-label='Reason for row 2']")
+    def options():
+        return choice.evaluate("el=>Array.from(el.options,o=>o.value)")
+    dates.wait_for()
+    assert dates.get_attribute("aria-expanded")=="false"
+    offsets=p.locator("#"+dates.get_attribute("aria-controls"))
+    assert offsets.count()==1 and offsets.is_hidden()
+    assert "Other due dates" in p.inner_text(".csv-item")
+    assert first in options() and second not in options()
+    choice.select_option(first)
+    assert reason.is_visible() and p.is_disabled("#postCSV")
+    reason.select_option(index=1)
+    assert p.is_enabled("#postCSV")
+    fits()
+    use(".csv-item .bill-dates")
+    assert dates.get_attribute("aria-expanded")=="true" and second in options()
+    assert offsets.is_visible() and "7 days early" in offsets.inner_text()
+    choice.select_option(second)
+    assert reason.input_value()=="" and p.is_disabled("#postCSV")
+    reason.select_option(index=1)
+    assert p.is_enabled("#postCSV")
+    dates.press("Space")
+    assert dates.get_attribute("aria-expanded")=="false" and second not in options()
+    assert offsets.is_hidden()
+    assert choice.input_value()=="" and p.is_disabled("#postCSV")
+    dates.press("Enter")
+    assert dates.get_attribute("aria-expanded")=="true"
+    p.keyboard.press("Tab")
+    assert choice.evaluate("el=>document.activeElement===el")
+    p.locator(".csv-item details summary").press("Enter")
+    p.locator(".csv-item details p").filter(has_text="2027-05-14").wait_for()
+    assert "2027-05-03" in p.inner_text(".csv-item details")
+    choice.select_option(second)
+    assert reason.input_value()=="" and p.is_disabled("#postCSV")
+    reason.select_option(label="Confirmed bill date")
+    assert "Available stays at C$40.00" in p.inner_text("#csvImpact")
+    fits()
+    p.locator("#postCSV").press("Enter")
+    p.wait_for_selector("[data-remove]")
+    assert reserved()==[first] and "$40.00" in p.inner_text("#available")
+    use(".statement summary")
+    use("#undoCSV")
+    assert reserved()==[first,second] and p.locator("[data-remove]").count()==0
+    assert "$40.00" in p.inner_text("#available")
+    fits()
+    p.close()
+
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
     for w,t in ((320,"light"),(390,"dark"),(768,"light"),(1440,"dark")):
         check(b,w,t)
         cross_month(b,w,t)
+        manual_bill_dates(b,w,t)
     b.close()

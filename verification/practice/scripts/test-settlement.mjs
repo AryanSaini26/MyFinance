@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {apply} from "../public/myfinance/ledger.mjs";
 import {billTimelines} from "../public/myfinance/bill-review.mjs";
 import {billChoices,decision} from "../public/myfinance/settlement.mjs";
-import {compareStatement,postBatch,undoBatch} from "../public/myfinance/statement.mjs";
+import {compareStatement,manualDecision,otherBills,postBatch,undoBatch} from "../public/myfinance/statement.mjs";
 import {example,project} from "../public/myfinance/cashflow.mjs";
 
 const m = "2027-05", june = "2027-06";
@@ -237,3 +237,125 @@ for (const [amount,offset,kind,truth,note,due=m+"-14"] of labelled) {
 assert.deepEqual(counts,{tp:10,fp:2,fn:2,tn:10,oldTP:11,oldFP:7});
 console.log("24 fictional bill pairs · previous 11 true, 7 false suggestions · current 10 true, 2 false, 2 missed, 10 correct exclusions.");
 console.log("Separately, 7/7 scoped transaction retries detected. The fixtures include reordering, an amended posting, pending replacement and an excluded partial refund.");
+
+// An early payment can land closer to a different reservation. The default
+// stays unchanged. Only the explicit, reasoned choice can release the other.
+const confirmed = "Confirmed bill date";
+const intended = reserve(m+"-14"), decoy = reserve(m+"-03");
+const plansFor = (...items) => {
+  const months = {};
+  for (const bill of items) (months[bill.day.slice(0,7)] ??= plan()).bills.push(bill);
+  return {months};
+};
+const overlap = plansFor(intended,decoy);
+const [early] = bank(overlap,[row("early",m+"-07",-88)]);
+assert.deepEqual(billChoices(early,overlap.months[m].bills),[decoy]);
+assert.deepEqual(otherBills(overlap.months,m,early),[intended]);
+const settle = (state,entry) => postBatch(state,m,{rows:[entry]});
+assert.throws(()=>settle(plansFor(intended),early),/Choose a bill/);
+const manual = manualDecision(early,intended,confirmed);
+const [accepted,manualProof] = settle(overlap,manual);
+assert.deepEqual(accepted.months[m].bills,[decoy]);
+assert.equal(accepted.months[m].expenses[0].id,intended.id);
+assert.equal(manualProof.receipt.impact.before.available-manualProof.receipt.impact.after.available,800);
+assert.equal(manualProof.receipt.rows[0].manualDate,true);
+assert.equal(manualProof.receipt.rows[0].due,intended.day);
+assert.equal(manualProof.receipt.rows[0].reservedCents,8000);
+assert.equal(manualProof.receipt.rows[0].action,"settled bill");
+assert.equal(manualProof.receipt.rows[0].reason,confirmed);
+assert.doesNotMatch(JSON.stringify([accepted,manualProof]),/private-|early/);
+assert.deepEqual(undoBatch(accepted,manualProof),overlap);
+const [retryManual] = bank(accepted,[row("early",m+"-07",-88)]);
+assert.equal(retryManual.recorded,true);
+assert.equal(retryManual.previousReason,confirmed);
+assert.deepEqual(otherBills(accepted.months,m,retryManual),[]);
+assert.throws(()=>settle(accepted,manual),/reference/);
+const [reviseManual] = bank(accepted,[row("early",m+"-06",-90)]);
+assert.equal(reviseManual.corrected,true);
+const [amendedManual,correctionProof] = settle(accepted,decision(reviseManual,intended.id,4,confirmed));
+assert.equal(amendedManual.months[m].expenses[0].amount,9000);
+assert.deepEqual(undoBatch(amendedManual,correctionProof),accepted);
+
+// No raw ID, cloned selection, replaced bill or silent fallback after editing.
+// The caller may preview the cash impact without committing any row.
+for (const reason of [undefined,"","  ",false,"Separate charge","unrecognized"])
+  assert.throws(()=>settle(overlap,manualDecision(early,intended,reason)),/reason/);
+assert.throws(()=>settle(overlap,decision(early,intended.id,4,confirmed)),/changed/);
+assert.throws(()=>settle(overlap,{...manual}),/changed/);
+assert.throws(()=>settle(overlap,manualDecision(early,{...intended},confirmed)),/changed/);
+assert.throws(()=>settle(overlap,manualDecision(early,decoy,confirmed)),/changed/);
+const altered = manualDecision(early,intended,confirmed);
+altered.billId = decoy.id;
+assert.throws(()=>settle(overlap,altered),/changed/);
+const editedPlan = change(overlap,m,"bill",intended,intended.amount);
+assert.throws(()=>settle(editedPlan,manual),/changed/);
+assert.throws(()=>settle(plansFor(decoy),manual),/changed/);
+const [conflict] = bank(overlap,[row("conflict",m+"-08",-80)]);
+assert.throws(()=>postBatch(overlap,m,{rows:[manual,manualDecision(conflict,intended,confirmed)]}),/one bill/);
+assert.deepEqual(overlap.months[m].bills,[intended,decoy]);
+const [otherScope] = bank(paid,[row("cross",june+"-25",-80,"Posted","other")],june);
+const [sameScope] = bank(paid,[row("cross",june+"-25",-80)],june);
+assert.deepEqual(otherBills(paid.months,june,otherScope),[bill]); // The manual May bill has no assigned account.
+assert.deepEqual(otherBills(paid.months,june,sameScope),[bill,...paid.months[june].bills]);
+assert.throws(()=>postBatch(paid,june,{rows:[
+  manualDecision(otherScope,paid.months[june].bills[0],confirmed)
+]}),/changed/);
+for (const patch of [{unit:"USD"},{kind:1},{amount:6399},{amount:9601}])
+  assert.deepEqual(otherBills(overlap.months,m,{...early,...patch}),[]);
+for (const patch of [{kind:5},{amount:6400},{amount:9600}])
+  assert.deepEqual(otherBills(overlap.months,m,{...early,...patch}),[intended]);
+
+// Full nearby months, across the year and leap February. A date just beyond
+// this range stays unavailable even with an explicit reason. No mutation.
+const prev = reserve("2027-12-01"), next = reserve("2028-02-29");
+const before = reserve("2027-11-30"), after = reserve("2028-03-01");
+const nearby = reserve("2028-01-05"), same = reserve("2028-01-20");
+const calendar = plansFor(after,next,same,nearby,prev,before);
+const jan = "2028-01";
+const [janRow] = bank(calendar,[row("new-year",jan+"-10",-84)],jan);
+assert.deepEqual(otherBills(calendar.months,jan,janRow),[prev,same,next]);
+for (const b of [before,after,nearby])
+  assert.throws(()=>postBatch(calendar,jan,{rows:[manualDecision(janRow,b,confirmed)]}),/changed/);
+for (const b of [prev,next]) {
+  const [updated,batch] = postBatch(calendar,jan,{rows:[manualDecision(janRow,b,confirmed)]});
+  assert.equal(updated.months[b.day.slice(0,7)].bills.length,0);
+  assert.equal(updated.months[jan].expenses[0].id,b.id);
+  assert.equal(batch.receipt.impact.netCents,400);
+  assert.deepEqual(undoBatch(updated,batch),calendar);
+  const amended = change(updated,jan,"expense",batch.entries[0],8300);
+  assert.equal(undoBatch(amended,batch),amended);
+}
+
+// Repeat the earlier-reservation grid over every month of leap year 2028.
+// Count recoverable manual alternatives separately from automatic suggestions.
+let pairs=0, wrongOnly=0, recoverable=0;
+const date=(month,day)=>new Date(Date.UTC(2028,month,day)).toISOString().slice(0,10);
+for (let month=0;month<12;month++) {
+  for (const due of [14,new Date(Date.UTC(2028,month+1,0)).getUTCDate()]) {
+    for (const amount of [1599,8000,14630]) for (const delay of [-7,-2,0,2,7]) {
+      const target={...reserve(date(month,due)),amount};
+      const other={...reserve(date(month,due-11)),amount};
+      const state=plansFor(target,other);
+      for (const pct of [75,100,112,125]) for (const kind of [4,5]) {
+        const debit={day:date(month,due+delay),kind,amount:Math.round(amount*pct/100),unit:"CAD"};
+        const payment=debit.day.slice(0,7);
+        const primary=billChoices(debit,[target,other]);
+        assert.deepEqual(primary,billChoices(debit,[other,target]).reverse());
+        const alternates=otherBills(state.months,payment,debit);
+        assert.deepEqual(alternates,otherBills(plansFor(other,target).months,payment,debit));
+        assert.equal(alternates.some(b=>primary.includes(b)),false);
+        pairs++;
+        if (primary.length!==1 || primary[0]!==other) continue;
+        wrongOnly++;
+        if (!alternates.includes(target)) continue;
+        const [result,batch]=postBatch(state,payment,{rows:[manualDecision(debit,target,confirmed)]});
+        assert.deepEqual(result.months[payment].bills,[other]);
+        assert.equal(result.months[payment].expenses[0].id,target.id);
+        assert.deepEqual(undoBatch(result,batch),state);
+        recoverable++;
+      }
+    }
+  }
+}
+assert.deepEqual([pairs,wrongOnly,recoverable],[2880,288,288]);
+console.log("Earlier reservation grid · 288 wrong-only suggestions in 2,880 fictional pairs. All 288 intended alternatives could be chosen manually and undone.");

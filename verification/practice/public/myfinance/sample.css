@@ -5,8 +5,8 @@
 .mf #desk .sample-grid a:not(.cta){color:var(--accent);font-size:14px}
 .mf #desk .sample-result>a{display:inline-block;margin:16px 0 8px}
 .mf #desk .sample-result .cta{margin:0}
-#sampleTotals>strong{display:block;font-size:clamp(30px,3vw,40px);font-weight:560;letter-spacing:-.035em;line-height:1.25;margin-top:4px}
-#sampleTotals>span,#sampleList small,#sampleList .sample-head{color:var(--muted);font-size:14px}
+.forecast-strip>strong{display:block;font-size:clamp(30px,3vw,40px);font-weight:560;letter-spacing:-.035em;line-height:1.25;margin-top:4px}
+#sampleList small,#sampleList .sample-head{color:var(--muted);font-size:14px}
 #sampleTotals>div,#sampleList>div{padding:14px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;line-height:1.4}
 #sampleList small{display:block;margin-top:2px}
 #sampleList b,#sampleTotals b{font-weight:570;overflow-wrap:anywhere;text-align:right}
@@ -30,3 +30,24 @@
  #sampleList>div{font-size:14px;gap:4px}
  #sampleList small,#sampleList .sample-head{font-size:13px}
 }
+
+.mf #desk .forecast-strip{
+  background:linear-gradient(120deg,#0b203f,#173764);color:white;padding:20px;
+  border:0;border-radius:14px;margin-bottom:18px;box-shadow:none;display:block;
+}
+.mf #desk .forecast-strip strong{color:white;font-variant-numeric:tabular-nums}
+.mf #desk .forecast-strip strong.loss{color:#ffafac}
+.mf #desk .forecast-strip p{margin:4px 0;color:#e2ebff}
+.mf #desk .forecast-strip>div{display:flex;justify-content:space-between;font-size:13px;color:#ccdeff}
+.mf #desk .forecast-strip svg{width:100%;height:80px;display:block;color:#9cc6ff;margin:16px 0 4px}
+.mf #desk #sampleEdit{row-gap:16px}
+.mf #desk #sampleEdit:has(+ #planPreview:not([hidden])){margin-bottom:8px}
+.mf #desk #planPreview:not([hidden]){
+  display:block;margin:0 0 20px;padding:12px 16px;background:var(--mf-select);
+  color:var(--accent);border-radius:10px;font-weight:510;line-height:1.5;font-size:14px;
+}
+.mf #desk #planPreview.tight:not([hidden]){background:var(--mf-loss-soft);color:var(--loss)}
+.mf #desk #sampleEdit :is(select,input){font-size:16px}
+.mf #desk #filterTotal{margin-bottom:8px}
+.mf #desk .sample-result{position:sticky;top:24px}
+@media(max-width:800px),(max-height:730px){.mf #desk .sample-result{position:static}}

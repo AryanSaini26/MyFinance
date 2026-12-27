@@ -11,6 +11,16 @@ npm ci --ignore-scripts
 npm test
 ```
 
+## Try a purchase date
+
+Open the [purchase calendar](https://myfinance.aryansaini.dev/#overview/calendar) with the fictional May plan. A C$250 purchase on payday, May 14, exceeds the available C$130 by C$120. Select May 15 to see how a one-day wait changes the outcome. Apply the cost to the chart, try a delay, then clear it. No purchase is made.
+
+Each day uses the lowest balance before any same-day deposit. One backward pass over the daily lows gives the lowest remaining balance for every possible start date. Subtracting the buffer gives the additional expense that fits through the end of the forecast. A separate forward pass flags earlier breaches. This comparison reserves all scheduled transfers. It replaces a previous trial cost and makes no assumptions about expenses outside the selected window.
+
+In Activity, select a weekly column to filter the ledger. Each window starts seven days after the previous one, with a shorter final week when needed. The chart shows all movements while the list also respects the direction or category filter. In Monthly plan, edit a sample amount to preview the effect before applying.
+
+Run `python scripts/dashboard-ui.py` for the browser journeys, including the keyboard calendar and date replacement. `npm test` checks calendar capacity against a separate replay of the full ledger and checks weekly totals over short, leap and multi-month windows.
+
 ## Calendar, portfolio and reliability
 
 [Overview](https://myfinance.aryansaini.dev/) runs a reversible late-pay example. A saved budget can include opening cash, income dates, rent, weekly costs and savings transfers. The end-of-month allocation and minimum dated cash balance are distinct. Scheduled savings fund the monthly target. The forecast uses the anchor month’s schedule and posted entries and bills in the covered months. Other schedules are independent scenarios. Monthly exports include the schedule. Import only into an empty month. The combined entry limit is 360, including no more than 60 unpaid bills.

@@ -1,0 +1,39 @@
+.week-plot{container:week / inline-size;margin:20px 0;color:var(--text);font-variant-numeric:tabular-nums}
+.mf #desk[data-page=activity] #panel>.week-plot{background:var(--panel);border-radius:16px;padding:clamp(14px,2vw,26px);box-shadow:var(--mf-shadow-card)}
+.mf #desk .week-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.mf #desk .week-title h3{font-size:16px;margin:0;letter-spacing:-.025em;font-weight:590}
+.mf #desk .week-title button{font-size:13px;background:none;color:var(--accent);border:none;min-height:32px;padding:3px 0 3px 8px;box-shadow:none}
+.mf #desk .week-title button:disabled{opacity:1;color:var(--muted)}
+.week-legend,.week-legend span{display:flex;align-items:center;gap:16px}
+.week-legend span{font-size:13px;gap:6px;color:var(--muted)}
+.week-legend span::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--green)}
+.week-legend span:last-child::before{background:var(--accent)}
+.week-bars{display:flex;margin:12px 0 8px}
+.mf #desk .week-bars button{
+  background:transparent;flex:1;min-width:0;box-shadow:none;border:none;border-radius:8px;
+  padding:6px 0 3px;display:grid;grid-template-columns:minmax(0,1fr);align-items:end;color:var(--muted);
+}
+.mf #desk .week-bars button:hover{background:var(--mf-inset)}
+.mf #desk .week-bars button[aria-pressed=true]{background:var(--mf-select);color:var(--accent)}
+.week-bars span{
+  display:flex;justify-content:center;align-items:end;height:76px;gap:3px;
+  border-bottom:1px solid var(--line);
+  background:repeating-linear-gradient(to top,transparent 0 calc(33.333% - 1px),var(--line) calc(33.333% - 1px) 33.333%);
+}
+.week-bars i{display:block;width:min(27%,23px);background:var(--green);border-radius:4px 4px 0 0}
+.week-bars i:last-child{background:var(--accent)}
+.week-bars small{font-size:12px;line-height:1.5;white-space:nowrap;margin-top:6px;font-weight:500}
+.week-plot output{display:block;color:var(--sub);font-size:13px;line-height:1.5}
+@container week (max-width:640px){
+ .week-bars[data-size=dense] button:nth-child(even) small{visibility:hidden}
+}
+@container week (max-width:440px){
+ .week-bars:not([data-size=normal]) button:nth-child(even) small{visibility:hidden}
+ .week-bars[data-size=dense] button:not(:nth-child(4n+1)) small{visibility:hidden}
+ .week-bars button:first-child small{text-align:left}
+ .week-bars button:last-child small{text-align:right}
+ .week-bars small{width:100%;min-width:0;display:flex;justify-content:center}
+ .week-bars button:first-child small{justify-content:flex-start}
+ .week-bars button:last-child small{justify-content:flex-end}
+ .week-bars span{height:60px}
+}

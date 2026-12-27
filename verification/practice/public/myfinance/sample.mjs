@@ -1,4 +1,5 @@
 import { example, sampleMonth, project } from "./cashflow.mjs";
+import { weeklyView } from "./weekly.mjs";
 import { addVariance } from "./plans.mjs";
 
 const cad = new Intl.NumberFormat("en-CA", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -21,7 +22,7 @@ export function sampleView(root, { page, month, trial }) {
     const style = document.createElement("link");
     style.id = "sampleStyles";
     style.rel = "stylesheet";
-    style.href = "/myfinance/sample.css?v=48";
+    style.href = "/myfinance/sample.css?v=52";
     document.head.append(style);
   }
   const plan = page === "budget";
@@ -34,8 +35,8 @@ export function sampleView(root, { page, month, trial }) {
           <label>Weekly spending · CAD<input name="weekly" type="number" step="0.01" min="0" max="10000000" inputmode="decimal" required></label>
           <label>Payday<select name="delay"><option value="0">On time · May 14</option><option value="7">7 days late · May 21</option></select></label>
           <button class="primary">Update forecast</button></form>
-          <div class="line"><h3>Cash commitments</h3><button id="resetTrial">Reset sample</button></div>`
-        : `<div class="sample-filters seg" role="group" aria-label="Filter movements">
+          <output id="planPreview" hidden></output><div class="line"><h3>Cash commitments</h3><button id="resetTrial">Reset sample</button></div>`
+        : `<div id="weekLens"></div><div class="sample-filters seg" role="group" aria-label="Filter movements">
           <button data-flow="all" aria-pressed="true">All</button><button data-flow="in" aria-pressed="false">Income</button><button data-flow="out" aria-pressed="false">Outflows</button>
         </div><p id="filterTotal" role="status" hidden></p>`}
       <div id="sampleList"></div>
@@ -47,20 +48,30 @@ export function sampleView(root, { page, month, trial }) {
       <a id="startPlan" class="cta" href="#budget/${month}">Start a plan</a>
     </aside></div>`;
   addVariance(find(".sample-dates"));
-  let filter = "all";
+  let filter = "all", week;
   function paint() {
     const { weekly = example.weekly, horizon = 30, delay = 0, extra = 0, extraDate, buffer = 0 } = trial;
     const r = project(sampleMonth, { ...example, weekly }, {}, horizon, delay, extra, extraDate);
     const end = day(r.days.at(-1).date);
     find(".sample-dates").textContent = "May 1 – " + end + ", 2027 · " + horizon + " days";
     const row = (key, value) => `<div><span>${key}</span><b>${amount(value)}</b></div>`;
-    find("#sampleTotals").innerHTML = `<span>Lowest balance · ${day(r.low.date)}</span>
+    const high = Math.max(...r.days.map(d=>d.balance),100), low = Math.min(r.low.balance,0);
+    const line = r.days.map((d,i) => (i ? "H" + (320*i/(horizon-1)).toFixed(1) + "V" : "M0 ") +
+      (65 - 61*(d.balance-low)/(high-low)).toFixed(1)).join("");
+    find("#sampleTotals").innerHTML = `<section class="forecast-strip"><span>Lowest balance · ${day(r.low.date)}</span>
       <strong class="${r.gap ? "loss" : ""}">${amount(r.low.balance)}</strong>
       <p>${r.gap ? "First shortfall on " + day(r.gap.date) : "All scheduled payments covered"}</p>
       ${buffer ? `<p>Cash buffer ${amount(buffer)} · ${r.low.balance < buffer ? amount(buffer - r.low.balance) + " short" : "covered"}</p>` : ""}
+      <svg role="img" aria-label="Daily closing balances over ${horizon} days, ending at ${amount(r.balance)}" viewBox="0 0 320 76" preserveAspectRatio="none">
+        <defs><linearGradient id="weekFill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity=".32"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+        <path d="${line} V76H0Z" fill="url(#weekFill)"/>
+        <path d="${line}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+      </svg>
+      <div><span>May 1</span><span>${end}</span></div></section>
       ${row("Opening cash", r.opening)}${row("Income", r.income)}${row("Outflows", -r.out)}${row(end + " close", r.balance)}`;
     if (plan) {
       const form = find("#sampleEdit");
+      find("#planPreview").hidden = true;
       form.elements.weekly.value = weekly / 100;
       form.elements.delay.value = delay;
       const labels = new Map();
@@ -73,12 +84,18 @@ export function sampleView(root, { page, month, trial }) {
         `<div>${movement(label, count > 1 ? count + " × " + amount(Math.abs(unit)) : day(date))}
         <b class="${unit > 0 ? "gain" : ""}">${signed(count * unit)}</b></div>`).join("");
     } else {
-      const visible = r.events.filter(e => filter === "all" || (filter === "in") === (e.amount > 0));
+      const chart = find("#weekLens");
+      if (!chart.hasChildNodes()) weeklyView(chart, {
+        start: r.days[0].date, length:horizon, entries:r.events,
+        select(selected) { week = selected; paint(); }
+      });
+      const visible = r.events.filter(e => (!week || (e.date >= week.start && e.date <= week.end)) &&
+        (filter === "all" || (filter === "in") === (e.amount > 0)));
       const total = find("#filterTotal");
-      total.hidden = filter === "all";
-      const kind = filter === "in" ? "deposit" : "outflow";
+      total.hidden = filter === "all" && !week;
+      const kind = filter === "all" ? "movement" : filter === "in" ? "deposit" : "outflow";
       const sum = visible.reduce((n, e) => n + e.amount, 0);
-      total.textContent = total.hidden ? "" :
+      total.textContent = !visible.length ? "No matching movements. Try another week or filter." : total.hidden ? "" :
         `${visible.length} ${kind}${visible.length === 1 ? "" : "s"} · ${signed(sum)}. Balances include all movements.`;
       find("#sampleList").innerHTML = `<div class="sample-head"><span>Movement</span><span>Amount</span><span>Balance</span></div>` +
         visible.map(e => {
@@ -93,6 +110,21 @@ export function sampleView(root, { page, month, trial }) {
     }
   }
   if (plan) {
+    find("#sampleEdit").oninput = e => {
+      const {weekly, delay} = e.currentTarget.elements;
+      const preview = find("#planPreview");
+      preview.hidden = !weekly.validity.valid;
+      if (preview.hidden) return;
+      const {low, balance} = project(sampleMonth,
+        {...example,weekly:Math.round(weekly.valueAsNumber*100)}, {},
+        trial.horizon ?? 30,+delay.value, trial.extra ?? 0, trial.extraDate);
+      const buffer = trial.buffer || 0;
+      const difference = low.balance - buffer;
+      preview.classList.toggle("tight", difference < 0);
+      preview.textContent = "Preview · " + day(low.date) + " low " + amount(low.balance) +
+        (difference < 0 ? " (" + amount(-difference) + " below " + (buffer ? "buffer" : "zero") + ")" : "") +
+        " · Close " + amount(balance);
+    };
     find("#sampleEdit").onsubmit = e => {
       e.preventDefault();
       const {weekly, delay} = e.currentTarget.elements;

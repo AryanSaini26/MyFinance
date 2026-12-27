@@ -174,7 +174,8 @@ function setupSearch() {
   const shortcut = id("jump").querySelector("kbd");
   if (!/Mac|iPhone|iPad/.test(navigator.platform)) shortcut.textContent = "Ctrl K";
   const destinations = [
-    ["Overview", "#overview", "cash forecast calendar"],
+    ["Overview", "#overview", "cash forecast"],
+    ["Purchase calendar", "#overview/calendar", "spending room find date"],
     ["Statement check", "#reconcile", "compare bank csv reconciliation"],
     ["Monthly plan", "budget", "bills savings income"],
     ["Activity", "activity", "expenses transactions import csv"],

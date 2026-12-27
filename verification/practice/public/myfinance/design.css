@@ -1577,3 +1577,56 @@ body.mf {
   .mf #desk #variance details.vf summary span+span{order:3;width:100%;padding-left:28px}
   .mf #desk #variance details.vf summary::after{margin-left:auto}
 }
+
+/* Keep the comparison tools at a stable position while changing views. */
+.mf #desk .flow-main[data-calendar]>:not(.flow-top,#calendarView){display:none!important}
+.mf #desk .forecast-mode{display:flex;align-items:center;gap:clamp(12px,1.5vw,24px)}
+.mf #desk .forecast-mode button{
+  display:inline-flex;align-items:center;gap:7px;position:relative;min-height:40px;
+  border:0;border-radius:0;background:none;padding:0;font:inherit;font-size:18px;
+  color:var(--sub);font-weight:510;letter-spacing:-.035em;box-shadow:none;
+}
+.mf #desk .forecast-mode button:is([aria-pressed=true],:hover){color:var(--accent)}
+.mf #desk .forecast-mode button[aria-pressed=true]{font-weight:600}
+.forecast-mode button[aria-pressed=true]::after{
+  content:"";position:absolute;inset:auto 0 -1px;height:2px;
+  background:currentColor;border-radius:2px;
+}
+.mf #desk .forecast-mode svg{width:19px;height:19px}
+.mf #desk #timeline button.cash-row{
+  border:0;border-radius:10px;width:calc(100% + 18px);margin-inline:-9px;padding-inline:9px;
+  font-variant-numeric:tabular-nums;
+}
+.mf #desk #timeline button.cash-row[data-day]{background:var(--mf-select)}
+.mf #desk #timeline button.cash-row[data-day] .round{box-shadow:none;color:var(--accent);background:var(--panel)}
+.mf #desk #timeline button.cash-row[data-day] .movement b{color:var(--accent)}
+.mf #desk #untilPay{border-top:1px solid var(--line);padding-top:14px;margin-top:10px}
+.mf #desk #cashPlot .inspect-dot{height:13px;width:13px;box-shadow:0 0 0 5px color-mix(in srgb,currentColor 15%,transparent)}
+.mf #cashTip{z-index:1;line-height:1.5;padding:10px 13px;border-radius:11px}
+.mf #cashTip span{display:flex;justify-content:space-between;gap:12px;color:var(--sub);font-weight:450}
+.mf #cashTip b{font-weight:590}
+.mf #desk .day-inspect{
+  background:var(--mf-inset);border:1px solid var(--line);border-radius:10px;
+  padding:7px 12px;margin-bottom:10px;
+}
+.mf #desk .day-inspect #dailyValue{color:var(--ink);font-weight:535;font-variant-numeric:tabular-nums}
+.mf #desk .day-inspect input{box-shadow:none;background:transparent;border:0}
+.mf #desk .flow-main{container:forecast / inline-size}
+@container forecast (max-width: 550px){
+ .mf #desk .forecast-mode button{font-size:16px;gap:5px}
+ .mf #desk .forecast-mode svg{width:16px;height:16px}
+ .mf #desk .flow-wrap .seg button{padding-inline:9px}
+}
+@container forecast (max-width: 400px){
+ .mf #desk .forecast-mode button{font-size:15px;min-height:36px}
+ .mf #desk .forecast-mode svg{display:none}
+ .mf #desk .flow-wrap .seg button{font-size:13px;padding-inline:8px}
+ .mf #desk .day-inspect{padding:4px 8px;column-gap:8px}
+ .mf #desk .day-inspect #inspectDay{flex-basis:80px}
+}
+@container forecast (max-width: 306px){
+ .mf #desk .flow-top{gap:3px}
+ .mf #desk .flow-wrap .seg button{padding-inline:6px;font-size:12px}
+ .mf #desk .forecast-mode{gap:9px}
+ .mf #desk .forecast-mode button{font-size:14px}
+}

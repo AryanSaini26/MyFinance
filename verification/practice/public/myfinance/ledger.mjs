@@ -1,4 +1,4 @@
-import { validateFlow } from "./cashflow.mjs";
+import { validateFlow, project } from "./cashflow.mjs";
 import {
   submit,
   snapshot,
@@ -354,6 +354,18 @@ export function apply(s, a, q, now = Date.now()) {
           "Already recorded.",
         );
         const paid = { id: b.id, ...entry(day, b.kind, b.amount, dest) };
+        // Keep the original reservation in the payment's revision. Neither
+        // a client-supplied value nor an amendment may rewrite its baseline.
+        // A different month owns a separate plan.
+        if (dest === m) {
+          const receipt = { day: b.day, amount: b.amount, kind: b.kind };
+          if (old.flow) {
+            const { low, gap } = project(m, old.flow, s.months, 90);
+            receipt.low = { date: low.date, balance: low.balance };
+            receipt.firstGap = gap?.date ?? null;
+          }
+          paid.reservation = receipt;
+        }
         months[dest] = { ...target, expenses: [...target.expenses, paid] };
       }
     } else if (a.type === "amend") {

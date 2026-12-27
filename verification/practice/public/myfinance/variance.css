@@ -69,3 +69,7 @@
   #desk #variance .vf-actions button:last-child{grid-column:1/-1}
   #desk #variance .vf-compare time{display:block}
 }
+
+.mf #desk .vf-baseline{padding:13px 15px;margin:12px 0;border-radius:10px;background:var(--bg);font-size:15px}
+.mf #desk .vf-baseline p{font-size:14px;margin:0;color:var(--sub)}
+.mf #desk .vf-baseline b{display:block;margin:4px 0;color:var(--ink)}

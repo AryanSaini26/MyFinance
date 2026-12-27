@@ -147,14 +147,36 @@ await req(
   { ...action, flow: { ...example, weekly: -1 } },
   calendar.revision,
 );
+// The phone sees the same pre-payment snapshot after the laptop corrects
+// both the charge and the calendar. Never accept a caller's own receipt.
+const billId = crypto.randomUUID();
+const reserve = await req("account", 200, planner, {
+  type: "bill", id: billId, month: makePlan.month, day: "2027-05-02", amount: 16000, kind: 4,
+}, calendar.revision);
+const settle = await req("account", 200, phone, {
+  type: "pay", id: billId, month: makePlan.month, paidOn: "2027-05-16",
+  reservation: { amount: 1 },
+}, reserve.revision);
+const correction = {
+  type: "amend", target: "expense", month: makePlan.month, id: billId, kind: 4,
+  day: "2027-05-16", amount: 16800, reservation: { amount: 1 },
+};
+await req("account", 412, planner, correction, reserve.revision);
+const amendedBill = await req("account", 200, planner, correction, settle.revision);
 const clean = await req(
   "account",
   200,
   phone,
   { ...action, flow: null },
-  calendar.revision,
+  amendedBill.revision,
 );
 assert.equal(clean.state.months[makePlan.month].flow, undefined);
+const recovered = (await req("account", 200, planner)).state.months[makePlan.month].expenses[0];
+assert.equal(recovered.amount, 16800);
+assert.deepEqual(recovered.reservation, {
+  day: "2027-05-02", amount: 16000, kind: 4,
+  low: { date: "2027-05-08", balance: -3000 }, firstGap: "2027-05-08",
+});
 await req(
   "account",
   200,

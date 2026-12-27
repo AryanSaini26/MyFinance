@@ -1680,7 +1680,7 @@ export function mountDesk({ ask, expire }) {
         change,
         other,
       });
-    planTools(state, month, today, { commit, ask, money, lastStatement, trial, dirty: () => dirty });
+    planTools(state, month, today, { commit, ask, money, dirty: () => dirty });
     if (!plan)
       installImport({
         state,

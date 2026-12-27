@@ -96,6 +96,7 @@ def check(browser,width,theme):
     click("#add [data-write]")
     review()
     assert "C$8 more" in text(".vf-delta") and "2 days" in text(".vf-delta")
+    assert "C$5 on May 14" in text(".vf-baseline") and "No shortfall" in text(".vf-baseline")
     assert "−C$3" in text(".vf-impact") and "May 16" in text(".vf-impact")
     assert text("#available")=="$112.00" and page.locator("[data-remove]").count()==1
     assert not page.locator("[data-decision]").count()

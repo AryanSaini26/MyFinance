@@ -3,24 +3,12 @@ import { kinds } from "./ledger.mjs";
 import { pace } from "./plans.mjs";
 import { breakdown } from "./review.mjs";
 
-// Keep the last reservation we actually observed, scoped to this tab's
-// workspace. A paid bill carries its ID into expenses. Amounts alone never
-// identify a match. Dropping a workspace also drops its comparison history.
-const snapshots = new WeakMap();
-export function matchedBills({ month, months, lastStatement, trial }) {
-  const plan = months[month];
-  const history = snapshots.get(trial) || new Map();
-  if (trial) snapshots.set(trial, history);
-  const known = history.get(month) || new Map();
-  history.set(month, known);
-  if (lastStatement?.month === month) {
-    for (const {bill} of lastStatement.linked || []) known.set(bill.id, {...bill});
-  }
-  for (const bill of plan.bills || []) known.set(bill.id, {...bill});
-  const ids = new Set([...(plan.bills || []), ...plan.expenses].map(row => row.id));
-  for (const id of known.keys()) if (!ids.has(id)) known.delete(id);
-  return plan.expenses.filter(e => known.has(e.id))
-    .map(expense => ({bill: known.get(expense.id), expense}));
+// Old rows and CSV restores have no receipt. Never infer payment identity
+// from a coincident amount, category, or a previous workspace's state.
+export function matchedBills({ month, months }) {
+  return months[month].expenses
+    .filter(e => e.reservation?.day.startsWith(month + "-"))
+    .map(expense => ({bill: {id:expense.id, ...expense.reservation}, expense}));
 }
 
 // Every comparison varies one pair on the current ledger, keeping all other
@@ -72,11 +60,14 @@ function movementText(change) {
   return amount + " · " + (days ? n + (n === 1 ? " day" : " days") + (days < 0 ? " earlier" : " later") : "on the due date");
 }
 
-function impact(expected, current) {
-  if (!expected.low) return '<p>Add a cash calendar to compare daily balances.</p>';
+function impact(expected, current, bill) {
+  const prior = bill.low ? `<div class="vf-baseline"><p>Saved before payment · 90-day low</p>
+    <b>${money(bill.low.balance)} on ${date(bill.low.date)}</b>
+    <p>${bill.firstGap ? "First shortfall on " + date(bill.firstGap) : "No shortfall at that time."}</p></div>` : "";
+  if (!expected.low) return prior + '<p>Add a cash calendar to compare daily balances.</p>';
   const low = item => money(item.low.balance) + " on " + date(item.low.date);
   const gap = item => item.gap ? date(item.gap.date) : "None";
-  return `<div class="vf-impact"><p>90-day low · expected → revised</p><b>${low(expected)} → ${low(current)}</b>
+  return prior + `<div class="vf-impact"><p>Current plan · 90-day low</p><p>Original bill → revised payment</p><b>${low(expected)} → ${low(current)}</b>
     ${expected.gap || current.gap ? `<p>First shortfall</p><b>${gap(expected)} → ${gap(current)}</b>` : "<p>No shortfall in either forecast.</p>"}</div>`;
 }
 
@@ -97,7 +88,7 @@ function compareView(root, change, example) {
   function decide(choice) {
     const same = choice === "same";
     const current = same ? change.same : change.separate;
-    const note = settled ? `The payment replaced the reservation. With the original bill, this plan would have ${money(expected.available)} left.` :
+    const note = settled ? `The payment replaced the reservation. With today’s other entries and the original bill, this plan would have ${money(expected.available)} left.` :
       same ? `Matching would release ${money(bill.amount)} from reservations. The payment counts once.` :
       choice === "separate" ? "Keep the bill reserved for a second payment." :
       "The bill stays reserved until you identify the payment.";
@@ -105,7 +96,7 @@ function compareView(root, change, example) {
       ${example ? metric("Posted balance", phone.months[phone.month].income - current.spent) : metric("Recorded spending", current.spent)}
       ${metric("Unpaid bills", current.reserved)}
       ${metric("Left in the plan", current.available)}
-      </div><p>${note}</p>${example ? "" : impact(expected, current)}`;
+      </div><p>${note}</p>${example ? "" : impact(expected, current, bill)}`;
     for (const button of buttons) {
       if (button.dataset.decision === "undo") button.disabled = !choice;
       else button.setAttribute("aria-pressed", button.dataset.decision === choice);
@@ -148,7 +139,7 @@ function savedView(root, options, matches) {
   categories(root, plan);
   if (matches.length) {
     const group = document.createElement("div");
-    group.innerHTML = `<h3>Paid bills this session</h3><label>Original reservation<select name="vfPaid"></select></label>
+    group.innerHTML = `<h3>Paid bills</h3><label>Original reservation<select name="vfPaid"></select></label>
       <div class="vf-receipt"></div>`;
     const select = group.querySelector("select");
     matches.forEach(({bill},i) => select.add(option(bill, i)));

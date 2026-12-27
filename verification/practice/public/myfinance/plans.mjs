@@ -37,7 +37,7 @@ export function addVariance(anchor, options) {
     host.textContent = "Forecast comparison unavailable. Your plan is unchanged.";
   });
 }
-export function planTools(state, month, today, { commit, ask, money, dirty, lastStatement, trial }) {
+export function planTools(state, month, today, { commit, ask, money, dirty }) {
   const plan = state.months[month],
     d = new Date(month + "-01T00:00:00Z");
   d.setUTCMonth(d.getUTCMonth() - 1);
@@ -72,7 +72,7 @@ export function planTools(state, month, today, { commit, ask, money, dirty, last
     }
     return;
   }
-  addVariance($("panel").querySelector(".balance-card"), {month, months:state.months, lastStatement, trial});
+  addVariance($("panel").querySelector(".balance-card"), {month, months:state.months});
   const bills = [...(plan.bills || [])].sort((a, b) =>
     a.day.localeCompare(b.day),
   );

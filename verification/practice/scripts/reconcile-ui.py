@@ -1,5 +1,6 @@
 """Exercise the local statement check and its budget disclosure with synthetic bank data."""
 import json
+from workspace_nav import navigate
 from pathlib import Path
 
 exec(Path("scripts/account-ui.py").read_text().split("with sync_playwright()")[0])
@@ -292,9 +293,7 @@ def check(browser, width):
     p.click(".statement > summary")
     p.click("#undoCSV")
     assert p.inner_text("#available") == "$2,900.00"
-    p.press("#moreTools summary", "Enter")
-    p.wait_for_selector("#toolsMenu")
-    p.press('#toolsMenu a[href="#reconcile"]', "Enter")
+    navigate(p,"reconcile",key=True)
     outcome("difference", "Row 3 is the first mismatch")
     assert p.input_value("#rcOpen") == "1000.00"
     assert p.locator('[data-case="missing"][aria-pressed="true"]').count() == 1

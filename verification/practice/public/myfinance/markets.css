@@ -148,3 +148,68 @@
 .mf #desk[data-page="markets"] #panel :is(#resting,.list) .row {content-visibility:visible}
 .mf #desk[data-page="markets"] #resting [data-decision] {min-height:2lh}
 #watchNote {margin:-5px 0 12px;color:var(--sub);font-size:13px}
+
+/* One local preferences surface, shared by the list and alert editor. */
+.mf #desk #watchControls {flex:none}
+.mf #desk #editAlerts {border-radius:var(--mf-control-radius)}
+#editAlerts b:empty,#alertList:empty,#alertError:empty {display:none}
+.mf #desk #editAlerts:has(b:not(:empty)) {color:var(--accent);background:var(--mf-select)}
+.mf #desk #watchDialog,.mf #desk #alertDialog {width:min(440px,94vw);max-width:94vw;max-height:90dvh;padding:22px;overflow-y:auto;overscroll-behavior:contain}
+.mf #desk #watchControls dialog h2 {font-size:20px;font-weight:620;letter-spacing:-.025em;margin:0;line-height:1.25}
+.mf #desk #watchControls .remember {display:flex;align-items:flex-start;gap:10px;padding:13px 0 0;margin:0;border:0;border-top:1px solid var(--line);border-radius:0;color:var(--text);font-size:14px;font-weight:540;cursor:pointer;background:none;line-height:1.45}
+.mf #desk #watchControls .remember input {width:17px;height:17px;margin:2px 0 0;flex:none;appearance:auto;min-height:0;accent-color:var(--accent)}
+.mf #desk #watchControls .remember small,.mf #desk #alertList small {display:block;margin-top:3px;font-size:12.5px;font-weight:430;color:var(--sub);line-height:1.5;white-space:normal}
+.mf #desk #watchControls .watchHelp,.mf #desk #alertVenue,.mf #desk #alertError {font-size:13px;line-height:1.5;color:var(--sub);margin:0}
+.mf #desk #resetWatch {margin-right:auto;padding-inline:8px;background:none;color:var(--sub);border-color:transparent}
+.mf #desk #watchDialog #resetCopy {color:var(--mf-loss)}
+.mf #desk #watchDialog footer {flex-wrap:nowrap}
+.mf #desk #watchNotice,.mf #desk #watchControls .watchLine {display:flex;gap:10px;align-items:center;justify-content:space-between;min-width:0}
+.mf #desk #watchNotice[hidden] {display:none}
+.mf #desk #watchNotice {padding:8px 10px 8px 14px;border-radius:var(--mf-inner-radius);font-size:14px;background:var(--mf-select);color:var(--text);line-height:1.5;margin:0 0 16px;overflow-wrap:anywhere}
+#watchNotice span {flex:1}
+.mf #desk #watchNotice svg,.mf #desk #watchControls .watchLine svg {width:18px;height:18px;min-height:0;flex:none}
+#watchNotice>svg {color:var(--accent)}
+.mf #desk #watchNotice button,.mf #desk #alertDialog .watchLine button {display:grid;place-items:center;min-height:34px;min-width:34px;padding:6px;color:var(--sub);background:transparent;border-color:transparent;flex:none}
+.mf #desk #watchNotice button:hover,.mf #desk #alertDialog .watchLine button:hover {background:var(--lift);color:var(--text)}
+.mf #desk #alertDialog .alertMarket {justify-content:flex-start;margin:14px 0 5px;line-height:1.25}
+.mf #desk .alertMarket .coin {min-height:0;width:25px;height:25px}
+.mf #desk .alertMarket strong {font-size:20px;margin-left:auto;letter-spacing:-.025em;font-weight:610;font-variant-numeric:tabular-nums}
+.mf #desk #alertForm {display:grid;gap:12px;margin:16px 0 10px}
+.alertPair,.alertSteps {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+.alertSteps {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.mf #desk #alertForm .alertPair label {display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;margin:0;gap:6px;min-width:0;font-size:13px;color:var(--sub);line-height:1.4}
+.mf #desk #alertForm .alertPair :is(input,select,button) {width:100%;margin:0;padding:8px 10px;min-width:0;font-size:14px;min-height:42px;height:42px;line-height:1.25}
+.mf #desk #alertForm .alertPair select {padding-right:25px}
+.mf #desk #alertForm .alertSteps button {font-size:13px;padding:5px 4px;min-height:34px;border-radius:var(--mf-control-radius);color:var(--sub)}
+.mf #desk #alertForm .alertSteps button:hover {color:var(--text);border-color:var(--accent)}
+.mf #desk #alertList .watchLine {border-top:1px solid var(--line);margin-top:14px;padding-top:14px;line-height:1.3;overflow-wrap:anywhere}
+.mf #desk #alertList a {font-size:14px;font-weight:600;color:var(--accent)}
+@media(max-width:640px) {
+  .mf #desk #editAlerts span {display:none}
+  .mf #desk #editAlerts {padding:4px;min-width:32px}
+  .mf #desk #watchControls {gap:0}
+  .mf #desk #watchNotice {font-size:13px;gap:7px}
+}
+@media(max-width:440px) {
+  .mf #desk #watchDialog,.mf #desk #alertDialog {padding:16px}
+  .mf #desk #watchDialog footer button {padding-inline:10px;font-size:13px}
+  .mf #desk #alertForm .alertPair select {padding-left:8px;padding-right:22px;font-size:13px}
+}
+@media(max-width:350px) {
+  .mf #desk #watchDialog,.mf #desk #alertDialog {padding:12px}
+  .mf #desk #alertForm .alertPair {grid-template-columns:1fr;gap:8px}
+  .mf #desk .alertMarket strong {font-size:16px}
+  .mf #desk #watchControls>button {min-width:30px;padding-inline:3px;gap:1px}
+}
+@media(max-width:640px) {
+  .mf #desk #alertForm .alertPair #alertPrice {font-size:16px}
+}
+.mf #desk #watchNotice.raised {position:fixed;inset:20px 20px auto auto;margin:0;width:min(440px,100vw - 40px);z-index:38;background:var(--mf-popover);box-shadow:var(--mf-shadow-popover);border-left:3px solid var(--accent);pointer-events:none}
+.mf #desk #watchNotice.raised button {pointer-events:auto}
+@media(max-width:880px) {
+  .mf #desk #watchNotice.raised {inset:68px 12px auto auto;width:min(440px,100vw - 24px)}
+}
+@media(max-width:370px) {
+  .mf #desk #editAlerts {position:relative}
+  .mf #desk #editAlerts b:not(:empty) {position:absolute;top:6px;right:4px;width:6px;height:6px;font-size:0;border-radius:50%;background:var(--accent)}
+}

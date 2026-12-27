@@ -1,3 +1,6 @@
+import "./test-watch-rules.mjs";
+import "./test-variance.mjs";
+import "./test-usability.mjs";
 import assert from "node:assert/strict";
 import { generateKeyPair, SignJWT } from "jose";
 import { DatabaseSync } from "node:sqlite";
@@ -88,6 +91,10 @@ const a = await login("guest-a"),
   b = await login("guest-b"),
   a2 = await login("guest-a");
 assert.equal((await req("session", 200, a)).signedIn, true);
+const prefKey = async cookie => (await req("account", 200, cookie)).watchScope;
+assert.match(await prefKey(a), /^[a-f0-9]{64}$/);
+assert.equal(await prefKey(a), await prefKey(a2));
+assert.notEqual(await prefKey(a), await prefKey(b));
 const put = (c, s, n, t = "new") => req("replay", n, c, s, t, "PUT");
 for (const state of [
   [7, 1, 5],

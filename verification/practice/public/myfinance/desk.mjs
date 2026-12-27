@@ -106,7 +106,7 @@ function csv(name, lines) {
   setTimeout(() => URL.revokeObjectURL(el.href), 2000);
 }
 export function mountDesk({ ask, expire }) {
-  let lastStatement, trial = {}, watch = {pins: new Set()};
+  let lastStatement, trial = {}, watchScope, watch = {pins: new Set()};
   const navigation = setupNavigation();
   let selectedMonth, marketRoute = "#markets";
   let stableRoute = location.hash,
@@ -200,7 +200,10 @@ export function mountDesk({ ask, expire }) {
   }
   async function session(on, announce = false) {
     trial = {};
-    if (on !== signed || announce) watch = {pins: new Set()};
+    if (on !== signed || announce || !on) {
+      watchScope = undefined;
+      watch = {pins: new Set()};
+    }
     const firstLoad = epoch === 0;
     const n = ++epoch;
     const settle = () => {
@@ -233,6 +236,8 @@ export function mountDesk({ ask, expire }) {
     try {
       const result = await api();
       if (n !== epoch) return;
+      if (watchScope !== result.watchScope) watch = {pins: new Set()};
+      watchScope = result.watchScope;
       state = result.state;
       revision = result.revision;
     } catch (e) {
@@ -480,6 +485,7 @@ export function mountDesk({ ask, expire }) {
       "overview",
       "activity",
       "account",
+      "study",
       "household",
       "payday",
       "performance",
@@ -525,6 +531,13 @@ export function mountDesk({ ask, expire }) {
     stop = () => {};
     current = null;
     syncNavigation(page, month, marketRoute, signed);
+    if (["markets","stocks","performance","strategies","history","classic","replay"].includes(page) && !$("investingStyles")) {
+      const sheet = document.createElement("link");
+      sheet.id = "investingStyles";
+      sheet.rel = "stylesheet";
+      sheet.href = "/myfinance/investing.css?v=50";
+      document.head.append(sheet);
+    }
     const demoPlan = !signed && !Object.keys(state.months).length &&
       (page === "overview" || location.hash === "#budget/sample" || location.hash === "#activity/sample");
     const resumeTrial = !signed && trial.horizon && !Object.keys(state.months).length &&
@@ -553,13 +566,14 @@ export function mountDesk({ ask, expire }) {
       history: "Trade history",
       budget: "Monthly plan",
       account: "Account & privacy",
+      study: "Usability study",
       activity: "Activity",
       household: "Household replay",
       payday: "First paycheque",
     }[page];
     $("desk").innerHTML =
       '<div class="mast"><div><small>' +
-      (demoPlan ? "Sample plan · May 2027" : ["status", "account", "reconcile"].includes(page)
+      (demoPlan ? "Sample plan · May 2027" : ["status", "account", "reconcile", "study"].includes(page)
         ? "Workspace"
         : page === "stocks"
           ? "Research &nbsp; / &nbsp; USD"
@@ -592,7 +606,18 @@ export function mountDesk({ ask, expire }) {
           : session(true);
     if ($("connect")) $("connect").onclick = () => $("signin").click();
     if (page === "account") {
-      $("panel").innerHTML = '<section class="sheet account-mode"><h2>' + (signed ? 'Saved practice account' : 'Temporary guest workspace') + '</h2><p>' + (signed ? 'Your plan and paper trades save to this account. Export a copy before resetting a month or portfolio.' : 'Guest work clears when you leave or reload. Export each saved plan before switching to sign-in. Use fictional amounts only.') + '</p><div class="exports"><a href="#budget/' + month + '">Manage plan</a><a href="#history">Export orders</a><a href="/myfinance/privacy/" target="_blank" rel="noopener">Privacy policy ↗</a></div></section>';
+      $("panel").innerHTML = '<section class="sheet account-mode"><h2>' + (signed ? 'Saved practice account' : 'Temporary guest workspace') + '</h2><p>' + (signed ? 'Your plan and paper trades save to this account. Export a copy before resetting a month or portfolio.' : 'Guest plans clear on reload. Export before signing in. Use fictional amounts only.') + '</p><p>Optional watchlists and alerts stay in this browser. Manage them in <a href="#markets">Markets</a>.</p><div class="exports"><a href="#budget/' + month + '">Manage plan</a><a href="#history">Export orders</a><a href="/myfinance/privacy/" target="_blank" rel="noopener">Privacy policy ↗</a></div></section>';
+    } else if (page === "study") {
+      const root = $("panel");
+      if (signed) root.textContent = "This study uses fictional data in guest mode. Open the link in a guest window to take part.";
+      else if (!locked) {
+        root.textContent = "Opening study…";
+        import("./usability.mjs").then(({studyView}) => {
+          if (root.isConnected) studyView(root, forecastView);
+        }).catch(() => {
+          if (root.isConnected) root.textContent = "Study unavailable. Reload to try again.";
+        });
+      }
     } else if (page === "reconcile") {
       const root = $("panel");
       root.textContent = "Opening statement check…";
@@ -843,7 +868,7 @@ export function mountDesk({ ask, expire }) {
       const sheet = document.createElement("link");
       sheet.id = "marketStyles";
       sheet.rel = "stylesheet";
-      sheet.href = "/myfinance/markets.css?v=49";
+      sheet.href = "/myfinance/markets.css?v=50";
       document.head.append(sheet);
     }
     const graphics = import("./plot.mjs").catch(() => null);
@@ -1213,8 +1238,10 @@ export function mountDesk({ ask, expire }) {
       $("chartStatus").hidden = !status;
       put("movement", matchingCloses(history, current, now) ? history.percent + " · " + history.span : "");
     }
+    let marketWatch;
     function paint(q) {
       current = q;
+      marketWatch?.quote(q);
       if (q) lastQuote = q;
       if ($("venue")) $("venue").dataset.live = String(!!q);
       put("mark", q ? price((q.ask + q.bid) / 2) : "—");
@@ -1248,7 +1275,10 @@ export function mountDesk({ ask, expire }) {
     refreshTape();
     graphics.then(module => {
       if (retired) return;
-      if (module) module.watchlist(watch, symbol, period, refreshTape, initial);
+      if (module) {
+        marketWatch = module.watchlist(watch, symbol, period, refreshTape, initial, { signed, scope: watchScope });
+        marketWatch?.quote(current);
+      }
     });
     const start = () =>
       stream(
@@ -1300,6 +1330,7 @@ export function mountDesk({ ask, expire }) {
     document.addEventListener("visibilitychange", visibility);
     stop = () => {
       retired = true;
+      marketWatch?.destroy();
       const previous = $("plot");
       if (previous) graphics.then(module => module?.detachRange(previous));
       stopTape();
@@ -1649,7 +1680,7 @@ export function mountDesk({ ask, expire }) {
         change,
         other,
       });
-    planTools(state, month, today, { commit, ask, money, dirty: () => dirty });
+    planTools(state, month, today, { commit, ask, money, lastStatement, trial, dirty: () => dirty });
     if (!plan)
       installImport({
         state,

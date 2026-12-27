@@ -33,6 +33,8 @@ function setupThemeToggle() {
 export function setupNavigation() {
   setupThemeToggle();
   setupSearch();
+  const wide = matchMedia("(min-width:881px)");
+  wide.onchange = () => arrange(document.body.dataset.view);
   const trigger = id("moreTools"), menu = id("toolsMenu");
   const summary = trigger.querySelector("summary");
   function placeMenu() {
@@ -85,20 +87,34 @@ export function strategyRoute(marketRoute) {
   return ticker ? "#strategies/" + ticker : "#strategies";
 }
 
+// One set of investing links moves between the rail and the mobile workspace.
+function arrange(page) {
+  const wide = window.innerWidth > 880, links = id("marketNav");
+  if (wide && links.previousElementSibling !== id("markets")) id("markets").after(links);
+  if (!wide && links.parentNode !== id("main")) id("main").prepend(links);
+  links.hidden = !wide && !marketViews.has(page);
+  for (const link of id("toolsMenu").querySelectorAll("a")) {
+    if (link.id === "guestStudy") continue;
+    const section = link.hash.split("/")[0].slice(1);
+    link.hidden = ["account","reconcile","status"].includes(section) ? wide :
+      ["strategies","performance","history","replay"].includes(section) && !links.hidden;
+  }
+  const labels = id("toolsMenu").querySelectorAll("span");
+  labels[1].hidden = wide;
+  id("moreTools").classList.toggle("here", !wide && ["account","status","reconcile"].includes(page) || ["classic","study","household","payday"].includes(page));
+}
 export function syncNavigation(page,month,marketRoute,signed) {
-  const market = marketViews.has(page);
-  const area = market ? "markets" : page==="payday" ? "budget" : page==="household" ? "activity" : page;
+  const area = page === "stocks" ? "markets" : page;
+  id("guestStudy").hidden = signed;
   document.body.dataset.view = page;
   id("storageState").textContent = signed ? "Saved practice" : "Guest mode";
   id("markets").href = marketRoute;
   for (const key of ["budget","activity"]) id(key).href = "#" + key + "/" + month;
   for (const a of document.querySelectorAll("header nav > a")) {
-    if (a.classList.contains("wide-nav") ? a.hash === "#" + page : a.id === area && !(["performance","strategies"].includes(page) && window.innerWidth > 880)) a.setAttribute("aria-current","page");
+    if (a.classList.contains("wide-nav") ? a.hash === "#" + page : a.id === area) a.setAttribute("aria-current","page");
     else a.removeAttribute("aria-current");
   }
-  id("moreTools").classList.toggle("here",["account","status","reconcile"].includes(page));
-  id("marketNav").hidden = !market;
-  id("marketNav").querySelector("a").href = marketRoute;
+  arrange(page);
   for (const a of document.querySelectorAll("#marketNav a, #toolsMenu a")) {
     const tab = a.hash.split("/")[0];
     if (tab === "#strategies")
@@ -172,12 +188,13 @@ function setupSearch() {
     ["Account & privacy", "#account", "export save sign"],
     ["Service health", "#status", "uptime reliability postgres"],
     ["Classic terminal", "#classic", "stocks"],
+    ["Usability study", "#study", "feedback test"],
     ...Object.entries(listings).map(([key, [exchange, name]]) => [key+" · "+name, "#stocks/"+key, exchange+" stocks"]),
     ...["BTC","ETH","SOL","LINK","AVAX"].map(s=>[s, "#markets/"+s, "crypto"])
   ];
   function show() {
     const query = input.value.trim().toLowerCase();
-    const matches = destinations.filter(([name,,tags]) =>
+    const matches = destinations.filter(([name, dest, tags]) => (dest !== "#study" || !id("guestStudy").hidden) &&
       query.split(/\s+/).every(q => (name+" "+tags).toLowerCase().includes(q)));
     results.replaceChildren(...matches.slice(0,14).map(([name, dest])=>{
       const a = document.createElement("a");

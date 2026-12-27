@@ -15,7 +15,13 @@ export async function accountAction({ r, owner, db, reply, readBody }) {
   const prior = await readAccount();
   const revision = prior?.revision ?? "new",
     state = prior ? JSON.parse(prior.state) : blank();
-  if (r.method === "GET") return reply(200, { revision, state });
+  if (r.method === "GET") {
+    // Keep browser preferences apart without exposing the storage key or sign-in identity.
+    const data = new TextEncoder().encode("watch-v1:" + owner);
+    const digest = await crypto.subtle.digest("SHA-256", data);
+    const watchScope = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2,"0")).join("");
+    return reply(200, { revision, state, watchScope });
+  }
   if (r.method !== "POST") return reply(405);
   // A full normalized month can contain 360 compact [date,kind,cents] tuples.
   const a = await readBody(r, 16384);

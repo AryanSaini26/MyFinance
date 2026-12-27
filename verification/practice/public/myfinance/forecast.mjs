@@ -161,10 +161,10 @@ function cashPlot(r, baseline, buffer) {
     lx = x(r.low.date),
     ly = y(r.low.balance);
   const marks = [0, 0.25, 0.5, 0.75, 1].map((k) =>
-    day(r.days[Math.round((r.days.length - 1) * k)].date),
+    r.days[Math.round((r.days.length - 1) * k)].date,
   );
   const axis = new Intl.NumberFormat("en-CA",{notation:"compact",maximumFractionDigits:2});
-  return `<div class="scale" aria-hidden="true">${ticks.map(v=>`<span style="top:${100*y(v)/206}%">${v<0?"−":""}$${axis.format(Math.abs(v)/100)}</span>`).join("")}</div>
+  const html = `<div class="scale" aria-hidden="true">${ticks.map(v=>`<span style="top:${100*y(v)/206}%">${v<0?"−":""}$${axis.format(Math.abs(v)/100)}</span>`).join("")}</div>
     <svg aria-hidden="true" viewBox="0 0 740 206" class="flow-graph" preserveAspectRatio="none">
     <defs><linearGradient id="tone" x1="0" x2="0" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity=".19"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
     ${ticks.filter(n=>n!==0).map((n) => `<path d="M12 ${y(n)}H728" stroke="var(--chart-grid)" stroke-dasharray="3 5"/>`).join("")}
@@ -175,8 +175,10 @@ function cashPlot(r, baseline, buffer) {
     <path d="${line}" stroke="currentColor" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-width="2.4" fill="none"/>
     <path id="lowMarker" d="M${lx} ${ly}V${y(r.days.find(d => d.date === r.low.date).balance)}" stroke="currentColor" stroke-width="2" stroke-dasharray="3 4"/>
     <path id="cashCursor" stroke="var(--mf-tertiary)" stroke-dasharray="2 5"/><circle cx="${lx}" cy="${ly}" r="5.5" fill="currentColor" stroke="var(--mf-surface)" stroke-width="3"/></svg>
+    <i class="inspect-dot" aria-hidden="true"></i>
     <div class="flow-tip" id="cashTip" hidden></div>
-    <div class="flow-axis">${marks.map((m) => "<span>" + m + "</span>").join("")}</div>`;
+    <div class="flow-axis">${marks.map(m => `<span style="left:${100*x(m)/width}%">${day(m)}</span>`).join("")}</div>`;
+  return {html, heights: r.days.map(p => y(p.balance)/206)};
 }
 
 const fmtHero = (n) => {
@@ -203,6 +205,7 @@ export function forecastView(
     <div class="flow-main">
       <div class="flow-top"><h2>Cash forecast</h2>
       <div class="seg" aria-label="Forecast length" role="group">${[30, 60, 90].map((n) => `<button data-span="${n}" aria-label="${n} days">${n}D</button>`).join("")}</div></div>
+      ${trial ? '<div id="repair" hidden><span></span><button type="button" id="tryLimit"></button></div>' : ""}
       <div id="cashReadout" aria-live="polite">
         <strong></strong><div><b>Lowest balance</b><p id="lowEvent"></p>
           ${trial ? '<button type="button" id="cashBuffer" aria-controls="bufferForm" aria-expanded="false">Cash buffer</button>' : ""}
@@ -210,8 +213,7 @@ export function forecastView(
       </div>
       ${trial ? `<form id="bufferForm" hidden>
         <label>Minimum balance · CAD<input type="number" name="buffer" min="0.01" max="10000000" step=".01" inputmode="decimal" required></label>
-        <button>Apply</button><button type="button" id="clearBuffer">Clear</button></form>
-        <div id="repair" hidden><span></span><button type="button" id="tryLimit"></button></div>` : ""}
+        <button>Apply</button><button type="button" id="clearBuffer">Clear</button></form>` : ""}
       <div id="cashPlot"></div>
       <div class="day-inspect"><input type="range" id="inspectDay" name="inspectDay" aria-label="Inspect daily closing cash" min="0" step="1"><output id="dailyValue" for="inspectDay"></output></div>
       <div class="what-if"><span class="test-pay" ${schedule.pay ? "" : "hidden"}>Payday</span><div class="seg" role="group" aria-label="Payday timing" ${schedule.pay ? "" : "hidden"}><button id="onTime"><span class="pay-prefix">Pay on time</span><span class="pay-normal">On time</span></button><button id="latePay">7 days late</button></div>
@@ -258,7 +260,7 @@ export function forecastView(
       closeBuffer();
       render();
     };
-    read("cashReadout").before(root.querySelector(".what-if"), read("costForm"));
+    read("repair").before(root.querySelector(".what-if"), read("costForm"));
     read("costForm").elements.when.value = extraDate;
     if (extra) {
       read("costForm").elements.surprise.value = extra / 100;
@@ -317,11 +319,13 @@ export function forecastView(
     read("lowEvent").textContent = describe;
     read("cashReadout").classList.toggle("breach", !!r.gap);
     read("cashPlot").classList.toggle("negative", !!r.gap);
-    read("cashPlot").innerHTML = cashPlot(r, original, buffer);
+    const plot = cashPlot(r, original, buffer);
+    read("cashPlot").innerHTML = plot.html;
     const select = read("inspectDay");
     const tip = read("cashTip");
     select.max = horizon - 1;
     select.value = r.days.findIndex((d) => d.date === low.date);
+    const dot = read("cashPlot").querySelector(".inspect-dot");
     const syncPoint = (showTip = false) => {
       const idx = Math.max(0, Math.min(horizon - 1, +select.value));
       const point = r.days[idx];
@@ -331,6 +335,10 @@ export function forecastView(
       const frac = idx / Math.max(1, horizon - 1);
       const x = 12 + 716 * frac;
       read("cashCursor").setAttribute("d", "M" + x + " 8V200");
+      dot.style.left = 100*x/740 + "%";
+      dot.style.top = "calc(var(--plot)*" + plot.heights[idx] + ")";
+      for (const item of read("timeline").children)
+        item.toggleAttribute("data-day", item.dataset.date === point.date);
       if (tip) {
         tip.hidden = !showTip;
         if (showTip) {
@@ -342,7 +350,6 @@ export function forecastView(
     };
     select.oninput = () => syncPoint(true);
     select.onblur = () => { tip.hidden = true; };
-    syncPoint(false);
     const graph = read("cashPlot").querySelector("svg");
     const pickFromEvent = (e, showTip) => {
       const rect = graph.getBoundingClientRect();
@@ -368,12 +375,23 @@ export function forecastView(
       ? `Original low ${short(original.low.balance)} (dashed). ${delay ? "Paydays shift from " + day(schedule.payday) + " to " + day(dateAt(schedule.payday, delay)) + ". " : ""}${extra ? "Includes " + short(extra) + " on " + day(extraDate) + "." : ""}`
       : `Opening cash ${short(schedule.opening)} · First pay ${schedule.pay ? day(schedule.payday) : "unscheduled"} · Daily closing balances`;
     const row = (e,i) =>
-      `<div class="cash-row"><i class="round ${categories[e.label]||"other"}">${glyph(categories[e.label]||"receipt-text")}</i><div><b>${e.label}</b><span>${day(e.date)}</span></div><strong class="${i && e.amount > 0 ? "gain" : ""}">${i && e.amount > 0 ? "+" : ""}${trial ? short(e.amount) : cents(e.amount)}</strong></div>`;
+      `<button class="cash-row" type="button" data-date="${e.date}" aria-controls="inspectDay" title="Inspect ${day(e.date)} on chart"><i class="round ${categories[e.label]||"other"}">${glyph(categories[e.label]||"receipt-text")}</i><span class="movement"><b>${e.label}</b><span>${day(e.date)}</span></span><strong class="${i && e.amount > 0 ? "gain" : ""}">${i && e.amount > 0 ? "+" : ""}${trial ? short(e.amount) : cents(e.amount)}</strong></button>`;
     const items = [
       { date: start, label: "Opening cash", amount: schedule.opening },
       ...r.events,
     ];
     read("timeline").innerHTML = items.slice(0, 6).map(row).join("");
+    read("timeline").onclick = event => {
+      const item = event.target.closest(".cash-row");
+      if (!item) return;
+      select.value = r.days.findIndex(d => d.date === item.dataset.date);
+      select.focus({preventScroll:true});
+      const rect = select.getBoundingClientRect();
+      if (rect.bottom > innerHeight - 90 || rect.top < graph.clientHeight + 65)
+        select.scrollIntoView({block:"center"});
+      syncPoint(true);
+    };
+    syncPoint(false);
     const now = new Date();
     const today = new Date(+now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     const period = nextPayday(r, !sample && today.startsWith(m) ? today : start);

@@ -27,7 +27,17 @@ export function pace(plan, m, today) {
     spent,
   };
 }
-export function planTools(state, month, today, { commit, ask, money, dirty }) {
+export function addVariance(anchor, options) {
+  const host = document.createElement("div");
+  host.id = "variance";
+  anchor.after(host);
+  import("./variance.mjs").then(({mountVariance}) => {
+    if (host.isConnected) mountVariance(host, options);
+  }).catch(() => {
+    host.textContent = "Forecast comparison unavailable. Your plan is unchanged.";
+  });
+}
+export function planTools(state, month, today, { commit, ask, money, dirty, lastStatement, trial }) {
   const plan = state.months[month],
     d = new Date(month + "-01T00:00:00Z");
   d.setUTCMonth(d.getUTCMonth() - 1);
@@ -62,6 +72,7 @@ export function planTools(state, month, today, { commit, ask, money, dirty }) {
     }
     return;
   }
+  addVariance($("panel").querySelector(".balance-card"), {month, months:state.months, lastStatement, trial});
   const bills = [...(plan.bills || [])].sort((a, b) =>
     a.day.localeCompare(b.day),
   );

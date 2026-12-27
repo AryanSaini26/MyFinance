@@ -1,4 +1,5 @@
 """Check keyboard navigation and one reversible planning journey at four widths."""
+from workspace_nav import navigate
 from pathlib import Path
 exec(Path("scripts/studio-ui.py").read_text().split('\nwith sync_playwright() as pw:')[0])
 
@@ -25,8 +26,7 @@ def workspace(browser, width):
     p.goto(base+'/myfinance/#overview')
     p.wait_for_selector("#outlook h2")
     for key in ["strategies","classic","history","replay","status","account","performance"]:
-        p.click("#moreTools summary")
-        p.click(f'#toolsMenu a[href="#{key}"]')
+        navigate(p,key)
         arrived(key)
     p.go_back()
     arrived("account")
@@ -41,8 +41,7 @@ def workspace(browser, width):
         p.goto(base+"/myfinance/#"+name)
         p.reload()
         arrived(name)
-        p.click("#moreTools summary")
-        p.click(f'#toolsMenu a[href="#{name}"]')
+        navigate(p,name)
         arrived(name)
 
     p.goto(base+"/myfinance/#budget/2026-12")
@@ -82,8 +81,7 @@ def workspace(browser, width):
     p.click("#budget")
     assert p.locator("[data-pay]").get_attribute("data-pay")==bill
     assert p.inner_text("#available")=="$1,600.00"
-    p.click("#moreTools summary")
-    p.click('#toolsMenu a[href="#account"]')
+    navigate(p,"account")
     arrived("account")
     with p.expect_popup() as popup:
         p.click('.account-mode a[href="/myfinance/privacy/"]')

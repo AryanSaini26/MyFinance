@@ -1,4 +1,5 @@
 """Offline controls on narrow and wide pages with the account suite's prices."""
+from workspace_nav import navigate
 from pathlib import Path
 exec(Path('scripts/account-ui.py').read_text().split("with sync_playwright()")[0])
 
@@ -35,7 +36,7 @@ def receipt_loading(browser, fail):
         p.click('#overview')
         p.wait_for_selector('#outlook')
         requests[0].fulfill(path=root/'myfinance/fill-receipt.mjs')
-        p.click('#moreTools summary');p.click('#history')
+        navigate(p,"history")
         p.wait_for_selector('#trades .row')
         assert not first.evaluate("el => el.isConnected || !!el.querySelector('.row')")
         assert p.locator('#trades .row').count()==25
@@ -117,7 +118,7 @@ with sync_playwright() as pw:
         p.select_option('#orderType','limit');fill('limitPx','93000');fill('qty','0.01')
         click('reviewOrder');click('confirm')
         p.get_by_text("Paper order filled.",exact=False).wait_for()
-        p.locator('#moreTools summary').click();click('history')
+        navigate(p,"history")
         receipt = p.locator('#trades .fill-body')
         p.locator('#trades summary').press('Enter')
         receipt.wait_for()
@@ -130,7 +131,7 @@ with sync_playwright() as pw:
         click('markets')
         p.locator('#plot svg').wait_for()
         click('sell');fill('qty','0.005');click('reviewOrder');click('confirm')
-        p.locator('#moreTools summary').click();click('history')
+        navigate(p,"history")
         p.get_by_text('Why this fill?',exact=True).first.click()
         receipt.wait_for()
         sale = receipt.inner_text()

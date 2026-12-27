@@ -135,7 +135,7 @@ function mount(root, entries, example, standalone = false, reference, reviews) {
       const caption = diff.length
         ? `${diff.length} ${diff.length === 1 ? "date differs" : "dates differ"} · ${diff[0].date} first`
         : "Daily activity agrees";
-      const extra = side => side.count ? side.count + " unmatched, including " + money(side.first) : "All accounted for";
+      const extra = side => side.count ? side.count + " unmatched, including " + money(side.first) : "No unmatched entries on this side";
       const stats = day => day
         ? `${day.count} posted · ${money(day.credits)} in · ${money(day.debits)} out`
         : "No postings";

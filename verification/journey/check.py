@@ -27,7 +27,10 @@ def journey(page, url, result, production=True):
     result["stage"] = "gap"
     assert page.inner_text(".rc-outcome strong") == "C$50.00"
     assert "2027-05-05" in page.inner_text("#rcBoth")
-    if page.locator("#rcUndo").count():
+    # Main can merge before the staged website is published. The scheduled
+    # measurement always requires the new controls, as do manual checks.
+    if os.getenv("GITHUB_EVENT_NAME") != "push" or page.locator("#rcUndo").count():
+        result["stage"] = "review"
         page.click('[data-reason="delay"]')
         assert "Posting delay" in page.inner_text(".rc-review p")
         page.click("#rcUndo")
@@ -87,8 +90,10 @@ def probe(browser, host, path):
             book = response.json()
             fresh = -3000 <= time.time()*1000 - book["at"] <= 20000
             result["market"] = "ok" if fresh and book["symbol"] == "BTC" and 0 < book["bid"] < book["ask"] else "invalid"
-        elif response.headers.get("x-market-reason"):
+        elif response.headers.get("x-market-reason") in {"throttled", "upstream", "provider"}:
             result["market"] = "provider"
+        elif response.headers.get("x-market-reason") in {"timeout", "network", "deadline"}:
+            result["market"] = "transport"
         else:
             result["market"] = "http-error"
     except Exception:
@@ -142,9 +147,7 @@ if __name__ == "__main__":
     with sync_playwright() as pw, pw.chromium.launch() as browser:
         rows = [probe(browser, host, path) for host, path in HOSTS.items()]
     # Release checks are separate from scheduled evidence and never overwrite it.
-    data = window(history, today, rows if scheduled else [])
-    if not scheduled and str(today) not in history.get("dates", {}):
-        data["dates"].pop(str(today))
+    data = window(history, today, rows) if scheduled else {}
     report = summary(data, today) if scheduled else "## Release check · excluded from the scheduled series"
     if scheduled:
         Path("journey.json").write_text(json.dumps(data, separators=(",", ":")))

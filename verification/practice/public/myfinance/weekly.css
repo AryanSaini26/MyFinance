@@ -37,3 +37,11 @@
  .week-bars button:last-child small{justify-content:flex-end}
  .week-bars span{height:60px}
 }
+
+/* A full quarter must still expose individually labelled touch targets. */
+@container week (max-width: 630px) {
+ .week-bars[data-size=dense],.week-bars[data-size=medium] {display:grid;grid-template-columns:repeat(auto-fit,minmax(47px,1fr));row-gap:7px}
+ .mf #desk .week-bars:not([data-size=normal]) button small{visibility:visible;justify-content:center;font-size:11px}
+ .week-bars:not([data-size=normal]) span{height:46px}
+ .week-bars:not([data-size=normal]) button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--accent)}
+}

@@ -539,7 +539,7 @@ export function mountDesk({ ask, expire }) {
       document.head.append(sheet);
     }
     const demoPlan = !signed && !Object.keys(state.months).length &&
-      (page === "overview" || location.hash === "#budget/sample" || location.hash === "#activity/sample");
+      (page === "overview" || location.hash === "#budget/sample" || ["#activity/sample", "#activity/bills"].includes(location.hash));
     const resumeTrial = !signed && trial.horizon && !Object.keys(state.months).length &&
       page !== "budget" && page !== "activity";
     if (demoPlan || resumeTrial) {
@@ -968,7 +968,7 @@ export function mountDesk({ ask, expire }) {
       "</div>" +
       '<p class="caption">' +
       (p.rows.length ? "" : "Your first paper buy will appear here. ") +
-      "Value uses cash plus the latest bid for each holding, before exit fees. Other positions refresh every 8 seconds. Missing quotes pause totals.</p><details><summary>How prices &amp; fills work</summary><p>The headline is the bid/ask midpoint. Hyperliquid perpetual books provide reference prices. For a new crypto position the app may offer Kraken spot instead. Existing positions and open orders stay on the original venue. Check the labels for each source. 1M covers 30 days. Returns use the first and last completed candles in view. This is a long-only cash simulation without leverage, funding, deposits or wallets. Buys fill at the ask, sells at the bid, up to the size shown by the book. Signed-in orders use a fresh server quote. Prices older than 12 seconds or over 0.5% from review are rejected. Orders never reach an exchange.</p></details>";
+      "Value uses cash plus the latest bid for each holding, before exit fees. Other positions refresh every 8 seconds. Missing quotes pause totals.</p><details><summary>How prices &amp; fills work</summary><p>The headline is the bid/ask midpoint. Hyperliquid perpetual books provide reference prices. For a new crypto position the app may offer Kraken spot instead. Existing positions and open orders stay on the original venue. Check the labels for each source. 1M covers 30 days. Returns use the first and last completed candles in view. This is a long-only cash simulation without leverage, funding, deposits or wallets. Buys fill at the ask, sells at the bid, up to the size shown by the book. Signed-in orders use a fresh server quote. Prices older than 12 seconds or over 0.5% from review are rejected. Orders never reach an exchange.</p></details><a href='#history/fill-study'>Replay a sample order →</a>";
     if (isStock(symbol))
       document
         .querySelector(".assets")
@@ -1356,6 +1356,7 @@ export function mountDesk({ ask, expire }) {
     const result = reviewTrades(p.rows, state.orders || [], filter, horizon);
     const rows = result.fills.slice().reverse();
     $("panel").innerHTML = `
+      <div id="fillStudy"></div>
       <div class="history-bar">
         <label>Asset<select id="filter" name="filter"><option value="">All assets</option>
         ${Object.keys(names)
@@ -1375,6 +1376,13 @@ export function mountDesk({ ask, expire }) {
         <p>Simulated orders require enough volume at the best observed price. The simulator cannot reproduce queue position, market impact or every price between checks. Performance here is hypothetical.</p>
       </details>
       <div class="line history-foot"><a href="${strategyRoute(marketRoute)}">Explore strategies →</a><button data-write id="wipe">Reset portfolio</button></div>`;
+    const study = $("fillStudy");
+    import("./fill-study.mjs").then(({mountFillStudy}) => {
+      if (!study.isConnected) return;
+      const open = location.hash === "#history/fill-study";
+      mountFillStudy(study, {open});
+      if (open) study.scrollIntoView({block:"start"});
+    }).catch(() => { study.textContent = "Sample order unavailable. Reload to retry."; });
     $("filter").value = filter;
     $("horizon").value = String(horizon);
     $("filter").onchange = $("horizon").onchange = () => {

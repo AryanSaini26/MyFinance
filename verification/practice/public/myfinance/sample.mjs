@@ -1,3 +1,4 @@
+import { billReview } from "./bill-review.mjs";
 import { example, sampleMonth, project } from "./cashflow.mjs";
 import { weeklyView } from "./weekly.mjs";
 import { addVariance } from "./plans.mjs";
@@ -22,7 +23,7 @@ export function sampleView(root, { page, month, trial }) {
     const style = document.createElement("link");
     style.id = "sampleStyles";
     style.rel = "stylesheet";
-    style.href = "/myfinance/sample.css?v=52";
+    style.href = "/myfinance/sample.css?v=53";
     document.head.append(style);
   }
   const plan = page === "budget";
@@ -31,6 +32,7 @@ export function sampleView(root, { page, month, trial }) {
     <section class="sample-book">
       <div class="line"><h2>${plan ? "Plan the month" : "Projected activity"}</h2><a href="#overview">Back to forecast</a></div>
       <p class="sample-dates"></p>
+      <div id="billLink"></div>
       ${plan ? `<form id="sampleEdit">
           <label>Weekly spending · CAD<input name="weekly" type="number" step="0.01" min="0" max="10000000" inputmode="decimal" required></label>
           <label>Payday<select name="delay"><option value="0">On time · May 14</option><option value="7">7 days late · May 21</option></select></label>
@@ -47,11 +49,18 @@ export function sampleView(root, { page, month, trial }) {
       <p>Fictional amounts. Changes stay in this tab until you reload or sign in.</p>
       <a id="startPlan" class="cta" href="#budget/${month}">Start a plan</a>
     </aside></div>`;
-  addVariance(find(".sample-dates"));
+  addVariance(find("#sampleList"));
   let filter = "all", week;
+  function mountBill() {
+    billReview(find("#billLink"),trial,()=>{
+      week = undefined;
+      find("#weekLens")?.replaceChildren();
+      paint();
+    });
+  }
   function paint() {
     const { weekly = example.weekly, horizon = 30, delay = 0, extra = 0, extraDate, buffer = 0 } = trial;
-    const r = project(sampleMonth, { ...example, weekly }, {}, horizon, delay, extra, extraDate);
+    const r = project(sampleMonth, { ...example, weekly }, trial.months ?? {}, horizon, delay, extra, extraDate);
     const end = day(r.days.at(-1).date);
     find(".sample-dates").textContent = "May 1 – " + end + ", 2027 · " + horizon + " days";
     const row = (key, value) => `<div><span>${key}</span><b>${amount(value)}</b></div>`;
@@ -76,11 +85,11 @@ export function sampleView(root, { page, month, trial }) {
       form.elements.delay.value = delay;
       const labels = new Map();
       for (const item of r.events) {
-        const group = labels.get(item.label) || { count: 0, unit: item.amount, date: item.date };
+        const group = labels.get(item.label+"-"+item.amount) || { count: 0, unit: item.amount, date: item.date };
         group.count++;
-        labels.set(item.label, group);
+        labels.set(item.label+"-"+item.amount, {...group,label:item.label});
       }
-      find("#sampleList").innerHTML = [...labels].map(([label, {count, unit, date}]) =>
+      find("#sampleList").innerHTML = [...labels].map(([, {count, unit, date,label}]) =>
         `<div>${movement(label, count > 1 ? count + " × " + amount(Math.abs(unit)) : day(date))}
         <b class="${unit > 0 ? "gain" : ""}">${signed(count * unit)}</b></div>`).join("");
     } else {
@@ -116,7 +125,7 @@ export function sampleView(root, { page, month, trial }) {
       preview.hidden = !weekly.validity.valid;
       if (preview.hidden) return;
       const {low, balance} = project(sampleMonth,
-        {...example,weekly:Math.round(weekly.valueAsNumber*100)}, {},
+        {...example,weekly:Math.round(weekly.valueAsNumber*100)}, trial.months ?? {},
         trial.horizon ?? 30,+delay.value, trial.extra ?? 0, trial.extraDate);
       const buffer = trial.buffer || 0;
       const difference = low.balance - buffer;
@@ -131,12 +140,14 @@ export function sampleView(root, { page, month, trial }) {
       Object.assign(trial, {weekly: Math.round(weekly.valueAsNumber * 100), delay: +delay.value});
       delete trial.prior;
       paint();
+      mountBill();
       if (matchMedia("(max-width: 800px)").matches)
         find("#sampleTotals").scrollIntoView({block:"center"});
     };
     find("#resetTrial").onclick = () => {
       for (const key of Object.keys(trial)) delete trial[key];
       paint();
+      mountBill();
     };
   } else {
     // Let the existing hash router mount the forecast before selecting a day.
@@ -161,4 +172,5 @@ export function sampleView(root, { page, month, trial }) {
     }
   }
   paint();
+  mountBill();
 }

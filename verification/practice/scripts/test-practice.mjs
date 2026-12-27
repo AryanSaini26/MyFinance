@@ -1,3 +1,5 @@
+import "./test-fill-study.mjs";
+import "./test-settlement.mjs";
 import "./test-watch-rules.mjs";
 import "./test-variance.mjs";
 import "./test-usability.mjs";

@@ -103,7 +103,7 @@ export function forecastView(
 ) {
   const m = sample ? sampleMonth : month,
     schedule = sample ? { ...example, weekly: trial?.weekly ?? example.weekly } : state.months[m].flow;
-  const plans = sample ? {} : state.months;
+  const plans = sample ? trial?.months ?? {} : state.months;
   const start = m + "-01";
   if (sample) count("sample");
   let delay = trial?.delay ?? (late ? 7 : 0),
@@ -140,6 +140,7 @@ export function forecastView(
       <div id="calendarView" hidden></div>
     </div>
     <div class="flow-side"><div class="line"><h2>Cash movements</h2>${trial ? '<a href="#activity/sample">View all</a>' : '<span class="currency">CAD</span>'}</div><div id="timeline"></div>
+    ${trial ? `<a class="link-bill" href="#activity/bills">${trial.bill === "linked" ? "C$88 settled · View receipt" : trial.bill ? "C$80 due · Review bill" : "Compare a recurring bill"} →</a>` : ""}
     <p class="flow-note" id="untilPay" aria-live="polite"></p>
     <details id="cf-more"><summary aria-describedby="untilPay">Full calendar</summary><div id="allDays" tabindex="0" role="region" aria-label="Daily forecast"></div></details>
     </div></section>
@@ -147,6 +148,20 @@ export function forecastView(
     <div class="flow-foot"><span>${sample ? "Fictional plan." : "Recorded items from other months are included."} Payments precede same-day deposits. Scenario changes are temporary.</span>
     ${compact ? "" : `<a href="#budget/${month}${sample ? "" : "/schedule"}">${sample ? "Create a plan" : "Edit cash calendar"}</a>`}</div>`;
   if (trial) {
+    const header = root.querySelector(".flow-over");
+    if (location.hash==="#overview/compact") trial.slim = true;
+    if (location.hash==="#overview/full") trial.slim = false;
+    const shrink = document.createElement("button");
+    shrink.id = "compactView";
+    const display = () => {
+      header.classList.toggle("slim", !!trial.slim);
+      shrink.setAttribute("aria-label",trial.slim ? "Expand summary" : "Compact summary");
+      shrink.title = shrink.getAttribute("aria-label");
+      shrink.innerHTML = trial.slim ? "＋" : "−";
+    };
+    shrink.onclick = () => { trial.slim = !trial.slim; display(); };
+    header.append(shrink);
+    display();
     const form = read("bufferForm"), toggle = read("cashBuffer");
     const closeBuffer = () => {
       form.hidden = true;

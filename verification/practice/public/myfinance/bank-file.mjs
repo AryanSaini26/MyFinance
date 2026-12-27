@@ -37,6 +37,10 @@ function classify(tags) {
 // Keep identity out of the parsed rows, UI and exports. A clone has no
 // identity attached. Never infer identity from merchants or coincident totals.
 const accounts = new WeakMap();
+const local = new WeakMap();
+// Private, short-lived matching keys. No row, ledger export or receipt has a
+// reference or a merchant field. Edits that replace a row drop its identity.
+export function evidenceFor(entry) { return local.get(entry); }
 
 function clearIdentifier(id) {
   return id && !/[*•…]|x{2,}|^(?:n\/?a|unknown|redacted|-+)$/i.test(id);
@@ -91,6 +95,8 @@ export function parseBank(text) {
   if (date == null || (amount == null ? debit == null : debit != null || credit != null))
     throw Error("Use Date and Amount, or Date with Debit and optional Credit.");
   const account = find("account number", "account id", "account");
+  const bankId = find("transaction id", "transaction_id", "fitid");
+  const merchant = find("merchant", "merchant name");
   const accountType = find("account type");
   const balance = find("balance", "running balance");
   let firstAccount, firstType;
@@ -130,6 +136,13 @@ export function parseBank(text) {
       line: n, day, unit, amount: paid - cost, pending,
       balance: !pending && cells[balance] ? cents(cells[balance], n) : null,
       kind: kind < 0 ? kinds.indexOf("Other") : kind, movement,
+    });
+    const ref = cells[bankId], name = cells[merchant] || cells[description];
+    const scope = clearIdentifier(firstAccount) && headers[account] !== "account"
+      ? JSON.stringify([firstType?.toLowerCase() || "", firstAccount, unit]) : null;
+    local.set(entries.at(-1), {
+      scope, ref: scope && clearIdentifier(ref) ? JSON.stringify([scope,ref]) : null,
+      merchant: name?.trim().replace(/\s+/g," ").toLowerCase()
     });
   }
   accounts.set(entries, {

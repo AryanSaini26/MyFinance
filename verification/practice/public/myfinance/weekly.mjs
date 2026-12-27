@@ -29,7 +29,7 @@ export function weeklyView(host, {start, length, entries, recorded = false, sele
     const sheet = document.createElement("link");
     sheet.id = "weeklyStyles";
     sheet.rel = "stylesheet";
-    sheet.href = "/myfinance/weekly.css?v=52";
+    sheet.href = "/myfinance/weekly.css?v=53";
     document.head.append(sheet);
   }
   const groups = byWeek(start, length, entries);

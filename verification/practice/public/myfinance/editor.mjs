@@ -1,4 +1,5 @@
 import { cashKeys, project, dateAt } from "./cashflow.mjs";
+export { installImport } from "./workspace.mjs";
 export { planTools } from "./plans.mjs";
 
 const input = (key, label, c, min = "0", max = "10000000", step = ".01") =>

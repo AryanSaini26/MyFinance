@@ -37,10 +37,9 @@ import {
 } from "./review.mjs?v=35";
 import {
   resultsPanel,
-  monthOverview,
   categoryBars,
-  installImport,
   wireEntry,
+  monthOverview,
 } from "./workspace.mjs?v=35";
 import { isStock } from "./ledger.mjs";
 import {
@@ -207,7 +206,7 @@ export function mountDesk({ ask, expire }) {
     const firstLoad = epoch === 0;
     const n = ++epoch;
     const settle = () => {
-      if (!firstLoad || !location.hash || location.hash === "#overview/calendar" || location.hash.endsWith("/schedule")) return;
+      if (!firstLoad || !location.hash || ["#overview/calendar", "#overview/day"].includes(location.hash) || location.hash.endsWith("/schedule")) return;
       requestAnimationFrame(() => {
         if (epoch === n && (document.activeElement === document.body ||
             document.activeElement.matches("header nav a,footer a,h1"))) {
@@ -1453,7 +1452,7 @@ export function mountDesk({ ask, expire }) {
         () => commit({ type: "reset" }, "Paper portfolio reset."),
       );
   }
-  function budget({flowEditor, planTools}) {
+  function budget({flowEditor, planTools, installImport}) {
     const plan = state.months[month],
       expenses = plan?.expenses || [];
     const iso = new Intl.NumberFormat("en-CA", {
@@ -1621,7 +1620,9 @@ export function mountDesk({ ask, expire }) {
             if (payload) {
               [state, lastStatement] = postBatch(state, month, payload);
               const { releasedCents, impact } = lastStatement.receipt;
-              render((releasedCents
+              render((payload.rows.some(row => row.corrected)
+                ? "Statement updated. Available " + money(impact.after.available) + ". "
+                : releasedCents
                 ? "Bill matched. C" + money(releasedCents) + " moved from reserved to spent. Available " + money(impact.after.available) + ". "
                 : "Added " + payload.rows.length + " to this guest budget. ") + "Open the CSV panel to undo or save a receipt.");
             } else if (previous && previous === lastStatement) {

@@ -78,6 +78,7 @@ function cashPlot(r, baseline, buffer) {
     <svg aria-hidden="true" viewBox="0 0 740 206" class="flow-graph" preserveAspectRatio="none">
     <defs><linearGradient id="tone" x1="0" x2="0" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity=".19"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
     ${ticks.filter(n=>n!==0).map((n) => `<path d="M12 ${y(n)}H728" stroke="var(--chart-grid)" stroke-dasharray="3 5"/>`).join("")}
+    ${r.days.map((d,i) => d.minimum < buffer ? `<rect x="${x(d.date)-358/(r.days.length-1)}" width="${716/(r.days.length-1)}" y="10" height="183" fill="var(--loss)" opacity=".09"/>` : "").join("")}
     <path d="M12 ${y(0)}H728" stroke="var(--chart-zero)" stroke-dasharray="5 6"/>
     <path d="${line}V203H12Z" fill="url(#tone)"/>
     ${buffer && buffer <= max ? `<path class="buffer-line" d="M12 ${y(buffer)}H728" stroke="var(--mf-warn)" stroke-width="1.5" stroke-dasharray="2 3"/>` : ""}
@@ -130,12 +131,14 @@ export function forecastView(
         <label>Minimum balance · CAD<input type="number" name="buffer" min="0.01" max="10000000" step=".01" inputmode="decimal" required></label>
         <button>Apply</button><button type="button" id="clearBuffer">Clear</button></form>` : ""}
       <div id="cashPlot"></div>
-      <div class="day-inspect"><input type="range" id="inspectDay" name="inspectDay" aria-label="Inspect daily closing cash" min="0" step="1"><output id="dailyValue" for="inspectDay"></output></div>
+      <div class="day-inspect"><input type="range" id="inspectDay" name="inspectDay" aria-label="Inspect daily closing cash" min="0" step="1"><output id="dailyValue" for="inspectDay"></output>
+        <button type="button" id="traceDay" aria-expanded="false" aria-controls="dayPanel">Details</button></div>
+      <section id="dayPanel" aria-label="Daily cash movement" hidden></section>
       <div class="what-if"><span class="test-pay" ${schedule.pay ? "" : "hidden"}>Payday</span><div class="seg" role="group" aria-label="Payday timing" ${schedule.pay ? "" : "hidden"}><button id="onTime"><span class="pay-prefix">Pay on time</span><span class="pay-normal">On time</span></button><button id="latePay">7 days late</button></div>
       <button id="extraCost" aria-expanded="false">${glyph("plus")}Extra cost</button></div>
       ${schedule.transfer ? '<label>Savings transfers<select id="fundingMode"><option value="planned">As scheduled</option><option value="skip">Skip if short</option></select></label>' : ""}
       <form id="costForm" hidden><label>Extra cost · CAD<input type="number" min="0.01" max="10000000" required step=".01" inputmode="decimal" name="surprise" value="250"></label>
-      <label>Expense date<input type="date" name="when" required min="${start}" value="${start}"></label><button>Compare</button><button type="button" id="undoExtra">Clear cost</button></form>
+      <label>Expense date<input type="date" name="when" required min="${start}" value="${start}"></label><button>Compare</button><button type="button" id="undoExtra">Clear cost</button><button id="moveCost" type="button" hidden></button></form>
       <p class="flow-note" id="delta"></p>
       <div id="calendarView" hidden></div>
     </div>
@@ -157,7 +160,8 @@ export function forecastView(
       header.classList.toggle("slim", !!trial.slim);
       shrink.setAttribute("aria-label",trial.slim ? "Expand summary" : "Compact summary");
       shrink.title = shrink.getAttribute("aria-label");
-      shrink.innerHTML = trial.slim ? "＋" : "−";
+      shrink.setAttribute("aria-expanded", !trial.slim);
+      shrink.innerHTML = '<svg class="mf-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>';
     };
     shrink.onclick = () => { trial.slim = !trial.slim; display(); };
     header.append(shrink);
@@ -202,7 +206,8 @@ export function forecastView(
   const main = root.querySelector(".flow-main");
   const calendarRoot = read("calendarView");
   const form = read("costForm");
-  let turn = 0;
+  const trace = read("traceDay"), panel = read("dayPanel");
+  let turn = 0, revision = 0, forecastVersion = 0;
   function setCalendar(open) {
     ++turn;
     main.toggleAttribute("data-calendar", open);
@@ -212,7 +217,7 @@ export function forecastView(
     if (!open) calendarRoot.replaceChildren();
   }
   read("showChart").onclick = () => setCalendar(false);
-  function render() {
+  function render(keepDay = false) {
     const original = project(m, trial ? example : schedule, plans, horizon);
     const skipIfShort = read("fundingMode")?.value === "skip";
     const compare = delay || extra || skipIfShort || (trial && schedule.weekly !== example.weekly);
@@ -253,7 +258,43 @@ export function forecastView(
     }
     // The purchase replaces, rather than accumulates with, the last trial.
     // Re-evaluate on every horizon change and ignore obsolete module loads.
-    const showCalendar = async () => {
+    const applyCost = function(cents, date) {
+      setCalendar(false);
+      extra = cents;
+      extraDate = date;
+      form.elements.when.value = date;
+      form.elements.surprise.value = cents / 100;
+      form.hidden = false;
+      read("extraCost").setAttribute("aria-expanded","true");
+      render();
+      const slider = read("inspectDay");
+      slider.value = r.days.findIndex(d => d.date === date);
+      slider.dispatchEvent(new Event("input"));
+      slider.focus({preventScroll:true});
+      slider.scrollIntoView({block:"center"});
+    };
+    const version = ++forecastVersion;
+    const move = read("moveCost");
+    const scheduled = extra && !skipIfShort ? project(m, schedule, plans, horizon, delay) : null;
+    const hasDraft = () => !!extra && (form.elements.when.value !== extraDate ||
+      Math.round(form.elements.surprise.valueAsNumber * 100) !== extra);
+    form.oninput = () => {
+      move.hidden = true;
+      activeDay?.(+select.value);
+    };
+    move.hidden = true;
+    if (scheduled && low.balance < buffer) {
+      import("./inspector.mjs").then(({firstMove}) => {
+        if (!move.isConnected || version !== forecastVersion || hasDraft()) return;
+        const better = firstMove(scheduled, buffer, extra, extraDate);
+        if (better) {
+          move.hidden = false;
+          move.textContent = "Move " + short(extra) + " to " + day(better) + " to cover " + (buffer ? "the buffer" : "all payments") + " →";
+          move.onclick = () => applyCost(extra, better);
+        }
+      }).catch(() => {}); // The original cost and calendar still work offline.
+    }
+    const showCalendar = async (fromDetails = false) => {
       const opening = calendarRoot.hidden;
       setCalendar(true);
       const currentTurn = turn;
@@ -264,27 +305,14 @@ export function forecastView(
         const result = project(m, schedule, plans, horizon, delay);
         mountCalendar(calendarRoot, {
           result, buffer, selected: r.days[+read("inspectDay").value].date,
-          extra, extraDate,
+          extra, extraDate, fromDetails,
           onSelect(date) {
             select.value = r.days.findIndex(d => d.date === date);
             syncPoint();
           },
-          onApply(cents, date) {
-            setCalendar(false);
-            extra = cents;
-            extraDate = date;
-            form.elements.when.value = date;
-            form.elements.surprise.value = cents / 100;
-            form.hidden = false;
-            read("extraCost").setAttribute("aria-expanded","true");
-            render();
-            const slider = read("inspectDay");
-            slider.value = r.days.findIndex(d => d.date === date);
-            slider.dispatchEvent(new Event("input"));
-            slider.focus({preventScroll:true});
-            slider.scrollIntoView({block:"center"});
-          },
+          onApply: applyCost,
         });
+        if (fromDetails) read("calCost")?.focus({preventScroll:true});
         if (opening) requestAnimationFrame(() => {
           if (!root.isConnected || turn !== currentTurn) return;
           const header = innerWidth > 880 ? 20 : document.querySelector("header").getBoundingClientRect().bottom + 8;
@@ -318,19 +346,28 @@ export function forecastView(
     const select = read("inspectDay");
     const tip = read("cashTip");
     select.max = horizon - 1;
-    select.value = r.days.findIndex((d) => d.date === low.date);
+    if (keepDay !== true || panel.hidden) select.value = r.days.findIndex((d) => d.date === low.date);
     const dot = read("cashPlot").querySelector(".inspect-dot");
+    let activeDay;
     const syncPoint = (showTip = false) => {
       const idx = Math.max(0, Math.min(horizon - 1, +select.value));
       const point = r.days[idx];
       const line = day(point.date) + (point.minimum < point.balance ? " · low " + short(point.minimum) + " · " : " · ") + "close " + short(point.balance);
-      read("dailyValue").textContent = line;
+      read("dailyValue").textContent = day(point.date) + " · close " + short(point.balance);
+      activeDay?.(idx);
       select.setAttribute("aria-valuetext", line);
       const frac = idx / Math.max(1, horizon - 1);
       const x = 12 + 716 * frac;
       read("cashCursor").setAttribute("d", "M" + x + " 8V200");
       dot.style.left = 100*x/740 + "%";
       dot.style.top = "calc(var(--plot)*" + plot.heights[idx] + ")";
+      // Once a day is pinned, keep the corresponding part of a long
+      // forecast visible. Never shift a pointer target on hover.
+      if (!panel.hidden && calendarRoot.hidden) {
+        const n = items.findIndex(item => item.date >= point.date);
+        const first = Math.max(0, Math.min(n < 0 ? items.length : n - 2, items.length - 6));
+        windowOfEvents(first);
+      }
       for (const item of read("timeline").children)
         item.toggleAttribute("data-day", item.dataset.date === point.date);
       if (tip) {
@@ -345,7 +382,39 @@ export function forecastView(
         }
       }
     };
-    select.oninput = () => syncPoint(true);
+    const updatePanel = async (scroll = false) => {
+      const request = ++revision;
+      trace.setAttribute("aria-expanded", !panel.hidden);
+      trace.textContent = panel.hidden ? "Details" : "Hide";
+      if (panel.hidden) return;
+      panel.textContent = "Loading activity…";
+      try {
+        const { mountInspector } = await import("./inspector.mjs");
+        if (request !== revision || !panel.isConnected) return;
+        activeDay = mountInspector(panel, {
+          result: r, buffer, day, money: short, skipIfShort,
+          scheduled,
+          extra, extraDate, hasDraft, calendar: () => showCalendar(true), apply: applyCost,
+          pick(idx) { select.value = idx; syncPoint(); },
+        });
+        activeDay(+select.value);
+        if (scroll) window.scrollBy({
+          top:trace.getBoundingClientRect().top - Math.max(80, innerHeight - 555),
+          behavior:"instant",
+        });
+      } catch {
+        panel.textContent = "Couldn’t load day details. Close and open them to retry.";
+      }
+    };
+    trace.onclick = () => {
+      activeDay = null;
+      panel.hidden = !panel.hidden;
+      if (panel.hidden) windowOfEvents(0);
+      syncPoint();
+      updatePanel(!panel.hidden);
+    };
+    updatePanel();
+    select.oninput = () => syncPoint(panel.hidden);
     select.onblur = () => { tip.hidden = true; };
     const graph = read("cashPlot").querySelector("svg");
     const pickFromEvent = (e, showTip) => {
@@ -365,7 +434,7 @@ export function forecastView(
     graph.onpointermove = (e) => {
       // Scrolling the linked day into view can dispatch a synthetic hover
       // in WebKit. Keep the keyboard selection until a click or focus change.
-      if (e.pointerType === "mouse" && document.activeElement !== select) pickFromEvent(e, true);
+      if (panel.hidden && e.pointerType === "mouse" && document.activeElement !== select) pickFromEvent(e, true);
     };
     graph.onpointerleave = () => {
       if (tip) tip.hidden = true;
@@ -373,13 +442,20 @@ export function forecastView(
     read("delta").textContent = compare
       ? `Original low ${short(original.low.balance)} (dashed). ${delay ? "Paydays shift from " + day(schedule.payday) + " to " + day(dateAt(schedule.payday, delay)) + ". " : ""}${extra ? "Includes " + short(extra) + " on " + day(extraDate) + "." : ""}`
       : `Daily closing balances${r.income ? " · Green dots mark paydays" : ""}`;
+    if (low.balance < buffer) read("delta").textContent += " · Shading marks dips below " + (buffer ? short(buffer) : "zero") + ".";
     const row = (e,i) =>
       `<button class="cash-row" type="button" data-date="${e.date}" aria-controls="inspectDay" title="Inspect ${day(e.date)} on chart"><i class="round ${categories[e.label]||"other"}">${glyph(categories[e.label]||"receipt-text")}</i><span class="movement"><b>${e.label}</b><span>${day(e.date)}</span></span><strong class="${i && e.amount > 0 ? "gain" : ""}">${i && e.amount > 0 ? "+" : ""}${trial ? short(e.amount) : cents(e.amount)}</strong></button>`;
     const items = [
       { date: start, label: "Opening cash", amount: schedule.opening },
       ...r.events,
     ];
-    read("timeline").innerHTML = items.slice(0, 6).map(row).join("");
+    let firstEvent;
+    const windowOfEvents = first => {
+      if (first === firstEvent) return;
+      firstEvent = first;
+      read("timeline").innerHTML = items.slice(first, first + 6).map((e,i) => row(e, first+i)).join("");
+    };
+    windowOfEvents(0);
     read("timeline").onclick = event => {
       const item = event.target.closest(".cash-row");
       if (!item) return;
@@ -491,7 +567,7 @@ export function forecastView(
           extraDate = start;
           read("costForm").elements.when.value = start;
         }
-        render();
+        render(true);
       }),
   );
   read("onTime").onclick = () => {
@@ -519,6 +595,7 @@ export function forecastView(
     render();
   };
   render();
+  if (!compact && location.hash === "#overview/day") trace.click();
   if (!compact && location.hash === "#overview/calendar") {
     read("showCalendar").click();
   }

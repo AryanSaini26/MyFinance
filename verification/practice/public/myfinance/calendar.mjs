@@ -51,7 +51,7 @@ const period = iso => iso.slice(0, 7);
 const drafts = new WeakMap();
 const caret = back => `<svg aria-hidden="true" class="mf-icon" viewBox="0 0 24 24"><path d="${back ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"}"/></svg>`;
 
-export function mountCalendar(root, {result, buffer = 0, selected, extra = 0, extraDate, onApply, onSelect}) {
+export function mountCalendar(root, {result, buffer = 0, selected, extra = 0, extraDate, fromDetails = false, onApply, onSelect}) {
   if (result.skipped?.length || !result.days.length) {
     root.textContent = "Use a forecast with all transfers scheduled to compare purchase dates.";
     return;
@@ -69,7 +69,7 @@ export function mountCalendar(root, {result, buffer = 0, selected, extra = 0, ex
   const pages = [...new Set(days.map(d => period(d.date)))];
   const draft = drafts.get(root);
   const resized = draft && draft.end !== end && draft.extra === extra && draft.extraDate === extraDate;
-  const start = resized ? draft.date : extra && extraDate ? extraDate : selected;
+  const start = fromDetails ? selected : resized ? draft.date : extra && extraDate ? extraDate : selected;
   let index = start > end ? days.length - 1 : Math.max(0, days.findIndex(d => d.date === start));
   const breached = days.find(d => d.minimum < buffer);
   let lastSelection;

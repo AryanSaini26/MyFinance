@@ -1,4 +1,5 @@
 """Browser coverage with isolated market fixtures. No Google or exchange requests."""
+from workspace_nav import navigate
 from pathlib import Path
 import os,time,math
 from playwright.sync_api import sync_playwright
@@ -69,7 +70,7 @@ with sync_playwright() as pw:
             p.get_by_text('Position',exact=False).first.wait_for()
             p.get_by_text('$9,999.53',exact=True).first.wait_for()
             trade('sell',.005)
-            p.locator('#moreTools summary').click();click('history')
+            navigate(p,"history")
             p.locator('#trades .row').nth(1).wait_for()
             assert p.locator('#trades .row').count()==2
             snap('trades')
@@ -94,7 +95,7 @@ with sync_playwright() as pw:
             assert '1400' in download.value.path().read_text()
             p.locator('[data-remove]').click();click('confirm')
             click('clearMonth');click('confirm')
-            p.locator('#moreTools summary').click();click('history');click('wipe');click('confirm')
+            navigate(p,"history");click('wipe');click('confirm')
             p.get_by_text('No fills',exact=False).wait_for()
             click('markets');p.locator('.assets a').last.click()
             p.get_by_text('Price history unavailable.',exact=False).wait_for()

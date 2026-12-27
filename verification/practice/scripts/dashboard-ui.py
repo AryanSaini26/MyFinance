@@ -35,10 +35,21 @@ def check(browser, w, theme):
     assert p.locator("header .wrap").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
     if w<=880:
         assert p.locator("#budget").bounding_box()["y"]>700
+    p.locator("#timeline .cash-row").last.press("Enter")
+    assert p.input_value("#inspectDay") == "13" and "May 14" in p.inner_text("#dailyValue")
+    assert "Paycheque" in p.inner_text("#timeline [data-day]")
+    p.press("#inspectDay","ArrowRight")
+    assert p.locator("#timeline [data-day]").count() == 0
+    p.evaluate("scrollTo(0,0)")
     p.click('[data-span="60"]')
     assert '60 days' in p.inner_text('#vista')
     p.click('#latePay')
     assert '−C$15' in p.inner_text('#cashReadout')
+    if w <= 880:
+        assert p.evaluate("""() => {
+          const r = document.querySelector('#tryLimit').getBoundingClientRect()
+          return r.bottom < document.querySelector('header nav').getBoundingClientRect().top
+        }"""), w
     assert "First shortfall · May 15" in p.inner_text("#vista")
     assert "60 days · Projected close" in p.inner_text("#vista")
     assert p.inner_text("#vista strong")=="−C$15"
@@ -77,6 +88,8 @@ def check(browser, w, theme):
     assert p.locator("#sampleList [data-low]").count()==0
     p.locator('#sampleList a[data-day="20"]').press("Enter")
     p.wait_for_selector("#inspectDay:focus")
+    # WebKit can emit a hover as the page scrolls a keyboard-selected date into view.
+    p.locator(".flow-graph").dispatch_event("pointermove", {"pointerType":"mouse","clientX":0})
     assert p.input_value("#inspectDay")=="20" and "May 21" in p.inner_text("#dailyValue")
     assert "60 days" in p.inner_text("#vista")
     p.click("#budget")
@@ -194,3 +207,9 @@ with sync_playwright() as pw:
     for w,theme in [(320,"light"),(390,"dark"),(768,"light"),(900,"light"),(1440,"dark")]:
         check(b,w,theme)
     b.close()
+
+# Tests for the two additional guest journeys share the existing dashboard entry point.
+if __name__ == "__main__":
+    import subprocess, sys
+    for journey in ("variance", "usability"):
+        subprocess.run([sys.executable, "-B", f"scripts/{journey}-ui.py"], check=True)

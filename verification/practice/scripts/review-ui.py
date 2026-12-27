@@ -1,4 +1,5 @@
 """Local Chromium regression tests for the budget, trade review and interrupted writes."""
+from workspace_nav import navigate
 from pathlib import Path
 import copy, json
 from datetime import date
@@ -312,7 +313,7 @@ def account(browser,width):
     assert len(writes)==2 and p.locator("[data-remove]").count()==1
     assert p.inner_text("#available")=="$2,985.35"
     fits("conflict")
-    p.click("#moreTools summary");p.click("#history")
+    navigate(p,"history")
     p.wait_for_selector("#trades .row")
     assert p.locator("#trades .row").count()==6
     with p.expect_download() as report:

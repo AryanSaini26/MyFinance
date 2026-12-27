@@ -55,8 +55,167 @@ def buy(page, qty, limit=False):
     page.click("#confirm")
 
 
+def check_market_alerts(browser):
+    # Keep the same browser across local guest and signed identities. The price
+    # stream is synthetic. There should be no new endpoints or order requests.
+    page = browser.new_page(viewport={"width": 390, "height": 810}, reduced_motion="reduce")
+    page.set_default_timeout(5000)
+    scope = None
+    writes, errors, books = [], [], []
+
+    def routes(route):
+        path = urlsplit(route.request.url).path
+        if route.request.url == "https://api.hyperliquid.xyz/info":
+            # The existing chart retries a delayed window after a clock jump.
+            assert route.request.post_data_json["type"] == "candleSnapshot"
+            return route.abort()
+        if route.request.method != "GET":
+            writes.append(path)
+        if path.endswith("/book"):
+            books.append(path)
+        if path == "/api/practice/session":
+            return route.fulfill(json={"signedIn": scope is not None})
+        if path == "/api/practice/replay":
+            return route.fulfill(json={"revision": None, "state": None})
+        if path == "/api/practice/account":
+            return route.fulfill(json=dict(revision="fixture", watchScope=scope, state=dict(months={}, fills=[])))
+        return fixtures(route)
+
+    page.route("**/*", routes)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.add_init_script(f"window.now = {stamp}; Date.now = () => window.now;")
+    page.add_init_script("""window.WebSocket = class { constructor() { window.stream = this; } close() {} };
+      window.tick = mid => {
+        const levels = [mid - 0.5, mid + 0.5].map(px => [{px: String(px), sz: "3"}]);
+        const data = {coin:"ETH", time: ++window.now, levels};
+        window.stream.onmessage({data: JSON.stringify({channel:"l2Book", data})});
+      };""")
+    page.goto(base + "/myfinance/#markets/ETH/1W")
+    key = "myfinance.watch.v1."
+
+    def saved(owner):
+        return page.evaluate("k => JSON.parse(localStorage.getItem(k))", key + owner)
+
+    def pinned(expected):
+        expect(page.locator("#pinAsset")).to_have_attribute("aria-pressed", str(expected).lower())
+
+    def set_price():
+        page.click("#editAlerts")
+        page.fill("#alertPrice", "91000")
+        page.click("#setAlert")
+        expect(page.locator("#watchNotice")).to_contain_text("ETH alert set")
+
+    pinned(False)
+    page.click("#pinAsset")
+    page.fill("#qty", "0.01")
+    page.click("#editAlerts")
+    expect(page.locator("#rememberAlert")).not_to_be_checked()
+    page.click('[data-step="-1"]')
+    expect(page.locator("#alertDirection")).to_have_value("below")
+    page.click('[data-step="1"]')
+    expect(page.locator("#alertDirection")).to_have_value("above")
+    page.fill("#alertPrice", "90999")
+    page.click("#setAlert")
+    expect(page.locator("#alertError")).to_contain_text("above the current midpoint")
+    assert saved("guest") is None
+    page.fill("#alertPrice", "91000")
+    page.check("#rememberAlert")
+    page.click("#setAlert")
+    expect(page.locator("#qty")).to_have_value("0.01")
+    assert saved("guest")["pins"] == ["ETH"]
+    assert len(saved("guest")["alerts"]) == 1
+    page.reload()
+    pinned(True)
+    expect(page.locator("#mark")).to_have_text("$90,999.50")
+    page.click("#editAlerts")
+    expect(page.locator("#alertList")).to_contain_text("ETH above $91,000.00")
+    page.context.set_offline(True)
+    expect(page.locator("#setAlert")).to_be_disabled()
+    expect(page.locator("#alertVenue")).to_contain_text("Offline")
+    page.context.set_offline(False)
+    page.evaluate("window.now += 13000")
+    expect(page.locator("#alertVenue")).to_contain_text("Waiting for a fresh quote")
+    page.evaluate("tick(91001)")
+    expect(page.locator("#alertMark")).to_have_text("$91,001.00")
+    expect(page.locator("#alertList")).to_contain_text("Watching")
+    page.keyboard.press("Escape")
+    expect(page.locator("#editAlerts")).to_be_focused()
+    page.evaluate("tick(90999)")
+    expect(page.locator("#mark")).to_have_text("$90,999.00")
+    page.evaluate("window.scrollTo({top:document.body.scrollHeight, behavior:'instant'})")
+    page.evaluate("tick(91000)")
+    expect(page.locator("#watchNotice")).to_contain_text("ETH crossed above $91,000.00")
+    expect(page.locator("#watchNotice")).to_be_in_viewport()
+    assert saved("guest")["alerts"] == []
+    page.click("#watchNotice button")
+    page.evaluate("tick(90999)")
+    expect(page.locator("#mark")).to_have_text("$90,999.00")
+    set_price()
+    page.evaluate("window.now += 86400000")
+    expect(page.locator("#watchNotice")).to_contain_text("Price alert expired")
+    assert saved("guest")["alerts"] == []
+
+    scope = "a" * 64
+    page.reload()
+    pinned(False)
+    page.click("#editWatch")
+    page.check('#watchDialog [value="NVDA"]')
+    page.check("#rememberWatch")
+    page.click('#watchDialog [type="submit"]')
+    set_price()
+    assert saved(scope)["pins"] == ["NVDA"] and saved("guest")["pins"] == ["ETH"]
+    scope = "b" * 64
+    page.reload()
+    expect(page.locator("#editAlerts b")).to_be_empty()
+    page.click("#editWatch")
+    expect(page.locator("#rememberWatch")).not_to_be_checked()
+    expect(page.locator('#watchDialog [value="NVDA"]')).not_to_be_checked()
+    page.keyboard.press("Escape")
+    scope = ""
+    page.reload()
+    pinned(False)
+    page.click("#editWatch")
+    expect(page.locator("#watchDialog")).to_contain_text("This tab only")
+    expect(page.locator("#rememberWatch")).to_have_count(0)
+    page.keyboard.press("Escape")
+    scope = "a" * 64
+    page.reload()
+    expect(page.locator(".assets b")).to_have_text(["NVDA"])
+    page.click("#editAlerts")
+    page.click('[data-remove-alert="ETH"]')
+    assert saved(scope)["alerts"] == []
+    page.keyboard.press("Escape")
+    page.click("#editWatch")
+    page.click("#resetWatch")
+    page.click("#cancelWatch")
+    assert saved(scope)["pins"] == ["NVDA"]
+    page.click("#editWatch")
+    page.click("#resetWatch")
+    page.click('#watchDialog [type="submit"]')
+    assert saved(scope) is None and saved("guest")["pins"] == ["ETH"]
+    scope = None
+    page.reload()
+    pinned(True)
+    page.evaluate("window.now += 30*86400000")
+    pinned(False)
+    assert saved("guest") is None
+    page.evaluate('''() => { Storage.prototype.setItem = function() { throw new Error("full"); }; }''')
+    page.click("#editWatch")
+    page.check('#watchDialog [value="ETH"]')
+    page.check("#rememberWatch")
+    page.click('#watchDialog [type="submit"]')
+    expect(page.locator("#watchNotice")).to_contain_text("this tab only")
+    pinned(True)
+    assert saved("guest") is None
+    assert not errors and not writes and set(books) == {"/api/markets/ETH/book"}, (errors, writes, books)
+    page.close()
+    print("Watchlist persistence, scoped accounts, alert crossings, gaps and expiry passed", flush=True)
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+    outage = False
+    check_market_alerts(browser)
     for width in (320, 390, 768, 1440):
         page = browser.new_page(viewport={"width": width, "height": 900})
         page.set_default_timeout(5500)
@@ -108,6 +267,15 @@ with sync_playwright() as pw:
         expect(page.locator("#pinAsset")).to_have_attribute("aria-pressed", "false")
         fits()
 
+        page.click("#editAlerts")
+        expect(page.locator("#setAlert")).to_be_enabled()
+        page.click('[data-step="1"]')
+        expect(page.locator("#alertPrice")).to_have_value("91909.50")
+        assert page.locator("#alertDialog").evaluate("el => el.scrollWidth <= el.clientWidth")
+        page.keyboard.press("Escape")
+        expect(page.locator("#editAlerts")).to_be_focused()
+        fits()
+
         # Explicit unsupported symbols must never open an unrelated ticket or chart.
         go("markets/SPY/1D")
         expect(page.locator("#unavailableMarket")).to_contain_text("SPY")
@@ -122,7 +290,7 @@ with sync_playwright() as pw:
         expect(page.locator("#widget")).to_have_count(0)
         go("stocks")
         expect(page.locator("#listing")).to_have_value("AAPL")
-        expect(page.locator("#marketNav a").first).to_have_attribute("href", "#stocks/AAPL")
+        expect(page.locator("#markets")).to_have_attribute("href", "#stocks/AAPL")
         go("markets/eth/1w")
         expect(page.locator(".assets [aria-current] b")).to_have_text("ETH")
         expect(page.locator("#movement")).to_contain_text("6d 23h")
@@ -133,7 +301,7 @@ with sync_playwright() as pw:
         expect(page.locator(".assets [aria-current] b")).to_have_text("ETH")
         page.click('#marketNav [href="#strategies/ETH"]')
         expect(page.locator(".tradeLink")).to_have_attribute("href", "#markets/ETH/1M")
-        page.locator("#marketNav a").first.click()
+        page.locator("#markets").click()
         expect(page.locator("#movement")).to_contain_text("6d 23h")
         go("markets/NVDA/1M")
         page.click(".switches [aria-current]")

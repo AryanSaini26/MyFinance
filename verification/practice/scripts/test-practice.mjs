@@ -1,3 +1,6 @@
+import "./test-watch-rules.mjs";
+import "./test-variance.mjs";
+import "./test-usability.mjs";
 import assert from "node:assert/strict";
 import { generateKeyPair, SignJWT } from "jose";
 import { DatabaseSync } from "node:sqlite";
@@ -88,6 +91,10 @@ const a = await login("guest-a"),
   b = await login("guest-b"),
   a2 = await login("guest-a");
 assert.equal((await req("session", 200, a)).signedIn, true);
+const prefKey = async cookie => (await req("account", 200, cookie)).watchScope;
+assert.match(await prefKey(a), /^[a-f0-9]{64}$/);
+assert.equal(await prefKey(a), await prefKey(a2));
+assert.notEqual(await prefKey(a), await prefKey(b));
 const put = (c, s, n, t = "new") => req("replay", n, c, s, t, "PUT");
 for (const state of [
   [7, 1, 5],
@@ -140,14 +147,36 @@ await req(
   { ...action, flow: { ...example, weekly: -1 } },
   calendar.revision,
 );
+// The phone sees the same pre-payment snapshot after the laptop corrects
+// both the charge and the calendar. Never accept a caller's own receipt.
+const billId = crypto.randomUUID();
+const reserve = await req("account", 200, planner, {
+  type: "bill", id: billId, month: makePlan.month, day: "2027-05-02", amount: 16000, kind: 4,
+}, calendar.revision);
+const settle = await req("account", 200, phone, {
+  type: "pay", id: billId, month: makePlan.month, paidOn: "2027-05-16",
+  reservation: { amount: 1 },
+}, reserve.revision);
+const correction = {
+  type: "amend", target: "expense", month: makePlan.month, id: billId, kind: 4,
+  day: "2027-05-16", amount: 16800, reservation: { amount: 1 },
+};
+await req("account", 412, planner, correction, reserve.revision);
+const amendedBill = await req("account", 200, planner, correction, settle.revision);
 const clean = await req(
   "account",
   200,
   phone,
   { ...action, flow: null },
-  calendar.revision,
+  amendedBill.revision,
 );
 assert.equal(clean.state.months[makePlan.month].flow, undefined);
+const recovered = (await req("account", 200, planner)).state.months[makePlan.month].expenses[0];
+assert.equal(recovered.amount, 16800);
+assert.deepEqual(recovered.reservation, {
+  day: "2027-05-02", amount: 16000, kind: 4,
+  low: { date: "2027-05-08", balance: -3000 }, firstGap: "2027-05-08",
+});
 await req(
   "account",
   200,

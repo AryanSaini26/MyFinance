@@ -1,0 +1,45 @@
+.mf #desk #variance .vf>.vf-body{margin:0 auto;padding:16px;line-height:1.5}
+.mf #desk #variance details.vf[open]{padding-bottom:0}
+#desk #variance .vf h3{font-size:16px;line-height:1.3;margin:0}
+#desk #variance .vf p{font-size:14px;color:var(--sub);line-height:1.5;margin:8px 0 0}
+#desk #variance .vf-body>div+div:not(.vf-preview){border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+#desk #variance .vf .vf-compare,#desk #variance .vf .vf-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+#desk #variance .vf .vf-compare>div{padding:12px;background:var(--bg);border-radius:10px;color:var(--sub);font-size:13px}
+#desk #variance .vf-compare time{white-space:nowrap}
+#desk #variance .vf .vf-compare b{display:block;font-size:22px;font-weight:580;letter-spacing:-.025em;color:var(--text);padding-top:4px}
+#desk #variance .vf .vf-delta{margin:8px 0 12px;color:var(--sub);font-size:13px}
+#desk #variance .vf .vf-totals>div{padding:8px 0;display:flex;flex-wrap:wrap;gap:2px 8px;justify-content:space-between}
+#desk #variance .vf .vf-totals>div:last-child{border-top:1px solid var(--line);font-weight:580}
+#desk #variance .vf .vf-totals>div:last-child b{font-size:17px}
+#desk #variance .vf :is(b,label){font-weight:540;margin:0}
+#desk #variance .vf label{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}
+#desk #variance .vf h3+label{margin-top:12px}
+#desk #variance .vf select{margin:0 0 6px;min-width:0;width:100%;min-height:44px;font-size:14px}
+#desk #variance .vf .vf-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+#desk #variance .vf .vf-actions button{font-size:14px;padding:8px 12px;margin:0;min-height:42px;flex:auto}
+#desk #variance .vf button[aria-pressed=true]{background:var(--mf-select);color:var(--accent);border-color:var(--mf-select-border)}
+#desk #variance .vf .vf-impact{margin-top:12px;background:var(--bg);border-radius:8px;padding:12px}
+#desk #variance .vf .vf-impact p:first-child{margin:0}
+@container (min-width:700px){
+  .mf #desk #variance .vf>.vf-body{padding:20px;max-width:880px;margin:auto}
+  #desk #variance .vf .vf-scope{display:grid;gap:12px 32px;grid-template-columns:1fr 1fr;align-items:start}
+  #desk #variance .vf .vf-scope p{margin:0}
+  #desk #variance .vf .vf-scope .vf-totals{grid-area:1/2/3/3}
+}
+@container (max-width:400px){
+  .mf #desk #variance .vf>.vf-body{padding:12px}
+  #desk #variance .vf .vf-picks{grid-template-columns:minmax(0,1fr)}
+  #desk #variance .vf .vf-compare{gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #desk #variance .vf .vf-compare>div{padding:9px}
+  #desk #variance .vf .vf-compare b{font-size:18px}
+  #desk #variance .vf .vf-actions button{font-size:13px;padding-inline:8px}
+}
+@container (max-width:335px){
+  #desk #variance .vf .vf-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+  #desk #variance .vf-actions button:last-child{grid-column:1/-1}
+  #desk #variance .vf-compare time{display:block}
+}
+
+.mf #desk .vf-baseline{padding:13px 15px;margin:12px 0;border-radius:10px;background:var(--bg);font-size:15px}
+.mf #desk .vf-baseline p{font-size:14px;margin:0;color:var(--sub)}
+.mf #desk .vf-baseline b{display:block;margin:4px 0;color:var(--ink)}

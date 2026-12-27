@@ -1,0 +1,171 @@
+/* Study chrome uses the normal workspace type and tokens in both themes. */
+.mf #desk .us {
+  --us-space: clamp(16px, 2.4vw, 28px);
+  container: us / inline-size;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.mf #desk .us .us-sheet {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--mf-panel-radius);
+  padding: var(--us-space);
+}
+.mf #desk .us .us-single { max-width: 46rem; }
+.mf #desk .us #usTitle {
+  margin: 6px 0 12px;
+  font-weight: 610;
+  line-height: 1.25;
+  letter-spacing: -.036em;
+  font-size: clamp(21px, 3.4cqi, 28px);
+  color: var(--text);
+  outline: none;
+}
+.mf #desk .us :is(.us-single p,.us-question) {
+  margin: 0;
+  color: var(--sub);
+  line-height: 1.55;
+  font-size: 15px;
+  max-width: 68ch;
+}
+.mf #desk .us p.us-question { margin: 0 0 20px; color: var(--text); }
+.mf #desk .us .us-meta { color: var(--accent); font-size: 13px; font-weight: 570; }
+.mf #desk .us :is(.us-bar,.us-actions) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.mf #desk .us .us-bar { justify-content: space-between; margin-bottom: 8px; }
+.mf #desk .us .us-actions { margin-top: 22px; }
+.mf #desk .us .us-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 6px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 530;
+}
+.mf #desk .us :is(.us-bar,.us-actions) button { min-height: 44px; }
+.mf #desk .us .us-plain { padding-inline: 10px; color: var(--sub); background: transparent; }
+.mf #desk .us .us-notes { list-style: none; margin: 20px 0 0; padding: 0; }
+.mf #desk .us .us-notes li {
+  padding-block: 14px;
+  border-block-start: 1px solid var(--line);
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.mf #desk .us .us-notes li:last-child { padding-bottom: 0; }
+.mf #desk .us .us-single b { color: var(--text); font-weight: 590; }
+.mf #desk .us .us-layout {
+  display: grid;
+  grid-template-columns: minmax(0,1.5fr) minmax(305px,1fr);
+  align-items: start;
+  gap: 20px;
+}
+.mf #desk .us .us-evidence { min-width: 0; }
+.mf #desk .us .us-evidence :is(.flow-wrap,.rc-inquiry) {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+.mf #desk .us .us-evidence .rc-day { border: 0; }
+.mf #desk .us .us-trail {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--mf-panel-radius);
+  padding: 0;
+  overflow: hidden;
+}
+.mf #desk .us .us-trail summary {
+  color: var(--text);
+  cursor: pointer;
+  padding: 14px var(--rc-gap);
+  font-size: 14px;
+  font-weight: 550;
+}
+.mf #desk .us .us-trail summary:focus-visible { outline-offset: -3px; }
+.mf #desk .us .us-trail .rc-steps { border: none; border-top: 1px solid var(--line); border-radius: 0; }
+.mf #desk .us .us-evidence :is(.flow-side,#cf-summary) { display: none; }
+.mf #desk .us .us-evidence .what-if { margin: 10px 0 16px; }
+.mf #desk .us .us-answer fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.mf #desk .us .us-answer legend {
+  font-weight: 610;
+  color: var(--text);
+  font-size: 18px;
+  letter-spacing: -.025em;
+  padding: 0;
+}
+.mf #desk .us .us-answer label {
+  margin: 10px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 11px;
+  padding: 10px 14px;
+  min-height: 48px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--mf-control-radius);
+  font-size: 14px;
+  font-weight: 460;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.mf #desk .us .us-answer label:hover { background: var(--mf-hover); }
+.mf #desk .us .us-answer label:has(:checked) {
+  background: var(--mf-select);
+  border-color: var(--accent);
+}
+.mf #desk .us .us-answer input[type=radio] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  appearance: auto;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.mf #desk .us .us-answer label:has(:focus-visible) {
+  outline: 2px solid var(--mf-focus);
+  outline-offset: 2px;
+}
+.mf #desk .us #usTotals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 0;
+  margin: 20px 0;
+  padding: 0;
+  border: 1px solid var(--line);
+}
+.mf #desk .us #usTotals > div { padding: 12px 16px; }
+.mf #desk .us #usTotals dt { text-transform: capitalize; color: var(--sub); font-size: 14px; }
+.mf #desk .us #usTotals dd { font-size: 26px; font-weight: 560; margin: 0; font-variant-numeric: tabular-nums; }
+.mf #desk .us .us-key { margin: 20px 0; border-block: 1px solid var(--line); padding: 10px 0; }
+.mf #desk .us .us-key summary { padding: 10px 0; cursor: pointer; font-weight: 570; font-size: 15px; }
+.mf #desk .us .us-key p { font-size: 14px; margin-block: 8px; }
+@container us (max-width: 805px) {
+  .mf #desk .us .us-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+@container us (max-width: 475px) {
+  .mf #desk .us #usTotals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mf #desk .us .us-bar { gap: 4px; }
+  .mf #desk .us .us-meta { font-size: 12px; }
+  .mf #desk .us .us-plain { font-size: 13px; padding-inline: 6px; }
+  .mf #desk .us .us-actions { gap: 8px; }
+  .mf #desk .us .us-actions > * { flex: 1 1 auto; justify-content: center; }
+  .mf #desk .us .us-actions > a { flex-basis: 100%; }
+}

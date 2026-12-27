@@ -1,4 +1,5 @@
 import { example, sampleMonth, project } from "./cashflow.mjs";
+import { addVariance } from "./plans.mjs";
 
 const cad = new Intl.NumberFormat("en-CA", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const amount = n => (n < 0 ? "−" : "") + "C$" + cad.format(Math.abs(n) / 100);
@@ -45,6 +46,7 @@ export function sampleView(root, { page, month, trial }) {
       <p>Fictional amounts. Changes stay in this tab until you reload or sign in.</p>
       <a id="startPlan" class="cta" href="#budget/${month}">Start a plan</a>
     </aside></div>`;
+  addVariance(find(".sample-dates"));
   let filter = "all";
   function paint() {
     const { weekly = example.weekly, horizon = 30, delay = 0, extra = 0, extraDate, buffer = 0 } = trial;

@@ -28,7 +28,7 @@ export function monthOverview(plan, month, today, money) {
           day: "numeric",
         })
       : scheduled
-        ? money(scheduled) + " scheduled costs included"
+        ? "Includes " + money(scheduled) + " in calendar costs"
         : "No unpaid bills this month";
   return `<section class="balance-card" aria-label="Monthly plan summary">
     <div class="balance-title"><div>
@@ -42,7 +42,7 @@ export function monthOverview(plan, month, today, money) {
       ${caption(savings > plan.goal ? "Savings transfer" : "Savings target", money(savings))}
     </div></div>
     <div class="parts-line" aria-hidden="true"><i style="width:${pct(spent, totalPlan)}"></i><i style="width:${pct(due, totalPlan)}"></i><i style="width:${pct(savings, totalPlan)}"></i></div>
-    ${plan.flow ? `<p>Monthly plan only. ${money(scheduled)} of calendar costs are included in reserves. The forecast below uses the actual dates you entered.</p>` : ""}
+    ${scheduled && next ? `<p>Reserved includes ${money(scheduled)} in calendar costs.</p>` : ""}
     <div class="balance-foot"><span>${dueSummary}</span><span>CAD · monthly plan</span></div>
   </section>`;
 }

@@ -1,6 +1,20 @@
 """Price inspection, pointer capture, keyboard, touch and local scenario replay."""
 from pathlib import Path
-exec(Path('scripts/account-ui.py').read_text().split("with sync_playwright()")[0])
+exec(Path('scripts/studio-ui.py').read_text().split("\nwith sync_playwright() as pw:")[0])
+
+def check_hud(chart):
+    hud=chart.locator('.range-hud')
+    hud.wait_for()
+    assert 'DD ' in hud.inner_text() and '$' in hud.inner_text()
+    assert hud.evaluate("""el=>{
+        const chart=el.parentElement.getBoundingClientRect(), box=el.getBoundingClientRect()
+        const parts=Array.from(el.children, child=>child.getBoundingClientRect())
+        return box.left>=chart.left-1 && box.right<=chart.right+1 &&
+            el.scrollWidth<=el.clientWidth+1 && parts.every((part,i)=>
+                part.left>=box.left-1 && part.right<=box.right+1 &&
+                part.top>=box.top-1 && part.bottom<=box.bottom+1 &&
+                parts.slice(0,i).every(prev=>prev.right<=part.left+1 || prev.bottom<=part.top+1))
+    }"""), (chart.bounding_box(),hud.bounding_box(),hud.inner_text())
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
@@ -10,7 +24,7 @@ with sync_playwright() as pw:
         errors=[]
         p.on('pageerror',lambda e:errors.append(str(e)))
         p.add_init_script("window.WebSocket=class {constructor(){throw Error()} }")
-        p.route('**/*',serve)
+        p.route('**/*',fixtures)
         p.goto(base+'/myfinance/#markets')
         plot=p.locator('#plot')
         plot.locator('svg').wait_for()
@@ -28,17 +42,35 @@ with sync_playwright() as pw:
             el.locator('[data-range]').wait_for()
         drag(plot)
         assert 'Drawdown' in measure.inner_text()
+        check_hud(plot)
         plot.press('Escape')
         assert not plot.locator('[data-range]').count()
+        assert not plot.locator('.range-hud').is_visible()
         plot.press('End')
         plot.press('Shift+ArrowLeft')
         assert '1 interval' in measure.inner_text()
+        check_hud(plot)
+        selected=measure.inner_text()
+        p.set_viewport_size({'width':320,'height':940})
+        check_hud(plot)
+        p.locator('#themeToggle').click()
+        assert p.locator('html').get_attribute('data-theme')=='light'
+        check_hud(plot)
+        assert selected==measure.inner_text()
+        p.locator('#themeToggle').click()
+        plot.press('Escape')
+        plot.press('Home')
+        plot.press('Shift+ArrowRight')
+        check_hud(plot)
+        p.set_viewport_size({'width':width,'height':940})
+        check_hud(plot)
         measure.get_by_text('Clear',exact=True).click()
         measure.get_by_text('Measure',exact=True).tap()
         x,end,y=points(plot)
         p.touchscreen.tap(x,y)
         p.touchscreen.tap(end,y)
         assert 'Drawdown' in measure.inner_text()
+        check_hud(plot)
         old=measure.inner_text()
         p.mouse.move(x,y)
         p.mouse.down()
@@ -58,6 +90,13 @@ with sync_playwright() as pw:
         assert p.locator('#scenarioForm [name=source]').input_value()=='saved'
         p.locator('#clearBaseline').click()
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        p.goto(base+'/myfinance/#strategies')
+        curve=p.locator('.curves').first
+        curve.locator('svg').wait_for()
+        curve.press('Shift+ArrowLeft')
+        check_hud(curve)
+        curve.press('Escape')
+        assert not curve.locator('.range-hud').is_visible()
         p.goto(base+'/terminal/')
         classic=p.locator('#chart')
         classic.locator('g').first.wait_for()

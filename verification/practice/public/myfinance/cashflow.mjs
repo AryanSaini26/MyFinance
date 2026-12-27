@@ -67,7 +67,7 @@ export function validateFlow(data, month) {
   }
   return result;
 }
-function monthly(day, ordinal) {
+export function monthly(day, ordinal) {
   return (
     +day.slice(-2) === ordinal ||
     (+day.slice(-2) < ordinal && dateAt(day, 1).endsWith("-01"))
@@ -181,5 +181,25 @@ export function project(
     }
     days.push({ date, minimum, balance });
   }
-  return { days, events, low, gap, income, out, balance, savings, reached, skipped, unfunded };
+  return { opening: c.opening, days, events, low, gap, income, out, balance, savings, reached, skipped, unfunded };
+}
+
+// Start at the projected opening of the requested day. Stop at the deposit,
+// not at midnight on payday, so same-day commitments still count.
+export function nextPayday({ opening, days, events }, asOf = days[0].date) {
+  const index = days.findIndex((d) => d.date >= asOf);
+  if (index < 0) return null;
+  const start = days[index].date;
+  if (index) opening = days[index - 1].balance;
+  let low = { date: start, balance: opening, label: "Opening cash" };
+  let payday = null;
+  for (const event of events) {
+    if (event.date < start) continue;
+    if (event.label === "Paycheque") {
+      payday = event.date;
+      break;
+    }
+    if (event.balance < low.balance) low = event;
+  }
+  return { start, opening, payday, low };
 }

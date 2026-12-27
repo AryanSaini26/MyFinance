@@ -94,7 +94,7 @@ export function planTools(state, month, today, { commit, ask, money, dirty }) {
     kinds.map((k) => "<option>" + k + "</option>").join("") +
     '</select></label><label>Due date<input type="date" required name="due" id="due" value="' +
     (month === today.slice(0, 7) ? today : month + "-01") +
-    '"></label><label>Amount · CAD<input id="billAmount" name="billAmount" inputmode="decimal" type="number" min=".01" max="10000000" step=".01" required placeholder="85.00…"></label><button data-write>Reserve bill</button></form></details>' +
+    '"></label><label>Amount · CAD<input id="billAmount" name="billAmount" inputmode="decimal" type="number" min=".01" max="10000000" step=".01" required placeholder="85.00"></label><button data-write>Reserve bill</button></form></details>' +
     (old
       ? '<p class="caption">Spending so far ' +
         money(spent) +

@@ -162,4 +162,32 @@ assert.throws(() => postBatch(planned, month, { rows: [uncertain] }), /Choose/);
 const [confirmed] = postBatch(planned, month, { rows: [{ ...uncertain, choice: "purchase" }] });
 assert.equal(confirmed.months[month].expenses[0].amount, 2500);
 assert.ok(!JSON.stringify(uncertain).includes("Cafe"));
+// The calendar reserves rent even when no bill was entered. Use the same
+// month-end clamp as the forecast, including the leap year boundary.
+for (const date of ["2027-02-28", "2028-02-29", "2028-04-30", "2028-05-31"]) {
+  const m = date.slice(0, 7);
+  const base = apply(blank(), { type: "plan", month: m, income: 350000, goal: 60000, limits: kinds.map(() => 0) });
+  const flow = { ...scheduled.months[month].flow, payday: m + "-14", rentDay: 31, rent: 130000 };
+  const plan = apply(base, { type: "schedule", month: m, flow });
+  const [row] = compareStatement("Date,Amount\n" + date + ",-1300", m, []).rows;
+  assert.throws(() => postBatch(plan, m, { rows: [row] }), /Choose/);
+  const [updated, record] = postBatch(plan, m, { rows: [{ ...row, choice: "purchase" }] });
+  assert.equal(record.receipt.impact.before.available, 160000);
+  assert.equal(record.receipt.impact.after.available, 30000);
+  assert.deepEqual(undoBatch(updated, record), plan);
+  assert.doesNotThrow(() => postBatch(plan, m, { rows: [{ ...row, amount: 129999 }] }));
+  assert.doesNotThrow(() => postBatch(plan, m, { rows: [{ ...row, day: m + "-03" }] }));
+}
+// A Saturday rent debit can post on Monday. Only flag the selected
+// month and always leave an explicit separate-purchase path.
+for (const rentDay of [1, 15, 29]) {
+  const flow = { ...scheduled.months[month].flow, rent: 130000, rentDay };
+  const plan = apply(initial, { type: "schedule", month, flow });
+  for (const d of [1, 2, 3, 4, 12, 13, 14, 15, 16, 17, 18, 26, 27, 28, 29]) {
+    const [row] = read(`Date,Amount\n${month}-${String(d).padStart(2,"0")},-1300`).rows;
+    const post = () => postBatch(plan, month, { rows: [row] });
+    if (Math.abs(d - rentDay) <= 2) assert.throws(post, /Choose/);
+    else assert.doesNotThrow(post);
+  }
+}
 console.log("Guest statements passed calendar, quoting, money, bill matching, transfers and atomicity checks.");

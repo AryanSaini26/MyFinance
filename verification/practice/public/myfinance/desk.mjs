@@ -11,7 +11,7 @@ import {
   tape,
   visualize,
   incident,
-} from "./studio.mjs?v=31";
+} from "./studio.mjs?v=40";
 incident();
 setInterval(incident, 120000);
 let chartMode = "candles";
@@ -248,7 +248,7 @@ export function mountDesk({ ask, expire }) {
             ? dirty
               ? "Unsaved edits"
               : "Saved to account"
-            : "Guest · until reload",
+            : "",
     );
     put("feedback", msg);
     if ($("feedback")) {
@@ -697,7 +697,7 @@ export function mountDesk({ ask, expire }) {
             recent +
             '">Open budget</a></div>' +
             monthOverview(state.months[recent], recent, localDay(), money) +
-            '<div class="pay-call"><div><b>Will rent clear before payday?</b><p>Set the actual dates or <a href="#overview/sample">try a sample first</a>.</p></div><a class="cta" href="#budget/' +
+            '<div class="pay-call"><div><b>Will rent clear before payday?</b><p>Add your pay dates to forecast your daily balance. <a href="#overview/sample">See example</a></p></div><a class="cta" href="#budget/' +
             recent +
             '/schedule">Add paydays</a></div>';
         } else
@@ -923,7 +923,7 @@ export function mountDesk({ ask, expire }) {
       " " +
       names[symbol] +
       (isStock(symbol) ? " · Perp" : "") +
-      ' / USD</strong><div class="toggle">' +
+      ' / USD</strong><div class="chart-toolbar"><div class="toggle">' +
       ["1D", "1W", "1M"]
         .map(
           (i) =>
@@ -938,9 +938,8 @@ export function mountDesk({ ask, expire }) {
             "</a>",
         )
         .join("") +
-      "</div></div>" +
-      `<div class="mid"><span id="mark" class="big">—</span><div class="toggle modes"><button id="lineMode" aria-label="Line chart" title="Line chart"><svg width="21" height="18" viewBox="0 0 22 18" aria-hidden="true"><path d="M1 15 8 7l5 4 8-9" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><button id="candles" aria-label="Candlestick chart" title="Candlestick chart"><svg width="21" height="18" viewBox="0 0 22 18" stroke="currentColor" aria-hidden="true"><path d="M5 4v14m6-18v14m6-11v14"/><path stroke-width="4" d="M5 7v8m6-12v7m6-4v7"/></svg></button></div></div>
-      <div class="caption" id="marketBasis">Waiting for a midpoint…</div>
+      '</div><div class="toggle modes"><button id="lineMode" aria-label="Line chart" title="Line chart"><svg width="21" height="18" viewBox="0 0 22 18" aria-hidden="true"><path d="M1 15 8 7l5 4 8-9" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><button id="candles" aria-label="Candlestick chart" title="Candlestick chart"><svg width="21" height="18" viewBox="0 0 22 18" stroke="currentColor" aria-hidden="true"><path d="M5 4v14m6-18v14m6-11v14"/><path stroke-width="4" d="M5 7v8m6-12v7m6-4v7"/></svg></button></div></div></div>' +
+      `<div class="mid"><span id="mark" class="big">—</span><span class="caption" id="marketBasis">Waiting for a midpoint…</span></div>
       <div id="atPrice"></div>
       <div class="field"><div id="plot">Loading price history…</div><div id="scale" aria-hidden="true"></div></div>
       <div class="line axis" id="ticks"></div>
@@ -952,7 +951,7 @@ export function mountDesk({ ask, expire }) {
       paperFunds("marketCash", available) +
       '<label for="qty">Quantity · ' +
       symbol +
-      '<span id="available"></span></label><input id="qty" name="quantity" type="number" min="0.000001" step="0.000001" inputmode="decimal" autocomplete="off" placeholder="0.01…"><div class="fractions">' +
+      '<span id="available"></span></label><input id="qty" name="quantity" type="number" min="0.000001" step="0.000001" inputmode="decimal" autocomplete="off" placeholder="0.01"><div class="fractions">' +
       [10, 25, 50, 100]
         .map((n) => '<button data-frac="' + n + '">' + n + "%</button>")
         .join("") +
@@ -1032,6 +1031,11 @@ export function mountDesk({ ask, expire }) {
         u > 0 &&
         u <= 1e12;
       const px = buy ? q?.ask : q?.bid;
+      if (px) {
+        const hint = (px / 1e6).toFixed(px > 1e8 ? 2 : 4);
+        $("limitPx").placeholder = hint;
+        $("stopPx").placeholder = hint;
+      }
       const estimate = useLimit
         ? readPx("limitPx")
         : useStop
@@ -1327,7 +1331,7 @@ export function mountDesk({ ask, expire }) {
             const stamp = new Date(history.end).toISOString().slice(0, 16).replace("T", " ");
             put("seriesname", `${history.market} · ${history.interval} closes through ${stamp} UTC` +
               (data.fallback ? " · Fallback" : ""));
-            $("movement").style.color = history.change >= 0 ? "#62e7bb" : "#ff8496";
+            $("movement").style.color = history.change >= 0 ? "var(--mf-action)" : "var(--mf-loss)";
             reconcileChart();
             graph(data);
             countVisit(data.delayedUntil ? "delayed" : data.fallback ? "fallback" : "chart");
@@ -1535,7 +1539,7 @@ export function mountDesk({ ask, expire }) {
       id +
       '">' +
       label +
-      '</label><input type="number" min="0" step=".01" max="10000000" autocomplete="off" inputmode="decimal" placeholder="0.00…" name="' +
+      '</label><input type="number" min="0" step=".01" max="10000000" autocomplete="off" inputmode="decimal" placeholder="0.00" name="' +
       id +
       '" id="' +
       id +
@@ -1589,9 +1593,10 @@ export function mountDesk({ ask, expire }) {
       "Your budget is independent of paper trading. Use practice amounts.</p></aside></div>" +
       '<div class="line bar"><h2>Expenses</h2><div class="line" ' +
       (!plan ? "hidden" : "") +
-      '><button id="budgetCSV">Export CSV</button><button id="clearMonth" data-write>Delete Month</button></div></div><div class="list">' +
+      '><button id="budgetCSV">Export CSV</button><button id="clearMonth" data-write>Delete month</button></div></div><div class="list">' +
       (expenses.length
-        ? [...expenses]
+        ? '<div class="ledger-head" aria-hidden="true"><span>Category</span><span>Date</span><span>Amount</span><span>Actions</span></div>' +
+          [...expenses]
             .reverse()
             .sort((a, b) => b.day.localeCompare(a.day))
             .map(
@@ -1618,7 +1623,7 @@ export function mountDesk({ ask, expire }) {
       root.innerHTML = `<summary>Compare a bank CSV${previous ? " · Receipt and undo" : ""}</summary>
         <p>Your file stays in this tab. Reloading clears guest entries and the last receipt. Use practice amounts for ${month}.</p>
         <div id="csvReceipt" hidden><p></p><div class="exports"><button id="exportReceipt">Save receipt</button><button id="undoCSV">Undo import</button></div></div>
-        <p>Use the eight RBC columns (M/D/YYYY), six Wealthsimple Cash columns or Date and Amount (YYYY-MM-DD, negative spending). Debit and Credit columns also work. Review possible transfers and reserved bills before posting. Credits, pending rows, known transfers and other months are excluded.</p>
+        <p>Use the eight RBC columns (M/D/YYYY), six Wealthsimple Cash columns or Date and Amount (YYYY-MM-DD, negative spending). Debit and Credit columns also work. Review possible transfers, scheduled rent and reserved bills before posting. Credits, pending rows, known transfers and other months are excluded.</p>
         <div class="cf-fields">
           <label>CAD per US$1<input id="csvRate" type="text" inputmode="decimal" placeholder="USD files only"></label>
           <label>Rate date<input id="csvRateDate" type="date"></label>
@@ -1869,7 +1874,7 @@ export function mountDesk({ ask, expire }) {
       ask(
         "Delete " + monthText + "?",
         "Permanently remove the monthly plan and all its expenses.",
-        "Delete Month",
+        "Delete month",
         () => commit({ type: "clear", month }, "Month deleted."),
       );
     for (const el of document.querySelectorAll("[data-remove]"))

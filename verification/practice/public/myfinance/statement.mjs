@@ -1,5 +1,5 @@
 import { apply, kinds, validMonth } from "./ledger.mjs";
-import { dayOK, project } from "./cashflow.mjs";
+import { dateAt, dayOK, monthly, project } from "./cashflow.mjs";
 import { pace } from "./plans.mjs";
 
 // Read a single record at a time. Reject ambiguous fields, including multiline
@@ -54,6 +54,18 @@ function classify(tags) {
 // category help identify it. Neither is proof, even if there is one candidate.
 function candidates(row, bills = []) {
   return bills.filter(b => b.amount === row.amount);
+}
+
+// Rent recurs in the calendar without a bill ID. It already reduces the
+// monthly balance. Allow two days either way for posting delays, without
+// using another month's reserve or treating the amount as proof of identity.
+function plannedRent(row, { flow }) {
+  if (flow?.rent !== row.amount) return;
+  const month = row.day.slice(0, 7);
+  for (const offset of [0, 1, -1, 2, -2]) {
+    const day = dateAt(row.day, offset);
+    if (day.startsWith(month) && monthly(day, flow.rentDay)) return day;
+  }
 }
 
 export function compareStatement(text, month, expenses, options = {}) {
@@ -162,7 +174,7 @@ function prepare(state, month, rows) {
       linked.push({ bill, index: bills.indexOf(bill) });
       next = apply(next, { type: "pay", month, id: bill.id, paidOn: row.day });
     } else {
-      if ((options.length || row.uncertain || row.matched) && row.choice !== "purchase")
+      if ((options.length || row.uncertain || row.matched || plannedRent(row, state.months[month])) && row.choice !== "purchase")
         throw Error("Choose a bill, a separate purchase or skip this row.");
       next = postExpenses(next, month, [row]);
     }
@@ -213,6 +225,11 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
   const impactText = document.createElement("p");
   impactText.id = "csvImpact";
   impactText.setAttribute("aria-live", "polite");
+  const filter = document.createElement("select"), excludedRows = document.createElement("p");
+  filter.setAttribute("aria-label", "Filter statement rows");
+  filter.id = "csvFilter";
+  excludedRows.className = "excluded-row";
+  list.before(filter);
   list.after(impactText);
   const cad = n => (n < 0 ? "−" : "") + "C" + money(Math.abs(n));
   const explain = ({ before, after }) => {
@@ -228,7 +245,10 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
   let generation = 0;
   function clear() {
     generation++;
-    list.onchange = null;
+    list.onchange = filter.onchange = null;
+    filter.replaceChildren();
+    excludedRows.textContent = "";
+    impactText.textContent = "";
     list.replaceChildren();
     preview.hidden = true;
     add.onclick = null;
@@ -260,23 +280,34 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
     const matched = rows.filter(r => r.matched).length;
     const why = Object.entries(excluded).map(([reason, count]) => count + " " + reason).join(", ");
     const gaps = Object.entries(differences).filter(([, n]) => n != null).map(([unit, n]) => unit + " " + money(n));
-    output.textContent = `${format} · ${rows.length} ${rows.length === 1 ? "debit" : "debits"} · ${matched} possible ${matched === 1 ? "match" : "matches"} · ${skipped} excluded${why ? " (" + why + ")" : ""}. ` +
+    output.textContent = `${format} · ${rows.length} ${rows.length === 1 ? "debit" : "debits"} · ` +
+      (matched ? `${matched} possible ${matched === 1 ? "match" : "matches"} with past expenses · ` : "") +
+      `${skipped} excluded${why ? " (" + why + ")" : ""}. ` +
       (fx ? `US$1 = C$${fx.rate} on ${fx.rateDate} (manual). ` : "") +
       (gaps.length ? "Adjacent balance differences · " + gaps.join(", ") + ". Opening balance unverified. " : "No verifiable balance sequence. ") +
       (fx ? "Converted amounts are estimates rounded to the nearest cent. " : "") +
       (matched ? "Same date and CAD amount as a recorded expense. Tick only for another purchase." : "");
     const controls = rows.map(row => {
-      const label = document.createElement("label"), box = document.createElement("input");
+      const item = document.createElement("div"), label = document.createElement("label");
+      item.className = "csv-item";
       const native = row.unit === "USD" ? `US${money(row.native)} → ` : "";
-      const text = "Row " + row.line + " · " + row.day + " · " + kinds[row.kind] + " · " + native + cad(row.amount);
+      const text = `Row ${row.line} · ${row.day} · ${native}${cad(row.amount)}`;
       const choices = candidates(row, plan.bills);
-      list.append(label);
-      if (choices.length || row.uncertain) {
+      const rent = plannedRent(row, plan);
+      const category = document.createElement("select");
+      category.setAttribute("aria-label", "Category for row " + row.line);
+      kinds.forEach((kind, i) => category.add(new Option(kind, i)));
+      category.value = String(row.kind);
+      item.append(label, category);
+      list.append(item);
+      let read;
+      if (choices.length || row.uncertain || rent) {
         label.className = "review-choice";
         const caption = document.createElement("span"), select = document.createElement("select");
         caption.textContent = text + (row.uncertain ? " · Possible transfer" : "") +
           (row.matched ? " · Possible recorded expense" : "") +
-          (choices.length ? " · Same amount as a reserved bill" : "");
+          (choices.length ? " · Same amount as a reserved bill" : "") +
+          (rent ? ` · Rent is already scheduled for ${rent}. Skip the same payment to keep that date.` : "");
         select.name = "decision" + row.line;
         select.required = true;
         select.add(new Option("Choose how to record", ""));
@@ -284,40 +315,70 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
           const number = choices.length > 1 ? " #" + (plan.bills.indexOf(bill) + 1) : "";
           select.add(new Option("Match " + kinds[bill.kind] + number + " · " + bill.day, bill.id));
         }
-        select.add(new Option(choices.length || row.matched ? "Separate purchase" : "Record purchase", "purchase"));
-        select.add(new Option("Skip this row", "skip"));
+        select.add(new Option(choices.length || row.matched || rent ? "Separate purchase" : "Record purchase", "purchase"));
+        select.add(new Option(rent ? "Already planned · skip" : "Skip this row", "skip"));
         label.append(caption, select);
-        return () => select.value;
+        read = () => select.value;
+      } else {
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = !row.matched;
+        label.append(box, text + (row.matched ? " · Possible match" : ""));
+        read = () => box.checked ? "purchase" : "skip";
       }
-      box.type = "checkbox";
-      box.checked = !row.matched;
-      label.append(box, text + (row.matched ? " · Possible match" : ""));
-      return () => box.checked ? "purchase" : "skip";
+      return { read, item, category, rent };
     });
-    if (!rows.length && skipped) {
-      const note = document.createElement("p");
-      note.className = "excluded-row";
-      note.textContent = "No spending to add. Your budget is unchanged.";
-      list.append(note);
+    const views = { all: "All debits", review: "Needs decision", picked: "Selected", skip: "Skipped", excluded: "Excluded by file rules" };
+    for (const key of Object.keys(views)) filter.add(new Option(views[key], key));
+    filter.hidden = !rows.length;
+    list.append(excludedRows);
+    const group = choice => !choice ? "review" : choice === "skip" ? "skip" : "picked";
+    function display(decisions) {
+      const view = filter.value;
+      const counts = { all: rows.length, review: 0, picked: 0, skip: 0, excluded: skipped };
+      const active = document.activeElement;
+      let lostFocus = false;
+      controls.forEach(({ item, category }, i) => {
+        const choice = decisions[i], key = group(choice);
+        counts[key]++;
+        category.hidden = choice !== "purchase";
+        item.hidden = view !== "all" && view !== key;
+        if (item.hidden && item.contains(active)) lostFocus = true;
+      });
+      for (const option of filter.options) option.textContent = views[option.value] + " (" + counts[option.value] + ")";
+      excludedRows.textContent = "";
+      if (!rows.length || view === "excluded") {
+        const reasons = report.exclusions.map(e => `Row ${e.line} · ${e.reason}`).join("\n");
+        excludedRows.textContent = (!rows.length ? "No spending to add. Your budget is unchanged.\n" : "") +
+          (reasons || "No excluded rows.");
+      } else if (!counts[view]) {
+        excludedRows.textContent = view === "review" ? "All decisions made. Check Selected before posting." : "No rows in this view.";
+      }
+      if (lostFocus) (list.querySelector(".csv-item:not([hidden]) :is(input,select)") || filter).focus();
+      return counts;
     }
+    filter.onchange = () => {
+      display(controls.map(c => c.read()));
+      list.scrollTop = 0;
+    };
     let payload;
     const update = () => {
       payload = null;
       add.disabled = true;
-      const decisions = controls.map(read => read());
-      const remaining = decisions.filter(choice => !choice).length;
+      const decisions = controls.map(c => c.read());
+      const { review: remaining } = display(decisions);
       if (remaining) {
         add.textContent = "Review " + remaining + (remaining === 1 ? " row" : " rows");
-        impactText.textContent = "Match a paid bill to release its reserve, record a purchase or skip the row. Nothing has changed.";
+        impactText.textContent = "Review flagged debits before posting. Your plan is unchanged.";
         return;
       }
       const picked = [], ignored = [];
       for (const [i, row] of rows.entries()) {
         const choice = decisions[i];
         if (choice === "skip") {
-          ignored.push({ line: row.line, reason: row.matched ? "possible recorded expense" :
+          ignored.push({ line: row.line, reason: controls[i].rent ? "scheduled rent" : row.matched ? "possible recorded expense" :
             row.uncertain ? "possible transfer" : "not selected" });
-        } else if (choice === "purchase") picked.push({ ...row, choice });
+        } else if (choice === "purchase") picked.push({ ...row, kind: Number(controls[i].category.value), choice });
         else picked.push({ ...row, billId: choice });
       }
       add.textContent = "Nothing to post";
@@ -325,7 +386,7 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
       if (!picked.length) return;
       try {
         const { linked, impact } = prepare({ months }, month, picked);
-        impactText.textContent = explain(impact);
+        impactText.textContent = "All selected rows across filters · " + explain(impact);
         add.textContent = (linked.length ? "Post " : "Add ") + picked.length + " · " +
           money(picked.reduce((sum, r) => sum + r.amount, 0));
         payload = { rows: picked, report: { ...report, eligible: rows.length, matched, ignored } };

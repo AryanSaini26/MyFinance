@@ -1,0 +1,146 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { handle } from "../apps/web/src/lib/api";
+import { newSession, sessionCookie } from "../apps/web/src/lib/auth";
+import { db } from "../apps/web/src/lib/db";
+
+const origin = "http://localhost:3000";
+const worker = vi.fn<typeof fetch>();
+const owner = randomUUID(),
+  other = randomUUID(),
+  accountId = randomUUID();
+const secret = "synthetic-reconciliation-worker-key";
+const bounds = {
+  from: "2024-01-01",
+  to: "2024-12-31",
+  currency: "CAD",
+  opening: -500,
+  closing: 99,
+};
+const body = { accountId, ...bounds };
+const totals = { count: 2, credits: 701, debits: 101, net: 600 };
+const report = {
+  ...bounds,
+  ...totals,
+  computed: 100,
+  difference: 1,
+  matched: false,
+  daily: [{ date: "2024-02-29", ...totals, balance: 100 }],
+  scope: "Posted activity dates only.",
+};
+let ownerCookie: string, otherCookie: string;
+
+function submit(data: unknown, cookie = ownerCookie) {
+  return handle(
+    new Request(origin + "/api/accounts/reconcile", {
+      method: "POST",
+      headers: { origin, cookie, "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    }),
+    ["accounts", "reconcile"],
+  );
+}
+
+beforeAll(async () => {
+  vi.stubEnv("COOKIE_SECURE", "false");
+  vi.stubEnv("APP_ORIGIN", origin);
+  vi.stubEnv("SYNC_SERVICE_URL", "http://worker.test");
+  vi.stubEnv("SYNC_SERVICE_SECRET", secret);
+  vi.stubGlobal("fetch", worker);
+  await db().query(
+    "INSERT INTO users(id,email,password_hash) VALUES($1,$2,'disabled'),($3,$4,'disabled')",
+    [owner, owner + "@example.test", other, other + "@example.test"],
+  );
+  await db().query(
+    "INSERT INTO accounts(id,user_id,name,type,currency) VALUES($1,$2,'Example','manual','CAD')",
+    [accountId, owner],
+  );
+  ownerCookie = sessionCookie(await newSession(owner)).split(";")[0];
+  otherCookie = sessionCookie(await newSession(other)).split(";")[0];
+});
+beforeEach(() => {
+  worker.mockReset();
+});
+afterAll(async () => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  await db().query("DELETE FROM users WHERE id IN ($1,$2)", [owner, other]);
+  await db().end();
+});
+
+it("binds the worker request to the session and returns the aggregate report unchanged", async () => {
+  worker.mockResolvedValueOnce(Response.json(report));
+  const result = await submit(body);
+  expect(result.status).toBe(200);
+  expect(result.headers.get("cache-control")).toBe("no-store");
+  expect(await result.json()).toEqual(report);
+  expect(worker).toHaveBeenCalledOnce();
+  const [url, init] = worker.mock.calls[0];
+  expect(url).toBe("http://worker.test/reconcile");
+  expect(init).toMatchObject({
+    method: "POST",
+    cache: "no-store",
+    redirect: "error",
+  });
+  expect(init?.signal).toBeInstanceOf(AbortSignal);
+  expect(init?.headers).toEqual({
+    Authorization: "Bearer " + secret,
+    "Content-Type": "application/json",
+  });
+  expect(JSON.parse(String(init?.body))).toEqual({
+    ...bounds,
+    account_id: accountId,
+    user_id: owner,
+  });
+});
+
+it("rejects missing sessions, another owner's account and unexpected bank data before contacting the worker", async () => {
+  expect((await submit(body, "")).status).toBe(401);
+  expect((await submit(body, otherCookie)).status).toBe(404);
+  for (const invalid of [
+    { user_id: other },
+    { account_id: accountId },
+    { csv: "private example" },
+    { entries: [{ amount: 200 }] },
+    { opening: 0.25 },
+    { closing: Number.MAX_SAFE_INTEGER + 1 },
+    { from: "2024-02-30" },
+    { to: "2025-01-01" },
+    { to: "2023-12-31" },
+    { currency: "EUR" },
+  ]) {
+    const response = await submit({ ...body, ...invalid });
+    expect(response.status).toBe(400);
+    expect(await response.text()).not.toContain("private example");
+  }
+  expect((await submit({ ...body, csv: "x".repeat(1024) })).status).toBe(413);
+  expect(worker).not.toHaveBeenCalled();
+});
+
+it("keeps service failures, mismatched reports and extra fields private", async () => {
+  for (const [status, expected] of [
+    [409, 409],
+    [422, 422],
+    [401, 503],
+    [500, 503],
+  ]) {
+    worker.mockResolvedValueOnce(new Response("private example", { status }));
+    const result = await submit(body);
+    expect(result.status).toBe(expected);
+    expect(await result.text()).not.toContain("private example");
+  }
+  for (const response of [
+    Response.json({ ...report, currency: "USD" }),
+    Response.json({ ...report, csv: "private example" }),
+    new Response("private example"),
+  ]) {
+    worker.mockResolvedValueOnce(response);
+    const result = await submit(body);
+    expect(result.status).toBe(503);
+    expect(await result.text()).not.toContain("private example");
+  }
+  worker.mockRejectedValueOnce(
+    new DOMException("private example", "TimeoutError"),
+  );
+  expect((await submit(body)).status).toBe(503);
+});

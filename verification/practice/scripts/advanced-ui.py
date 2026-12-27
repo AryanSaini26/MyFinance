@@ -1,8 +1,55 @@
 """Offline controls on narrow and wide pages with the account suite's prices."""
 from pathlib import Path
 exec(Path('scripts/account-ui.py').read_text().split("with sync_playwright()")[0])
+
+def receipt_loading(browser, fail):
+    p=browser.new_page()
+    p.set_default_timeout(5000)
+    requests=[]
+    def fixture(route):
+        path=route.request.url.split("?")[0]
+        if path.endswith('/api/practice/session'):
+            return route.fulfill(json={"signedIn":True})
+        if path.endswith('/api/practice/replay'):
+            return route.fulfill(json={"revision":None,"state":None})
+        if path.endswith('/api/practice/account'):
+            fills=[dict(id=str(i),symbol="ETH",units=1000,side="buy",source="Kraken",
+                        at=1700000000000+i,px=2500000000) for i in range(27)]
+            return route.fulfill(json=dict(revision="test",state=dict(months={},fills=fills)))
+        if path.endswith('/myfinance/fill-receipt.mjs'):
+            requests.append(route)
+            if fail: route.abort()
+            return
+        serve(route)
+    p.route('**/*',fixture)
+    p.goto(base+'/myfinance/#history')
+    if fail:
+        p.get_by_text('Could not load fills.',exact=False).wait_for()
+        with p.expect_download() as export:
+            p.click('#tradeCSV')
+        lines=export.value.path().read_text().splitlines()
+        assert len(lines)==28 and lines[1].split(',')[9]==''
+    else:
+        p.get_by_text("Loading fills…").wait_for()
+        first=p.query_selector('#trades')
+        p.click('#overview')
+        p.wait_for_selector('#outlook')
+        requests[0].fulfill(path=root/'myfinance/fill-receipt.mjs')
+        p.click('#moreTools summary');p.click('#history')
+        p.wait_for_selector('#trades .row')
+        assert not first.evaluate("el => el.isConnected || !!el.querySelector('.row')")
+        assert p.locator('#trades .row').count()==25
+        p.click('#more')
+        assert p.locator('#trades .row').count()==27 and not p.is_visible('#more')
+        p.locator('#trades summary').last.click()
+        p.get_by_text("Size not recorded").wait_for()
+        p.get_by_text("Unavailable",exact=True).wait_for()
+    p.close()
+
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
+    for fail in (True, False):
+        receipt_loading(b, fail)
     for w in [320,390,768,1440]:
         p=b.new_page(viewport={'width':w,'height':930},color_scheme='dark' if w<768 else 'light')
         p.add_init_script("window.WebSocket=class {constructor(){throw Error()} }")
@@ -28,6 +75,28 @@ with sync_playwright() as pw:
         p.select_option('#orderType','limit');fill('limitPx','93000');fill('qty','0.01')
         click('reviewOrder');click('confirm')
         p.get_by_text("Paper order filled.",exact=False).wait_for()
+        p.locator('#moreTools summary').click();click('history')
+        receipt = p.locator('#trades .fill-body')
+        p.locator('#trades summary').press('Enter')
+        receipt.wait_for()
+        buy = receipt.inner_text()
+        assert 'Maximum $93,000.00 · met' in buy and 'Hyperliquid perpetual' in buy
+        assert '0.01 × $91,000.00 = $910.00' in buy and 'Ask size' in buy
+        assert '$910.00 + $0.46 = $910.46' in buy and '$10,000.00 → $9,089.54' in buy
+        assert 'Quote age' in buy and 'UTC' in buy and 'within 12 s limit' in buy
+        verify('limit-receipt')
+        click('markets')
+        p.locator('#plot svg').wait_for()
+        click('sell');fill('qty','0.005');click('reviewOrder');click('confirm')
+        p.locator('#moreTools summary').click();click('history')
+        p.get_by_text('Why this fill?',exact=True).first.click()
+        receipt.wait_for()
+        sale = receipt.inner_text()
+        assert 'Market order' in sale and 'Bid size' in sale and 'review price is unavailable' in sale
+        assert '$455.00 − $0.23 = $454.77' in sale and '$9,089.54 → $9,544.31' in sale
+        assert '$454.77 − $455.23 average cost = -$0.46' in sale
+        assert receipt.evaluate("el => [el, ...el.querySelectorAll('*')].every(n => n.scrollWidth <= n.clientWidth + 1)")
+        verify('sale-receipt')
         click('budget');fill('income','3500');fill('goal','500')
         p.locator('#plan button').click()
         p.locator('#dueList summary').click();fill('billAmount','300')

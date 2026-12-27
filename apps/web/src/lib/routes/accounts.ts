@@ -6,6 +6,7 @@ import { mockMode } from "../plaid";
 import { digest } from "../security";
 import { currency } from "../validation";
 
+import { reconcile } from "./reconcile";
 import { json, ok } from "./shared";
 export async function accounts(req: Request, path: string[], user: string) {
   const method = req.method,
@@ -26,6 +27,8 @@ export async function accounts(req: Request, path: string[], user: string) {
     return ok(
       (await db().query("SELECT * FROM categories ORDER BY name")).rows,
     );
+  if (route === "accounts/reconcile" && method === "POST")
+    return reconcile(req, user);
   if (route === "accounts" && method === "GET")
     return ok(
       (

@@ -94,7 +94,7 @@ export function syncNavigation(page,month,marketRoute,signed) {
     if (a.id === area) a.setAttribute("aria-current","page");
     else a.removeAttribute("aria-current");
   }
-  id("moreTools").classList.toggle("here",["account","status"].includes(page));
+  id("moreTools").classList.toggle("here",["account","status","reconcile"].includes(page));
   id("marketNav").hidden = !market;
   id("marketNav").querySelector("a").href = marketRoute;
   for (const a of document.querySelectorAll("#marketNav a, #toolsMenu a")) {
@@ -112,7 +112,8 @@ export function reviewMonth(root,state,month,batch,funds,example) {
   const receipt = plan && batch?.month === month && batch.receipt;
   const held = funds.reserved ? " · "+usd(funds.reserved)+" reserved" : "";
   root.innerHTML = '<div class="review-line"><div><h2></h2><p></p></div><a></a></div>' +
-    '<a class="review-line paper-line" href="#performance"><div><h2>Paper portfolio</h2><p>Simulated USD · separate from your budget</p></div><strong></strong></a>';
+    '<a class="review-line paper-line" href="#performance"><div><h2>Paper portfolio</h2><p>Simulated USD · separate from your budget</p></div><strong></strong></a>' +
+    '<a class="review-line" href="#reconcile"><div><h2>Statement check</h2><p>Find a missing C$50 transfer in a sample statement.</p></div><strong>Check balances →</strong></a>';
   const link = root.querySelector("a");
   const lead = root.querySelector("h2"), detail = root.querySelector("p");
   if (receipt) {

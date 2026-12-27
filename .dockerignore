@@ -23,3 +23,14 @@ test-results
 !/verification/decision
 /verification/decision/*
 !/verification/decision/demo.json
+!/verification/practice
+/verification/practice/*
+!/verification/practice/public
+/verification/practice/public/*
+!/verification/practice/public/myfinance
+/verification/practice/public/myfinance/*
+!/verification/practice/public/myfinance/bank-file.mjs
+!/verification/practice/public/myfinance/cashflow.mjs
+!/verification/practice/public/myfinance/ledger.mjs
+!/verification/practice/public/myfinance/orders.mjs
+!/verification/practice/public/myfinance/reconciliation.mjs

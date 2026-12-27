@@ -9,6 +9,7 @@ COPY hosted/lib/execution.ts ./hosted/lib/execution.ts
 COPY hosted/public/terminal ./hosted/public/terminal
 COPY hosted/public/web-geist.woff2 hosted/public/geist-license.txt hosted/public/favicon.svg ./hosted/public/
 COPY packages ./packages
+COPY verification/practice/public/myfinance ./verification/practice/public/myfinance
 COPY database ./database
 COPY scripts ./scripts
 COPY tests ./tests

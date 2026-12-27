@@ -1,0 +1,108 @@
+import { dayOK } from "./cashflow.mjs";
+import { kinds } from "./ledger.mjs";
+
+// Read a single record at a time. Reject ambiguous fields, including multiline
+// descriptions. Never copy descriptions or bank identifiers to the preview.
+export const cap = 512000;
+export const rbc = "Account Type,Account Number,Transaction Date,Cheque Number,Description 1,Description 2,CAD$,USD$";
+export const cash = "date,transaction,description,amount,balance,currency";
+function fields(line, number) {
+  const cells = [];
+  const column = /(?:"((?:[^"]|"")*)"|([^",]*)),/y;
+  const input = line + ",";
+  while (column.lastIndex < input.length) {
+    const match = column.exec(input);
+    if (!match || cells.length >= 64) throw Error(`Check the CSV format on line ${number}.`);
+    cells.push((match[1] ?? match[2]).trim());
+  }
+  return cells;
+}
+function cents(raw, line) {
+  if (!/^-?(?:\d{1,9}|\d{1,3}(?:,\d{3}){1,2})(?:\.\d{1,2})?$/.test(raw))
+    throw Error(`Check the amount on line ${line}.`);
+  const [d, c = ""] = raw.replaceAll(",", "").replace("-", "").split(".");
+  const value = Number(d) * 100 + Number(c.padEnd(2, "0"));
+  return value && raw.startsWith("-") ? -value : value;
+}
+// Keep recognized movements out of spending. Less specific wording, such
+// as an e-transfer to a merchant, needs a decision from the account holder.
+function classify(tags) {
+  const values = tags.filter(Boolean).map(t => t.toLowerCase().replace(/[\s_-]+/g, " ").trim());
+  if (values.some(t => /^(?:transfer|(?:internal|online banking) transfer(?: in| out)?|transfer (?:in|out|between|to|from)|credit card payment)$/.test(t)))
+    return "transfer or card payment";
+  if (values.some(t => /\b(?:transfer|etransfer|card payment|payment to card)\b/.test(t))) return "review";
+  return null;
+}
+
+// Keep one signed cash ledger for both statement checks and spending review.
+// Never send this ledger to the backend or attach it to a budget receipt.
+export function parseBank(text) {
+  if (text.length > cap || new TextEncoder().encode(text).length > cap)
+    throw Error("Choose a CSV of at most 500 KB.");
+  const lines = text.replace(/^\uFEFF/, "").trimEnd().split(/\r?\n/);
+  if (lines.length > 5001) throw Error("Use up to 5,000 statement rows.");
+  const headers = fields(lines.shift(), 1).map(h => h.toLowerCase());
+  // A quoted comma can merge two columns and shift the CAD and USD offsets.
+  function matches(layout) {
+    const names = layout.toLowerCase().split(",");
+    return headers.length === names.length && headers.every((h, i) => h === names[i]);
+  }
+  const isRBC = matches(rbc);
+  const isCash = matches(cash);
+  function find(...options) {
+    const hits = headers.flatMap((h, i) => options.includes(h) ? [i] : []);
+    if (hits.length > 1) throw Error(`Use one ${options[0]} column.`);
+    return hits[0];
+  }
+  const date = find("date", "transaction date", "posting date");
+  const amount = find("amount", "cad$", "amount (cad)"), debit = find("debit"), credit = find("credit");
+  const currency = find("currency"), category = find("category"), status = find("status");
+  const transaction = find("transaction"), description = find("description", "description 1");
+  if (!isRBC && (find("usd$") != null || headers.includes("description 2") && headers.includes("cad$")))
+    throw Error("Use all eight RBC columns in their original order.");
+  if (date == null || (amount == null ? debit == null : debit != null || credit != null))
+    throw Error("Use Date and Amount, or Date with Debit and optional Credit.");
+  const account = find("account number", "account id", "account");
+  const accountType = find("account type");
+  const balance = find("balance", "running balance");
+  let firstAccount, firstType;
+  const entries = [];
+  for (const [i, line] of lines.entries()) {
+    const n = i + 2;
+    if (!line.trim()) continue;
+    const cells = fields(line, n);
+    let day = cells[date];
+    if (isRBC) day = day?.replace(/^(\d\d?)\/(\d\d?)\/(20\d\d)$/, (_, m, d, y) =>
+      y + "-" + m.padStart(2, "0") + "-" + d.padStart(2, "0"));
+    if (cells.length !== headers.length || !dayOK(day))
+      throw Error(`Check line ${n}. Use ${isRBC ? "M/D/YYYY" : "YYYY-MM-DD"} dates and one entry per line.`);
+    if (isRBC && !!cells[6] === !!cells[7]) throw Error(`Use either CAD$ or USD$ on line ${n}.`);
+    const unit = isRBC ? (cells[7] ? "USD" : "CAD") : cells[currency]?.toUpperCase() ?? "CAD";
+    if (!["CAD","USD"].includes(unit)) throw Error(`Use CAD or USD on line ${n}.`);
+    if (!isRBC && unit === "USD" && ["cad$", "amount (cad)"].includes(headers[amount]))
+      throw Error(`Conflicting currency on line ${n}.`);
+    const cost = amount != null ? -cents(isRBC ? cells[6] || cells[7] : cells[amount], n) : cents(cells[debit] || "0", n);
+    let paid = 0;
+    if (debit != null) {
+      paid = cents(cells[credit] || "0", n);
+      if (cost < 0 || paid < 0 || (cost && paid) || (!cost && !paid && !cells[debit] && !cells[credit]))
+        throw Error(`Use a positive debit or credit on line ${n}.`);
+    }
+    firstAccount ??= cells[account];
+    firstType ??= cells[accountType];
+    if (cells[account] !== firstAccount || cells[accountType] !== firstType)
+      throw Error("Choose one account per file.");
+    const tag = cells[status]?.toLowerCase();
+    if (tag && !["pending", "posted", "cleared", "completed", "settled"].includes(tag))
+      throw Error(`Check the status on line ${n}. Use posted or pending rows.`);
+    const pending = tag === "pending";
+    const movement = classify([cells[category], cells[transaction], cells[description], isRBC && cells[5]]);
+    const kind = kinds.findIndex(k => k.toLowerCase() === cells[category]?.toLowerCase());
+    entries.push({
+      line: n, day, unit, amount: paid - cost, pending,
+      balance: !pending && cells[balance] ? cents(cells[balance], n) : null,
+      kind: kind < 0 ? kinds.indexOf("Other") : kind, movement,
+    });
+  }
+  return { entries, format: isRBC ? "RBC" : isCash ? "Wealthsimple Cash" : "CSV" };
+}

@@ -26,6 +26,7 @@ jobs:
         run: |
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps --only-shell chromium
+          python scripts/reconcile-ui.py
           python scripts/review-ui.py
           python scripts/advanced-ui.py
           python scripts/range-ui.py
@@ -99,6 +100,7 @@ jobs:
           node scripts/build-offline.cjs verification/MyFinance_Workspace.html
           node verification/verify.cjs
           python3 verification/oracle.py
+          python3 verification/evidence/verify.py
       - run: npm run typecheck
       - run: npm test
       - run: npm run db:migrate && npm run db:migrate
@@ -127,6 +129,7 @@ jobs:
           trap 'kill "$pid" || true' EXIT
           curl --retry-connrefused --retry 5 --fail --silent http://127.0.0.1:18080/health
           node scripts/check-risk.cjs
+          node scripts/check-reconciliation.mjs
       - run: npm audit --audit-level=moderate
       - run: npm run build
       - run: npx playwright install --with-deps chromium

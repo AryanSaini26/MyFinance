@@ -1,5 +1,7 @@
 # Original repository audit and v2 changes
 
+> Historical audit of the v2 migration. For the current public and private workflows, see the [project overview](../README.md) and [statement check](STATEMENT_CHECK.md).
+
 Audited baseline: `92f23aa194fc737276e63dac40dcad97fa97e483`. The remote advertised only `main`; its four commits and all tracked files were inspected. There was no AGENTS.md, test suite, schema migration, Docker setup, Plaid integration or Go service. This document separates observations from new work. Git history is preserved.
 
 | Original location | Observed problem | v2 treatment |

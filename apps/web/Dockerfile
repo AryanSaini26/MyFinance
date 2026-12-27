@@ -18,6 +18,7 @@ FROM dependencies AS builder
 COPY apps/web ./apps/web
 COPY hosted/lib/execution.ts ./hosted/lib/execution.ts
 COPY packages ./packages
+COPY verification/practice/public/myfinance ./verification/practice/public/myfinance
 RUN npm run build && test -s apps/web/.next/standalone/apps/web/server.js
 
 FROM node:24-bookworm-slim AS runner

@@ -18,6 +18,8 @@ import (
 	"time"
 )
 
+var uuid = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
+
 // HTTP shutdown waits for handlers but does not cancel them. Stop direct claims
 // alongside recovery workers so they have time to return their fenced leases.
 func syncContext(request, worker context.Context) (context.Context, context.CancelFunc) {
@@ -132,7 +134,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /metrics", internal(secret, obs.metrics(database.Stats, queueStats(database))))
 	mux.Handle("POST /replay", replay.Handler(database, secret))
-	uuid := regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
+	mux.HandleFunc("POST /reconcile", internal(secret, reconcile(database)))
 	registerProbes(mux, database.PingContext)
 	if operator := os.Getenv("SYNC_OPERATOR_SECRET"); len(operator) >= 32 && operator != secret {
 		mux.HandleFunc("POST /ops/requeue", internal(operator, requeue(service.Requeue, uuid)))

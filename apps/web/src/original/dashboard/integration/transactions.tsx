@@ -22,6 +22,7 @@ import { MdUpload } from "react-icons/md";
 import Card from "../components/card/Card";
 import { api } from "@/lib/client-api";
 import { useWorkspace, formatMoney } from "./context";
+import AccountCheck from "./account-check";
 export default function Transactions() {
   const w = useWorkspace(),
     [file, setFile] = useState<File | null>(null),
@@ -37,6 +38,9 @@ export default function Transactions() {
       gap="20px"
       maxW="100%"
     >
+      <Box gridColumn="1 / -1" minW="0">
+        <AccountCheck />
+      </Box>
       <Box>
         <Card direction="column" w="100%" px="0px" overflowX="auto">
           <Flex px="25px" justify="space-between" mb="20px" align="center">

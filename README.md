@@ -2,21 +2,27 @@
 
 [![Build and tests](https://github.com/AryanSaini26/MyFinance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AryanSaini26/MyFinance/actions/workflows/ci.yml)
 
-MyFinance turns a transaction history into a dated cash-flow plan. See how much take-home pay your goals require, check that rent is covered and practice trades with virtual money.
+MyFinance checks whether a bank statement adds up, shows when cash will run short and explains simulated trades. The public workspace uses fictional amounts. A separate Go service ingests and reconciles transactions in PostgreSQL.
 
-[Open MyFinance](https://myfinance.aryansaini.dev/) · [Compare a bank CSV](https://myfinance.aryansaini.dev/#budget) · [Compare six strategies](https://myfinance.aryansaini.dev/#strategies) · [Reproduce the payment replay](https://aryansaini.dev/work/myfinance/#measurements)
+[Find a missing C$50 transfer](https://myfinance.aryansaini.dev/#reconcile) · [Open the workspace](https://myfinance.aryansaini.dev/) · [Inspect the Go query](services/sync/cmd/sync/reconcile.go) · [Recompute the benchmark](verification/evidence)
 
-In [Budget](https://myfinance.aryansaini.dev/#budget), open **Compare 90 days of cash flow** and delay the example transfer by two business days. The final balance stays at C$890, but the rent payment takes cash C$250 below zero before the transfer arrives.
+## Can the closing balance be right when two transactions are wrong?
 
-Guests can save a sample budget, open **Compare a bank CSV** and try two overlapping Canadian exports. Review matches and exchange rates, then undo an import without undoing later edits. The comparison runs in the browser. [Supported columns and limits](verification/practice#compare-a-bank-csv-in-a-guest-budget).
+Open **Statement check** and choose **Offsetting errors**. The closing difference is C$0.00, but row 3 is C$10 off. Switch to **Complete file** to see how a transfer affects cash without becoming an expense. Try **Same-day purchases** to catch a mismatch that even daily totals miss. All four examples work without signing in or uploading a file.
 
-Four Go workers reduced median end-to-end p95 from **4.49 s to 2.07 s** over [five paired loads of 20 simulated feeds](https://github.com/AryanSaini26/MyFinance/actions/runs/51715857576/job/159870613523). Queue time fell even as the p95 for an individual sync rose from 245 ms to 461 ms.
+The [browser and Go/PostgreSQL comparison](docs/STATEMENT_CHECK.md) checks **10,000 synthetic CSV rows across 128 periods**. It compares totals and 5,552 daily balances, including leap day, pending and removed entries, two currencies and one-cent errors. Guests can compare two local CSVs by date, amount and repeat count. The self-hosted dashboard compares a local file with daily totals from one PostgreSQL snapshot. Only account, period, currency and opening and closing balances go to the API.
 
-In a [separate PostgreSQL benchmark](https://github.com/AryanSaini26/MyFinance/actions/runs/50891654941/job/157089183135), four workers imported **1 million synthetic transactions in 93.9 s** across 2,000 connections. The test verified ownership and amounts after timing stopped. Both measurements come from the linked CI revisions.
+## What did concurrency cost?
+
+Across [five paired local runs](verification/evidence) of 20 simulated feeds, four Go workers cut median p95 completion from **4.108 s to 1.979 s**. Individual sync p95 rose from **321 ms to 553 ms**. The wait before starting a sync fell enough to offset the extra time inside it. The repository includes all 600 feed timings across load, correction and replay.
+
+The [historical CI load study](verification/production/latency.md) used a different environment. In a [separate scale experiment](https://github.com/AryanSaini26/MyFinance/actions/runs/50891654941/job/157089183135), four workers imported **1 million synthetic transactions in 93.9 s** across 2,000 connections. The test verified ownership and amounts after timing stopped.
 
 ## Try the public practice account
 
-[Delay the first paycheque](https://aryansaini.dev/myfinance/) by seven days. The example changes from a C$130 cushion to a C$15 shortfall. Inspect the date, add a surprise expense and compare the next 30, 60 or 90 days. Monthly plans can save a dated cash calendar.
+[Compare a bank CSV](https://myfinance.aryansaini.dev/#budget) from a guest plan. Try two overlapping Canadian exports, review possible matches and exchange rates, then undo an import without undoing later edits. [Supported columns and limits](verification/practice#compare-a-bank-csv-in-a-guest-budget).
+
+[Delay the first paycheque](https://myfinance.aryansaini.dev/#overview/sample) by seven days. The example changes from a C$130 cushion to a C$15 shortfall. Inspect the date, add a surprise expense and compare the next 30, 60 or 90 days. Monthly plans can save a dated cash calendar.
 
 [Track a paper decision](https://aryansaini.dev/myfinance/#markets) with a one-line reason. [Performance](https://aryansaini.dev/myfinance/#performance) shows cash, realized and unrealized returns, fees and sampled drawdown alongside a buy-and-hold comparison for your first asset.
 
@@ -24,7 +30,7 @@ In a [separate PostgreSQL benchmark](https://github.com/AryanSaini26/MyFinance/a
 
 [Set a monthly budget](https://aryansaini.dev/myfinance/#budget) and try the sample month. Reserve a bill, mark it paid and watch the category change without reducing the remaining budget a second time. Export the month as CSV to move a guest plan into an empty signed-in month.
 
-[Review paper fills](https://aryansaini.dev/myfinance/#history) by asset and period. The chart follows realized profit after fees. Filtering happens after the full ledger establishes cost basis, so a sale still includes its original purchase cost. These are practice balances. No trades reach a broker.
+[Review paper fills](https://aryansaini.dev/myfinance/#history) by asset and period. Expand **Why this fill?** to see the recorded quote source, timing, quantity, price, fees and cash impact. The chart follows realized profit after fees. Filtering happens after the full ledger establishes cost basis, so a sale still includes its original purchase cost. These are practice balances. No trades reach a broker.
 
 ## Does a faster import make a customer wait longer?
 

@@ -203,3 +203,19 @@ export function nextPayday({ opening, days, events }, asOf = days[0].date) {
   }
   return { start, opening, payday, low };
 }
+
+// With all other payments fixed, every cent trimmed adds one cent to the
+// balance per weekly debit so far. All prefixes must clear, even on payday.
+// Only for fixed schedules. A skipped transfer could change on recomputation.
+export function weeklyLimit({ opening, events }, weekly) {
+  if (opening < 0) return null;
+  let count = 0, cut = 0;
+  for (const event of events) {
+    if (event.label === "Weekly spending") count++;
+    if (event.balance >= 0) continue;
+    if (!count) return null;
+    cut = Math.max(cut, Math.ceil(-event.balance / count));
+    if (cut > weekly) return null;
+  }
+  return weekly - cut;
+}

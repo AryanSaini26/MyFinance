@@ -34,6 +34,34 @@ def check(browser, w, theme):
     assert '60 days' in p.inner_text('#vista')
     p.click('#latePay')
     assert '−C$15' in p.inner_text('#cashReadout')
+    assert p.locator("#latePay").bounding_box()["y"] < 650
+    assert "C$140/week" in p.inner_text("#tryLimit")
+    p.click("#tryLimit")
+    assert p.inner_text("#cashReadout strong") == "C$0"
+    p.click("#activity")
+    p.wait_for_selector("#sampleTotals")
+    assert "60 days" in p.inner_text(".sample-dates")
+    assert p.inner_text("#sampleTotals strong") == "C$0"
+    p.click('[data-flow="in"]')
+    assert "Paycheque" in p.inner_text("#sampleList") and "Rent" not in p.inner_text("#sampleList")
+    p.click("#budget")
+    assert p.input_value("#sampleEdit input") == "140"
+    assert p.input_value("#sampleEdit select") == "7"
+    p.click("#overview")
+    p.click("#tryLimit")
+    assert p.inner_text("#cashReadout strong") == "−C$15"
+    p.click("#budget")
+    p.fill("#sampleEdit input","140.01")
+    p.click("#sampleEdit button")
+    assert p.inner_text("#sampleTotals strong") == "−C$0.03"
+    p.click("#resetTrial")
+    assert p.inner_text("#sampleTotals strong") == "C$130"
+    p.click("#overview")
+    assert p.inner_text("#vista strong")=="C$2,935"
+    p.click('#weekReview a[href="#reconcile/split"]')
+    p.wait_for_selector('[data-case="split"][aria-pressed="true"]')
+    p.click("#overview")
+    p.wait_for_selector("#vista")
     p.keyboard.press("Control+k")
     p.fill("#quick input","nonexistent")
     assert "No matches" in p.inner_text("#quick p")
@@ -56,6 +84,7 @@ def check(browser, w, theme):
     p.clock.fast_forward(40000)
     assert len(retry)==3 and not js_errors, js_errors
     p.click("#budget")
+    p.click("#startPlan")
     p.click("#tryPlan")
     assert p.inner_text("#allocationAmount")=="$2,900.00"
     p.click("#plan [data-write]")

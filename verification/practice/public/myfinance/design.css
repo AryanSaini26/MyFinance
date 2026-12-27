@@ -1928,3 +1928,17 @@ body.mf {
 }
 .mf #desk .practice-balance h2 span{font-size:16px;display:block;margin-top:6px;letter-spacing:0;color:#e4edff}
 .mf #desk .practice-next h3{font-size:19px;letter-spacing:-.025em;margin:0}
+
+.mf #desk .flow-top+.what-if{border:0;padding:14px 0;border-bottom:1px solid var(--line)}
+.mf #desk #repair{background:var(--mf-select);border-radius:12px;padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:14px}
+.mf #desk #repair[hidden]{display:none}
+.mf #desk #repair span{flex:1 1 180px}
+.mf #desk #repair button{color:var(--accent);background:var(--panel)}
+.mf #desk .flow-side>.line a{font-size:14px;color:var(--accent)}
+.mf #desk .pay-prefix{display:none}
+@media(max-width:460px){
+ .mf #desk .flow-top+.what-if .pay-prefix{display:inline}
+ .mf #desk .flow-top+.what-if .pay-normal{display:none}
+ .mf #desk .flow-top+.what-if .test-pay{display:none}
+ .mf #desk .flow-top+.what-if{padding:10px 0}
+}

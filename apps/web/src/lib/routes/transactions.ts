@@ -243,49 +243,71 @@ export async function transactions(req: Request, path: string[], user: string) {
       .strict()
       .parse(await json(req, 1_100_000));
     const rows = parseCsv(body.csv);
+    // Decimal strings go straight to PostgreSQL numeric. The ordinal
+    // preserves source order in the change log, including same-day rows.
+    const batch = rows.map((row, ordinal) => ({
+      ordinal,
+      import_key: importKey(body.accountId.toLowerCase(), row.external_id),
+      description: row.description,
+      amount: row.amount,
+      date: row.date,
+      category: classify(row.description).category,
+    }));
+    const payload = JSON.stringify(batch);
+    // Take the account lock before touching any import keys or replay heads.
+    // Opposite file orders otherwise let two writers each hold a row needed
+    // by the other. NO KEY UPDATE still permits unrelated FK checks.
     const inserted = await transaction(async (c) => {
-      const a = await ownedAccount(body.accountId, user, c);
+      const a = assertFound(
+        (
+          await c.query<{
+            id: string;
+            item_id: string | null;
+            currency: string;
+          }>(
+            "SELECT id,item_id,currency FROM accounts WHERE id=$1 AND user_id=$2 AND active FOR NO KEY UPDATE",
+            [body.accountId, user],
+          )
+        ).rows[0],
+      );
       if (a.item_id)
         throw new ApiError(
           400,
           "LINKED_ACCOUNT",
           "Use a manual account for CSV imports",
         );
-      let count = 0;
-      for (const row of rows) {
-        const key = importKey(a.id, row.external_id);
-        const r = await c.query(
-          `INSERT INTO transactions(user_id,account_id,description,amount,currency,date,source,predicted_category_id,import_key) VALUES($1,$2,$3,$4,$5,$6,'csv',$7,$8) ON CONFLICT(user_id,import_key) DO NOTHING RETURNING id`,
-          [
-            user,
-            a.id,
-            row.description,
-            row.amount,
-            a.currency,
-            row.date,
-            classify(row.description).category,
-            key,
-          ],
+
+      const args = [user, a.id, a.currency, payload];
+      const incoming = `jsonb_to_recordset($4::jsonb) AS i(
+        ordinal int, import_key text, description text, amount numeric, date date, category text
+      )`;
+      const result = await c.query(
+        `INSERT INTO transactions(user_id,account_id,description,amount,currency,date,source,predicted_category_id,import_key)
+         SELECT $1,$2,i.description,i.amount,$3,i.date,'csv',i.category,i.import_key
+         FROM ${incoming} ORDER BY i.ordinal
+         ON CONFLICT(user_id,import_key) DO NOTHING`,
+        args,
+      );
+      // Read after the insert so this also checks duplicate IDs inside the
+      // same upload. A changed fact rolls back the entire ledger revision.
+      const count = result.rowCount ?? 0;
+      if (count < rows.length) {
+        const mismatch = await c.query(
+          `SELECT 1 FROM ${incoming}
+           WHERE NOT EXISTS (
+             SELECT 1 FROM transactions t
+             WHERE t.user_id=$1 AND t.account_id=$2 AND t.currency=$3
+               AND t.source='csv' AND t.import_key=i.import_key
+               AND t.description=i.description AND t.amount=i.amount AND t.date=i.date
+           ) LIMIT 1`,
+          args,
         );
-        if (r.rowCount) count++;
-        else {
-          const old = (
-            await c.query(
-              "SELECT description,amount::text,to_char(date,'YYYY-MM-DD') AS date FROM transactions WHERE user_id=$1 AND import_key=$2",
-              [user, key],
-            )
-          ).rows[0];
-          if (
-            old.description !== row.description ||
-            Number(old.amount) !== Number(row.amount) ||
-            old.date !== row.date
-          )
-            throw new ApiError(
-              409,
-              "IMPORT_CONFLICT",
-              "An external_id was reused with different data",
-            );
-        }
+        if (mismatch.rowCount)
+          throw new ApiError(
+            409,
+            "IMPORT_CONFLICT",
+            "An external_id was reused with different data",
+          );
       }
       return count;
     });

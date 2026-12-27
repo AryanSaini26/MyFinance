@@ -173,11 +173,20 @@ it("imports CSV atomically, detects replay and rejects conflicts", async () => {
     csv,
   });
   expect(await first.json()).toEqual({ inserted: 2, duplicates: 0 });
+  const [{ id }] = await (await request("transactions")).json();
   expect(
-    await (
-      await request("imports/csv", "POST", { accountId: accountA, csv })
-    ).json(),
-  ).toEqual({ inserted: 0, duplicates: 2 });
+    (await request("transactions/" + id, "PATCH", { categoryId: "shopping" }))
+      .status,
+  ).toBe(200);
+  const retry = await request("imports/csv", "POST", {
+    accountId: accountA.toUpperCase(),
+    csv,
+  });
+  expect(await retry.json()).toEqual({ inserted: 0, duplicates: 2 });
+  expect((await (await request("transactions")).json())[0]).toMatchObject({
+    id,
+    category_override_id: "shopping",
+  });
   const conflict =
     "date,description,amount,external_id\n2026-01-01,new transaction,-1,new\n2026-01-01,changed,-99,a";
   expect(
@@ -194,6 +203,124 @@ it("imports CSV atomically, detects replay and rejects conflicts", async () => {
   expect(
     (await request("imports/csv", "POST", { accountId: accountB, csv })).status,
   ).toBe(404);
+});
+const csvHeader = "date,description,amount,external_id\n";
+function uploadCsv(lines: string[]) {
+  return request("imports/csv", "POST", {
+    accountId: accountA,
+    csv: csvHeader + lines.join("\n"),
+  });
+}
+
+// Queue both requests behind a real account lock. One may wait on the
+// other, so include indirect waiters rather than assuming a sleep is enough.
+async function raceCsv(first: string[], second: string[]) {
+  const { uploads } = await transaction(async (gate) => {
+    const lock = await gate.query(
+      "SELECT pg_backend_pid() AS pid FROM accounts WHERE id=$1 FOR UPDATE",
+      [accountA],
+    );
+    const uploads = [uploadCsv(first), uploadCsv(second)];
+    const waiting = async () => {
+      const result = await db().query(
+        `WITH RECURSIVE chain(pid) AS (
+           SELECT $1::int
+           UNION
+           SELECT a.pid FROM pg_stat_activity a JOIN chain c ON c.pid = ANY(pg_blocking_pids(a.pid))
+           WHERE a.datname=current_database() AND a.usename=current_user
+         )
+         SELECT count(*)::int AS waiting FROM chain WHERE pid <> $1`,
+        [lock.rows[0].pid],
+      );
+      return result.rows[0].waiting;
+    };
+    await expect.poll(waiting, { timeout: 5000 }).toBe(2);
+    return { uploads };
+  });
+  return Promise.all(uploads);
+}
+
+async function expectCsvRevision(rows: number, total: string) {
+  const facts = await db().query(
+    `SELECT count(*)::int AS rows, sum(amount)::text AS total,
+       (SELECT count(*)::int FROM ledger_changes WHERE user_id=$1) AS changes,
+       (SELECT count(*)::int FROM replay_events WHERE user_id=$1) AS events,
+       (SELECT revision::int FROM replay_heads WHERE user_id=$1) AS revision
+     FROM transactions WHERE user_id=$1`,
+    [userA],
+  );
+  expect(facts.rows[0]).toEqual({
+    rows,
+    total,
+    changes: rows,
+    events: rows,
+    revision: 1,
+  });
+}
+
+it("accepts concurrent CSV retries in reverse order with one ledger revision", async () => {
+  const a = "2026-02-01,coffee,-5.00,first";
+  const b = "2026-02-01,coffee,-5.00,second";
+  const responses = await raceCsv([a, b], [b, a.replace("-5.00", "-5")]);
+  expect(responses.map((r) => r.status)).toEqual([201, 201]);
+  expect(await Promise.all(responses.map((r) => r.json()))).toEqual(
+    expect.arrayContaining([
+      { inserted: 2, duplicates: 0 },
+      { inserted: 0, duplicates: 2 },
+    ]),
+  );
+  await expectCsvRevision(2, "-10.00");
+});
+
+it("commits one entire CSV when concurrent uploads disagree on an ID", async () => {
+  const a = ["2026-02-01,Housing,-300,rent", "2026-02-03,Cafe,-5.00,coffee"];
+  const b = ["2026-02-02,Payroll,850,pay", "2026-02-03,Cafe,-5.01,coffee"];
+  const [left, right] = await raceCsv(a, b);
+  expect([left.status, right.status].sort()).toEqual([201, 409]);
+  const firstWon = left.status === 201;
+  expect((await (firstWon ? right : left).json()).error.code).toBe(
+    "IMPORT_CONFLICT",
+  );
+  await expectCsvRevision(2, firstWon ? "-305.00" : "844.99");
+  const ledger = await db().query(
+    `SELECT t.description FROM ledger_changes l JOIN transactions t ON l.transaction_id=t.id
+     WHERE l.user_id=$1 ORDER BY l.sequence`,
+    [userA],
+  );
+  expect(ledger.rows.map((r) => r.description)).toEqual([
+    firstWon ? "Housing" : "Payroll",
+    "Cafe",
+  ]);
+});
+
+it("detects a CSV conflict inside one upload without consuming a revision", async () => {
+  const a = "2026-02-01,coffee,-5.00,first";
+  const b = "2026-02-01,coffee,-5.00,second";
+  const failed = await uploadCsv([b, a, a.replace("-5.00", "-5.01")]);
+  expect(failed.status).toBe(409);
+  expect((await failed.json()).error.code).toBe("IMPORT_CONFLICT");
+  const accepted = await uploadCsv([a, a.replace("-5.00", "-5.0"), b]);
+  expect(await accepted.json()).toEqual({ inserted: 2, duplicates: 1 });
+  await expectCsvRevision(2, "-10.00");
+});
+
+it("publishes a full 1,000-row CSV and safely replays it in reverse", async () => {
+  const lines = Array.from(
+    { length: 1000 },
+    (_, i) => "2026-02-01,coffee,-1.23,coffee-" + i,
+  );
+  const replay = [...lines].reverse();
+  const t0 = performance.now();
+  const first = await uploadCsv(lines);
+  const t1 = performance.now();
+  const retry = await uploadCsv(replay);
+  const t2 = performance.now();
+  expect(await first.json()).toEqual({ inserted: 1000, duplicates: 0 });
+  expect(await retry.json()).toEqual({ inserted: 0, duplicates: 1000 });
+  await expectCsvRevision(1000, "-1230.00");
+  console.log(
+    `CSV rows=1000 first_ms=${(t1 - t0).toFixed(1)} retry_ms=${(t2 - t1).toFixed(1)}`,
+  );
 });
 it("rejects year zero and empty overrides before SQL and preserves existing data", async () => {
   const data = {

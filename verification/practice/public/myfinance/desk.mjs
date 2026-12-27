@@ -1,5 +1,4 @@
 import { setupNavigation, syncNavigation, strategyRoute, reviewMonth, showExample } from "./navigation.mjs";
-import { attachRange, detachRange } from "../terminal/range-measure.mjs";
 import { count as countVisit } from "./signals.mjs";
 import { strategyChoices } from "./strategies.mjs?v=33";
 import { listings } from "./universe.mjs";
@@ -8,12 +7,10 @@ import {
   ribbons,
   drawTape,
   tape,
-  visualize,
   incident,
 } from "./studio.mjs?v=40";
 incident();
 setInterval(incident, 120000);
-let chartMode = "candles";
 import { forecastView, flowEditor } from "./forecast.mjs";
 import { paperFunds } from "./performance.mjs";
 import {
@@ -107,106 +104,8 @@ function csv(name, lines) {
   el.click();
   setTimeout(() => URL.revokeObjectURL(el.href), 2000);
 }
-function graph(series) {
-  const a = series.points.map((x) => x[1]);
-  const date = (t) =>
-    new Date(t).toLocaleString(
-      [],
-      series.points.length === 96
-        ? { hour: "numeric", minute: "2-digit" }
-        : { month: "short", day: "numeric" },
-    );
-  $("lineMode").disabled = false;
-  const geometry = visualize(series, chartMode);
-  $("candles").onclick = () => {
-    chartMode = "candles";
-    graph(series);
-  };
-  $("lineMode").onclick = () => {
-    chartMode = "line";
-    graph(series);
-  };
-  const view = $("plot");
-  const cursor = document.createElement("div");
-  cursor.className = "cursor";
-  cursor.hidden = true;
-  view.append(cursor);
-  view.setAttribute("tabindex", "0");
-  view.setAttribute("role", "slider");
-  view.setAttribute("aria-label", "Explore historical closes");
-  view.setAttribute("aria-valuemin", "1");
-  view.setAttribute("aria-valuemax", a.length);
-  let index = a.length - 1;
-  function inspect(i, visible = true) {
-    index = Math.min(a.length - 1, Math.max(0, i));
-    const [t, v] = series.points[index];
-    const description =
-      new Date(t).toLocaleString([], {
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      }) +
-      " · " +
-      price(v * 1e6) +
-      (series.points[index].length === 6
-        ? " · O " +
-          usd.format(series.points[index][2]) +
-          " H " +
-          usd.format(series.points[index][3]) +
-          " L " +
-          usd.format(series.points[index][4])
-        : "");
-    view.setAttribute("aria-valuenow", index + 1);
-    view.setAttribute("aria-valuetext", description);
-    cursor.hidden = !visible;
-    cursor.style.left = (100 * (index + 0.5)) / a.length + "%";
-    put(
-      "atPrice",
-      visible
-        ? description
-        : "Completed intervals · " +
-            (series.points[0].length === 6 ? "Volume below · " : "") +
-            "Drag to inspect",
-    );
-  }
-  inspect(index, document.activeElement === view);
-  view.onpointermove = view.onpointerdown = (e) => {
-    const r = view.getBoundingClientRect();
-    inspect(Math.round(((e.clientX - r.left) * (a.length - 1)) / r.width));
-  };
-  attachRange(view, {
-    key:[location.hash,series.source,a.length].join("/"), values:a, ...geometry,
-    times:series.points.map(p=>p[0]), step:series.points[1][0]-series.points[0][0],
-    after:$("ticks"), cursor:()=>index
-  });
-  view.onfocus = () => inspect(index);
-  view.onblur = view.onpointerleave = () => inspect(index, false);
-  view.onkeydown = (e) => {
-    const jumps = {
-      ArrowRight: index + 1,
-      ArrowUp: index + 1,
-      ArrowDown: index - 1,
-      ArrowLeft: index - 1,
-      Home: 0,
-      End: a.length - 1,
-    };
-    if (Object.hasOwn(jumps, e.key)) {
-      e.preventDefault();
-      inspect(jumps[e.key]);
-    }
-  };
-  $("ticks").innerHTML = [0, 0.33, 0.67, 1]
-    .map(
-      (r) =>
-        "<span>" +
-        date(series.points[Math.round((a.length - 1) * r)][0]) +
-        "</span>",
-    )
-    .join("");
-}
 export function mountDesk({ ask, expire }) {
-  let lastStatement;
+  let lastStatement, trial = {};
   const navigation = setupNavigation();
   let selectedMonth, marketRoute = "#markets";
   let stableRoute = location.hash,
@@ -299,6 +198,7 @@ export function mountDesk({ ask, expire }) {
     status("Session ended. Sign in again to restore your saved data.");
   }
   async function session(on, announce = false) {
+    trial = {};
     const firstLoad = epoch === 0;
     const n = ++epoch;
     const settle = () => {
@@ -623,6 +523,14 @@ export function mountDesk({ ask, expire }) {
     stop = () => {};
     current = null;
     syncNavigation(page, month, marketRoute, signed);
+    const demoPlan = !signed && !Object.keys(state.months).length &&
+      (page === "overview" || location.hash === "#budget/sample" || location.hash === "#activity/sample");
+    const resumeTrial = !signed && trial.horizon && !Object.keys(state.months).length &&
+      page !== "budget" && page !== "activity";
+    if (demoPlan || resumeTrial) {
+      $("budget").href = "#budget/sample";
+      $("activity").href = "#activity/sample";
+    }
     const account = page === "account";
     $("privacy").open = account;
     $("privacy").hidden = !account;
@@ -649,7 +557,7 @@ export function mountDesk({ ask, expire }) {
     }[page];
     $("desk").innerHTML =
       '<div class="mast"><div><small>' +
-      (["status", "account", "reconcile"].includes(page)
+      (demoPlan ? "Sample plan · May 2027" : ["status", "account", "reconcile"].includes(page)
         ? "Workspace"
         : page === "stocks"
           ? "Research &nbsp; / &nbsp; USD"
@@ -667,7 +575,7 @@ export function mountDesk({ ask, expire }) {
       const action = document.createElement("a");
       action.href = "#budget/" + month;
       action.className = "cta plan-action";
-      action.innerHTML = '<svg class="mf-icon" aria-hidden="true"><use href="#i-calendar-days"/></svg>Monthly plan';
+      action.innerHTML = '<svg class="mf-icon" aria-hidden="true"><use href="#i-calendar-days"/></svg>' + (demoPlan ? "Start a plan" : "Monthly plan");
       $("desk").querySelector(".syncbox").append(action);
     }
     if ($("refresh"))
@@ -742,6 +650,7 @@ export function mountDesk({ ask, expire }) {
             state,
             month: sample ? month : active,
             sample,
+            trial: demoPlan ? trial : undefined,
           });
         reviewMonth($("weekReview"), state, recent, lastStatement, free(state), location.hash === "#overview/sample");
       } else if (page === "performance" || page === "strategies") {
@@ -774,7 +683,18 @@ export function mountDesk({ ask, expire }) {
       else if (page === "stocks") {
         if (Object.hasOwn(listings, symbol)) stockPanel(symbol);
         else unavailableMarket(symbol, period, true);
-      } else if (page === "budget" || page === "activity") budget();
+      } else if (page === "budget" || page === "activity") {
+        if (!demoPlan) budget();
+        else {
+          const root = $("panel");
+          root.textContent = "Loading sample…";
+          import("./sample.mjs").then(({sampleView}) => {
+            if (root.isConnected) sampleView(root, { page, month, trial });
+          }).catch(() => {
+            root.innerHTML = '<p>Sample unavailable. Reload to retry or <a href="#budget/' + month + '">start a plan</a>.</p>';
+          });
+        }
+      }
       else if (page === "markets") {
         if (Object.hasOwn(names, symbol)) markets(p);
         else unavailableMarket(symbol, period, false);
@@ -917,6 +837,8 @@ export function mountDesk({ ask, expire }) {
     );
   }
   function markets(p) {
+    const graphics = import("./plot.mjs").catch(() => null);
+    let chartGeneration = 0;
     const held = p.holdings[symbol],
       available = free(state, symbol);
     const strategy = ["BTC", "ETH"].includes(symbol)
@@ -1333,6 +1255,7 @@ export function mountDesk({ ask, expire }) {
         paint,
         (data) => {
           drawTape(symbol, data);
+          const version = ++chartGeneration;
           if (data) {
             history = closeSummary(data);
             const stamp = new Date(history.end).toISOString().slice(0, 16).replace("T", " ");
@@ -1340,14 +1263,19 @@ export function mountDesk({ ask, expire }) {
               (data.fallback ? " · Fallback" : ""));
             $("movement").style.color = history.change >= 0 ? "var(--mf-action)" : "var(--mf-loss)";
             reconcileChart();
-            graph(data);
+            graphics.then(module => {
+              if (retired || version !== chartGeneration) return;
+              if (module) module.graph(data);
+              else put("plot", "Chart unavailable. Reload to retry.");
+            });
             countVisit(data.delayedUntil ? "delayed" : data.fallback ? "fallback" : "chart");
           } else {
             history = null;
             $("chartStatus").hidden = true;
             const empty = document.createElement("div");
             empty.id = "plot";
-            detachRange($("plot"));
+            const previous = $("plot");
+            graphics.then(module => module?.detachRange(previous));
             $("plot").replaceWith(empty);
             put("atPrice", "");
             put("scale", "");
@@ -1369,6 +1297,8 @@ export function mountDesk({ ask, expire }) {
     document.addEventListener("visibilitychange", visibility);
     stop = () => {
       retired = true;
+      const previous = $("plot");
+      if (previous) graphics.then(module => module?.detachRange(previous));
       stopTape();
       clearInterval(refreshMarks);
       cancel?.();

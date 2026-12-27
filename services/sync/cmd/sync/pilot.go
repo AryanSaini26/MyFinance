@@ -17,11 +17,18 @@ import (
 	"net/http"
 	"os"
 	"regexp"
-	"sync/atomic"
+	"sync"
 	"time"
 )
 
-const checkInterval = 15 * time.Minute
+const (
+	checkInterval = 15 * time.Minute
+	// Leave headroom inside the public proxy's 5.5s deadline. A slow cleanup
+	// must not tie up the caller or permit a second check to overlap it.
+	checkTimeout  = 4 * time.Second
+	statusTimeout = 4500 * time.Millisecond
+	checkRetry    = 30 * time.Second
+)
 
 // Apply the same ordered SQL as the web migrator, strictly inside the pilot schema.
 // The advisory lock serializes rolling deployments. No user schema is on the path.
@@ -91,8 +98,12 @@ type receipt struct {
 type pilot struct {
 	sha     string
 	started time.Time
-	last    atomic.Pointer[receipt]
 	obs     observations
+
+	mu      sync.Mutex
+	last    *receipt // immutable after publication
+	pending chan struct{}
+	retryAt time.Time
 }
 
 // Return the same two provider events on both deliveries, even after the
@@ -101,19 +112,19 @@ type repeatFeed struct{ page syncer.Page }
 
 func (f repeatFeed) Fetch(context.Context, string, string) (syncer.Page, error) { return f.page, nil }
 
-func (p *pilot) check(parent context.Context, db *sql.DB) (err error) {
+func (p *pilot) check(parent context.Context, db *sql.DB) (*receipt, error) {
 	ctx, cancel := context.WithTimeout(parent, time.Minute)
 	defer cancel()
-	r := receipt{Mode: "synthetic", SHA: p.sha}
-	defer func() {
-		if err != nil {
-			p.last.Store(nil)
-			return
-		}
-		r.P95, r.Samples = p.obs.latency.p95()
-		r.OK, r.CheckedAt = true, time.Now().UTC()
-		p.last.Store(&r)
-	}()
+	r := &receipt{Mode: "synthetic", SHA: p.sha}
+	if err := p.verify(ctx, db, r); err != nil {
+		return nil, err
+	}
+	r.P95, r.Samples = p.obs.latency.p95()
+	r.OK, r.CheckedAt = true, time.Now().UTC()
+	return r, nil
+}
+
+func (p *pilot) verify(ctx context.Context, db *sql.DB, r *receipt) (err error) {
 	// Each check owns a fresh synthetic tenant. Reap only interrupted pilot runs.
 	if _, err = db.ExecContext(ctx, "DELETE FROM users WHERE email LIKE '%@pilot.invalid' AND created_at<now()-interval '1 hour'"); err != nil {
 		return err
@@ -175,18 +186,99 @@ func (p *pilot) check(parent context.Context, db *sql.DB) (err error) {
 	return nil
 }
 
-func (p *pilot) routes(db *sql.DB) *http.ServeMux {
+// One replay per replica, only on demand. The first visitor may disconnect
+// without cancelling other callers' work. A failed check invalidates the old
+// receipt and backs off even when multiple proxies retry simultaneously.
+type pilotCheck func(context.Context) (*receipt, error)
+
+func (p *pilot) current(ctx, lifetime context.Context, check pilotCheck) *receipt {
+	p.mu.Lock()
+	if ctx.Err() != nil || lifetime.Err() != nil || time.Now().Before(p.retryAt) {
+		p.mu.Unlock()
+		return nil
+	}
+	if last := p.last; last != nil && time.Since(last.CheckedAt) < checkInterval {
+		p.mu.Unlock()
+		return last
+	}
+	if p.pending == nil {
+		p.pending = make(chan struct{})
+		go p.refresh(lifetime, check)
+	}
+	done := p.pending
+	p.mu.Unlock()
+
+	select {
+	case <-ctx.Done():
+		return nil
+	case <-lifetime.Done():
+		return nil
+	case <-done:
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		return p.last
+	}
+}
+
+func (p *pilot) refresh(lifetime context.Context, check pilotCheck) {
+	ctx, cancel := context.WithTimeout(lifetime, checkTimeout)
+	defer cancel()
+	result, err := check(ctx)
+	if err == nil {
+		err = ctx.Err()
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err != nil {
+		p.last = nil
+		p.retryAt = time.Now().Add(checkRetry)
+		if lifetime.Err() == nil {
+			slog.Warn("synthetic replay failed", "category", category(err))
+		}
+	} else {
+		p.last = result
+	}
+	close(p.pending)
+	p.pending = nil
+}
+
+// Wait for in-flight fixture cleanup before closing the database. Once the
+// lifetime ends, current cannot start another refresh under the same mutex.
+func (p *pilot) drained(lifetime context.Context) <-chan struct{} {
+	done := make(chan struct{})
+	context.AfterFunc(lifetime, func() {
+		p.mu.Lock()
+		pending := p.pending
+		p.mu.Unlock()
+		if pending != nil {
+			<-pending
+		}
+		close(done)
+	})
+	return done
+}
+
+func (p *pilot) routes(lifetime context.Context, db *sql.DB) *http.ServeMux {
 	mux := http.NewServeMux()
 	registerProbes(mux, db.PingContext)
 	if key := os.Getenv("SYNC_SERVICE_SECRET"); len(key) >= 32 {
 		mux.HandleFunc("GET /metrics", internal(key, p.obs.metrics(db.Stats, queueStats(db))))
 	}
-	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /status", p.status(lifetime, func(ctx context.Context) (*receipt, error) {
+		return p.check(ctx, db)
+	}))
+	return mux
+}
+
+func (p *pilot) status(lifetime context.Context, check pilotCheck) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		last := p.last.Load()
-		if last == nil || time.Since(last.CheckedAt) > checkInterval+time.Minute {
+		ctx, cancel := context.WithTimeout(r.Context(), statusTimeout)
+		defer cancel()
+		last := p.current(ctx, lifetime, check)
+		if last == nil || time.Since(last.CheckedAt) >= checkInterval {
 			w.WriteHeader(503)
 			fmt.Fprintln(w, `{"mode":"synthetic","ok":false}`)
 			return
@@ -194,8 +286,7 @@ func (p *pilot) routes(db *sql.DB) *http.ServeMux {
 		current := *last
 		current.Uptime = int64(time.Since(p.started) / time.Second)
 		json.NewEncoder(w).Encode(current)
-	})
-	return mux
+	}
 }
 
 func runPilot() error {
@@ -216,27 +307,11 @@ func runPilot() error {
 	if err = migratePilot(startup, db, os.DirFS("migrations")); err != nil {
 		return err
 	}
-	if err = p.check(startup, db); err != nil {
+	if p.last, err = p.check(startup, db); err != nil {
 		return err
 	}
 	worker, stop := context.WithCancel(context.Background())
 	defer stop()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		tick := time.NewTicker(checkInterval)
-		defer tick.Stop()
-		for {
-			select {
-			case <-worker.Done():
-				return
-			case <-tick.C:
-				if err := p.check(worker, db); err != nil && worker.Err() == nil {
-					slog.Warn("synthetic replay failed", "category", category(err))
-				}
-			}
-		}
-	}()
-	serve(p.routes(db), stop, done)
+	serve(p.routes(worker, db), stop, p.drained(worker))
 	return nil
 }

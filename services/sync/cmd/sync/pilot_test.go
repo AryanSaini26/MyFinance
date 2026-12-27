@@ -67,14 +67,14 @@ func TestPilotReceipt(t *testing.T) {
 		t.Fatal("accepted a changed migration")
 	}
 	p := &pilot{started: time.Now(), sha: strings.Repeat("a", 40)}
-	if err = p.check(ctx, db); err != nil {
+	if p.last, err = p.check(ctx, db); err != nil {
 		t.Fatal(err)
 	}
 	var remaining int
 	if err = db.QueryRow("SELECT count(*) FROM users").Scan(&remaining); err != nil || remaining != 0 {
 		t.Fatal("retained fixture", remaining, err)
 	}
-	handler := p.routes(db)
+	handler := p.routes(ctx, db)
 	get := func(path string, status int) string {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
@@ -92,12 +92,21 @@ func TestPilotReceipt(t *testing.T) {
 	get("/metrics", 404)
 	get("/sync/stats", 404)
 	got.CheckedAt = time.Now().Add(-checkInterval - 2*time.Minute)
-	p.last.Store(&got)
-	get("/status", 503)
+	p.last = &got
+	if err = json.Unmarshal([]byte(get("/status", 200)), &got); err != nil || got.Samples != 4 || got.Transactions != 2 || got.Duplicates != 0 || time.Since(got.CheckedAt) >= checkInterval {
+		t.Fatal("stale receipt was not refreshed", got, err)
+	}
+	if err = db.QueryRow("SELECT count(*) FROM users").Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatal("retained refresh fixture", remaining, err)
+	}
 	stopped, halt := context.WithCancel(ctx)
 	halt()
-	if p.check(stopped, db) == nil {
+	if _, err = p.check(stopped, db); err == nil {
 		t.Fatal("expected cancellation")
+	}
+	p.last = nil
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
 	}
 	if strings.Contains(get("/status", 503), "transactions") {
 		t.Fatal("served stale results")

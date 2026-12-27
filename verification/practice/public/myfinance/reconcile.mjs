@@ -108,7 +108,7 @@ export function statementView(root) {
       if (current === generation) error.textContent = e.message;
     }
   };
-  sample("missing");
+  sample(location.hash === "#reconcile/split" ? "split" : "missing");
 }
 
 // Store decisions only for this statement session, keyed by the exact evidence

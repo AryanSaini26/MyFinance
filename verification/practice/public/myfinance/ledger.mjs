@@ -1,6 +1,6 @@
 import { validateFlow } from "./cashflow.mjs";
 import {
-  submit,
+  submit, snapshot, reviewed,
   match,
   cancel,
   free,
@@ -213,6 +213,9 @@ export function apply(s, a, q, now = Date.now()) {
           source,
           at: now,
           quotedAt: q.at,
+          reviewed: reviewed(a,now),
+          executed: snapshot(q),
+          feeBps: 5,
           levelSize: buy ? q.buySize : q.sellSize,
           thesis: reason(a.thesis),
         },

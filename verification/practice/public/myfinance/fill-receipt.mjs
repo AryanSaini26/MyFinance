@@ -1,4 +1,4 @@
-import { fresh, venues } from "./ledger.mjs";
+import { fresh, venues, gross, fee } from "./ledger.mjs";
 import { styles } from "./orders.mjs";
 import { marketName } from "./candles.mjs";
 
@@ -48,14 +48,44 @@ function sizeEvidence(row, allRows) {
   return shown + (used ? " − " + units(used) + " used = " + units(available) + " left before fill" : "");
 }
 
+const validBook = v => Array.isArray(v) && v.length===3 && timestamp(v[0]) &&
+  positive(v[1]) && positive(v[2]) && v[2] > v[1];
+const describe = v => validBook(v)
+  ? utc(v[0]) + " · Bid " + price(v[1]) + " · Ask " + price(v[2]) + " · Spread " + price(v[2]-v[1])
+  : "Unavailable";
+
+// Rebuild a paper order from the stored observations even after the closed
+// order rolls out of the 100-order history. No live provider or current book.
+export function replayFill(row) {
+  const {reviewed:r,executed:e,trigger:t,triggeredAt,created,kind="market",side,units,source,feeBps}=row;
+  if(!validBook(r)||!validBook(e)||!venues.includes(source)||feeBps!==5||
+      !positive(units)||!timestamp(row.at)||!["buy","sell"].includes(side)||
+      (kind!=="market"&&(!Object.hasOwn(styles,kind)||!timestamp(created)))||
+      (kind.includes("stop")&&(!positive(row.stop)||!validBook(t)||!timestamp(triggeredAt)))||
+      (kind.includes("limit")&&!positive(row.limit))) return null;
+  const buy=side==="buy", index=buy?2:1, px=e[index];
+  const amount=gross(units,px), cost=fee(amount);
+  let met=fresh({at:e[0]},row.at)&&fresh({at:r[0]},created??row.at)&&e[0]===row.quotedAt&&
+    row.levelSize>=units && amount>0;
+  if(kind==="market") met &&= Math.abs(px-r[index])*200<=r[index];
+  else met &&= e[0]>=created && row.at>=created && row.at<created+86400000;
+  if(kind.includes("limit")) met &&= buy?px<=row.limit:px>=row.limit;
+  if(kind.includes("stop")) met &&= t[0]>=created && triggeredAt<=row.at && triggeredAt>=created &&
+    fresh({at:t[0]},triggeredAt) && (buy?t[index]>=row.stop:t[index]<=row.stop);
+  return {kind,side,symbol:row.symbol,units,source,px,amount,fee:cost,
+    cashChange:(buy?-amount:amount)-cost,met:met&&px===row.px};
+}
+
 function orderEvidence(row, orders) {
   const buy = row.side === "buy";
   const side = buy ? "ask" : "bid";
   const kind = row.kind || "market";
   if (kind === "market") return [
-    ["Market order", "Filled at the best " + side + ". The original review price is unavailable, so the 0.5% price check cannot be replayed."],
+    ["Market order", validBook(row.reviewed)
+        ? "Reviewed " + price(row.reviewed[buy?2:1]) + " · Filled at the best " + side + " · 0.5% price limit"
+        : "Filled at the best " + side + ". The original review price is unavailable, so the 0.5% price check cannot be replayed."],
   ];
-  const order = orders.find(o => o.status === "filled" && o.id && o.id === row.id &&
+  const order = row.executed ? row : orders.find(o => o.status === "filled" && o.id && o.id === row.id &&
     o.symbol === row.symbol && o.side === row.side && o.units === row.units &&
     o.source === row.source && o.kind === kind);
   const label = Object.hasOwn(styles, kind) ? styles[kind] : "Unknown order type";
@@ -63,7 +93,7 @@ function orderEvidence(row, orders) {
   const lines = [[label + " order", timestamp(order.created) ? "Placed " + utc(order.created) : "Placement time not recorded"]];
   if (kind === "stop" || kind === "stop-limit")
     lines.push(["Stop", (positive(order.stop) ? price(order.stop) : "Not recorded") +
-      " · Trigger time and trigger quote were not saved."]);
+      (validBook(order.trigger) ? " · Triggered " + utc(order.triggeredAt) : " · Trigger time and trigger quote were not saved.")]);
   if (kind === "limit" || kind === "stop-limit") {
     const met = buy ? row.px <= order.limit : row.px >= order.limit;
     lines.push(["Limit", positive(order.limit)
@@ -94,7 +124,17 @@ export function fillReceipt(row, orders = [], allRows = []) {
     ["Execution", utc(row.at)],
     ["Quote age", age(row)],
   ];
-  return { cash, quote, order: orderEvidence(row, orders) };
+  const replay = replayFill(row);
+  const order = orderEvidence(row, orders);
+  order.push(["Review book · client", describe(row.reviewed)],
+    ["Fill book", describe(row.executed)]);
+  if (row.kind?.includes("stop")) order.push(["Trigger book",describe(row.trigger)]);
+  order.push(["Recorded fee policy",row.feeBps===5?"5 bps · nearest cent, half up":"Unavailable"],
+    ["Price and fee replay",!replay ? "Unavailable" :
+      replay.met && replay.amount===row.amount && replay.fee===row.fee
+        ? "Conditions met · " + money(replay.cashChange) + " paper cash"
+        : "Recorded values disagree"]);
+  return { cash, quote, order };
 }
 
 function element(tag, text, className) {
@@ -144,7 +184,7 @@ export function mountFills(root, moreButton, rows, orders, allRows) {
         body.append(section("Paper cash · USD", cash), section("Execution evidence", quote),
           section("Order conditions", order),
           element("p", "Paper trade at the best observed " + (buy ? "ask" : "bid") +
-            ". Gross and fees round to cents. No exchange order was sent. The spread and queue position are unavailable."));
+            ". Gross and fees round to cents. No exchange order was sent. Queue position is unavailable."));
         detail.append(body);
       });
       fragment.append(detail);

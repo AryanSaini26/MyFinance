@@ -1,3 +1,4 @@
+import { statementReview } from "./statement-review";
 import { z } from "zod";
 import { db } from "../db";
 
@@ -27,6 +28,8 @@ export async function accounts(req: Request, path: string[], user: string) {
     return ok(
       (await db().query("SELECT * FROM categories ORDER BY name")).rows,
     );
+  if (route === "accounts/reviews" && method === "POST")
+    return statementReview(req, user);
   if (route === "accounts/reconcile" && method === "POST")
     return reconcile(req, user);
   if (route === "accounts" && method === "GET")

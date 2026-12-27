@@ -29,13 +29,21 @@ Choose **Open CSV**, then **Compare with a second CSV**. Supply two independent 
 
 On **Transactions**, select an account and a statement with just that account’s currency. The [dashboard](../apps/web/src/original/dashboard/integration/account-check.tsx) parses the file locally. Review the suggested dates. Extend them to cover the entire statement period, including days when the bank lists no activity. Enter both balances and choose **Compare balances**.
 
-The [Next.js handler](../apps/web/src/lib/routes/reconcile.ts) accepts only account ID, inclusive dates, currency and the two balances. It authenticates the session, checks the account and calls Go with the session user. It rejects extra fields, including raw CSV and client-supplied user IDs. The panel compares the ledger to the file on each day, showing the first difference in posted count, credits or debits. A missing transaction is counted on its own date rather than on every later date whose balance it shifts. Edits discard the previous result. No reconciliation writes or automatic corrections occur.
+The [Next.js handler](../apps/web/src/lib/routes/reconcile.ts) accepts only account ID, inclusive dates, currency and the two balances. It authenticates the session, checks the account and calls Go with the session user. It rejects extra fields, including raw CSV and client-supplied user IDs. The panel compares the ledger to the file on each day, showing each difference in posted count, credits or debits. A missing transaction is counted on its own date rather than on every later date whose balance it shifts. Edits discard the previous result. Comparison never changes transactions.
+
+### Decisions and undo
+
+The guest examples keep separate in-memory review histories until navigation. Uploaded guest CSVs are read-only. The private dashboard walks the same decisions by date. **Posting delay** records a timing hypothesis. **Unresolved** records that evidence is insufficient. **Correction needed** flags follow-up. These are annotations. Always recheck the underlying records before changing a balance.
+
+The browser computes a SHA-256 fingerprint of the account, period, currency, date and both sets of daily counts, credits and debits. It sends that fingerprint, date and account to the [review endpoint](../apps/web/src/lib/routes/statement-review.ts). The fingerprint is sensitive metadata and does not provide anonymization. Revisiting the same daily comparison restores its decisions. Changing that day's evidence opens a separate review. Equal aggregates can still mask different transactions.
+
+Migration 010 stores an append-only decision history keyed by owner, account, day and fingerprint. Each write takes a short account lock to serialize first creation, checks the operation ID before the revision, and returns HTTP 409 for a conflicting edit. Refresh before choosing again. Undo appends a revision pointing back through the active history for that date. Retrying a previous request returns the latest state without replaying an old change. Deleting the account cascades to its reviews.
 
 Daily totals can miss the same-day purchases example. This is a deliberate limit of the private aggregate response. The two-file browser tool can inspect individual amounts because both exports are already on the device. The public practice sign-in and synthetic replay pilot are separate from this self-hosted dashboard.
 
 ## Private Go service
 
-[POST /reconcile](../services/sync/cmd/sync/reconcile.go) accepts a service bearer credential. Only a trusted caller may supply a user ID, derived from its own authenticated session. The public demo never calls this route or sends it files. The service reads an existing account using one parameterized PostgreSQL statement, which gives ownership, currency and totals a common snapshot. It writes nothing. No migration is required.
+[POST /reconcile](../services/sync/cmd/sync/reconcile.go) accepts a service bearer credential. Only a trusted caller may supply a user ID, derived from its own authenticated session. The public demo never calls this route or sends it files. The service reads an existing account using one parameterized PostgreSQL statement, which gives ownership, currency and totals a common snapshot. It writes nothing. The separate review feature requires migration 010.
 
 ```json
 {

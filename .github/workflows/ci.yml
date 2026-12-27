@@ -20,6 +20,8 @@ jobs:
           cache: npm
           cache-dependency-path: verification/practice/package-lock.json
       - run: npm ci --ignore-scripts
+      - run: python3 -m unittest discover -s ../journey
+      - run: python3 ../skew/report.py | diff - ../skew/README.md
       - name: Verify the public budget, order ledger and interrupted writes
         run: npm test
       - name: Exercise guest CSV replay and signed-in conflict handling in Chromium

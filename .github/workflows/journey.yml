@@ -1,0 +1,43 @@
+name: MyFinance guest journey
+on:
+  schedule:
+    - cron: "23 13 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["verification/journey/**", ".github/workflows/journey.yml"]
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: guest-journey
+  cancel-in-progress: false
+jobs:
+  measure:
+    if: github.repository == 'AryanSaini26/MyFinance' && !github.event.repository.private && github.ref == 'refs/heads/main' && vars.MYFINANCE_JOURNEY != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Restore the most recent daily sample from this workflow on main
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=journey-history&per_page=60" \
+            --jq '[.artifacts[] | select(.expired==false and .workflow_run.head_branch=="main" and .workflow_run.head_repository_id==.workflow_run.repository_id)][0].workflow_run.id // empty')
+          if [[ -n "$id" ]]; then
+            gh run download "$id" -n journey-history -D history
+            test -s history/journey.json
+          fi
+      - run: python3 -m pip install playwright==1.62.0 && python3 -m playwright install --only-shell chromium
+      - name: Exercise the published application on both hosts
+        run: python3 verification/journey/check.py
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'schedule' && hashFiles('journey.json') != ''
+        with:
+          name: journey-history
+          path: journey.json
+          retention-days: 32

@@ -71,9 +71,169 @@ const controls = [
   ["closing", "Closing balance", "text"],
 ] as const;
 
+type Review = {
+  decision: "open" | "delay" | "correction" | "unresolved";
+  revision: number;
+  canUndo: boolean;
+};
+const labels = {
+  open: "Awaiting review",
+  delay: "Posting delay",
+  unresolved: "Unresolved",
+  correction: "Correction needed",
+} as const;
+function Decision({
+  accountId,
+  source,
+  day,
+}: {
+  accountId: string;
+  source: string;
+  day: string;
+}) {
+  const [saved, setSaved] = useState<Review | null>(null);
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    async function read() {
+      try {
+        const bytes = await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(source),
+        );
+        const evidence = Array.from(new Uint8Array(bytes), (x) =>
+          x.toString(16).padStart(2, "0"),
+        ).join("");
+        if (!active) return;
+        const result = await api<Review>("accounts/reviews", "POST", {
+          accountId,
+          day,
+          evidence,
+          action: "read",
+        });
+        if (active) {
+          setKey(evidence);
+          setSaved(result);
+        }
+      } catch (e) {
+        if (active)
+          setError(
+            e instanceof Error ? e.message : "Could not load this review.",
+          );
+      }
+    }
+    void read();
+    return () => {
+      active = false;
+    };
+  }, [accountId, source, day]);
+  async function submit(
+    action: Exclude<Review["decision"], "open"> | "undo" | "read",
+  ) {
+    if (!saved || busy) return;
+    setBusy(true);
+    try {
+      const change =
+        action === "read"
+          ? {}
+          : { revision: saved.revision, operation: crypto.randomUUID() };
+      const result = await api<Review>("accounts/reviews", "POST", {
+        accountId,
+        day,
+        evidence: key,
+        action,
+        ...change,
+      });
+      setSaved(result);
+      setError("");
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Refresh the decision before editing.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Stack spacing="2">
+      <Text fontWeight="600" id="review-state">
+        {saved
+          ? labels[saved.decision] + " · Revision " + saved.revision
+          : error
+            ? "Review unavailable"
+            : "Checking for a saved decision…"}
+      </Text>
+      {error && (
+        <Text role="alert" color="orange.200">
+          {error}
+        </Text>
+      )}
+      {saved && (
+        <Flex gap="2" wrap="wrap">
+          {error ? (
+            <Button
+              size="sm"
+              isDisabled={busy}
+              onClick={() => void submit("read")}
+            >
+              Refresh decision
+            </Button>
+          ) : (
+            <>
+              {(["delay", "unresolved", "correction"] as const).map((k) => (
+                <Button
+                  key={k}
+                  size="sm"
+                  variant="outline"
+                  isDisabled={busy || saved.decision === k}
+                  onClick={() => void submit(k)}
+                >
+                  {labels[k]}
+                </Button>
+              ))}
+              <Button
+                size="sm"
+                isDisabled={busy || !saved.canUndo}
+                onClick={() => void submit("undo")}
+              >
+                Undo decision
+              </Button>
+            </>
+          )}
+        </Flex>
+      )}
+      <Text fontSize="xs">
+        Save a review for this comparison only. Corrections flag the date for
+        follow-up and leave all balances unchanged.
+      </Text>
+    </Stack>
+  );
+}
+
 // The browser compares the daily summaries. No statement rows go to the API.
-function Result({ statement, ledger, differences }: Comparison) {
-  const first = differences[0];
+function Result({
+  statement,
+  ledger,
+  differences,
+  accountId,
+}: Comparison & { accountId: string }) {
+  const [index, setIndex] = useState(0);
+  const first = differences[index];
+  const evidence = (day: Day | null) =>
+    day ? [day.count, day.credits, day.debits] : null;
+  const source = first
+    ? JSON.stringify([
+        accountId,
+        ledger.from,
+        ledger.to,
+        ledger.currency,
+        first.date,
+        evidence(first.statement),
+        evidence(first.ledger),
+      ])
+    : "";
   const gap = statement.firstGap;
   const review =
     first ||
@@ -166,7 +326,9 @@ function Result({ statement, ledger, differences }: Comparison) {
         <Stack spacing="2">
           {first && (
             <Box>
-              <Text fontWeight="600">First difference · {first.date}</Text>
+              <Text fontWeight="600">
+                Review {index + 1} of {differences.length} · {first.date}
+              </Text>
               <Text>Statement · {activity(first.statement)}</Text>
               <Text>Account · {activity(first.ledger)}</Text>
               {statement.difference === 0 && ledger.difference === 0 && (
@@ -179,6 +341,30 @@ function Result({ statement, ledger, differences }: Comparison) {
                 {differences.length === 1 ? "day differs" : "days differ"} in
                 posted counts, credits or debits.
               </Text>
+              <Decision
+                key={source}
+                source={source}
+                day={first.date}
+                accountId={accountId}
+              />
+              {differences.length > 1 && (
+                <Flex gap="2" mt="3" wrap="wrap">
+                  <Button
+                    size="sm"
+                    isDisabled={!index}
+                    onClick={() => setIndex(index - 1)}
+                  >
+                    Earlier date
+                  </Button>
+                  <Button
+                    size="sm"
+                    isDisabled={index + 1 === differences.length}
+                    onClick={() => setIndex(index + 1)}
+                  >
+                    Later date
+                  </Button>
+                </Flex>
+              )}
             </Box>
           )}
           {gap && (
@@ -359,8 +545,9 @@ export default function AccountCheck() {
           </Heading>
           <Text fontSize="sm" mt="1" color="secondaryGray.600">
             Compare posted entries without importing them. The CSV stays in this
-            tab. Only the account, dates, currency and two balances go to the
-            server.
+            tab. Comparison sends the account, dates, currency and balances.
+            Reviews use a fingerprint of daily totals and save each decision on
+            your server.
           </Text>
         </Box>
         <FormControl
@@ -483,7 +670,7 @@ export default function AccountCheck() {
           {error}
         </Text>
       )}
-      {result && <Result {...result} />}
+      {result && <Result {...result} accountId={accountId} />}
     </Card>
   );
 }

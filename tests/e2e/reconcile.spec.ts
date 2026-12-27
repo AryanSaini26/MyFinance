@@ -69,6 +69,19 @@ test("a local statement exposes offsetting ledger errors without sending the CSV
       page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
     )
     .toBeLessThanOrEqual(1);
+  const decision = result.locator("#review-state");
+  const pick = (name: string) =>
+    result.getByRole("button", { name, exact: true }).click();
+  await pick("Posting delay");
+  await expect(decision).toContainText("Posting delay · Revision 1");
+  await pick("Later date");
+  await pick("Correction needed");
+  await expect(decision).toContainText("Correction needed · Revision 1");
+  await pick("Earlier date");
+  await pick("Undo decision");
+  await expect(decision).toContainText("Awaiting review · Revision 2");
+  await pick("Later date");
+  await expect(decision).toContainText("Correction needed · Revision 1");
   await compare("-50", "-25", "1150");
   await expect(result).toHaveAttribute("data-state", "matched");
   await page.locator("#account-check-closing").fill("1125.01");

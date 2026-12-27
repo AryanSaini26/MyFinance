@@ -1072,6 +1072,7 @@ export function mountDesk({ ask, expire }) {
         units: u,
         thesis: $("thesis").value.trim(),
         reference: px,
+        reviewed: q && [q.at,q.bid,q.ask],
         source: q?.source,
       };
       let message = !q
@@ -1220,7 +1221,7 @@ export function mountDesk({ ask, expire }) {
           return commit(
             o,
             "Paper " + o.side + " filled. See History for the final price.",
-            q,
+            current,
           );
         },
       );

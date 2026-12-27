@@ -10,9 +10,13 @@ MyFinance checks whether a bank statement adds up, shows when cash will run shor
 
 Open **Statement check** and choose **Offsetting errors**. The closing difference is C$0.00, but row 3 is C$10 off. Switch to **Complete file** to see how a transfer affects cash without becoming an expense. Try **Same-day purchases** to catch a mismatch that even daily totals miss. All four examples work without signing in or uploading a file.
 
-The [browser and Go/PostgreSQL comparison](docs/STATEMENT_CHECK.md) checks **10,000 synthetic CSV rows across 128 periods**. It compares totals and 5,552 daily balances, including leap day, pending and removed entries, two currencies and one-cent errors. Guests can compare two local CSVs by date, amount and repeat count. The self-hosted dashboard compares a local file with daily totals from one PostgreSQL snapshot. Only account, period, currency and opening and closing balances go to the API.
+The [browser and Go/PostgreSQL comparison](docs/STATEMENT_CHECK.md) checks **10,000 synthetic CSV rows across 128 periods**. It compares totals and 5,552 daily balances, including leap day, pending and removed entries, two currencies and one-cent errors. Guests can compare two local CSVs by date, amount and repeat count. The self-hosted dashboard compares a local file with daily totals from one PostgreSQL snapshot. Comparison sends the account, period, currency and two balances. A separate review request uses a fingerprint of the selected day's evidence. In **Offsetting errors**, mark May 5 as a posting delay and May 7 as a correction, then undo May 5. May 7 stays flagged. No posting changes.
+
+[Run the private mock service](docs/PRIVATE_SANDBOX.md) · [See daily browser checks](https://github.com/AryanSaini26/MyFinance/actions/workflows/journey.yml) · [Review operating limits](docs/RELEASE_BOUNDARY.md)
 
 ## What did concurrency cost?
+
+A [6,400-request account study](verification/skew) compares 25 to 10,000 entries per tenant at the same four-connection limit. After a worker exit, increasing from four to eight workers lowered throughput from 1,408 to 1,316 checks/s and raised worst-tenant p99 from 283 to 321 ms. Those are local bursts of reads. The import studies below measure a separate workload.
 
 Across [five paired local runs](verification/evidence) of 20 simulated feeds, four Go workers cut median p95 completion from **4.108 s to 1.979 s**. Individual sync p95 rose from **321 ms to 553 ms**. The wait before starting a sync fell enough to offset the extra time inside it. The repository includes all 600 feed timings across load, correction and replay.
 
@@ -30,7 +34,7 @@ The [historical CI load study](verification/production/latency.md) used a differ
 
 [Set a monthly budget](https://aryansaini.dev/myfinance/#budget) and try the sample month. Reserve a bill, mark it paid and watch the category change without reducing the remaining budget a second time. Export the month as CSV to move a guest plan into an empty signed-in month.
 
-[Review paper fills](https://aryansaini.dev/myfinance/#history) by asset and period. Expand **Why this fill?** to see the recorded quote source, timing, quantity, price, fees and cash impact. The chart follows realized profit after fees. Filtering happens after the full ledger establishes cost basis, so a sale still includes its original purchase cost. These are practice balances. No trades reach a broker.
+[Review paper fills](https://aryansaini.dev/myfinance/#history) by asset and period. Expand **Why this fill?** to see the recorded quote source, timing, quantity, price, fees and cash impact. New fills also record the reviewed and executed books, spread, any stop trigger and the fee rule. Price checks replay from the stored fill even after order history rolls over. Missing history stays unavailable. The chart follows realized profit after fees. Filtering happens after the full ledger establishes cost basis, so a sale still includes its original purchase cost. These are practice balances. No trades reach a broker.
 
 ## Does a faster import make a customer wait longer?
 

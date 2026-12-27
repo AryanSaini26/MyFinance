@@ -43,7 +43,7 @@ def receipt_loading(browser, fail):
         assert p.locator('#trades .row').count()==27 and not p.is_visible('#more')
         p.locator('#trades summary').last.click()
         p.get_by_text("Size not recorded").wait_for()
-        p.get_by_text("Unavailable",exact=True).wait_for()
+        p.get_by_text("Unavailable",exact=True).first.wait_for()
     p.close()
 
 with sync_playwright() as pw:
@@ -92,7 +92,7 @@ with sync_playwright() as pw:
         p.get_by_text('Why this fill?',exact=True).first.click()
         receipt.wait_for()
         sale = receipt.inner_text()
-        assert 'Market order' in sale and 'Bid size' in sale and 'review price is unavailable' in sale
+        assert 'Market order' in sale and 'Bid size' in sale and '0.5% price limit' in sale and 'Review book' in sale and 'Spread' in sale and 'Conditions met' in sale
         assert '$455.00 − $0.23 = $454.77' in sale and '$9,089.54 → $9,544.31' in sale
         assert '$454.77 − $455.23 average cost = -$0.46' in sale
         assert receipt.evaluate("el => [el, ...el.querySelectorAll('*')].every(n => n.scrollWidth <= n.clientWidth + 1)")
@@ -151,4 +151,3 @@ with sync_playwright() as pw:
         p.close()
         print(w,'passed',flush=True)
     b.close()
-

@@ -1,0 +1,41 @@
+name: Private backend restart
+on:
+  pull_request:
+    paths:
+      [
+        "deploy/private/**",
+        "services/sync/**",
+        "database/migrations/**",
+        "Dockerfile",
+        ".github/workflows/private.yml",
+      ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  restart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Verify isolated service, durable state and two clean starts
+        run: |
+          set -euo pipefail
+          docker build -t private-test .
+          docker volume create fixture
+          for n in 1 2; do
+            docker run --name "backend$n" --memory=480m --network none -v fixture:/data -d private-test
+            for i in {1..60}; do
+              if docker logs "backend$n" 2>&1 | grep -q 'Private mock verified'; then break; fi
+              if [[ $(docker inspect -f '{{.State.Running}}' "backend$n") != true ]]; then break; fi
+              sleep 1
+            done
+            docker logs "backend$n"
+            docker exec "backend$n" bash /opt/private/verify.sh
+            current=$(docker exec "backend$n" gosu mfapp psql -Atc 'SELECT min(created_at) FROM transactions')
+            test -n "$current"
+            if [[ "$n" == 2 ]]; then test "$prior" = "$current"; fi
+            prior="$current"
+            docker stop -t 20 "backend$n"
+          done

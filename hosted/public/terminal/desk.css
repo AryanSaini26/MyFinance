@@ -727,6 +727,10 @@ h2 span {
   text-align: right;
   border-top: 1px solid color-mix(in srgb, var(--line) 56%, transparent);
 }
+/* Keep the hit target independent of changing prices and sparkline nodes. */
+#watch button > * {
+  pointer-events: none;
+}
 #watch button strong {
   font-size: 12px;
   font-weight: 580;

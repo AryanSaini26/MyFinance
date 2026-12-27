@@ -2,6 +2,7 @@ import { count } from "./signals.mjs";
 import {
   project,
   nextPayday,
+  weeklyLimit,
   example,
   sampleMonth,
   dateAt,
@@ -168,17 +169,17 @@ const fmtHero = (n) => {
 
 export function forecastView(
   root,
-  { state, month, sample = false, late = false, compact = false },
+  { state, month, sample = false, trial, late = false, compact = false },
 ) {
   const m = sample ? sampleMonth : month,
-    schedule = sample ? example : state.months[m].flow;
+    schedule = sample ? { ...example, weekly: trial?.weekly ?? example.weekly } : state.months[m].flow;
   const plans = sample ? {} : state.months;
   const start = m + "-01";
   if (sample) count("sample");
-  let delay = late ? 7 : 0,
-    horizon = 30,
-    extra = 0,
-    extraDate = start;
+  let delay = trial?.delay ?? (late ? 7 : 0),
+    horizon = trial?.horizon ?? 30,
+    extra = trial?.extra ?? 0,
+    extraDate = trial?.extraDate ?? start;
   const read = (id) => root.querySelector("#" + id);
   root.innerHTML = `${compact ? "" : '<div class="flow-over"><section class="vista" id="vista" aria-label="Projected balance"></section><section id="cf-summary" aria-label="Forecast summary"></section></div>'}
   <section class="flow-wrap" aria-label="Cash flow forecast">
@@ -186,30 +187,64 @@ export function forecastView(
       <div class="flow-top"><h2>Cash forecast</h2>
       <div class="seg" aria-label="Forecast length" role="group">${[30, 60, 90].map((n) => `<button data-span="${n}" aria-label="${n} days">${n}D</button>`).join("")}</div></div>
       <div id="cashReadout" aria-live="polite"></div>
+      ${trial ? '<div id="repair" hidden><span></span><button type="button" id="tryLimit"></button></div>' : ""}
       <div id="cashPlot"></div>
       <div class="day-inspect"><input type="range" id="inspectDay" name="inspectDay" aria-label="Inspect daily closing cash" min="0" step="1"><output id="dailyValue" for="inspectDay"></output></div>
-      <div class="what-if"><span class="test-pay" ${schedule.pay ? "" : "hidden"}>Payday</span><div class="seg" ${schedule.pay ? "" : "hidden"}><button id="onTime">On time</button><button id="latePay">7 days late</button></div>
+      <div class="what-if"><span class="test-pay" ${schedule.pay ? "" : "hidden"}>Payday</span><div class="seg" role="group" aria-label="Payday timing" ${schedule.pay ? "" : "hidden"}><button id="onTime"><span class="pay-prefix">Pay on time</span><span class="pay-normal">On time</span></button><button id="latePay">7 days late</button></div>
       <button id="extraCost" aria-expanded="false">${glyph("plus")}Extra cost</button></div>
       ${schedule.transfer ? '<label>Savings transfers<select id="fundingMode"><option value="planned">As scheduled</option><option value="skip">Skip if short</option></select></label>' : ""}
       <form id="costForm" hidden><label>Extra cost · CAD<input type="number" min="0.01" max="10000000" required step=".01" inputmode="decimal" name="surprise" value="250"></label>
       <label>Expense date<input type="date" name="when" required min="${start}" value="${start}"></label><button>Compare</button><button type="button" id="undoExtra">Clear cost</button></form>
       <p class="flow-note" id="delta"></p>
     </div>
-    <div class="flow-side"><div class="line"><h2>Cash movements</h2><span class="currency">CAD</span></div><div id="timeline"></div>
+    <div class="flow-side"><div class="line"><h2>Cash movements</h2>${trial ? '<a href="#activity/sample">View all</a>' : '<span class="currency">CAD</span>'}</div><div id="timeline"></div>
     <p class="flow-note" id="untilPay" aria-live="polite"></p>
     <details id="cf-more"><summary aria-describedby="untilPay">Full calendar</summary><div id="allDays" tabindex="0" role="region" aria-label="Daily forecast"></div></details>
     </div></section>
     ${compact ? '<div class="cf-summary" id="cf-summary"></div>' : ""}
     <div class="flow-foot"><span>${sample ? "Fictional plan." : "Recorded items from other months are included."} Payments precede same-day deposits. Scenario changes are temporary.</span>
     ${compact ? "" : `<a href="#budget/${month}${sample ? "" : "/schedule"}">${sample ? "Create a plan" : "Edit cash calendar"}</a>`}</div>`;
+  if (trial) {
+    read("cashReadout").before(root.querySelector(".what-if"), read("costForm"));
+    read("costForm").elements.when.value = extraDate;
+    if (extra) {
+      read("costForm").elements.surprise.value = extra / 100;
+      read("costForm").hidden = false;
+      read("extraCost").setAttribute("aria-expanded", true);
+    }
+  }
   function render() {
-    const original = project(m, schedule, plans, horizon);
+    const original = project(m, trial ? example : schedule, plans, horizon);
     const skipIfShort = read("fundingMode")?.value === "skip";
-    const compare = delay || extra || skipIfShort;
+    const compare = delay || extra || skipIfShort || (trial && schedule.weekly !== example.weekly);
     const r = compare
       ? project(m, schedule, plans, horizon, delay, extra, extraDate, { skipIfShort })
       : original;
     const low = r.low;
+    if (trial) {
+      Object.assign(trial, {delay, horizon, extra, extraDate, weekly: schedule.weekly});
+      const box = read("repair"), apply = read("tryLimit");
+      const limit = weeklyLimit(r, schedule.weekly);
+      const undo = trial.prior != null;
+      box.hidden = !r.gap && !undo;
+      apply.hidden = limit === null && !undo;
+      box.firstChild.textContent = undo
+        ? `Testing ${short(schedule.weekly)}/week instead of ${short(trial.prior)}.`
+        : limit === null ? "Even zero weekly spending leaves a shortfall."
+        : `Cut ${short(schedule.weekly - limit)} per week to keep all ${horizon} days at or above zero.`;
+      apply.textContent = undo ? "Undo change" : limit === null ? "" : `Try ${short(limit)}/week`;
+      apply.onclick = () => {
+        if (undo) {
+          schedule.weekly = trial.prior;
+          delete trial.prior;
+        } else if (limit !== null) {
+          trial.prior = schedule.weekly;
+          schedule.weekly = limit;
+        }
+        render();
+        if (box.hidden || apply.hidden) read("latePay").focus();
+      };
+    }
     const close = r.days.find(d => d.date === low.date).balance;
     const describe = low.label + " · " + day(low.date) + ". " +
       (close !== low.balance ? "The dot marks the low before deposits. Day close " + short(close) + ". " : "") +
@@ -268,7 +303,7 @@ export function forecastView(
       ? `Original low ${short(original.low.balance)} (dashed). ${delay ? "Paydays shift from " + day(schedule.payday) + " to " + day(dateAt(schedule.payday, delay)) + ". " : ""}${extra ? "Includes " + short(extra) + " on " + day(extraDate) + "." : ""}`
       : `Opening cash ${short(schedule.opening)} · First pay ${schedule.pay ? day(schedule.payday) : "unscheduled"} · Daily closing balances`;
     const row = (e,i) =>
-      `<div class="cash-row"><i class="round ${categories[e.label]||"other"}">${glyph(categories[e.label]||"receipt-text")}</i><div><b>${e.label}</b><span>${day(e.date)}</span></div><strong class="${i && e.amount > 0 ? "gain" : ""}">${i && e.amount > 0 ? "+" : ""}${cents(e.amount)}</strong></div>`;
+      `<div class="cash-row"><i class="round ${categories[e.label]||"other"}">${glyph(categories[e.label]||"receipt-text")}</i><div><b>${e.label}</b><span>${day(e.date)}</span></div><strong class="${i && e.amount > 0 ? "gain" : ""}">${i && e.amount > 0 ? "+" : ""}${trial ? short(e.amount) : cents(e.amount)}</strong></div>`;
     const items = [
       { date: start, label: "Opening cash", amount: schedule.opening },
       ...r.events,
@@ -311,7 +346,7 @@ export function forecastView(
       ["Income", r.income],
       ["Outflows", r.out],
       ["Closing cash", r.balance],
-      [r.unfunded.length ? "Savings if funded" : "Savings", r.savings],
+      trial ? ["Low · " + day(low.date), low.balance] : [r.unfunded.length ? "Savings if funded" : "Savings", r.savings],
     ];
     const change = r.balance - r.opening;
     if (!compact) {
@@ -322,6 +357,7 @@ export function forecastView(
         <span class="date-window">${glyph("calendar-days")} ${day(start)} – ${day(r.days.at(-1).date)}, ${r.days.at(-1).date.slice(0,4)}</span>`;
     }
     const marks = ["briefcase-business","receipt-text","wallet","piggy-bank"];
+    if (trial) marks[3] = "calendar-days";
     read("cf-summary").innerHTML =
       summary.map(([key,value],index) => compact
         ? `<div><span>${key}</span><strong>${short(value)}</strong></div>`
@@ -331,6 +367,7 @@ export function forecastView(
       (schedule.target
         ? `<p>Goal of ${short(schedule.target)} · ${r.reached ? "Projected by " + day(r.reached) : r.unfunded.length ? "Conditional on funding" : short(schedule.target - r.savings) + " remaining at day " + horizon}${r.gap ? " · Resolve the cash shortfall first." : ""}</p>`
         : "");
+    if (trial) read("cf-summary").lastElementChild.querySelector("strong").classList.toggle("loss", !!r.gap);
     for (const btn of root.querySelectorAll("[data-span]"))
       btn.setAttribute("aria-pressed", +btn.dataset.span === horizon);
     read("latePay").setAttribute("aria-pressed", !!delay);

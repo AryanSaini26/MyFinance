@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { apply, blank, portfolio, quote } from "../public/myfinance/ledger.mjs";
 import { pinned, match, skipReason } from "../public/myfinance/orders.mjs";
-import { example, project } from "../public/myfinance/cashflow.mjs";
+import { example, project, weeklyLimit } from "../public/myfinance/cashflow.mjs";
 import {
   performanceData,
   keyOf,
@@ -460,3 +460,27 @@ try {
 console.log(
   "Outlook passed: liquidity, venue, marks, benchmarks, 384 calendars, bill settlement, restore, sweep contention, cancellation, concurrent closes.",
 );
+
+// Verify the prefix bound against an independent exhaustive cents search.
+// Include an opening deficit, expenses before the first weekly debit and
+// a deposit that hides a negative intraday balance by close.
+{
+  const run = (weekly, delay = 7) => project("2027-05", { ...example, weekly }, {}, 30, delay);
+  assert.equal(weeklyLimit(run(14500), 14500), 14000);
+  assert.equal(run(14000).low.balance, 0);
+  assert.equal(run(14001).low.balance, -3);
+  assert.equal(weeklyLimit(run(14500, 0), 14500), 14500);
+  for (const horizon of [30, 60, 90]) {
+    for (let i = 0; i <= 16; i++) {
+      const trial = weekly => project("2027-05", {
+        ...example, weekly, opening: i * 7 - 1, pay: 15, payday: "2027-05-08",
+        rentDay: i % 2 ? 1 : 8, rent: 15, moving: 9,
+      }, {}, horizon, i % 3, i, "2027-05-03");
+      let safe = null;
+      for (let cents = 12; cents >= 0; cents--) {
+        if (!trial(cents).gap) { safe = cents; break; }
+      }
+      assert.equal(weeklyLimit(trial(12), 12), safe);
+    }
+  }
+}

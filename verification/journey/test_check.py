@@ -16,3 +16,15 @@ class ReportTest(unittest.TestCase):
         self.assertIn("1 / 2|26|500|800 / 800|2 (2)", report)
         self.assertIn("1 / 1|27|500|800 / 800|1 (1)", report)
         self.assertIn("0 / 0|1|—", summary(window({}, last, []), last))
+
+    def test_forecast_excludes_legacy_and_unpublished_runs(self):
+        today = date(2026, 12, 20)
+        row = dict(host=next(iter(HOSTS)), stage="complete", market="ok")
+        h = {}
+        for i, item in enumerate([row, dict(row, forecast="awaiting-release"),
+                                  dict(row, forecast="started", stage="forecast-plan"),
+                                  dict(row, forecast="complete", forecast_ms=1732)]):
+            h = window(h, today - timedelta(days=3-i), [item])
+        report = summary(h, today)
+        self.assertIn("|1 / 2|1732|", report)
+        self.assertIn("|0 / 0|—|", report)

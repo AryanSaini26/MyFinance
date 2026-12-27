@@ -1,6 +1,6 @@
 # Synthetic sync pilot
 
-Use one Go replica and a dedicated, disposable PostgreSQL database. No web process, volume, scheduler or bank credentials are needed. Set a hard provider spending limit before enabling recurring work. A sleeping replica can miss checks.
+Use one Go replica and a dedicated, disposable PostgreSQL database. No web process, volume, scheduler or bank credentials are needed. Choose a [capped hosting plan](FREE_HOSTING.md). Idle replicas can sleep. There is no periodic replay or external keep-alive.
 
 ## Deploy
 
@@ -10,9 +10,13 @@ Use one Go replica and a dedicated, disposable PostgreSQL database. No web proce
 
 ## Read the receipt
 
-At startup and every 15 minutes, Go creates a synthetic tenant, delivers the same mock page twice through the normal sync service, verifies the committed cursor and released lease, then deletes the tenant. A successful receipt requires two publications, two distinct transactions, two ledger events and zero duplicate provider IDs. The next run cleans up interrupted fixtures older than an hour.
+At startup and on the first status request after the receipt reaches 15 minutes, Go creates a synthetic tenant, delivers the same mock page twice through the normal sync service, verifies the committed cursor and released lease, then deletes the tenant. A successful receipt requires two publications, two distinct transactions, two ledger events and zero duplicate provider IDs. The next run cleans up interrupted fixtures older than an hour.
 
-`GET /status` reads the latest result from memory. It returns HTTP 503 if verification failed or the result is over 16 minutes old. `p95_ms` is the nearest-rank latency of up to 128 recent successful sync calls on this process, in whole milliseconds. `samples` gives the count. `uptime_seconds` measures process age. This check covers direct replay only. No customer activity, queue health or historical availability can be inferred.
+`GET /status` serves a fresh result from memory. If it is missing or 15 minutes old, concurrent visitors share one check per replica. Verification gets four seconds. Each request waits at most 4.5 seconds so slow cleanup can finish separately. A client disconnect affects only that caller. Startup verification still runs before the service listens, so a cold boot can exceed the public proxy deadline.
+
+A failed check clears the cached receipt and starts a 30-second cooldown. A timeout, a failed check or a request during cooldown returns HTTP 503 without old counts. The next request after cooldown can retry. The public site may separately retain a dated historical sample.
+
+`p95_ms` is the nearest-rank latency of up to 128 recent successful sync calls on this process, in whole milliseconds. `samples` gives the count. `uptime_seconds` measures process age. This check covers direct replay only. No customer activity, queue health or historical availability can be inferred.
 
 ## Recovery
 

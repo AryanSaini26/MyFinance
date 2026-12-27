@@ -82,7 +82,7 @@ const statementRows = `
 FROM accounts a
 LEFT JOIN transactions t ON t.user_id = a.user_id AND t.account_id = a.id
   AND t.date BETWEEN $3::date AND $4::date AND NOT t.pending AND t.removed_at IS NULL
-WHERE a.user_id = $1 AND a.id = $2
+WHERE a.user_id = $1 AND a.id = $2 AND a.active
 GROUP BY a.currency, t.date
 ORDER BY t.date`
 

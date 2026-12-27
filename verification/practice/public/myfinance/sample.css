@@ -1,0 +1,32 @@
+.mf #desk .sample-grid{display:grid;align-items:start;grid-template-columns:minmax(0,1.7fr) minmax(310px,1fr);gap:20px}
+.mf #desk .sample-grid>:is(section,aside){background:var(--panel);border:0;padding:clamp(16px,2vw,28px);box-shadow:var(--mf-shadow-card);border-radius:16px;min-width:0}
+.mf #desk .sample-grid .line{display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap}
+.mf #desk .sample-grid p{font-size:14px;margin:8px 0 20px;line-height:1.5}
+.mf #desk .sample-grid a:not(.cta){color:var(--accent);font-size:14px}
+.mf #desk .sample-result>a{display:inline-block;margin:16px 0 8px}
+.mf #desk .sample-result .cta{margin:0}
+#sampleTotals>strong{display:block;font-size:clamp(30px,3vw,40px);font-weight:560;letter-spacing:-.035em;line-height:1.25;margin-top:4px}
+#sampleTotals>span,#sampleList small,#sampleList .sample-head{color:var(--muted);font-size:14px}
+#sampleTotals>div,#sampleList>div{padding:14px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;line-height:1.4}
+#sampleList small{display:block;margin-top:2px}
+#sampleList b,#sampleTotals b{font-weight:570;overflow-wrap:anywhere;text-align:right}
+.mf #desk #sampleEdit{display:flex;flex-wrap:wrap;gap:14px;align-items:end;background:var(--bg);border-radius:12px;padding:16px;margin:0 0 24px}
+.mf #desk #sampleEdit label{display:grid;gap:8px;flex:1 1 178px;font-size:14px;margin:0;min-width:0}
+.mf #desk #sampleEdit :is(select,input,button){min-height:44px;min-width:0;max-width:100%;margin:0}
+.mf #desk #sampleEdit :is(input,select){width:100%}
+.mf #desk #sampleEdit button{flex:1 1 auto}
+.mf #desk #resetTrial{font-size:14px;margin:0}
+.mf #desk .sample-filters{display:flex;gap:4px;flex-wrap:wrap}
+.mf #desk .sample-filters button[aria-pressed=true]{background:var(--mf-select);color:var(--accent);border-color:transparent}
+#sampleList{margin-top:14px}
+[data-page="activity"] #sampleList>div{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}
+#sampleList .sample-head span+span{text-align:right}
+@media(max-width:800px){
+ .mf #desk .sample-grid{grid-template-columns:1fr;gap:14px}
+ .mf #desk .sample-grid p{margin-bottom:14px}
+}
+@media(max-width:480px){
+ .mf #desk .sample-filters button{font-size:13px;padding:8px 10px}
+ #sampleList>div{font-size:14px;gap:4px}
+ #sampleList small,#sampleList .sample-head{font-size:13px}
+}

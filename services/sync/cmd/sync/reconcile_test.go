@@ -149,6 +149,12 @@ func TestReconcilePostgreSQL(t *testing.T) {
 		t.Fatal("aggregate response included posting evidence")
 	}
 	detailed := strings.Replace(body, `"opening":0`, `"opening":0,"compare_postings":true`, 1)
+	// A disconnect may commit after the web account check but before the
+	// worker reads it. Neither mode should return a now-inactive statement.
+	exec(`UPDATE accounts SET active=false WHERE id='20000000-0000-0000-0000-000000000001'`)
+	query(body, 404)
+	query(detailed, 404)
+	exec(`UPDATE accounts SET active=true WHERE id='20000000-0000-0000-0000-000000000001'`)
 	snapshot := query(detailed, 200)
 	if !slices.Equal(snapshot.Daily, r.Daily) || len(snapshot.PostingVersions) != 3 || len(snapshot.PostingVersions["2024-01-02"]) != 64 {
 		t.Fatal("detailed account snapshot", snapshot)

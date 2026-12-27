@@ -4,9 +4,13 @@
 
 Two grocery purchases can add up to the correct balance even when both amounts are wrong. MyFinance compares statements, keeps a history of review decisions and reopens the affected day when the evidence changes. A private Go service imports transactions into PostgreSQL. The public app uses fictional examples and a browser-local CSV comparison.
 
-**[Try the statement check](https://myfinance.aryansaini.dev/#reconcile)** · [Open the cash forecast](https://myfinance.aryansaini.dev/) · [Inspect the Go query](services/sync/cmd/sync/reconcile.go)
+**[Try the statement check](https://myfinance.aryansaini.dev/#reconcile/split)** · [Open the cash forecast](https://myfinance.aryansaini.dev/) · [Inspect the Go query](services/sync/cmd/sync/reconcile.go)
 
 Choose **Same-day purchases**. Classify the discrepancy, then change the example. The total stays at C$25. The application asks for a new review. No money moves.
+
+**[Try a late paycheque](https://myfinance.aryansaini.dev/#overview)**. Select **7 days late** and compare the smallest cut to weekly spending that covers every payment. Trace the result in Activity, then undo it on Overview. This forecast stays separate from your own plan.
+
+[Two CSV imports, one account](docs/CSV_RETRY.md) shows how reversed rows could deadlock, how the fix handles concurrent retries and where it trades parallelism for consistency. [Hosting limits](docs/FREE_HOSTING.md) explains the public, synthetic and private boundaries.
 
 The [recovery exercise](verification/soak) restores two snapshots and redelivers 24 payments across 12 synthetic tenants without adding a ledger event. A separate [57,600-request experiment](verification/skew/admission) tests whether an account can monopolize the statement queue.
 

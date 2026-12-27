@@ -46,8 +46,46 @@ def receipt_loading(browser, fail):
         p.get_by_text("Unavailable",exact=True).first.wait_for()
     p.close()
 
+def ticket_drafts(browser):
+    """Protect price-only edits. Hidden prices must not prevent order checks."""
+    p=browser.new_page(viewport=dict(width=390,height=844))
+    p.set_default_timeout(8000)
+    p.add_init_script("window.WebSocket=class {constructor(){throw Error()} }")
+    order=dict(id="test",side="buy",symbol="BTC",kind="limit",units=1000,
+               reserve=5003,limit=50000000000,source="Hyperliquid",status="waiting")
+    saved=dict(revision="first",state=dict(months={},fills=[],orders=[order]))
+    def fixture(route):
+        req=route.request
+        if req.url.endswith("/api/practice/session"):
+            return route.fulfill(json={"signedIn":True})
+        if req.url.endswith("/api/practice/replay"):
+            return route.fulfill(json={"revision":None,"state":None})
+        if not req.url.endswith("/api/practice/account"):
+            return serve(route)
+        if req.method=="GET":
+            return route.fulfill(json=saved)
+        assert req.post_data_json["type"]=="check"
+        return route.fulfill(status=412,json={})
+    p.route("**/*",fixture)
+    p.goto(base+"/myfinance/#markets")
+    p.select_option("#orderType","limit")
+    p.fill("#limitPx","87000")
+    p.evaluate("new BroadcastChannel('mf-practice').postMessage('changed')")
+    p.get_by_text("Another tab saved changes.",exact=False).wait_for()
+    assert p.input_value("#limitPx")=="87000"
+    p.select_option("#orderType","stop")
+    p.fill("#stopPx","92000")
+    saved["revision"]="newer"
+    p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    p.get_by_text("Your account changed on another device.",exact=False).wait_for()
+    assert p.input_value("#stopPx")=="92000"
+    with p.expect_request(lambda r:r.method=="POST" and r.url.endswith("/api/practice/account")):
+        p.select_option("#orderType","market")
+    p.close()
+
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
+    ticket_drafts(b)
     for fail in (True, False):
         receipt_loading(b, fail)
     for w in [320,390,768,1440]:
@@ -67,6 +105,10 @@ with sync_playwright() as pw:
         def fill(k,s):p.locator('#'+k).fill(s)
         p.select_option('#orderType','stop-limit')
         fill('stopPx','92000');fill('limitPx','92001');fill('qty','0.01')
+        fill('limitPx','99.1234567')
+        assert p.is_disabled('#reviewOrder') and 'decimal' in p.inner_text('#orderHint')
+        fill('limitPx','92001')
+        assert p.is_enabled('#reviewOrder')
         verify('ticket')
         click('reviewOrder');click('confirm')
         p.locator('#resting [data-drop]').wait_for()

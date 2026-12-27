@@ -70,6 +70,10 @@ def workspace(browser, width):
     assert "1 expense" in p.inner_text("#activityTotal")
     p.select_option("#activityKind", index=2)
     assert "0 expenses" in p.inner_text("#activityTotal")
+    assert p.locator("[data-adjust=expense]:visible").count() == 0
+    p.get_by_text("No expenses in this category.",exact=True).wait_for()
+    p.select_option("#activityKind",index=0)
+    assert p.locator("[data-adjust=expense]:visible").count()==1
     p.click("#overview")
     assert "1,600.00" in p.inner_text("#weekReview")
     p.click("#weekReview .review-line a")

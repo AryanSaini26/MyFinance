@@ -1,5 +1,4 @@
 import { setupNavigation, syncNavigation, strategyRoute, reviewMonth, showExample } from "./navigation.mjs";
-import { mountScenario } from "./scenario.mjs";
 import { attachRange, detachRange } from "../terminal/range-measure.mjs";
 import { count as countVisit } from "./signals.mjs";
 import { strategyChoices } from "./strategies.mjs?v=33";
@@ -30,7 +29,6 @@ import {
   stockPanel,
   unavailableMarket,
   classicPanel,
-  statusPanel,
   pendingOrders,
 } from "./panels.mjs?v=30";
 import { planTools } from "./plans.mjs?v=35";
@@ -233,6 +231,18 @@ export function mountDesk({ ask, expire }) {
     typeof BroadcastChannel !== "undefined"
       ? new BroadcastChannel("mf-practice")
       : null;
+  // A price alone can be a draft. Switching order types keeps the old
+  // inputs in the DOM, but hidden fields must not pause checks indefinitely.
+  function editing() {
+    const kind = $("orderType")?.value || "";
+    const entered = (id) => {
+      const field = $(id);
+      return field && (field.value !== "" || field.validity.badInput);
+    };
+    return dirty || $("modal").open || entered("qty") || $("thesis")?.value ||
+      (kind.includes("limit") && entered("limitPx")) ||
+      (kind.includes("stop") && entered("stopPx"));
+  }
   function status(msg = "") {
     if ($("panel")) {
       $("panel").inert = locked;
@@ -533,12 +543,7 @@ export function mountDesk({ ask, expire }) {
       } else if (signed) {
         if (locked) pending = true;
         else if ($("reviewChanges")) return;
-        else if (
-          dirty ||
-          $("modal").open ||
-          $("qty")?.value ||
-          $("thesis")?.value
-        )
+        else if (editing())
           status("Another tab saved changes. Refresh before continuing.");
         else session(true);
       }
@@ -658,6 +663,13 @@ export function mountDesk({ ask, expire }) {
         ? '<button id="refresh">Refresh</button>'
         : '<button id="connect">Sign in to save</button>') +
       '</div></div><p id="feedback" role="status" hidden></p><div id="panel"></div>';
+    if (page === "overview") {
+      const action = document.createElement("a");
+      action.href = "#budget/" + month;
+      action.className = "cta plan-action";
+      action.innerHTML = '<svg class="mf-icon" aria-hidden="true"><use href="#i-calendar-days"/></svg>Monthly plan';
+      $("desk").querySelector(".syncbox").append(action);
+    }
     if ($("refresh"))
       $("refresh").onclick = () =>
         dirty
@@ -680,7 +692,18 @@ export function mountDesk({ ask, expire }) {
         if (root.isConnected) root.textContent = "Statement check could not load. Reopen it to try again.";
       });
     } else if (page === "status") {
-      statusPanel();
+      const panel = $("panel");
+      const controller = new AbortController();
+      stop = () => controller.abort();
+      panel.textContent = "Loading service health…";
+      import("./health-panel.mjs").then(({statusPanel})=>{
+        if(!controller.signal.aborted && panel.isConnected) {
+          panel.replaceChildren();
+          return statusPanel(controller.signal);
+        }
+      }).catch(()=>{
+        if (panel.isConnected) panel.textContent = "Health checks could not load. Try again later.";
+      });
     } else if (page === "payday" || page === "household") {
       showExample($("panel"),page,month);
     } else if (!locked && !failed) {
@@ -694,6 +717,10 @@ export function mountDesk({ ask, expire }) {
         const recent = state.months[month] ? month : selectedMonth ? null : saved[0] || plans[0];
         const active = recent && state.months[recent]?.flow ? recent : null;
         const sample = !active || location.hash === "#overview/sample";
+        const demo = sample && (!recent || location.hash === "#overview/sample");
+        const context = $("desk").querySelector(".mast small");
+        context.textContent = demo ? "Sample plan · May 2027" : new Date(recent + "-01T12:00").toLocaleDateString("en-CA", {month:"long",year:"numeric"}) + " · CAD";
+        $("desk").querySelector(".plan-action").href = "#budget/" + (recent || month);
         $("panel").innerHTML = '<div id="outlook"></div><div id="weekReview"></div>';
         if (sample && recent && location.hash !== "#overview/sample") {
           const monthName = new Date(recent + "-01T12:00").toLocaleDateString(
@@ -783,13 +810,6 @@ export function mountDesk({ ask, expire }) {
       running = false,
       index = 0;
     const before = stop;
-    const editing = () =>
-      $("modal").open ||
-      dirty ||
-      $("qty")?.value ||
-      $("thesis")?.value ||
-      $("limitPx")?.value ||
-      $("stopPx")?.value;
     const cycle = async () => {
       if (ended || running || locked || failed || document.hidden || editing())
         return;
@@ -1080,6 +1100,11 @@ export function mountDesk({ ask, expire }) {
         : !ok
           ? "Enter up to 6 decimal places."
           : "";
+      const validThreshold = key =>
+        $(key).validity.valid && Number.isSafeInteger(readPx(key)) && readPx(key) > 0;
+      if (!message && ((useLimit && !validThreshold("limitPx")) ||
+                       (useStop && !validThreshold("stopPx"))))
+        message = "Use a positive price with up to 6 decimal places.";
       if (!message)
         try {
           apply(state, order, q);
@@ -1131,6 +1156,10 @@ export function mountDesk({ ask, expire }) {
       const o = ticket(),
         q = current;
       if ($("reviewOrder").disabled) return;
+      const reviewAgain = () => {
+        if (fresh(current)) $("reviewOrder").click();
+        else status("Waiting for a fresh quote. Review the order again when prices resume.");
+      };
       if (o.type === "submit") {
         const info =
           styles[o.kind] +
@@ -1148,53 +1177,14 @@ export function mountDesk({ ask, expire }) {
             ? ". Saved orders can fill while you’re away, even after sign-out. Background checks are periodic and may miss price changes."
             : ". Leave Markets or History open for guest orders.") +
           " Expires in 24 hours. Stop prices are not guaranteed.";
-        return ask("Place paper order?", info, "Place order", async () => {
-          let latest = current;
-          if (!fresh(latest)) {
-            try {
-              const r = await fetch(
-                "/api/markets/" +
-                  o.symbol +
-                  "/book?venue=" +
-                  encodeURIComponent(o.source),
-                {
-                  credentials: "omit",
-                  cache: "no-store",
-                  signal: AbortSignal.timeout(9500),
-                },
-              );
-              if (!r.ok) throw Error();
-              latest = await r.json();
-            } catch {
-              return status(
-                "No fresh quote. Review the order again when prices resume.",
-              );
-            }
-            if (
-              !fresh(latest) ||
-              latest.source !== o.source ||
-              symbol !== o.symbol ||
-              page !== "markets"
-            )
-              return status("The quote changed. Review the order again.");
-          }
-          return commit(o, "Order placed. Review open orders below.", latest);
+        ask("Place paper order?", info, "Place order", () => {
+          if (!fresh(q)) return reviewAgain();
+          if (!fresh(current) || current.source !== o.source ||
+              symbol !== o.symbol || page !== "markets")
+            return status("The quote changed. Review the order again.");
+          return commit(o, "Order placed. Review open orders below.", current);
         });
-      }
-      const updateClock = () => {
-        const seconds = Math.max(
-          0,
-          Math.ceil((q.at + 12000 - Date.now()) / 1000),
-        );
-        put(
-          "clock",
-          seconds
-            ? "Quote expires in " + seconds + "s"
-            : "Quote expired. Review the latest price before confirming.",
-        );
-        put("confirm", seconds ? "Confirm " + o.side : "Refresh quote");
-      };
-      ask(
+      } else ask(
         "Confirm paper " + side + "?",
         units(o.units) +
           " " +
@@ -1210,14 +1200,7 @@ export function mountDesk({ ask, expire }) {
           " including fees. Up to 0.5% price change. No real money moves.",
         "Confirm " + side,
         () => {
-          if (!fresh(q)) {
-            if (fresh(current)) $("reviewOrder").click();
-            else
-              status(
-                "Waiting for a fresh quote. Review the order again when prices resume.",
-              );
-            return;
-          }
+          if (!fresh(q)) return reviewAgain();
           return commit(
             o,
             "Paper " + o.side + " filled. See History for the final price.",
@@ -1225,6 +1208,19 @@ export function mountDesk({ ask, expire }) {
           );
         },
       );
+      const updateClock = () => {
+        const seconds = Math.max(
+          0,
+          Math.ceil((q.at + 12000 - Date.now()) / 1000),
+        );
+        put(
+          "clock",
+          seconds
+            ? "Quote expires in " + seconds + "s"
+            : "Quote expired. Review the latest price before confirming.",
+        );
+        put("confirm", seconds ? (o.type === "submit" ? "Place order" : "Confirm " + o.side) : "Refresh quote");
+      };
       const clock = document.createElement("p");
       clock.id = "clock";
       $("gis").replaceChildren(clock);
@@ -1657,7 +1653,14 @@ export function mountDesk({ ask, expire }) {
       };
     }
     if (page === "activity" && !plan) {
-      $("panel").innerHTML = '<section class="sheet start-activity"><h2>Start with a monthly plan</h2><p>Create the month first to record expenses' + (signed ? '.' : ' or compare your statement in this tab.') + '</p><a class="cta" href="#budget/' + month + '">Set up ' + monthText + '</a><div id="monthChoices"></div></section>';
+      $("panel").innerHTML = `<div class="activity-welcome"><section class="sheet start-activity">
+        <i class="round briefcase-business"><svg class="mf-icon" aria-hidden="true"><use href="#i-wallet"/></svg></i>
+        <h2>Record your first expense</h2><p>Set a monthly plan to see each expense against its category limit and remaining cash.</p>
+        <a class="cta" href="#budget/${month}">Set up ${monthText}</a><div id="monthChoices"></div></section>
+        <section class="sheet start-activity">
+        <i class="round"><svg class="mf-icon" aria-hidden="true"><use href="#i-receipt-text"/></svg></i>
+        <h2>Check a statement</h2><p>Compare two local files or find the missing transfer in a sample. You can start without a budget.</p>
+        <a class="check-link" href="#reconcile">Open statement check</a></section></div>`;
       for (const m of list) {
         const a = document.createElement("a");
         a.href = "#activity/" + m;
@@ -1675,7 +1678,13 @@ export function mountDesk({ ask, expire }) {
       const grid = $("panel").querySelector(".budgetgrid");
       grid.after($("panel").querySelector(".new-month"),scenario,forecast);
     }
-    mountScenario(scenario,month,plan,state.months,!signed);
+    if (page !== "activity") {
+      import("./scenario.mjs").then(({mountScenario})=>{
+        if (scenario.isConnected) mountScenario(scenario,month,plan,state.months,!signed);
+      }).catch(()=>{
+        scenario.textContent = "The optional comparison could not load. Your month is still available.";
+      });
+    }
     if (plan?.flow) forecastView(forecast, { state, month, compact: true });
     else {
       forecast.innerHTML =
@@ -1769,7 +1778,10 @@ export function mountDesk({ ask, expire }) {
       preview.querySelector("h2").textContent = "Month preview";
       const title = document.createElement("strong");
       title.id = "allocationAmount";
-      preview.querySelector("h2").after(title, bar);
+      const ring = document.createElement("div");
+      ring.className = "allocation-circle";
+      ring.append(title);
+      preview.querySelector("h2").after(ring, bar);
       preview.querySelector(".caption").textContent =
         "After you save, reserve bills here and record expenses against your limits. Practice trades use separate USD funds.";
       $("budgetCSV").closest(".bar").hidden = true;
@@ -1812,6 +1824,12 @@ export function mountDesk({ ask, expire }) {
         ["Buffer", Math.max(0, left), "#c7acf8"],
       ];
       const total = Math.max(1, earnings, saving + assigned);
+      if (!plan) {
+        const one = assigned / total * 100, two = (assigned+saving) / total * 100;
+        $("allocationAmount").parentElement.style.background = earnings || assigned || saving
+          ? `conic-gradient(#8dbbff ${one}%, var(--accent) 0 ${two}%, #c7acf8 0)`
+          : "var(--line)";
+      }
       bar.querySelector(".allocation-track").innerHTML = parts
         .map(
           ([, value, hue]) =>
@@ -1821,7 +1839,7 @@ export function mountDesk({ ask, expire }) {
       bar.querySelector(".allocation-key").innerHTML = parts
         .map(
           ([label, value, hue]) =>
-            `<b style="--hue:${hue}">${label} ${money(value)}</b>`,
+            `<b style="--hue:${hue}">${label} <span>${money(value)}</span></b>`,
         )
         .join("");
       put(
@@ -1888,22 +1906,43 @@ export function mountDesk({ ask, expire }) {
       const panel = $("panel"), form = $("add").parentElement;
       const rows = $("budgetCSV").closest(".bar").nextElementSibling;
       const statement = panel.querySelector(".statement");
+      const dataRows = Array.from(rows.querySelectorAll(".row"));
       const filters = document.createElement("div");
       filters.className = "activity-filter";
       filters.innerHTML = '<label>Filter expenses<select id="activityKind"><option value="">All categories</option>' +
         kinds.map((k,i) => '<option value="' + i + '">' + k + '</option>').join("") +
         '</select></label><output id="activityTotal"></output>';
+      const empty = document.createElement("p");
+      empty.textContent = "No expenses in this category.";
+      rows.append(empty);
+      const bars = document.createElement("div");
+      bars.className = "activity-mix";
+      bars.setAttribute("role","group");
+      bars.setAttribute("aria-label","Filter recorded expenses by category");
+      const totals = kinds.map((_,i)=>expenses.filter(e=>e.kind===i).reduce((sum,e)=>sum+e.amount,0));
+      const sumAll = totals.reduce((sum,n)=>sum+n,0);
+      if (sumAll) {
+        bars.innerHTML = kinds.map((kind,i)=>totals[i] ? `<button data-category="${i}" type="button">
+          <span>${kind}</span><b>${money(totals[i])}</b><i><i style="width:${totals[i]/sumAll*100}%"></i></i></button>`:"").join("");
+
+        for(const b of bars.children) b.onclick=()=>{
+          $("activityKind").value=b.getAttribute("aria-pressed")==="true" ? "" : b.dataset.category;
+          showRows();
+        };
+      }
       const showRows = () => {
         let n=0, sum=0;
         const choice = $("activityKind").value;
+        for (const b of bars.children) b.setAttribute("aria-pressed",String(b.dataset.category===choice));
         [...expenses].reverse().sort((a,b)=>b.day.localeCompare(a.day)).forEach((e,i) => {
           const show = choice === "" || Number(choice) === e.kind;
-          rows.children[i].hidden = !show;
+          dataRows[i].hidden = !show;
           if (show) { n++; sum += e.amount; }
         });
+        empty.hidden = !expenses.length || n > 0;
         $("activityTotal").textContent = n + (n === 1 ? " expense" : " expenses") + " · C" + money(sum);
       };
-      rows.before(filters);
+      rows.before(filters,bars);
       $("activityKind").onchange = showRows;
       showRows();
       $("panel").querySelector(".balance-card").hidden = true;
@@ -1933,7 +1972,7 @@ export function mountDesk({ ask, expire }) {
         result.revision === prior
       )
         return;
-      if (dirty || $("modal").open || $("qty")?.value || $("thesis")?.value) {
+      if (editing()) {
         status(
           "Your account changed on another device. Refresh before continuing.",
         );

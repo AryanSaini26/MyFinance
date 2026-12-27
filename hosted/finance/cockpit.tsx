@@ -96,7 +96,7 @@ export function Dashboard({
   calendar: Timeline;
 }) {
   const showing = view === "Activity";
-  const [help, guide] = useState(true);
+  const [help, guide] = useState(false);
   const cash = attempt(() => timeline(calendar)),
     income = Number(p.takeHome),
     surplus = income - Number(p.expenses),

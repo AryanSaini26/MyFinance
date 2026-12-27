@@ -172,7 +172,7 @@ function GoalWorkspace({ currency }: { currency: string }) {
         <Heading size="lg" mb="2">
           Savings goals &amp; planning
         </Heading>
-        <Text color="secondaryGray.600">
+        <Text color="var(--mf-muted)">
           Set a target, record money you have earmarked, and test whether one
           shared monthly surplus can fund your goals. Allocations are planning
           records only, not bank transfers or verified balances.
@@ -314,7 +314,7 @@ function GoalWorkspace({ currency }: { currency: string }) {
         <Heading size="md" mb="2">
           What-if forecast
         </Heading>
-        <Text color="secondaryGray.600" mb="4">
+        <Text color="var(--mf-muted)" mb="4">
           Choose a full-month scenario in {currency}. Your monthly income minus
           expenses funds goals in earliest-deadline order. No interest, FX
           assumptions or automatic transfers.

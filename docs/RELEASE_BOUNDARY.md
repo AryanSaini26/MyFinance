@@ -30,6 +30,4 @@ For database recovery, run [the cross-runner drill](https://github.com/AryanSain
 
 ## Five-person usability study
 
-Pending. Run individual 15-minute sessions with five people who check statements. Ask permission for anonymous notes. Use only the built-in examples. No recordings, contact details or real statements. Do not coach before scoring. Ask each person to investigate the C$50 gap, explain whether the two same-day grocery files agree and restore a sample budget after posting expenses. Then ask them to undo the first of two decisions and explain what changed.
-
-Record unaided, assisted or unsuccessful outcomes and the first wrong inference. The ledger has a May 5 debit missing from the example statement. C$5 plus C$20 differs from two C$12.50 purchases. The three sample expenses move the available amount from C$2,900 to C$2,870 and undo restores it. Undo on one day preserves the other decision. A confident false match requires revising the explanation and repeating the task. No participant results have been collected here.
+**Prepared. No participant results have been collected.** The [moderator guide and offline observation sheet generator](../verification/field) cover the missing transfer, same-day purchases, a sample expense import, per-date undo and a revised statement with an unchanged total. Use only fictional guest examples with permission for anonymous notes. A confident false match requires revising the explanation and repeating the task on a new build. Automated interface tests provide separate evidence.

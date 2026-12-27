@@ -147,7 +147,11 @@ export function Plot({
   const y = (v: number) =>
     high === low ? 50 : 94 - (88 * (v - low)) / (high - low);
   const at = Math.min(n, focus ?? n);
-  const colors = ["#71ebc0", "#b6a5ff", "#edb571"];
+  const colors = [
+    "var(--chart-base, #71ebc0)",
+    "var(--chart-compare, #b6a5ff)",
+    "var(--chart-third, #edb571)",
+  ];
   return (
     <div className="mx-plot">
       <div className="mx-row">
@@ -173,15 +177,15 @@ export function Plot({
       >
         <defs>
           <linearGradient id={id} x2="0" y2="1">
-            <stop stopColor="#60e6ba" stopOpacity=".23" />
-            <stop offset="1" stopColor="#60e6ba" stopOpacity="0" />
+            <stop stopColor={colors[0]} stopOpacity=".23" />
+            <stop offset="1" stopColor={colors[0]} stopOpacity="0" />
           </linearGradient>
         </defs>
         {[6, 28, 50, 72, 94].map((h) => (
           <path
             key={h}
             d={"M0 " + h + "H100"}
-            stroke="#30414d"
+            stroke="var(--mx-line, #30414d)"
             vectorEffect="non-scaling-stroke"
           />
         ))}
@@ -205,7 +209,7 @@ export function Plot({
         })}
         <path
           d={"M" + (100 * at) / (n || 1) + " 0V100"}
-          stroke="#bed6e3"
+          stroke="var(--mx-dim, #bed6e3)"
           vectorEffect="non-scaling-stroke"
         />
       </svg>

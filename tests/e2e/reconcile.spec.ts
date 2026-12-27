@@ -92,3 +92,80 @@ test("a local statement exposes offsetting ledger errors without sending the CSV
   await expect(result).toHaveCount(0);
   expect(bodies.join("")).not.toMatch(/local-private-marker|never-upload-file/);
 });
+
+test("same-day changes reopen the review, while reorder, checkpoints and closing edits preserve independent work", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  const post = async (path: string, data: unknown) => {
+    const response = await page.request.post("/api/" + path, {
+      headers: { Origin: "http://localhost:3000" },
+      data,
+    });
+    expect(response.ok()).toBeTruthy();
+  };
+  await post("auth/register", {
+    email: crypto.randomUUID() + "@example.test",
+    password: "disposable sandbox test",
+  });
+  const [{ id: accountId }] = await (
+    await page.request.get("/api/accounts")
+  ).json();
+  for (const [date, amount] of [
+    ["2024-02-27", "200.00"],
+    ["2024-02-28", "-12.50"],
+    ["2024-02-28", "-12.50"],
+  ]) {
+    await post("transactions", {
+      accountId,
+      date,
+      amount,
+      description: "Fixture",
+    });
+  }
+  await page.goto("/dashboard/transactions");
+  await page.locator("#account-check-account").selectOption(accountId);
+  const state = page.locator("#review-state"),
+    result = page.locator("#account-check-result");
+  async function compare(
+    a: number,
+    b: number,
+    close = 1200 - a - b,
+    balance = 1200,
+  ) {
+    const csv = [
+      "Date,Amount,Balance",
+      "2024-02-27,200," + balance,
+      "2024-02-28,-" + a + "," + (1200 - a),
+      "2024-02-28,-" + b + "," + (1200 - a - b),
+    ].join("\n");
+    await page.locator("#account-check-file").setInputFiles({
+      name: "example.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(csv),
+    });
+    await expect(page.locator("#account-check-to")).toHaveValue("2024-02-28");
+    await page.locator("#account-check-opening").fill("1000");
+    await page.locator("#account-check-closing").fill(String(close));
+    await page.locator("#account-check-run").click();
+    await expect(result).toHaveAttribute("data-state", "review");
+    await expect(state).toContainText("Revision");
+  }
+  await compare(5, 20);
+  await expect(result).toContainText("Same daily totals, different purchases");
+  await compare(5, 21);
+  await result.getByRole("button", { name: "Posting delay" }).click();
+  await expect(state).toContainText("Posting delay · Revision 1");
+  await compare(21, 5);
+  await expect(state).toContainText("Posting delay · Revision 1");
+  await compare(12, 14);
+  await expect(state).toContainText("Awaiting review · Revision 0");
+  await expect(result).toContainText("Previous evidence · Posting delay");
+  await compare(12.5, 12.5, 1175.01);
+  await expect(result).toContainText("Closing balance");
+  await result.getByRole("button", { name: "Unresolved" }).click();
+  await expect(state).toContainText("Unresolved · Revision 1");
+  await compare(12.5, 12.5, 1175, 1199.99);
+  await expect(result).toContainText("Running balance · 1 mismatch");
+  await expect(state).toContainText("Awaiting review · Revision 0");
+});

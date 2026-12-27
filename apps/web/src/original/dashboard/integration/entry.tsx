@@ -5,8 +5,8 @@ const Dashboard = dynamic(() => import("./workspace"), {
   loading: () => (
     <p
       style={{
-        color: "white",
-        background: "#0b1437",
+        color: "#151e33",
+        background: "#f4f6fa",
         padding: 30,
         minHeight: "100vh",
       }}

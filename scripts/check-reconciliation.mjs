@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import pg from "pg";
 import { parseBank } from "../verification/practice/public/myfinance/bank-file.mjs";
 import { reconcile } from "../verification/practice/public/myfinance/reconciliation.mjs";
@@ -113,6 +113,7 @@ async function compare(db, user, currency) {
       },
       body: JSON.stringify({
         user_id: user,
+        compare_postings: true,
         account_id: account,
         currency,
         from,
@@ -139,6 +140,33 @@ async function compare(db, user, currency) {
       "daily",
     ])
       assert.deepEqual(actual[key], expected[key], label + " " + key);
+    const byDate = new Map();
+    for (const row of expected.trace) {
+      const amounts = byDate.get(row.day) ?? [];
+      amounts.push(row.amount);
+      byDate.set(row.day, amounts);
+    }
+    const versions = Object.fromEntries(
+      [...byDate].map(([date, amounts]) => [
+        date,
+        createHash("sha256")
+          .update(
+            [
+              "postings.v2",
+              account,
+              currency,
+              date,
+              amounts.sort((a, b) => a - b).join(","),
+            ].join("|"),
+          )
+          .digest("hex"),
+      ]),
+    );
+    assert.deepEqual(
+      actual.postingVersions ?? {},
+      versions,
+      label + " posting versions",
+    );
     // Closing equality is narrower than verifying a file's running balances.
     assert.equal(actual.matched, difference === 0, label);
     days += actual.daily.length;

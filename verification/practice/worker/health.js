@@ -92,6 +92,13 @@ export async function health(r, env, revision = null) {
     )
       .bind(bucket - 95)
       .all();
+    // A missing window is distinct from a measured server error. Preserve
+    // partial probes even when an upstream failure stops a run early.
+    const seen = (await env.DB.prepare(
+      "SELECT bucket, COUNT(DISTINCT route) AS n, SUM(failures) AS errors FROM practice_health WHERE bucket BETWEEN ? AND ? AND route IN ('smoke_books','smoke_history','smoke_markets') AND hits>0 GROUP BY bucket",
+    ).bind(bucket-95,bucket).all()).results;
+    const intervals = Array(96).fill(0);
+    for (const s of seen) intervals[s.bucket - bucket + 95] = s.errors ? 3 : s.n === 3 ? 2 : 1;
     return Response.json(
       {
         watch: await watchStatus(env),
@@ -100,9 +107,8 @@ export async function health(r, env, revision = null) {
           const [, route, outcome, cause] = row.route.split(":");
           return { route, outcome, cause, count: row.requests };
         }),
-        coverage: (await env.DB.prepare(
-          "SELECT COUNT(*) AS intervals FROM (SELECT bucket FROM practice_health WHERE bucket BETWEEN ? AND ? AND route IN ('smoke_books','smoke_history','smoke_markets') AND hits>0 GROUP BY bucket HAVING COUNT(DISTINCT route)=3)",
-        ).bind(bucket - 95, bucket).all()).results[0].intervals,
+        intervals,
+        coverage: seen.filter(s=>s.n===3).length,
         revision,
         replayOK: replayCheck(),
         at: Date.now(),

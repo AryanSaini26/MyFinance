@@ -141,3 +141,34 @@ test("an older filter response cannot overwrite the currently selected category"
     release();
   }
 });
+
+test("dashboard respects appearance on reload and exposes each month's cash flow to the keyboard", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto("/signin");
+  await register(page);
+  await add(page, "cash flow example", "dining");
+  await page.getByRole("button", { name: "Use dark mode" }).click();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Use light mode" }),
+  ).toBeVisible();
+  const months = page
+    .getByRole("group", { name: "Compare monthly income and expenses" })
+    .getByRole("button");
+  await expect(months).toHaveCount(6);
+  await expect(months.last()).toHaveAccessibleName(/Expenses .*7\.50/);
+  await expect(months.last()).toHaveAttribute("aria-pressed", "true");
+  await months.last().focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(months.nth(4)).toBeFocused();
+  await expect(months.nth(4)).toHaveAttribute("aria-pressed", "true");
+  await expect(months.last()).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Tab");
+  await expect(months.last()).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Use light mode" }).click();
+  await expect(
+    page.getByRole("button", { name: "Use dark mode" }),
+  ).toBeVisible();
+});

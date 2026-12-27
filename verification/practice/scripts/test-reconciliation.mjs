@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cap, parseBank, rbc } from "../public/myfinance/bank-file.mjs";
+import { accountEvidence, accountScope, cap, parseBank, rbc } from "../public/myfinance/bank-file.mjs";
 import { comparePostings, compareDays, readBalance, reconcile } from "../public/myfinance/reconciliation.mjs";
 
 const read = csv => parseBank(csv).entries;
@@ -181,3 +181,48 @@ assert.deepEqual(split.right, { count: 2, first: -500 });
 assert.equal(comparePostings(twins, postings([-1250]))[0].left.count, 1);
 assert.deepEqual(comparePostings(swapped, postings([-2000, -500])), []);
 assert.throws(() => comparePostings(twins, { ...swapped, currency: "USD" }), /currency/);
+
+// IDs are compared only in the original parser session. Do not attach them to
+// the public entries, report, or any serializable clone of the file.
+function account(id, field="Account ID", type="Chequing") {
+  return read(["Date,Amount," + field + ",Account Type", [a,1,id,type].join(",")].join("\n"));
+}
+const statement = account("000004");
+const same = account("000004","Account Number","CHEQUING");
+const other = account("000005");
+assert.equal(accountScope(statement, same), "same");
+assert.equal(accountScope(statement, other), "different");
+assert.equal(accountScope(statement, account("4")), "different");
+assert.equal(accountScope(statement, account("000004","Account","Savings")), "different");
+assert.equal(accountScope(statement, account("000004","Account")), "unknown");
+assert.equal(accountScope(statement, structuredClone(statement)), "unknown");
+assert.equal(accountScope(statement, read(header+"\n"+a+",1,1")), "unknown");
+for (const id of ["", "xx0004", "****0004", "•••0004", "Unknown", "N/A"]) {
+  assert.equal(accountScope(statement, account(id)), "unknown");
+  assert.equal(await accountEvidence(account(id)), null);
+}
+assert.equal(await accountEvidence(structuredClone(statement)), null);
+const proof = await accountEvidence(statement);
+assert.match(proof, /^[a-f0-9]{64}$/);
+assert.equal(proof, await accountEvidence(same));
+assert.notEqual(proof, await accountEvidence(other));
+assert.notEqual(proof, await accountEvidence(account("000004","Account ID","Savings")));
+assert.doesNotMatch(JSON.stringify([statement, reconcile(statement,"CAD",0,100)]), /000004|chequing/i);
+
+// Test every positive split in cents with one combined debit of C$25.
+const revisions = new Set();
+for (let first = 1; first <= 1250; first++) {
+  const split = postings([-first, first-2500]);
+  const pair = comparePostings(split, twins);
+  assert.equal(pair.length, first === 1250 ? 0 : 1);
+  if (!pair.length) continue;
+  assert.deepEqual(pair[0].amounts, [[[-first,1], [first-2500,1]], [[-1250,2]]]);
+  assert.equal(pair[0].evidence, comparePostings(postings([first-2500,-first]),twins)[0].evidence);
+  revisions.add(pair[0].evidence);
+}
+assert.equal(revisions.size,1249);
+// Matching rows are part of the evidence, even when their contributions cancel.
+const paired = n => comparePostings(postings([-123, n]), postings([-124, n]))[0];
+assert.deepEqual(paired(1).amounts, paired(2).amounts);
+assert.notEqual(paired(1).evidence, paired(2).evidence);
+console.log("Local identity boundaries and 1,249 same-total review revisions passed.");

@@ -39,3 +39,11 @@ If the monitor flags a persistent incident, compare the heartbeat, queue age, fr
 ## Reproduce the UI
 
 The isolated browser tests serve fixtures through Playwright route interception. Run `python scripts/outlook-ui.py` with Python Playwright and Chromium. The release test covers a late paycheque, a surprise cost, a calendar export, an investment reason and a saved reflection across four widths. The public site supplies fonts, its host router and the full classic simulator separately.
+
+## Monitor the sampler
+
+Open [Service health](https://myfinance.aryansaini.dev/#status). Each of the 96 buckets covers 15 minutes, including the current partial window. Three sampled routes count toward coverage even when a route returned an error. The strip highlights observed server errors ahead of partial coverage. Empty buckets have no known outcome. Raw scheduled hits include multiple hosts and retries. They cannot establish the number of unique scheduler invocations.
+
+The scheduled smoke workflow checks both public hosts. A separate read-only job fails when it cannot find a successful browser step in the last 36 hours among the five most recent successful runs on main. Check [the journey](https://github.com/AryanSaini26/MyFinance/actions/workflows/journey.yml) before interpreting an alert. Both rely on GitHub scheduling. A total scheduler outage can delay both checks. An independent monitor can poll the guest root and portfolio entry without waking the Go replay. No third-party account or periodic replay request is required by this release.
+
+A visible status page retries a historical or unavailable receipt once after 16 seconds. Each attempt times out after seven seconds. Navigation and manual refresh cancel the old request and timer. The current revision and time from the public pilot remain separate from the practice deployment. This status check never reads a private ledger.

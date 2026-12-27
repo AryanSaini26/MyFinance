@@ -52,6 +52,11 @@ export async function watchTests(db) {
   await Promise.all(writes);
   const after = await (await probe()).json();
   assert.equal(after.coverage,1);
+  assert.deepEqual(after.intervals, [...Array(94).fill(0),1,2]);
+  db.prepare("UPDATE practice_health SET failures=1 WHERE route='smoke_books'").run();
+  const bad = await (await probe()).json();
+  assert.equal(bad.coverage,1);
+  assert.deepEqual(bad.intervals.slice(-2),[3,3]);
   assert.deepEqual(after.diagnostics,[{route:"markets",cause:"timeout",outcome:"recovered",count:1}]);
   assert.equal(after.routes.filter(r=>r.route.startsWith("diag")).length,0);
   db.exec("ROLLBACK TO histogram; RELEASE histogram");

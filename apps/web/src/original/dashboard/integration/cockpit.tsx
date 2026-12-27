@@ -117,7 +117,7 @@ export function Dashboard({
           </p>
           <button onClick={() => go(1)}>Explore trade-offs →</button>
         </section>
-        <aside>
+        <div className="mx-funding" role="group" aria-label="Target funding">
           <svg
             viewBox="0 0 124 124"
             role="img"
@@ -162,7 +162,7 @@ export function Dashboard({
             <h3>{fmt(r.target)}</h3>
             <p>{fmt(p.invested)} starting balance</p>
           </div>
-        </aside>
+        </div>
       </div>
       <Metrics
         rows={[

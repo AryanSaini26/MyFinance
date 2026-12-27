@@ -2,21 +2,27 @@
 
 [![Build and tests](https://github.com/AryanSaini26/MyFinance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AryanSaini26/MyFinance/actions/workflows/ci.yml)
 
-MyFinance checks whether a bank statement adds up, shows when cash will run short and explains simulated trades. The public workspace uses fictional amounts. A separate Go service ingests and reconciles transactions in PostgreSQL.
+Two grocery purchases can add up to the correct balance even when both amounts are wrong. MyFinance compares statements, keeps a history of review decisions and reopens the affected day when the evidence changes. A private Go service imports transactions into PostgreSQL. The public app uses fictional examples and a browser-local CSV comparison.
 
-[Find a missing C$50 transfer](https://myfinance.aryansaini.dev/#reconcile) · [Open the workspace](https://myfinance.aryansaini.dev/) · [Inspect the Go query](services/sync/cmd/sync/reconcile.go) · [Recompute the benchmark](verification/evidence)
+**[Try the statement check](https://myfinance.aryansaini.dev/#reconcile)** · [Open the cash forecast](https://myfinance.aryansaini.dev/) · [Inspect the Go query](services/sync/cmd/sync/reconcile.go)
+
+Choose **Same-day purchases**. Classify the discrepancy, then change the example. The total stays at C$25. The application asks for a new review. No money moves.
+
+The [recovery exercise](verification/soak) restores two snapshots and redelivers 24 payments across 12 synthetic tenants without adding a ledger event. A separate [57,600-request experiment](verification/skew/admission) tests whether an account can monopolize the statement queue.
 
 ## Can the closing balance be right when two transactions are wrong?
 
 Open **Statement check** and choose **Offsetting errors**. The closing difference is C$0.00, but row 3 is C$10 off. Switch to **Complete file** to see how a transfer affects cash without becoming an expense. Try **Same-day purchases** to catch a mismatch that even daily totals miss. All four examples work without signing in or uploading a file.
 
-The [browser and Go/PostgreSQL comparison](docs/STATEMENT_CHECK.md) checks **10,000 synthetic CSV rows across 128 periods**. It compares totals and 5,552 daily balances, including leap day, pending and removed entries, two currencies and one-cent errors. Guests can compare two local CSVs by date, amount and repeat count. The self-hosted dashboard compares a local file with daily totals from one PostgreSQL snapshot. Comparison sends the account, period, currency and two balances. A separate review request uses a fingerprint of the selected day's evidence. In **Offsetting errors**, mark May 5 as a posting delay and May 7 as a correction, then undo May 5. May 7 stays flagged. No posting changes.
+The [browser and Go/PostgreSQL comparison](docs/STATEMENT_CHECK.md) checks **10,000 synthetic CSV rows across 128 periods**. It compares totals and 5,552 daily balances, including leap day, pending and removed entries, two currencies and one-cent errors. Guests can compare two local CSVs by date, amount and repeat count. The self-hosted dashboard checks daily totals and signed-amount fingerprints from one PostgreSQL snapshot. Statement rows stay in the browser. A separate review request uses a fingerprint of the selected day's evidence. In **Offsetting errors**, mark May 5 as a posting delay and May 7 as a correction, then undo May 5. May 7 stays flagged. No posting changes.
 
 [Run the private mock service](docs/PRIVATE_SANDBOX.md) · [See daily browser checks](https://github.com/AryanSaini26/MyFinance/actions/workflows/journey.yml) · [Review operating limits](docs/RELEASE_BOUNDARY.md)
 
 ## What did concurrency cost?
 
-A [6,400-request account study](verification/skew) compares 25 to 10,000 entries per tenant at the same four-connection limit. After a worker exit, increasing from four to eight workers lowered throughput from 1,408 to 1,316 checks/s and raised worst-tenant p99 from 283 to 321 ms. Those are local bursts of reads. The import studies below measure a separate workload.
+An initial [6,400-request account study](verification/skew) compares 25 to 10,000 entries per tenant at the same four-connection limit. After a worker exit, increasing from four to eight workers lowered throughput from 1,408 to 1,316 checks/s and raised worst-tenant p99 from 283 to 321 ms. Those are local bursts of reads. The import studies below measure a separate workload.
+
+In a follow-up with four workers and one replacement, a four-slot waiting cap per account raised correct replies within 50 ms from **40.0% to 62.3%** at 960 requests/s. It performed slightly worse at 240 requests/s. The [test harness and results](verification/skew/admission) include rejected work in the denominator. The production scheduler is unchanged.
 
 Across [five paired local runs](verification/evidence) of 20 simulated feeds, four Go workers cut median p95 completion from **4.108 s to 1.979 s**. Individual sync p95 rose from **321 ms to 553 ms**. The wait before starting a sync fell enough to offset the extra time inside it. The repository includes all 600 feed timings across load, correction and replay.
 

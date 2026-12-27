@@ -259,7 +259,6 @@ body .mx :focus-visible {
 .mx kbd {
   font: inherit;
   font-size: 0.72rem;
-  opacity: 0.78;
   padding-left: 12px;
 }
 .mx .jump {

@@ -1,10 +1,11 @@
-import { parseBank, cap } from "./bank-file.mjs";
+import { parseBank, cap, accountScope } from "./bank-file.mjs";
 import { reconcile, readBalance, comparePostings } from "./reconciliation.mjs";
 
 const base = "Date,Amount,Balance,Category\n2027-05-02,200,1200,Income\n";
 const purchase = "2027-05-07,-25,1125,Groceries";
 const funded = base + "2027-05-05,-50,1150,Transfer\n";
 const twins = funded + "2027-05-07,-12.50,1137.50,Groceries\n2027-05-07,-12.50,1125,Groceries";
+const revised = funded + "2027-05-07,-11,1139,Groceries\n2027-05-07,-14,1125,Groceries";
 const cases = {
   missing: base + purchase,
   complete: funded + purchase,
@@ -17,12 +18,26 @@ function styles() {
   const css = document.createElement("link");
   css.id = "rcStyles";
   css.rel = "stylesheet";
-  css.href = "/myfinance/reconcile.css?v=46";
+  css.href = "/myfinance/reconcile.css?v=47";
   document.head.append(css);
 }
 
+const paths = {
+  add: "M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5",
+  save: "M12 3v13m-5-5 5 5 5-5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5",
+  undo: "M3 10h12a6 6 0 0 1 0 12h-4M9 4l-6 6 6 6",
+  compare: "M3 7h17l-4-4m5 14H4l4 4",
+  check: "m4 12 5 5L20 6",
+};
+const icon = name => `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8"><path d="${paths[name]}"/></svg>`;
+
+const dateFormat = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric", year:"numeric", timeZone:"UTC" });
+const when = day => dateFormat.format(new Date(day));
+const fmt = new Intl.NumberFormat("en-CA", {minimumFractionDigits:2,maximumFractionDigits:2});
+const labels = { delay:"Posting delay", unresolved:"Unresolved", correction:"Correction needed" };
+
 // The page and the budget preview use the same calculation. Bank cash and
-// budget spending have different inclusion rules. No data is sent to a server.
+// budget spending have different inclusion rules. Nothing leaves the tab.
 export function checkFile(host, entries) {
   if (!entries.length) return;
   styles();
@@ -30,29 +45,29 @@ export function checkFile(host, entries) {
   const details = host.firstElementChild;
   details.ontoggle = () => {
     if (details.open && !details.lastElementChild.firstChild)
-      mount(details.lastElementChild, entries, false);
+      mount(details.lastElementChild, entries);
   };
 }
 
 export function statementView(root) {
   styles();
-  root.innerHTML = `<div class="rc">
+  root.innerHTML = `<div class="rc rc-page">
     <div class="rc-toolbar">
-      <div><h2>Does the statement add up?</h2><p>Compare posted cash movements with the closing balance. This check leaves your budget unchanged.</p></div>
+      <span>Try an example</span>
+      <div id="rcCases" role="group" aria-label="Fictional examples">
+        <button data-case="missing">Missing transfer</button>
+        <button data-case="complete">Complete file</button>
+        <button data-case="offset">Offsetting errors</button>
+        <button data-case="split">Same-day purchases</button>
+      </div>
       <input hidden type="file" accept=".csv,text/csv" aria-label="Statement to check" id="rcFile">
-      <button class="primary" id="rcChoose">Open CSV</button>
-    </div>
-    <div id="rcCases" role="group" aria-label="Fictional examples"><strong>Examples</strong>
-      <button data-case="missing">Missing transfer</button>
-      <button data-case="complete">Complete file</button>
-      <button data-case="offset">Offsetting errors</button>
-      <button data-case="split">Same-day purchases</button>
+      <button class="primary" id="rcChoose">${icon("add")}Open CSV</button>
     </div>
     <p role="alert" id="rcError"></p><div id="rcBook"></div>
     <details class="rc-guide"><summary>File formats and privacy</summary>
-    <p>Use one account per file. Enter the posted balances immediately before and after the entire file, separately for CAD and USD. Use practice amounts only. No currency conversion, account sign-in or upload is needed.</p>
-    <p>Use RBC or Wealthsimple Cash exports, or CSV with Date (YYYY-MM-DD), Amount (negative for money out) or separate positive Debit and Credit columns. Balance, Status and Currency are optional. Currency defaults to CAD. A missing status means posted. Rows marked pending are excluded.</p>
-    <p>Use up to 5,000 rows and 500 KB. Keep dates in order, oldest or newest first. The files stay in this tab. The report covers only the first file. Navigating away clears the check. A downloaded report includes dates, totals, balances and the first mismatch. Keep it private.</p>
+    <p>Use practice amounts only. Each file must cover one account. Enter the balances immediately before and after the file, separately for CAD and USD.</p>
+    <p>Open an RBC or Wealthsimple Cash export, or a CSV with Date (YYYY-MM-DD) and Amount (negative for money out). Separate positive Debit and Credit columns work too. Account Number or Account ID helps check the pair. Balance, Status and Currency are optional. Currency defaults to CAD. Rows without a status count as posted. Pending rows are excluded.</p>
+    <p>Use up to 5,000 rows and 500 KB. Keep dates in order, oldest or newest first. Statement checks and decisions stay in this tab until you leave. They never touch your budget. Keep downloads private. Only the first file contributes dates, totals, balances and the first mismatch to the report.</p>
     <a href="#budget">Open monthly plan</a></details>
   </div>`;
   const book = root.querySelector("#rcBook"), error = root.querySelector("#rcError");
@@ -64,10 +79,16 @@ export function statementView(root) {
     for (const b of buttons) b.setAttribute("aria-pressed", b.dataset.case === choice);
     return ++generation;
   }
-  const reviews = new Map(Object.keys(cases).map(k=>[k,new Map()]));
-  function sample(key) {
+  const reviews = new Map(Object.keys(cases).map(k => [k, new Map()]));
+  function sample(key, changed = false) {
     reset(key);
-    mount(book, parseBank(cases[key]).entries, true, true, key === "split" ? twins : cases.complete, reviews.get(key));
+    mount(book, parseBank(changed ? revised : cases[key]).entries, {
+      standalone:true, example:key, reviews:reviews.get(key), changed,
+      change:() => {
+        sample(key, !changed);
+        book.querySelector("#rcVerdict").focus();
+      },
+    });
   }
   for (const b of buttons) b.onclick = () => sample(b.dataset.case);
   root.querySelector("#rcChoose").onclick = () => file.click();
@@ -82,7 +103,7 @@ export function statementView(root) {
       if (current !== generation || !root.isConnected) return;
       const { entries } = parseBank(input);
       if (!entries.length) throw Error("No rows found. Choose a CSV with transactions.");
-      mount(book, entries, false, true);
+      mount(book, entries, { standalone:true });
     } catch (e) {
       if (current === generation) error.textContent = e.message;
     }
@@ -90,148 +111,231 @@ export function statementView(root) {
   sample("missing");
 }
 
-function mount(root, entries, example, standalone = false, reference, reviews) {
+// Store decisions only for this statement session, keyed by the exact evidence
+// on a day. Replacing the statement or leaving the page clears file reviews.
+function reviewQueue(host, rows, reviews, renderRow) {
+  host.innerHTML = `<div class="rc-inquiry">
+    <div class="rc-day">
+      <div class="rc-head"><h3></h3><div class="rc-nav"><button>Earlier</button><span></span><button>Later</button></div></div>
+      <div class="rc-compare-lines"></div>
+    </div>
+    <section class="rc-review" aria-label="Review queue">
+      <div class="rc-head"><h3>Review</h3><span></span></div>
+      <p role="status" aria-atomic="true"></p>
+      <div class="rc-actions">${Object.entries(labels).map(([id, label]) => `<button data-reason="${id}">${label}</button>`).join("")}
+        <button id="rcUndo">${icon("undo")}Undo decision</button></div>
+      <small>Notes stay in this tab. Balances never change.</small>
+    </section>
+  </div>`;
+  const nav = host.querySelector(".rc-nav"), review = host.querySelector(".rc-review");
+  const status = review.querySelector("p");
+  let index = 0;
+  function show() {
+    const row = rows[index];
+    host.querySelector(".rc-day h3").textContent = row.heading || "Unmatched entries";
+    host.querySelector(".rc-compare-lines").innerHTML = renderRow(row);
+    nav.hidden = rows.length === 1;
+    nav.querySelector("span").textContent = `${index + 1} of ${rows.length}`;
+    nav.firstChild.disabled = index === 0;
+    nav.lastChild.disabled = index === rows.length - 1;
+    const history = reviews.get(row.evidence);
+    const current = history?.stack.at(-1);
+    const choices = rows.map(d => reviews.get(d.evidence)?.stack.at(-1));
+    const open = choices.filter(x => !x).length;
+    const unresolved = choices.filter(x => x === "unresolved").length;
+    const progress = !open && unresolved ? "All classified" : open + " unreviewed";
+    review.querySelector("span").textContent = progress + (unresolved ? " · " + unresolved + " unresolved" : "");
+    const previous = [...reviews.values()].find(s => s.dayKey === row.dayKey && s.stack.length);
+    const reopened = !current && previous && row.dayKey ? "Reopened · Amounts changed. " : "";
+    status.textContent = reopened + (labels[current] || "Awaiting review") +
+      (history ? " · Revision " + history.version : "");
+    function decide(reason) {
+      if (rows[index] !== row || reviews.get(row.evidence) !== history || !host.isConnected) return;
+      if (current === reason || (!reason && !current)) return;
+      const stack = history?.stack ?? [];
+      reviews.set(row.evidence, {
+        dayKey: row.dayKey, version: (history?.version ?? 0) + 1,
+        stack: reason ? [...stack, reason] : stack.slice(0, -1)
+      });
+      show();
+    }
+    for (const b of review.querySelectorAll("[data-reason]")) {
+      b.setAttribute("aria-pressed", current === b.dataset.reason);
+      b.onclick = () => decide(b.dataset.reason);
+    }
+    const undo = review.querySelector("#rcUndo");
+    undo.disabled = !current;
+    undo.onclick = () => decide(null);
+  }
+  nav.firstChild.onclick = () => { index--; show(); };
+  nav.lastChild.onclick = () => { index++; show(); };
+  show();
+}
+
+function mount(root, entries, options = {}) {
+  const { standalone, example, changed } = options;
   const units = [...new Set(entries.map(e => e.unit))];
   const values = new Map(units.map(u => [u, example ? ["1000.00","1125.00"] : ["",""]]));
   const dates = entries.map(e => e.day).sort();
+  const period = dates[0] === dates.at(-1) ? when(dates[0]) : when(dates[0]) + " – " + when(dates.at(-1));
   root.classList.add("rc");
-  root.innerHTML = `<div class="rc-head"><strong>${example ? "Fictional account" : "Statement file"} · ${dates[0]}${dates.at(-1) === dates[0] ? "" : " – " + dates.at(-1)}</strong>
-    <label>Currency <select id="rcUnit"></select></label></div>
-    <div class="rc-sheet">
-      <div class="rc-inputs">
-        <label>Opening balance<input id="rcOpen" type="text" inputmode="text" placeholder="Before earliest date" autocomplete="off" maxlength="16"></label>
-        <label>Closing balance<input id="rcEnd" type="text" inputmode="text" placeholder="After latest date" autocomplete="off" maxlength="16"></label>
+  root.innerHTML = `
+    ${standalone ? `<div id="rcBoth">
+      <div id="rcVerdict" tabindex="-1" role="status" aria-atomic="true"></div>
+      <div id="rcQueue"></div>
+      ${example === "split" ? `<div class="rc-switch"><span>${changed ? "Both amounts changed. The total stayed the same." : "Record a decision, then try the same total with different amounts."}</span><button id="rcRevision">${changed ? "Restore original" : "Try revised statement"}</button></div>` : ""}
+    </div>` : ""}
+    ${standalone && !example ? `<details id="rcCompare" class="rc-guide">
+      <summary>Compare with a second CSV</summary>
+      <p>Choose the same account, period and currency. Only posted dates, signed amounts and repeat counts are compared. Equal amounts can refer to different purchases.</p>
+      <input hidden type="file" id="rcLedger" aria-label="Ledger CSV" accept=".csv,text/csv">
+      <button id="rcPair">Open ledger CSV</button>
+      </details>` : ""}
+    <div class="rc-main">
+      <div class="rc-sheet">
+        <div class="rc-head"><div><h2>${example ? "Example statement" : "Statement balances"}</h2><small>${period}</small></div>
+          <label>Currency<select id="rcUnit"></select></label>
+        </div>
+        <div class="rc-inputs">
+          <label>Opening balance<input id="rcOpen" type="text" inputmode="text" placeholder="Before first row" autocomplete="off" maxlength="16"></label>
+          <label>Closing balance<input id="rcEnd" type="text" inputmode="text" placeholder="After last row" autocomplete="off" maxlength="16"></label>
+        </div>
+        <div class="rc-answers" role="status" aria-live="polite" aria-atomic="true"></div>
       </div>
-      <div class="rc-answers" role="status" aria-live="polite" aria-atomic="true"></div>
+      <div class="rc-steps"></div>
     </div>
-    <div class="rc-steps"></div>
-    ${standalone ? `<details id="rcCompare" class="rc-guide"${example ? " open" : ""}>
-      <summary>${example ? "Compare with the complete ledger" : "Compare with a second CSV"}</summary>
-      ${example ? "" : '<p>Choose a ledger for the same account and dates. Use the same column formats and signs. Only the selected currency is compared. Both files stay in this tab.</p><input hidden type="file" id="rcLedger" aria-label="Ledger CSV" accept=".csv,text/csv"><button id="rcPair">Open ledger CSV</button>'}
-      <div role="status" id="rcBoth"></div></details>` : ""}
-    <div class="rc-footer"><button id="rcDownload">Download statement check</button>
-      <span>Local calculation · posted rows only</span></div>`;
+    <div class="rc-footer"><button id="rcDownload">${icon("save")}Download statement only</button>
+      <span>JSON · First file only. Excludes the ledger and review notes.</span></div>`;
   const get = s => root.querySelector(s);
   const unit = get("#rcUnit"), opening = get("#rcOpen"), closing = get("#rcEnd");
   const answer = get(".rc-answers"), trace = get(".rc-steps"), download = get("#rcDownload");
   for (const name of units) unit.add(new Option(name, name));
-  const fmt = new Intl.NumberFormat("en-CA", {minimumFractionDigits:2,maximumFractionDigits:2});
   const money = n => n == null ? "—" : (n < 0 ? "−" : "") + (unit.value === "CAD" ? "C$" : "US$") + fmt.format(Math.abs(n)/100);
-// The optional second file is evaluated independently of opening/closing
-  // claims. It contributes nothing to the statement-only report.
-  let other = example ? parseBank(reference).entries : null;
-  let pendingRead = 0;
-  const comparison = get("#rcCompare");
-  function showComparison() {
-    if (!comparison) return;
-    const selected = unit.value;
-    const detail = get("#rcBoth");
-    if (!other) { detail.replaceChildren(); return; }
-    try {
-      const a = reconcile(entries, selected, null, null);
-      const b = reconcile(other, selected, null, null);
-      if (!a.count || !b.count) throw Error("Both files need posted rows in " + selected + ".");
-      const diff = comparePostings(a, b);
-      const caption = diff.length
-        ? `${diff.length} ${diff.length === 1 ? "date differs" : "dates differ"} · ${diff[0].date} first`
-        : "Daily activity agrees";
-      const extra = side => side.count ? side.count + " unmatched, including " + money(side.first) : "No unmatched entries on this side";
-      const stats = day => day
-        ? `${day.count} posted · ${money(day.credits)} in · ${money(day.debits)} out`
-        : "No postings";
-      detail.innerHTML = `<strong>${caption}</strong>`;
-      if (diff.length) {
-        const list = document.createElement("div");
-        const nav = document.createElement("div");
-        nav.className = "rc-nav";
-        nav.innerHTML = "<button>Earlier</button><span></span><button>Later</button>";
-        let index = 0;
-        const review = document.createElement("section");
-        if (reviews) {
-          review.className = "rc-review";
-          review.setAttribute("aria-label", "Review queue");
-          review.innerHTML = `<div class="rc-head"><strong>Review queue</strong><span></span></div>
-            <p role="status"></p><div class="rc-actions">
-            <button data-reason="delay">Posting delay</button>
-            <button data-reason="unresolved">Unresolved</button>
-            <button data-reason="correction">Correction needed</button>
-            <button id="rcUndo">Undo decision</button></div>
-            <small>Fictional decisions stay here until you leave. Flag a correction to follow up. Balances stay unchanged.</small>`;
-        }
-        function showReview(date) {
-          if (!reviews) return;
-          const history = reviews.get(date) || [];
-          const label = {delay:"Posting delay", unresolved:"Unresolved", correction:"Correction needed"};
-          const current = history.at(-1);
-          review.querySelector("span").textContent = diff.filter(d => !reviews.get(d.date)?.length).length + " unreviewed";
-          const status = review.querySelector("p");
-          status.textContent = date + " · " + (label[current] || "Awaiting review");
-          const apply = reason => {
-            if ((reviews.get(date) || history) !== history) {
-              status.textContent = "This decision changed. Reopen this date before editing.";
-              return;
-            }
-            if (current === reason) return;
-            reviews.set(date, reason ? [...history,reason] : history.slice(0,-1));
-            showReview(date);
-          };
-          for (const button of review.querySelectorAll("[data-reason]")) {
-            const reason = button.dataset.reason;
-            button.setAttribute("aria-pressed", current === reason);
-            button.onclick = () => apply(reason);
+  if (get("#rcRevision")) get("#rcRevision").onclick = options.change;
+
+  let other = example ? parseBank(example === "split" ? twins : cases.complete).entries : null;
+  let pendingRead = 0, reading = false, readError = "", confirmed = false;
+  let reviews = options.reviews ?? new Map();
+  const comparison = get("#rcCompare"), queue = get("#rcQueue"), verdict = get("#rcVerdict");
+  const setVerdict = (title, detail, state, gap = "") => {
+    verdict.dataset.state = state;
+    verdict.innerHTML = `<div class="rc-title">
+      <div class="rc-symbol">${icon(state === "ok" ? "check" : "compare")}</div>
+      <div><h2><strong></strong></h2><p></p></div>
+      </div>${gap ? '<div class="rc-gap"><span>Closing difference</span><b></b></div>' : ""}`;
+    verdict.querySelector("strong").textContent = title;
+    verdict.querySelector("p").textContent = detail;
+    if (gap) verdict.querySelector("b").textContent = gap;
+  };
+  function postings(day) {
+    const side = (label, data, values) => {
+      const render = ([amount, n]) => `<b>${money(amount)}${n > 1 ? " × " + n : ""}</b>`;
+      const rest = values.length > 3 ? `<details><summary>All ${data.count} unmatched</summary><div class="rc-many" role="group" tabindex="0" aria-label="${label} unmatched amounts">${values.map(render).join("")}</div></details>` : "";
+      return `<div class="rc-side"><div>${label}<small>${data.count} unmatched</small></div>
+        <div>${data.count ? values.slice(0,3).map(render).join("") : "<small>No extra entries</small>"}${rest}</div></div>`;
+    };
+    return `<small class="rc-date">Posted ${day.date}</small>` + side("Statement", day.left, day.amounts[0]) + side("Ledger", day.right, day.amounts[1]);
+  }
+  function showComparison(r) {
+    if (!standalone) return;
+    queue.replaceChildren();
+    const gap = r?.difference == null ? "" : money(r.difference);
+    if (reading) return setVerdict("Checking ledger…", "The files stay in this tab.", "waiting");
+    if (readError) return setVerdict("Ledger unavailable", readError, "warn", gap);
+    const identity = other && (example ? "same" : accountScope(entries, other));
+    if (identity === "different")
+      return setVerdict("Different accounts", "The identifiers or account types disagree. Choose a ledger for the same account.", "warn", gap);
+    if (identity === "unknown" && !confirmed) {
+      setVerdict("Confirm the account", "An account ID is missing or unclear. Check that both files cover the same account and dates.", "warn", gap);
+      const confirm = document.createElement("button");
+      confirm.textContent = "Same account and dates";
+      confirm.id = "rcConfirm";
+      confirm.onclick = () => { confirmed = true; update(); verdict.focus(); };
+      queue.append(confirm);
+      return;
+    }
+
+    const scope = identity === "unknown" ? "Account confirmed manually. " : "";
+    if (other) {
+      try {
+        const a = r ?? reconcile(entries, unit.value, null, null);
+        const b = reconcile(other, unit.value, null, null);
+        if (!a.count || !b.count) throw Error("Both files need posted rows in " + unit.value + ".");
+        const diff = comparePostings(a,b);
+        if (diff.length) {
+          const n = diff.reduce((sum, d) => sum + d.left.count, 0);
+          const m = diff.reduce((sum, d) => sum + d.right.count, 0);
+          const days = diff.length === 1 ? "1 date differs" : diff.length + " dates differ";
+          const caption = example === "split" ? "2 purchases differ" : example === "missing" ? "Missing transfer" : days;
+          const message = example === "split"
+            ? `The purchases total C$25 in both files. The statement shows ${changed ? "C$11 and C$14" : "C$5 and C$20"}. The ledger shows C$12.50 twice.`
+            : example === "missing"
+              ? "The ledger lists a C$50 transfer on May 5. The statement leaves it out."
+              : `${n} unmatched in the statement and ${m} in the ledger. ${r?.difference === 0 ? "The closing balance still agrees." : ""}`;
+          setVerdict(caption, scope + message, "warn", gap);
+          if (caption !== days) {
+            const count = document.createElement("span");
+            count.textContent = days;
+            verdict.querySelector(".rc-title h2").append(count);
           }
-          const undo = review.querySelector("#rcUndo");
-          undo.disabled = !current;
-          undo.onclick = () => apply(null);
+          reviewQueue(queue, diff, reviews, postings);
+          return;
         }
-        function showDay() {
-          const day = diff[index];
-          list.innerHTML = `<b>${day.date}</b><p>Statement · ${stats(day.statement)}</p><p>${extra(day.left)}</p><p>Ledger · ${stats(day.ledger)}</p><p>${extra(day.right)}</p>`;
-          showReview(day.date);
-          nav.querySelector("span").textContent = (index + 1) + " of " + diff.length;
-          nav.firstChild.disabled = index === 0;
-          nav.lastChild.disabled = index === diff.length - 1;
-        }
-        nav.firstChild.onclick = () => { index--; showDay(); };
-        nav.lastChild.onclick = () => { index++; showDay(); };
-        detail.append(list);
-        if (diff.length > 1) detail.append(nav);
-        if (reviews) detail.append(review);
-        showDay();
+      } catch (e) {
+        return setVerdict("Check your files", e.message, "warn", gap);
       }
-      if (reference === twins && diff.length) {
-        const note = document.createElement("p");
-        note.textContent = "Both files show two purchases totalling C$25. The statement shows C$5 and C$20. The ledger shows C$12.50 twice.";
-        detail.append(note);
-      }
-      const hint = document.createElement("p");
-      hint.textContent = "Compared posted dates, signed amounts and repeat counts in " + selected + ". Equal amounts on a date can still refer to different purchases.";
-      detail.append(hint);
-    } catch (error) {
-      detail.textContent = error.message;
+    }
+    if (!r) return setVerdict("Check the balance fields", answer.textContent, "warn");
+    if (r.state === "difference") {
+      const detail = (other ? "Posted amounts agree. " : "") + describe(r);
+      const issue = {
+        heading:r.firstGap ? "Running balance" : "Closing balance",
+        evidence: JSON.stringify(["balance.v1", unit.value, r.opening, r.closing, r.firstGap])
+      };
+      setVerdict("Balance needs review", scope + detail, "warn", gap);
+      reviewQueue(queue, [issue], reviews, () => `
+        <div class="rc-side">Calculated<b>${money(r.firstGap?.expected ?? r.computed)}</b></div>
+        <div class="rc-side">Statement<b>${money(r.firstGap?.balance ?? r.closing)}</b></div>`);
+    } else if (other) {
+      setVerdict("Daily activity agrees", scope + "Posted dates, amounts and counts match. " +
+        (r.state === "balanced" ? "All statement balances agree." : "Statement balances need a separate check."), "ok", gap);
+    } else {
+      setVerdict("Statement only", "Check your balances or add a ledger to compare individual postings.", "waiting", gap);
     }
   }
-  if (comparison && !example) {
+
+  if (comparison) {
     const file = get("#rcLedger");
     get("#rcPair").onclick = () => file.click();
     file.onchange = async () => {
       const source = file.files[0];
       file.value = "";
       if (!source) return;
+      const previous = other;
       other = null;
+      confirmed = false;
+      reading = true;
+      readError = "";
       const current = ++pendingRead;
-      get("#rcBoth").textContent = "Checking ledger…";
+      update();
       try {
         if (source.size > cap) throw Error("Choose a file under 500 KB.");
         const input = await source.text();
         if (!root.isConnected || current !== pendingRead || !comparison.isConnected) return;
         other = parseBank(input).entries;
-        showComparison();
+        // Never carry decisions between unknown or mismatched scopes.
+        if (!previous || accountScope(previous, other) !== "same") reviews = new Map();
+        get("#rcPair").textContent = "Replace ledger CSV";
       } catch (error) {
-        if (current === pendingRead && comparison.isConnected) get("#rcBoth").textContent = error.message;
+        if (current !== pendingRead || !comparison.isConnected) return;
+        readError = error.message;
       }
+      reading = false;
+      update();
+      verdict.focus();
     };
   }
+
   const describe = r => {
     if (r.firstGap) return `Row ${r.firstGap.line} is the first mismatch. Expected ${money(r.firstGap.expected)}, found ${money(r.firstGap.balance)}.${r.difference === 0 ? " The ending totals agree, but a running balance differs." : ""}`;
     if (!r.count) return "There are no posted rows in this currency.";
@@ -252,17 +356,21 @@ function mount(root, entries, example, standalone = false, reference, reviews) {
     } catch (error) {
       answer.dataset.state = "difference";
       answer.textContent = error.message;
+      showComparison(null);
       return;
     }
-    const labels = { balanced: "Balances agree", difference:"Needs review", totals:"Totals agree only", unverified:"Unverified" };
+    showComparison(r);
+    const states = { balanced: "Balances agree", difference:"Needs review", totals:"Totals agree only", unverified:"Unverified" };
     const delta = r.difference;
     answer.dataset.state = r.state;
-    answer.innerHTML = `<div class="rc-outcome"><b>${labels[r.state]}</b><strong>${delta == null ? "—" : money(delta)}</strong></div>
+    answer.innerHTML = `<div class="rc-outcome"><b>${states[r.state]}</b><strong>${delta == null ? "—" : money(delta)}</strong></div>
       <small>Calculated close minus statement close</small><p>${describe(r)}</p>
       <dl>${[["Money in",r.credits],["Money out",r.debits],["Calculated close",r.computed]].map(([label,value])=>`<div><dt>${label}</dt><dd>${money(value)}</dd></div>`).join("")}</dl>`;
-    trace.innerHTML = `<div class="rc-head"><h3>Balance trail</h3><span>${r.count} posted · ${r.pending} pending · ${r.checked} checked</span></div>
-    <div class="rc-lines"></div><div class="rc-nav"><button>Previous</button><span></span><button>Next</button></div>`;
-    const rows = get(".rc-lines"), nav = get(".rc-nav");
+    trace.innerHTML = `<div class="rc-head"><h2>Balance trail</h2><span>${r.count} posted · ${r.pending} pending · ${r.checked} checked</span></div>
+    <div class="rc-lines"></div><div class="rc-nav"><button>Previous</button><span></span><button>Next</button></div>
+    ${r.firstGap ? `<div class="rc-explain"><b>Row ${r.firstGap.line} is off by ${money(Math.abs(r.firstGap.delta))}</b>
+      <p>Each row starts from the last supplied balance. A missing entry can explain a later mismatch.</p></div>` : ""}`;
+    const rows = get(".rc-lines"), nav = trace.querySelector(".rc-nav");
     const size = 10;
     let page = Math.max(0, Math.floor(r.trace.findIndex(x => x.line === r.firstGap?.line)/size));
     function showPage() {
@@ -284,7 +392,8 @@ function mount(root, entries, example, standalone = false, reference, reviews) {
     download.disabled = !r.count;
     download.onclick = () => {
       const { trace: omit, ...totals } = r;
-      const report = { schema:"myfinance.statement.v1", example, amounts:"integer cents", ...totals };
+      const report = { schema:"myfinance.statement.v1", scope:"statement-only",
+        example:Boolean(example), amounts:"integer cents", ...totals };
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
       a.download = `MyFinance-check-${unit.value}.json`;
@@ -295,7 +404,6 @@ function mount(root, entries, example, standalone = false, reference, reviews) {
   opening.oninput = closing.oninput = update;
   unit.onchange = () => {
     [opening.value, closing.value] = values.get(unit.value);
-    showComparison();
     update();
   };
   unit.onchange();

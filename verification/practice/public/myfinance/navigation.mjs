@@ -1,3 +1,4 @@
+import {listings} from "./universe.mjs";
 const id = name => document.getElementById(name);
 const marketViews = new Set(["markets","stocks","strategies","performance","history","classic","replay"]);
 const cad = cents => new Intl.NumberFormat("en-US",{style:"currency",currency:"CAD"}).format(cents/100);
@@ -15,7 +16,7 @@ function setupThemeToggle() {
     if (light) document.documentElement.dataset.theme = "light";
     else delete document.documentElement.dataset.theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = light ? "#f6f7f9" : "#090c10";
+    if (meta) meta.content = light ? "#f4f6fa" : "#0b1221";
     btn.innerHTML = light ? moonIcon : sunIcon;
     btn.setAttribute("aria-label", light ? "Switch to dark theme" : "Switch to light theme");
     btn.title = light ? "Dark mode" : "Light mode";
@@ -31,6 +32,7 @@ function setupThemeToggle() {
 
 export function setupNavigation() {
   setupThemeToggle();
+  setupSearch();
   const trigger = id("moreTools"), menu = id("toolsMenu");
   const summary = trigger.querySelector("summary");
   function placeMenu() {
@@ -91,7 +93,7 @@ export function syncNavigation(page,month,marketRoute,signed) {
   id("markets").href = marketRoute;
   for (const key of ["budget","activity"]) id(key).href = "#" + key + "/" + month;
   for (const a of document.querySelectorAll("header nav > a")) {
-    if (a.id === area) a.setAttribute("aria-current","page");
+    if (a.classList.contains("wide-nav") ? a.hash === "#" + page : a.id === area && !(["performance","strategies"].includes(page) && window.innerWidth > 880)) a.setAttribute("aria-current","page");
     else a.removeAttribute("aria-current");
   }
   id("moreTools").classList.toggle("here",["account","status","reconcile"].includes(page));
@@ -113,7 +115,7 @@ export function reviewMonth(root,state,month,batch,funds,example) {
   const held = funds.reserved ? " · "+usd(funds.reserved)+" reserved" : "";
   root.innerHTML = '<div class="review-line"><div><h2></h2><p></p></div><a></a></div>' +
     '<a class="review-line paper-line" href="#performance"><div><h2>Paper portfolio</h2><p>Simulated USD · separate from your budget</p></div><strong></strong></a>' +
-    '<a class="review-line" href="#reconcile"><div><h2>Statement check</h2><p>Find a missing C$50 transfer in a sample statement.</p></div><strong>Check balances →</strong></a>';
+    '<a class="review-line" href="#reconcile"><div><h2>Statement check</h2><p>Find a missing C$50 transfer in a sample statement.</p></div><strong>Review statement</strong></a>';
   const link = root.querySelector("a");
   const lead = root.querySelector("h2"), detail = root.querySelector("p");
   if (receipt) {
@@ -144,4 +146,79 @@ export function showExample(root,page,month) {
   root.innerHTML = '<div class="example-note"><span>Fictional example · separate from saved amounts</span><a href="#' +
     (pay?"budget":"activity") + "/" + month + '">Return to ' + (pay?"plan":"activity") +
     '</a></div><iframe class="example-frame" title="'+title+'" src="/'+page+'/?embedded=1"></iframe>';
+}
+
+// Use the current month and ticker routes, including unsaved workspace state.
+// Searches stay in the tab. Only a chosen result changes the route.
+function setupSearch() {
+  const dialog = id("quick");
+  const input = dialog.querySelector("input");
+  const results = dialog.querySelector("nav");
+  const status = dialog.querySelector("p");
+  const shortcut = id("jump").querySelector("kbd");
+  if (!/Mac|iPhone|iPad/.test(navigator.platform)) shortcut.textContent = "Ctrl K";
+  const destinations = [
+    ["Overview", "#overview", "cash forecast calendar"],
+    ["Statement check", "#reconcile", "compare bank csv reconciliation"],
+    ["Monthly plan", "budget", "bills savings income"],
+    ["Activity", "activity", "expenses transactions import csv"],
+    ["Markets", "markets", "crypto trading price"],
+    ["Paper portfolio", "#performance", "returns"],
+    ["Trade history", "#history", "orders receipts"],
+    ["Strategy lab", "#strategies", "backtest"],
+    ["Investment practice", "#replay", "investment replay"],
+    ["First paycheque", "#payday", "example"],
+    ["Household replay", "#household", "example"],
+    ["Account & privacy", "#account", "export save sign"],
+    ["Service health", "#status", "uptime reliability postgres"],
+    ["Classic terminal", "#classic", "stocks"],
+    ...Object.entries(listings).map(([key, [exchange, name]]) => [key+" · "+name, "#stocks/"+key, exchange+" stocks"]),
+    ...["BTC","ETH","SOL","LINK","AVAX"].map(s=>[s, "#markets/"+s, "crypto"])
+  ];
+  function show() {
+    const query = input.value.trim().toLowerCase();
+    const matches = destinations.filter(([name,,tags]) =>
+      query.split(/\s+/).every(q => (name+" "+tags).toLowerCase().includes(q)));
+    results.replaceChildren(...matches.slice(0,14).map(([name, dest])=>{
+      const a = document.createElement("a");
+      a.href = dest.startsWith("#") ? dest : id(dest).hash;
+      a.textContent = name;
+      a.onclick = () => dialog.close();
+      return a;
+    }));
+    results.scrollTop = 0;
+    status.textContent = !matches.length ? "No matches. Try a page name or stock symbol." :
+      matches.length > 14 ? "Showing the first 14 results. Type to narrow the list." : matches.length + (matches.length===1 ? " result" : " results");
+  }
+  function launch() {
+    if (document.querySelector("dialog[open]")) return;
+    input.value = "";
+    show();
+    dialog.showModal();
+    input.focus();
+  }
+  id("jump").onclick = launch;
+  dialog.querySelector("button").onclick = () => dialog.close();
+  dialog.onclick = e => {if (e.target === dialog) dialog.close()};
+  input.oninput = show;
+  dialog.onkeydown = event => {
+    if (event.isComposing) return;
+    if (event.key === "Escape") { event.preventDefault();dialog.close();return; }
+    const here = document.activeElement;
+    if (event.key==="Enter" && here===input) {
+      event.preventDefault();
+      results.firstElementChild?.click();
+    }
+    if (!["ArrowUp","ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    const options = [input,...results.children];
+    options[(options.indexOf(here)+(event.key==="ArrowUp"?-1:1)+options.length)%options.length].focus();
+  };
+  document.addEventListener("keydown", event => {
+    if (event.key.toLowerCase()==="k" && (event.ctrlKey||event.metaKey)) {
+      event.preventDefault();
+      if (dialog.open) dialog.close();
+      else launch();
+    }
+  });
 }

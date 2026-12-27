@@ -18,7 +18,7 @@ import {
   Thead,
   Tr,
 } from "@chakra-ui/react";
-import { MdUpload } from "react-icons/md";
+import { UploadCloud } from "lucide-react";
 import Card from "../components/card/Card";
 import { api } from "@/lib/client-api";
 import { useWorkspace, formatMoney } from "./context";
@@ -33,7 +33,7 @@ export default function Transactions() {
     <Grid
       templateColumns={{
         base: "minmax(0, 1fr)",
-        xl: "minmax(0, 3fr) minmax(0, 2fr)",
+        xl: "minmax(0, 2fr) minmax(300px, 1fr)",
       }}
       gap="20px"
       maxW="100%"
@@ -41,11 +41,11 @@ export default function Transactions() {
       <Box gridColumn="1 / -1" minW="0">
         <AccountCheck />
       </Box>
-      <Box>
+      <Box minW="0">
         <Card direction="column" w="100%" px="0px" overflowX="auto">
           <Flex px="25px" justify="space-between" mb="20px" align="center">
             <Text fontSize="22px" fontWeight="700" lineHeight="100%">
-              Transactions
+              Account activity
             </Text>
           </Flex>
           {pair && (
@@ -60,7 +60,7 @@ export default function Transactions() {
             </Flex>
           )}
           <Flex px="25px" gap="12px" mb="20px" wrap="wrap" className="filters">
-            <FormControl flex="1">
+            <FormControl flex="1" minW="138px">
               <FormLabel>Account</FormLabel>
               <Select
                 aria-label="Account filter"
@@ -75,7 +75,7 @@ export default function Transactions() {
                 ))}
               </Select>
             </FormControl>
-            <FormControl flex="1">
+            <FormControl flex="1" minW="138px">
               <FormLabel>Category</FormLabel>
               <Select
                 aria-label="Category filter"
@@ -91,32 +91,30 @@ export default function Transactions() {
               </Select>
             </FormControl>
           </Flex>
-          <Table variant="simple" color="gray.500" mb="24px">
+          <Table className="mf-table" variant="simple" mb="24px">
             <Thead>
               <Tr>
-                {["TRANSACTION", "KEYWORD", "DATE", "AMOUNT", "CATEGORY"].map(
-                  (h) => (
-                    <Th
-                      key={h}
-                      pe="10px"
-                      borderColor="whiteAlpha.100"
-                      fontSize={{ base: "10px", lg: "12px" }}
-                      color="gray.400"
-                    >
-                      {h}
-                    </Th>
-                  ),
-                )}
+                {["Description", "Date", "Amount", "Category"].map((h) => (
+                  <Th
+                    key={h}
+                    pe="10px"
+                    borderColor="var(--mf-line)"
+                    fontSize={{ base: "10px", lg: "12px" }}
+                    color="var(--mf-muted)"
+                  >
+                    {h}
+                  </Th>
+                ))}
               </Tr>
             </Thead>
             <Tbody>
               {w.entries.map((t) => (
                 <Tr key={t.id}>
                   <Td borderColor="transparent">
-                    <Text fontSize="sm" fontWeight="700" color="white">
+                    <Text fontSize="sm" fontWeight="700" color="inherit">
                       {t.description}
                     </Text>
-                    <Text fontSize="xs" color="secondaryGray.600">
+                    <Text fontSize="xs" color="var(--mf-muted)">
                       {t.source}
                       {t.pending ? " · pending" : ""}
                       {t.category_override_id
@@ -127,6 +125,7 @@ export default function Transactions() {
                       !t.pending &&
                       (t.transfer_pair ? (
                         <Button
+                          variant="ghost"
                           size="xs"
                           onClick={() =>
                             w.action(async () => {
@@ -141,6 +140,7 @@ export default function Transactions() {
                         </Button>
                       ) : (
                         <Button
+                          variant="ghost"
                           size="xs"
                           isDisabled={w.busy || t.id === pair}
                           onClick={() => {
@@ -162,12 +162,9 @@ export default function Transactions() {
                         </Button>
                       ))}
                   </Td>
-                  <Td borderColor="transparent" color="white" fontSize="sm">
-                    {t.description.split(/\s+/)[0]}
-                  </Td>
                   <Td
                     borderColor="transparent"
-                    color="white"
+                    color="inherit"
                     fontSize="sm"
                     whiteSpace="nowrap"
                   >
@@ -175,7 +172,7 @@ export default function Transactions() {
                   </Td>
                   <Td
                     borderColor="transparent"
-                    color={Number(t.amount) >= 0 ? "green.400" : "white"}
+                    color={Number(t.amount) >= 0 ? "var(--mf-gain)" : "inherit"}
                     fontSize="sm"
                     whiteSpace="nowrap"
                   >
@@ -185,8 +182,8 @@ export default function Transactions() {
                     <Select
                       aria-label={"Category for " + t.description}
                       size="sm"
-                      minW="160px"
-                      color="white"
+                      minW="0"
+                      color="inherit"
                       value={t.category_override_id ?? ""}
                       isDisabled={w.busy}
                       onChange={(e) =>
@@ -198,7 +195,7 @@ export default function Transactions() {
                       }
                     >
                       <option value="">
-                        Auto: {w.categoryName(t.predicted_category_id)}
+                        {w.categoryName(t.predicted_category_id)} · Auto
                       </option>
                       {w.categories.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -212,7 +209,7 @@ export default function Transactions() {
             </Tbody>
           </Table>
           {!w.entries.length && (
-            <Text py="30px" textAlign="center" color="secondaryGray.600">
+            <Text py="30px" textAlign="center" color="var(--mf-muted)">
               No transactions match these filters.
             </Text>
           )}
@@ -243,18 +240,23 @@ export default function Transactions() {
           aria-label="Upload Bank Statement"
           role="region"
         >
-          <Flex h="100%" direction={{ base: "column", "2xl": "row" }}>
+          <Flex direction="column" w="100%">
+            <h2>Import transactions</h2>
+            <Text color="var(--mf-muted)" fontSize="sm" mt="1" mb="4">
+              This sends the CSV to your server and adds rows to a manual
+              account.
+            </Text>
             <Flex
               position="relative"
               align="center"
               justify="center"
-              bg="navy.700"
+              bg="var(--mf-raised)"
               border="1px dashed"
-              borderColor="whiteAlpha.100"
+              borderColor="var(--mf-line)"
               borderRadius="16px"
               w="100%"
-              minH="260px"
-              me="36px"
+              minH="124px"
+              mb="16px"
               cursor="pointer"
             >
               <Input
@@ -270,30 +272,24 @@ export default function Transactions() {
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               />
               <Box textAlign="center" pointerEvents="none">
-                <Icon as={MdUpload} w="80px" h="80px" />
-                <Text fontSize="xl" fontWeight="700" mb="12px">
-                  Upload Files
+                <Icon
+                  as={UploadCloud}
+                  w="24px"
+                  h="24px"
+                  color="var(--mf-action)"
+                />
+                <Text fontSize="md" fontWeight="600" mb="4px">
+                  Choose a CSV
                 </Text>
-                <Text fontSize="sm" color="secondaryGray.500">
-                  Only CSV files are allowed
+                <Text fontSize="sm" color="var(--mf-muted)">
+                  Up to 1 MB · 1,000 rows
                 </Text>
               </Box>
             </Flex>
-            <Flex direction="column" pe="24px">
-              <Text
-                fontWeight="bold"
-                fontSize="2xl"
-                mt={{ base: "20px", "2xl": "50px" }}
-              >
-                Upload Bank Statement
-              </Text>
-              <Text color="gray.400" fontSize="md" my="10px">
-                Effortlessly upload your bank statements for seamless financial
-                tracking and analysis with our 'Upload Bank Statement' feature
-              </Text>
-              <Text fontSize="xs" color="secondaryGray.600" mb="12px">
-                CSV headers: date,description,amount,external_id. Maximum 1 MB /
-                1,000 rows.
+            <Flex direction="column">
+              <Text fontSize="xs" color="var(--mf-muted)" mb="12px">
+                Use columns date, description, amount and external_id in that
+                order.
               </Text>
               <FormControl>
                 <FormLabel>Import account</FormLabel>
@@ -311,6 +307,7 @@ export default function Transactions() {
                     {file.name}
                   </Text>
                   <Button
+                    className="mf-solid"
                     colorScheme="blue"
                     isDisabled={w.busy}
                     onClick={() =>
@@ -384,7 +381,7 @@ export default function Transactions() {
                 required
               />
             </FormControl>
-            <Flex gap="12px" mb="16px">
+            <Flex gap="12px" mb="16px" wrap="wrap">
               <FormControl>
                 <FormLabel>Amount</FormLabel>
                 <Input

@@ -5,32 +5,35 @@
   font-display: swap;
 }
 body:has(.studio) {
-  background: #f6f8fa;
+  background: #f4f6fa;
   max-width: none;
   padding: 0;
   margin: 0;
 }
 body .mx.studio {
+  --rail: clamp(214px, 17vw, 254px);
+  --positive: #107859;
+  --press: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --paper: #f6f8fa;
+  --paper: #f4f6fa;
   --mx-bg: #fff;
-  --wash: #f1f4f3;
-  --ink: #162723;
-  --second: #40514e;
-  --mx-dim: #63736f;
-  --mx-line: rgba(15, 23, 42, 0.09);
-  --jade: #007054;
-  --mx-mint: #007054;
-  --slate: #859ca0;
-  --violet: #a597e5;
+  --wash: #f1f4f9;
+  --ink: #151e33;
+  --second: #354461;
+  --mx-dim: #5c6780;
+  --mx-line: #e4e8f0;
+  --jade: #2449cd;
+  --mx-mint: #2449cd;
+  --slate: #8393b6;
+  --violet: #9581d9;
   --apricot: #f3ac6a;
-  --tint: #e3f3ed;
+  --tint: #e7eeff;
   --warn: #a6531c;
   --fade: #fcf6ee;
-  --deep: #075841;
+  --deep: #2449cd;
   --on: #fff;
-  --border: #d8dfdd;
-  --depth: 0 1px 2px #182e2605, 0 3px 8px #182e2603;
+  --border: #d7dfed;
+  --depth: none;
   color-scheme: light;
   min-height: 100dvh;
   background: var(--paper);
@@ -48,20 +51,21 @@ body .mx.studio {
 }
 body .mx.studio[data-scheme="dark"] {
   color-scheme: dark;
-  --paper: #070a0e;
-  --mx-bg: #0e1319;
-  --wash: #161e27;
-  --ink: #f2f7f5;
-  --second: #cedbd6;
-  --mx-dim: #9bafaa;
+  --positive: #63dcb8;
+  --paper: #0b1221;
+  --mx-bg: #121c30;
+  --wash: #1b2943;
+  --ink: #f2f5f8;
+  --second: #d4dff3;
+  --mx-dim: #acbbd2;
   --mx-line: rgba(255, 255, 255, 0.09);
   --border: rgba(255, 255, 255, 0.16);
-  --jade: #5be2be;
-  --mx-mint: #5be2be;
-  --tint: #18372e;
-  --slate: #92a5b5;
-  --deep: #7be0bc;
-  --on: #0a3026;
+  --jade: #96b5ff;
+  --mx-mint: #96b5ff;
+  --tint: #1f335c;
+  --slate: #90a5c9;
+  --deep: #96b5ff;
+  --on: #091634;
   --warn: #ffbf86;
   --fade: #38291d;
 }
@@ -80,6 +84,7 @@ body .studio .mx-body :is(h1, h2) {
   font-size: clamp(27px, 3cqw, 34px);
   margin: 0;
 }
+body .studio .mx-body .wp-panel .panel-heading h2,
 body .studio .mx-body h3 {
   font-size: 18px;
   margin: 0;
@@ -148,15 +153,13 @@ body .studio :is(button, summary, select, input, textarea, a):focus-visible {
   outline-offset: 2px;
 }
 body .studio .app-bar {
-  height: 56px;
+  height: 64px;
   display: flex;
   align-items: center;
   gap: 0;
   border-bottom: 1px solid var(--mx-line);
-  min-height: 56px;
-  background-color: color-mix(in srgb, var(--mx-bg) 87%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(1.5);
-  backdrop-filter: blur(18px) saturate(1.5);
+  min-height: 64px;
+  background-color: var(--mx-bg);
   position: sticky;
   top: 0;
   z-index: 15;
@@ -166,7 +169,7 @@ body .studio button.wordmark {
   gap: 9px;
   align-items: center;
   color: var(--ink);
-  width: 216px;
+  width: var(--rail);
   padding: 0 21px;
   font-size: 21px;
   letter-spacing: -0.058em;
@@ -242,17 +245,17 @@ body .studio a.bar-trade {
 }
 body .studio .mx-shell {
   display: grid;
-  grid-template-columns: 216px minmax(0, 1fr);
+  grid-template-columns: var(--rail) minmax(0, 1fr);
   gap: 0;
   align-items: start;
   margin: 0;
-  min-height: calc(100dvh - 70px);
+  min-height: calc(100dvh - 64px);
 }
 body .studio .mx-shell nav {
   display: block;
   position: sticky;
-  top: 70px;
-  height: calc(100dvh - 70px);
+  top: 64px;
+  height: calc(100dvh - 64px);
   overflow: auto;
   scrollbar-width: thin;
   padding: 12px 14px 20px;
@@ -266,12 +269,12 @@ body .studio .mx-shell nav > div {
 }
 body .studio .mx-shell nav small {
   display: block;
-  font-size: 11px;
   color: var(--mx-dim);
-  letter-spacing: 0.055em;
-  font-weight: 540;
-  text-transform: uppercase;
-  padding: 10px 12px 7px;
+  text-transform: none;
+  padding: 7px 12px 7px;
+  font-size:12px;
+  font-weight:580;
+  letter-spacing:.01em;
 }
 body .studio .mx-shell nav button {
   display: flex;
@@ -346,7 +349,7 @@ body .studio .hub-heading p {
 }
 .overview-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.92fr) minmax(310px, 1fr);
+  grid-template-columns: minmax(0, 1.68fr) minmax(310px, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -884,7 +887,7 @@ body .studio .hub-heading > button {
   align-items: center;
   gap: 8px;
 }
-body .studio .bm-head h3 {
+body .studio .bm-head h2 {
   font-size: clamp(30px, 4cqw, 44px);
   font-weight: 550;
   letter-spacing: -0.045em;
@@ -975,7 +978,7 @@ body .studio .bm .bm-tx {
 body .studio .mx-body .bm p {
   font-size: 13px;
 }
-body .studio .mx-body .bm h4 {
+body .studio .mx-body .bm h3 {
   font-weight: 555;
   font-size: 17px;
 }
@@ -1347,7 +1350,7 @@ body .studio .mx-body .period-nav button:disabled {
   overflow-wrap: anywhere;
 }
 .down-spend {
-  color: var(--mx-mint);
+  color: var(--positive);
 }
 .up-spend,
 body .studio p.up-spend {

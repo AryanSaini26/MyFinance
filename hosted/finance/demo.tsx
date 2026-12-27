@@ -488,6 +488,10 @@ export default function Demo({ children }: { children?: React.ReactNode }) {
     <main className="demo7" inert={!ready} aria-busy={!ready}>
       <header className="dRow">
         <div className="dBrand">
+          <svg aria-hidden="true" width="29" height="29" viewBox="0 0 36 36">
+            <path fill="#3359e4" d="M2 27V14L14 2v13L2 27Zm10 6V20L24 8v13L12 33Z"/>
+            <path fill="#7e9ffe" d="M22 34V25L34 13v9L22 34Z"/>
+          </svg>
           MyFinance <span>Fictional demo</span>
         </div>
         {children}

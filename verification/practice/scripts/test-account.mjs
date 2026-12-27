@@ -109,8 +109,30 @@ export async function testAccount(req, a, a2, b) {
       { reference: 88000000 },
     ])
       await save({ ...trade, ...bad }, x.revision, 422);
-    const y = await save(trade, x.revision);
+    const [y, other] = await Promise.all([
+      save(trade, x.revision),
+      save(trade, x.revision, 200, a2),
+    ]);
+    assert.equal(y.revision, other.revision);
+    assert.deepEqual(y.state, other.state);
+    // Rechecking the committed decision must not depend on a fresh provider.
+    unavailable = true;
     assert.equal((await save(trade, x.revision)).state.fills.length, 1);
+    for (const change of [
+      { units: 4000000 },
+      { side: "sell", reference: 99000000 },
+      { reference: 100100000 },
+      { symbol: "ETH" },
+      { source: "Kraken" },
+      { thesis: "A different reason" },
+    ]) {
+      const conflict = await save({ ...trade, ...change }, x.revision, 409, a2);
+      assert.match(conflict.error, /different request/);
+    }
+    const unchanged = await req("account", 200, a2);
+    assert.equal(unchanged.revision, y.revision);
+    assert.deepEqual(unchanged.state, y.state);
+    unavailable = false;
     assert.equal(y.state.fills[0].px, 100000000);
     const sell = {
       ...trade,
@@ -145,6 +167,7 @@ export async function testAccount(req, a, a2, b) {
     await save({ ...note, note: "stale change" }, last.revision, 412, a2);
     await save({ ...note, note: "a".repeat(161) }, edited.revision, 422);
     const reset = await save({ type: "reset" }, edited.revision);
+    await save(trade, x.revision, 412, a2);
     assert.equal(reset.state.months[month].expenses.length, 1);
     assert.deepEqual(
       (await save({ type: "clear", month }, reset.revision)).state,

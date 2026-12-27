@@ -27,6 +27,7 @@ const report = {
   matched: false,
   daily: [{ date: "2024-02-29", ...totals, balance: 100 }],
   scope: "Posted activity dates only.",
+  postingVersions: { "2024-02-29": "a".repeat(64) },
 };
 let ownerCookie: string, otherCookie: string;
 
@@ -155,6 +156,7 @@ it("binds the worker request to the session and returns the aggregate report unc
     ...bounds,
     account_id: accountId,
     user_id: owner,
+    compare_postings: true,
   });
 });
 
@@ -195,6 +197,7 @@ it("keeps service failures, mismatched reports and extra fields private", async 
   }
   for (const response of [
     Response.json({ ...report, currency: "USD" }),
+    Response.json({ ...report, postingVersions: {} }),
     Response.json({ ...report, csv: "private example" }),
     new Response("private example"),
   ]) {
@@ -207,4 +210,55 @@ it("keeps service failures, mismatched reports and extra fields private", async 
     new DOMException("private example", "TimeoutError"),
   );
   expect((await submit(body)).status).toBe(503);
+});
+
+it("scopes changed evidence, keeps an earlier label as history and rejects a stale first write", async () => {
+  const { createHash } = await import("node:crypto");
+  const day = "2024-03-03";
+  const stamp = createHash("sha256").update("[]").digest("hex");
+  const snapshot = { from: day, to: day, kind: "day", currency: "CAD", stamp };
+  const old = {
+    accountId,
+    day,
+    snapshot,
+    evidence: "d".repeat(64),
+    action: "delay",
+    revision: 0,
+    operation: randomUUID(),
+  };
+  const send = (payload: unknown) => submit(payload, ownerCookie, "reviews");
+  expect((await send(old)).status).toBe(200);
+  expect((await send(old)).status).toBe(200);
+  const read = {
+    accountId,
+    day,
+    snapshot,
+    evidence: "e".repeat(64),
+    action: "read",
+  };
+  expect(await (await send(read)).json()).toMatchObject({
+    decision: "open",
+    revision: 0,
+    prior: { revision: 1, decision: "delay" },
+  });
+  expect(
+    await (
+      await send({ ...read, snapshot: { ...snapshot, kind: "close" } })
+    ).json(),
+  ).toMatchObject({ decision: "open", prior: null });
+  expect(
+    (await send({ ...read, snapshot: { ...snapshot, from: "2024-03-04" } }))
+      .status,
+  ).toBe(400);
+  await db().query(
+    "INSERT INTO transactions(user_id,account_id,source,date,amount,currency,description) VALUES($1,$2,'manual',$3,1.23,'CAD','Test')",
+    [owner, accountId, day],
+  );
+  const stale = await send({
+    ...old,
+    evidence: read.evidence,
+    operation: randomUUID(),
+  });
+  expect(stale.status).toBe(409);
+  expect((await stale.json()).error.code).toBe("LEDGER_CHANGED");
 });

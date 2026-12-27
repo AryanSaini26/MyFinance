@@ -29,7 +29,7 @@ export default function Budgeting() {
       </Text>
       {limits.length ? (
         <>
-          <Text color="secondaryGray.600">
+          <Text color="var(--mf-muted)">
             Only categories with a limit are included.
           </Text>
           <Flex wrap="wrap" gap="28px" my="22px">
@@ -44,14 +44,18 @@ export default function Budgeting() {
               ] as const
             ).map(([label, value], i) => (
               <Box key={label}>
-                <Text color="secondaryGray.600" fontSize="sm">
+                <Text color="var(--mf-muted)" fontSize="sm">
                   {label}
                 </Text>
                 <Text
                   fontSize="2xl"
                   fontWeight="600"
                   color={
-                    i === 2 ? (left < 0n ? "#ffb39c" : "#78e0bc") : "white"
+                    i === 2
+                      ? left < 0n
+                        ? "var(--mf-loss)"
+                        : "var(--mf-gain)"
+                      : "inherit"
                   }
                 >
                   {formatMoney(decimal(value), w.currency)}
@@ -61,7 +65,7 @@ export default function Budgeting() {
           </Flex>
         </>
       ) : (
-        <Text color="secondaryGray.600" mb="24px">
+        <Text color="var(--mf-muted)" mb="24px">
           Set your first {w.currency} limit for {w.month}. Pick a category to
           compare posted spending with your target.
         </Text>

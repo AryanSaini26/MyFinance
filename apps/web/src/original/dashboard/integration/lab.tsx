@@ -173,7 +173,7 @@ export function Lab() {
         · Long only
       </p>
       <div className="mx-split">
-        <aside className="mx-panel">
+        <section className="mx-panel">
           <h3>Trading rule</h3>
           <div className="mx-choice">
             {(["Trend", "Reversal", "Momentum"] as const).map((s) => (
@@ -215,7 +215,7 @@ export function Lab() {
             />
             <button onClick={() => load("")}>Use synthetic prices</button>
           </details>
-        </aside>
+        </section>
         <div className="mx-panel">
           {x ? (
             <>

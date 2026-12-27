@@ -109,19 +109,31 @@ export function flowEditor(
   if (root.firstElementChild.open) root.scrollIntoView({ block: "start" });
 }
 
+const glyph = name => `<svg class="mf-icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const categories = {
+  "Opening cash":"wallet", "Paycheque":"briefcase-business", "Move-in costs":"package",
+  "Rent":"house", "Weekly spending":"shopping-basket", "Savings transfer":"piggy-bank"
+};
 function cashPlot(r, baseline) {
   const width = 740,
     pad = 12,
     high = 189,
     values = [...r.events, ...baseline.events].map((e) => e.balance);
   const min = Math.min(0, ...values, r.low.balance),
-    max = Math.max(100, ...values, r.days[0].balance, min + 1);
+    top = Math.max(100, ...values, r.days[0].balance, min + 1);
+  // Keep an honest stepped series and scale labels. Values here are cents.
+  const rough = (top-min)/4;
+  const base = Math.pow(10, Math.floor(Math.log10(rough)));
+  const step = [1,1.5,2,2.5,4,5,10].find(k=>k*base >= rough)*base;
+  const floor = Math.floor(min/step)*step;
+  const max = Math.ceil(top/step)*step;
+  const ticks = Array.from({length:1+Math.round((max-floor)/step)},(_,i)=>floor+i*step);
   const x = (iso) =>
     pad +
     ((width - 2 * pad) * (Date.parse(iso) - Date.parse(r.days[0].date))) /
       86400000 /
       (r.days.length - 1);
-  const y = (n) => high - ((n - min) / (max - min)) * (high - 16);
+  const y = (n) => high - ((n - floor) / (max - floor)) * (high - 16);
   const path = (items) =>
     "M" +
     items
@@ -134,9 +146,11 @@ function cashPlot(r, baseline) {
   const marks = [0, 0.25, 0.5, 0.75, 1].map((k) =>
     day(r.days[Math.round((r.days.length - 1) * k)].date),
   );
-  return `<svg aria-hidden="true" viewBox="0 0 740 206" class="flow-graph" preserveAspectRatio="none">
-    <defs><linearGradient id="tone" x1="0" x2="0" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity=".22"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
-    ${[0.25, 0.5, 0.75, 1].map((f) => `<path d="M12 ${y(min + (max - min) * f)}H728" stroke="var(--chart-grid)" stroke-dasharray="3 5"/>`).join("")}
+  const axis = new Intl.NumberFormat("en-CA",{notation:"compact",maximumFractionDigits:2});
+  return `<div class="scale" aria-hidden="true">${ticks.map(v=>`<span style="top:${100*y(v)/206}%">${v<0?"−":""}$${axis.format(Math.abs(v)/100)}</span>`).join("")}</div>
+    <svg aria-hidden="true" viewBox="0 0 740 206" class="flow-graph" preserveAspectRatio="none">
+    <defs><linearGradient id="tone" x1="0" x2="0" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity=".19"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+    ${ticks.filter(n=>n!==0).map((n) => `<path d="M12 ${y(n)}H728" stroke="var(--chart-grid)" stroke-dasharray="3 5"/>`).join("")}
     <path d="M12 ${y(0)}H728" stroke="var(--chart-zero)" stroke-dasharray="5 6"/>
     <path d="${line}V203H12Z" fill="url(#tone)"/>
     ${baseline !== r ? `<path d="${path(baseline.days)}" stroke="var(--mf-tertiary)" stroke-width="2" opacity=".8" stroke-dasharray="5 6" fill="none"/>` : ""}
@@ -166,27 +180,28 @@ export function forecastView(
     extra = 0,
     extraDate = start;
   const read = (id) => root.querySelector("#" + id);
-  root.innerHTML = `<section class="flow-wrap" aria-label="Cash flow forecast">
+  root.innerHTML = `${compact ? "" : '<div class="flow-over"><section class="vista" id="vista" aria-label="Projected balance"></section><section id="cf-summary" aria-label="Forecast summary"></section></div>'}
+  <section class="flow-wrap" aria-label="Cash flow forecast">
     <div class="flow-main">
-      <div class="flow-top"><div><span class="eyebrow">${sample ? "Internship example · May 2027" : "Projected cash · CAD · " + m}</span><h2>${sample ? "Will rent clear before payday?" : "Cash calendar"}</h2></div>
+      <div class="flow-top"><h2>Cash forecast</h2>
       <div class="seg" aria-label="Forecast length" role="group">${[30, 60, 90].map((n) => `<button data-span="${n}" aria-label="${n} days">${n}D</button>`).join("")}</div></div>
       <div id="cashReadout" aria-live="polite"></div>
       <div id="cashPlot"></div>
       <div class="day-inspect"><input type="range" id="inspectDay" name="inspectDay" aria-label="Inspect daily closing cash" min="0" step="1"><output id="dailyValue" for="inspectDay"></output></div>
-      <div class="what-if"><div class="seg" ${schedule.pay ? "" : "hidden"}><button id="onTime">On time</button><button id="latePay">7 days late</button></div>
-      <button id="extraCost" aria-expanded="false">Add a surprise cost</button></div>
+      <div class="what-if"><span class="test-pay" ${schedule.pay ? "" : "hidden"}>Payday</span><div class="seg" ${schedule.pay ? "" : "hidden"}><button id="onTime">On time</button><button id="latePay">7 days late</button></div>
+      <button id="extraCost" aria-expanded="false">${glyph("plus")}Extra cost</button></div>
       ${schedule.transfer ? '<label>Savings transfers<select id="fundingMode"><option value="planned">As scheduled</option><option value="skip">Skip if short</option></select></label>' : ""}
       <form id="costForm" hidden><label>Extra cost · CAD<input type="number" min="0.01" max="10000000" required step=".01" inputmode="decimal" name="surprise" value="250"></label>
       <label>Expense date<input type="date" name="when" required min="${start}" value="${start}"></label><button>Compare</button><button type="button" id="undoExtra">Clear cost</button></form>
       <p class="flow-note" id="delta"></p>
     </div>
-    <div class="flow-side"><div class="line"><h3>Cash movements</h3><span class="eyebrow">CAD</span></div><div id="timeline"></div>
+    <div class="flow-side"><div class="line"><h2>Cash movements</h2><span class="currency">CAD</span></div><div id="timeline"></div>
     <p class="flow-note" id="untilPay" aria-live="polite"></p>
     <details id="cf-more"><summary aria-describedby="untilPay">Full calendar</summary><div id="allDays" tabindex="0" role="region" aria-label="Daily forecast"></div></details>
-    <p class="flow-note">${sample ? "Fictional amounts. Try a late paycheque, then switch back." : "Other months contribute recorded items only. This schedule repeats through the selected horizon."} Payments come before same-day deposits. Changes here are temporary.</p>
-    ${compact ? "" : `<a class="cta" href="#budget/${month}${sample ? "" : "/schedule"}">${sample ? "Plan my month" : "Edit cash calendar"}</a>`}
     </div></section>
-    <div class="cf-summary" id="cf-summary"></div>`;
+    ${compact ? '<div class="cf-summary" id="cf-summary"></div>' : ""}
+    <div class="flow-foot"><span>${sample ? "Fictional plan." : "Recorded items from other months are included."} Payments precede same-day deposits. Scenario changes are temporary.</span>
+    ${compact ? "" : `<a href="#budget/${month}${sample ? "" : "/schedule"}">${sample ? "Create a plan" : "Edit cash calendar"}</a>`}</div>`;
   function render() {
     const original = project(m, schedule, plans, horizon);
     const skipIfShort = read("fundingMode")?.value === "skip";
@@ -202,6 +217,7 @@ export function forecastView(
         r.gap !== low ? "First shortfall " + day(r.gap.date) + " · " + r.gap.label + "." : "Below zero.");
     read("cashReadout").innerHTML =
       `<strong class="${low.balance < 0 ? "loss" : ""}">${fmtHero(low.balance)}</strong><div><b>Lowest balance</b><p id="lowEvent">${describe}</p></div>`;
+    read("cashReadout").classList.toggle("breach", !!r.gap);
     read("cashPlot").classList.toggle("negative", !!r.gap);
     read("cashPlot").innerHTML = cashPlot(r, original);
     const select = read("inspectDay");
@@ -251,8 +267,8 @@ export function forecastView(
     read("delta").textContent = compare
       ? `Original low ${short(original.low.balance)} (dashed). ${delay ? "Paydays shift from " + day(schedule.payday) + " to " + day(dateAt(schedule.payday, delay)) + ". " : ""}${extra ? "Includes " + short(extra) + " on " + day(extraDate) + "." : ""}`
       : `Opening cash ${short(schedule.opening)} · First pay ${schedule.pay ? day(schedule.payday) : "unscheduled"} · Daily closing balances`;
-    const row = (e) =>
-      `<div class="cash-row"><span>${day(e.date)}</span><b>${e.label}</b><strong class="${e.amount > 0 ? "gain" : ""}">${e.amount > 0 ? "+" : ""}${cents(e.amount)}</strong></div>`;
+    const row = (e,i) =>
+      `<div class="cash-row"><i class="round ${categories[e.label]||"other"}">${glyph(categories[e.label]||"receipt-text")}</i><div><b>${e.label}</b><span>${day(e.date)}</span></div><strong class="${i && e.amount > 0 ? "gain" : ""}">${i && e.amount > 0 ? "+" : ""}${cents(e.amount)}</strong></div>`;
     const items = [
       { date: start, label: "Opening cash", amount: schedule.opening },
       ...r.events,
@@ -295,15 +311,21 @@ export function forecastView(
       ["Income", r.income],
       ["Outflows", r.out],
       ["Closing cash", r.balance],
-      [r.unfunded.length ? "Savings if funded" : "Projected savings", r.savings],
+      [r.unfunded.length ? "Savings if funded" : "Savings", r.savings],
     ];
+    const change = r.balance - r.opening;
+    if (!compact) {
+      const net = (change > 0 ? "+" : "") + short(change);
+      read("vista").innerHTML = `<span>Projected balance</span>
+        <strong>${fmtHero(r.balance)}</strong>
+        <div><b>${net}</b> over ${horizon} days</div>
+        <span class="date-window">${glyph("calendar-days")} ${day(start)} – ${day(r.days.at(-1).date)}, ${r.days.at(-1).date.slice(0,4)}</span>`;
+    }
+    const marks = ["briefcase-business","receipt-text","wallet","piggy-bank"];
     read("cf-summary").innerHTML =
-      summary
-        .map(
-          ([k, v]) =>
-            `<div><span>${k}</span><strong>${short(v)}</strong></div>`,
-        )
-        .join("") +
+      summary.map(([key,value],index) => compact
+        ? `<div><span>${key}</span><strong>${short(value)}</strong></div>`
+        : index===2 ? "" : `<div><i class="round ${marks[index]}">${glyph(marks[index])}</i><span>${key}</span><strong>${short(value)}</strong></div>`).join("") +
       (r.unfunded.length ? `<p>Funding needed on ${day(r.unfunded[0].date)}. The ${short(schedule.transfer)} transfer would take cash below zero. Choose “Skip if short” to compare.</p>` : "") +
       (r.skipped.length ? `<p>Skipped ${r.skipped.length} transfer${r.skipped.length > 1 ? "s" : ""} for insufficient cash. First skipped on ${day(r.skipped[0].date)}.</p>` : "") +
       (schedule.target

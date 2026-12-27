@@ -31,6 +31,11 @@ const groups = [
   { name: "Records", items: [9, 8, 13] },
 ];
 const everyday = [11, 14, 0, 15];
+const sections = [
+  {name:"Planning", items:[11, 14, 0, 18, 16]},
+  {name:"Investing", items:[15, 5, 6]},
+  {name:"Workspace", items:[17, 9, 13]},
+];
 type Props = { tab: number; go: (n: number) => void; offline: boolean };
 const highlight = (tab: number) =>
   [0, 18, 1, 3, 4].includes(tab)
@@ -47,44 +52,45 @@ export function Navigation({
   caption,
 }: Props & { caption: string }) {
   const modal = useRef<HTMLDialogElement>(null);
-  const active = highlight(tab);
+  const available = (id: number) => id !== 13 || !offline;
+  const rail = sections.flatMap(group => group.items).filter(available);
   const choose = (id: number) => {
     modal.current?.close();
     go(id);
   };
-  function items(mobile: boolean) {
-    const ids = everyday;
+  function destination(id: number, mobile: boolean) {
+    const ids = mobile ? everyday : rail;
+    const active = ids.includes(tab) ? tab : highlight(tab);
     return (
-      <>
-        {ids.map((id) => (
-          <button
-            type="button"
-            key={id}
-            aria-pressed={id === active}
-            aria-current={tab === id ? "page" : undefined}
-            onClick={() => choose(id)}
-          >
-            <SymbolIcon i={id} />
-            {id === 14 ? "Activity" : tabs[id]}
-          </button>
-        ))}
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          aria-label={mobile ? "More" : "All tools"}
-          aria-pressed={!ids.includes(active)}
-          onClick={() => modal.current?.showModal()}
-        >
-          <LayoutGrid size={18} strokeWidth={1.7} />
-          More
-        </button>
-      </>
+      <button type="button" key={id} aria-pressed={id === active}
+        aria-current={tab === id ? "page" : undefined} onClick={() => choose(id)}>
+        <SymbolIcon i={id} />
+        {id === 14 ? "Activity" : tabs[id]}
+      </button>
+    );
+  }
+  function more(mobile: boolean) {
+    const ids = mobile ? everyday : rail;
+    return (
+      <button type="button" aria-haspopup="dialog"
+        aria-label={mobile ? "More" : "All tools"}
+        aria-pressed={!ids.includes(tab) && !ids.includes(highlight(tab))}
+        onClick={() => modal.current?.showModal()}>
+        <LayoutGrid size={18} strokeWidth={1.7} />
+        More
+      </button>
     );
   }
   return (
     <>
       <nav className="rail" aria-label="Main navigation">
-        <div>{items(false)}</div>
+        {sections.map(group =>
+          <div key={group.name}>
+            <small>{group.name}</small>
+            {group.items.filter(available).map(id => destination(id, false))}
+          </div>
+        )}
+        {more(false)}
         <div className="sidebar-bottom">
           <a href="/payday/index.html">
             Paycheque planner <ArrowUpRight aria-hidden="true" size={15} />
@@ -100,7 +106,8 @@ export function Navigation({
         aria-label="Mobile navigation"
         className="phone-tabs"
       >
-        {items(true)}
+        {everyday.map(id => destination(id, true))}
+        {more(true)}
       </div>
       <dialog
         ref={modal}

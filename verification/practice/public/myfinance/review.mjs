@@ -1,5 +1,5 @@
 import { cashKeys, validateFlow } from "./cashflow.mjs";
-import { apply, blank, kinds, validMonth } from "./ledger.mjs";
+import { apply, blank, duplicate, kinds, validMonth } from "./ledger.mjs";
 
 // A deliberately narrow format. Parse only this app's own unquoted five-column
 // export, never merchant descriptions or arbitrary bank statements.
@@ -242,9 +242,8 @@ export function reflected(state, action) {
         (f) => f.id === action.id && f.note === action.note.trim(),
       );
     case "trade":
-      return state.fills.some((row) => row.id === action.id);
     case "submit":
-      return !!state.orders?.some((row) => row.id === action.id);
+      return duplicate(state, action);
     case "cancel":
       return !!state.orders?.some(
         (row) => row.id === action.id && row.status === "cancelled",

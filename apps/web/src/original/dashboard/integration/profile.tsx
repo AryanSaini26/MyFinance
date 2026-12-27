@@ -12,7 +12,7 @@ import {
   Text,
 } from "@chakra-ui/react";
 import { usePlaidLink } from "react-plaid-link";
-import Banner from "../views/admin/profile/components/Banner";
+import { UserRound } from "lucide-react";
 import Card from "../components/card/Card";
 import { api } from "@/lib/client-api";
 import { useWorkspace, formatMoney } from "./context";
@@ -52,12 +52,19 @@ export default function Profile() {
       }}
       gap="20px"
     >
-      <Banner
-        banner="/original/dashboard/banner.png"
-        avatar={undefined}
-        name={w.user?.name ?? w.user?.email}
-        job={w.user?.name ? w.user.email : "MyFinance User"}
-      />
+      <Card className="mf-identity">
+        <UserRound size={26} aria-hidden />
+        <h2>{w.user?.name || "Test account"}</h2>
+        <p>{w.user?.email}</p>
+        <div className="mf-row">
+          <span>Active accounts</span>
+          <b>{w.accounts.filter((a) => a.active).length}</b>
+        </div>
+        <div className="mf-row">
+          <span>Bank connections</span>
+          <b>{w.items.filter((i) => i.status === "active").length}</b>
+        </div>
+      </Card>
       <Card>
         <Flex
           justify="space-between"
@@ -89,7 +96,7 @@ export default function Profile() {
             Connect institution
           </Button>
         </Flex>
-        <Text color="secondaryGray.600" mb="12px">
+        <Text color="var(--mf-muted)" mb="12px">
           {w.mode === "mock" ? "Simulated data" : "Plaid Sandbox"}
         </Text>
         {link && (
@@ -109,11 +116,11 @@ export default function Profile() {
             key={i.id}
             mb="20px"
             borderBottom="1px solid"
-            borderColor="whiteAlpha.100"
+            borderColor="var(--mf-line)"
             pb="16px"
           >
             <Text fontWeight="700">{i.institution_name}</Text>
-            <Text fontSize="sm" color="secondaryGray.600" my="8px">
+            <Text fontSize="sm" color="var(--mf-muted)" my="8px">
               {i.status} ·{" "}
               {i.last_synced_at
                 ? "Synced " + new Date(i.last_synced_at).toLocaleString()
@@ -156,7 +163,7 @@ export default function Profile() {
                 {a.name}
                 {!a.active ? " (disconnected)" : ""}
               </Text>
-              <Text fontSize="sm" color="secondaryGray.600">
+              <Text fontSize="sm" color="var(--mf-muted)">
                 {a.type} · {a.currency}
               </Text>
             </Box>
@@ -185,7 +192,7 @@ export default function Profile() {
             Add a manual account
           </Text>
           <Flex gap="12px" wrap="wrap">
-            <FormControl flex="1">
+            <FormControl flex="1" minW="125px">
               <FormLabel>Name</FormLabel>
               <Input name="name" required maxLength={100} />
             </FormControl>

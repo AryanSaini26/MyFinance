@@ -3,6 +3,16 @@ import { example, sampleMonth, project } from "./cashflow.mjs";
 const cad = new Intl.NumberFormat("en-CA", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const amount = n => (n < 0 ? "−" : "") + "C$" + cad.format(Math.abs(n) / 100);
 const day = iso => new Date(iso + "T12:00").toLocaleDateString("en-CA", {month:"short", day:"numeric"});
+const icons = {
+  "Move-in costs": "package", Rent: "house", "Weekly spending": "shopping-basket",
+  Paycheque: "briefcase-business", "Unexpected expense": "receipt-text",
+};
+function movement(label, detail) {
+  const icon = icons[label] ?? "receipt-text";
+  return `<div class="movement"><i class="round ${icon}"><svg class="mf-icon" aria-hidden="true"><use href="#i-${icon}"/></svg></i>
+    <div>${label}<small>${detail}</small></div></div>`;
+}
+const signed = n => (n > 0 ? "+" : "") + amount(n);
 
 // This is a forecast lens only. There is no account state or write API here.
 export function sampleView(root, { page, month, trial }) {
@@ -24,9 +34,9 @@ export function sampleView(root, { page, month, trial }) {
           <label>Payday<select name="delay"><option value="0">On time · May 14</option><option value="7">7 days late · May 21</option></select></label>
           <button class="primary">Update forecast</button></form>
           <div class="line"><h3>Cash commitments</h3><button id="resetTrial">Reset sample</button></div>`
-        : `<div class="sample-filters" role="group" aria-label="Filter movements">
+        : `<div class="sample-filters seg" role="group" aria-label="Filter movements">
           <button data-flow="all" aria-pressed="true">All</button><button data-flow="in" aria-pressed="false">Income</button><button data-flow="out" aria-pressed="false">Outflows</button>
-        </div>`}
+        </div><p id="filterTotal" role="status" hidden></p>`}
       <div id="sampleList"></div>
     </section>
     <aside class="sample-result" aria-label="Sample forecast">
@@ -37,15 +47,15 @@ export function sampleView(root, { page, month, trial }) {
     </aside></div>`;
   let filter = "all";
   function paint() {
-    const { weekly = example.weekly, horizon = 30, delay = 0, extra = 0, extraDate } = trial;
+    const { weekly = example.weekly, horizon = 30, delay = 0, extra = 0, extraDate, buffer = 0 } = trial;
     const r = project(sampleMonth, { ...example, weekly }, {}, horizon, delay, extra, extraDate);
     const end = day(r.days.at(-1).date);
-    find(".sample-dates").textContent = "May 1 – " + end + ", 2027 · " + horizon + " days" +
-      (plan ? "" : " · Balances include all movements");
+    find(".sample-dates").textContent = "May 1 – " + end + ", 2027 · " + horizon + " days";
     const row = (key, value) => `<div><span>${key}</span><b>${amount(value)}</b></div>`;
     find("#sampleTotals").innerHTML = `<span>Lowest balance · ${day(r.low.date)}</span>
       <strong class="${r.gap ? "loss" : ""}">${amount(r.low.balance)}</strong>
       <p>${r.gap ? "First shortfall on " + day(r.gap.date) : "All scheduled payments covered"}</p>
+      ${buffer ? `<p>Cash buffer ${amount(buffer)} · ${r.low.balance < buffer ? amount(buffer - r.low.balance) + " short" : "covered"}</p>` : ""}
       ${row("Opening cash", r.opening)}${row("Income", r.income)}${row("Outflows", -r.out)}${row(end + " close", r.balance)}`;
     if (plan) {
       const form = find("#sampleEdit");
@@ -58,14 +68,26 @@ export function sampleView(root, { page, month, trial }) {
         labels.set(item.label, group);
       }
       find("#sampleList").innerHTML = [...labels].map(([label, {count, unit, date}]) =>
-        `<div><div>${label}<small>${count > 1 ? count + " × " + amount(Math.abs(unit)) : day(date)}</small></div>
-        <b class="${unit > 0 ? "gain" : ""}">${amount(count * unit)}</b></div>`).join("");
+        `<div>${movement(label, count > 1 ? count + " × " + amount(Math.abs(unit)) : day(date))}
+        <b class="${unit > 0 ? "gain" : ""}">${signed(count * unit)}</b></div>`).join("");
     } else {
       const visible = r.events.filter(e => filter === "all" || (filter === "in") === (e.amount > 0));
+      const total = find("#filterTotal");
+      total.hidden = filter === "all";
+      const kind = filter === "in" ? "deposit" : "outflow";
+      const sum = visible.reduce((n, e) => n + e.amount, 0);
+      total.textContent = total.hidden ? "" :
+        `${visible.length} ${kind}${visible.length === 1 ? "" : "s"} · ${signed(sum)}. Balances include all movements.`;
       find("#sampleList").innerHTML = `<div class="sample-head"><span>Movement</span><span>Amount</span><span>Balance</span></div>` +
-        visible.map(e => `<div><div>${e.label}<small>${day(e.date)}${e === r.low ? " · Low" : ""}</small></div>
-        <b class="${e.amount > 0 ? "gain" : ""}">${amount(e.amount)}</b>
-        <b class="${e.balance < 0 ? "loss" : ""}">${amount(e.balance)}</b></div>`).join("");
+        visible.map(e => {
+          const low = e === r.low;
+          const date = day(e.date);
+          const link = `<a href="#overview" data-day="${r.days.findIndex(d => d.date === e.date)}"
+            aria-label="${date}${low ? " · Low" : ""} · ${e.label}, inspect on forecast" title="Inspect ${date} on forecast">${date}${low ? ' · Low <svg class="mf-icon" aria-hidden="true"><use href="#i-chart-line"/></svg>' : ""}</a>`;
+          return `<div${low ? " data-low" : ""}>${movement(e.label, link)}
+            <b class="${e.amount > 0 ? "gain" : ""}">${signed(e.amount)}</b>
+            <b class="${e.balance < 0 ? "loss" : ""}"><span>Bal. </span>${amount(e.balance)}</b></div>`;
+        }).join("");
     }
   }
   if (plan) {
@@ -83,6 +105,19 @@ export function sampleView(root, { page, month, trial }) {
       paint();
     };
   } else {
+    // Let the existing hash router mount the forecast before selecting a day.
+    find("#sampleList").onclick = e => {
+      const link = e.target.closest("a[data-day]");
+      if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
+      window.addEventListener("hashchange", () => {
+        const slider = document.getElementById("inspectDay");
+        if (location.hash !== "#overview" || !slider) return;
+        slider.value = link.dataset.day;
+        slider.dispatchEvent(new Event("input"));
+        slider.focus({preventScroll: true});
+        slider.scrollIntoView({block: "center"});
+      }, {once: true});
+    };
     for (const button of root.querySelectorAll("[data-flow]")) {
       button.onclick = () => {
         filter = button.dataset.flow;

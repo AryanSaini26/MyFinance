@@ -28,13 +28,36 @@ def check(browser, w, theme):
     assert p.inner_text("#vista strong")=="C$2,935"
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
     assert p.locator("#jump").is_visible()
+    p.click("#allocation summary")
+    assert p.locator("#allocation b").all_text_contents()==["C$1,200","C$725","C$480"]
+    assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    p.click("#allocation summary")
+    assert p.locator("header .wrap").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
     if w<=880:
         assert p.locator("#budget").bounding_box()["y"]>700
     p.click('[data-span="60"]')
     assert '60 days' in p.inner_text('#vista')
     p.click('#latePay')
     assert '−C$15' in p.inner_text('#cashReadout')
+    assert "First shortfall · May 15" in p.inner_text("#vista")
+    assert "60 days · Projected close" in p.inner_text("#vista")
+    assert p.inner_text("#vista strong")=="−C$15"
+    assert "Weekly spending" in p.inner_text("#showRisk")
+    p.locator("#showRisk").press("Enter")
+    assert p.locator("#inspectDay:focus").count()==1 and p.input_value("#inspectDay")=="14"
+    p.evaluate("scrollTo(0,0)")
     assert p.locator("#latePay").bounding_box()["y"] < 650
+    # The first shortfall can predate the worst balance. Follow the former.
+    p.click("#extraCost")
+    p.fill('#costForm [name="when"]',"2027-05-10")
+    p.fill('#costForm [name="surprise"]',"300")
+    p.click("#costForm button:first-of-type")
+    assert p.inner_text("#vista strong")=="−C$170" and "May 10" in p.inner_text("#vista")
+    assert p.inner_text("#cashReadout strong")=="−C$315"
+    p.click("#showRisk")
+    assert p.input_value("#inspectDay")=="9" and "May 10" in p.inner_text("#dailyValue")
+    p.click("#undoExtra")
+    p.click("#extraCost")
     assert "C$140/week" in p.inner_text("#tryLimit")
     p.click("#tryLimit")
     assert p.inner_text("#cashReadout strong") == "C$0"
@@ -42,9 +65,23 @@ def check(browser, w, theme):
     p.wait_for_selector("#sampleTotals")
     assert "60 days" in p.inner_text(".sample-dates")
     assert p.inner_text("#sampleTotals strong") == "C$0"
+    assert p.locator('#sampleList [data-low] .round.shopping-basket').count()==1
+    assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    p.click("#sampleList [data-low] a")
+    p.wait_for_selector("#inspectDay:focus")
+    assert p.input_value("#inspectDay")=="14" and "May 15" in p.inner_text("#dailyValue")
+    p.click("#activity")
     p.click('[data-flow="in"]')
     assert "Paycheque" in p.inner_text("#sampleList") and "Rent" not in p.inner_text("#sampleList")
+    assert "3 deposits · +C$4,860" in p.inner_text("#filterTotal")
+    assert p.locator("#sampleList [data-low]").count()==0
+    p.locator('#sampleList a[data-day="20"]').press("Enter")
+    p.wait_for_selector("#inspectDay:focus")
+    assert p.input_value("#inspectDay")=="20" and "May 21" in p.inner_text("#dailyValue")
+    assert "60 days" in p.inner_text("#vista")
     p.click("#budget")
+    p.wait_for_selector("#sampleList .round.house")
+    assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
     assert p.input_value("#sampleEdit input") == "140"
     assert p.input_value("#sampleEdit select") == "7"
     p.click("#overview")
@@ -57,6 +94,58 @@ def check(browser, w, theme):
     p.click("#resetTrial")
     assert p.inner_text("#sampleTotals strong") == "C$130"
     p.click("#overview")
+    assert p.inner_text("#vista strong")=="C$2,935"
+    # A buffer is a minimum, never a withdrawal. Protect even the intraday low.
+    def set_buffer(value):
+        if p.locator("#bufferForm").is_hidden():
+            p.click("#cashBuffer")
+        p.fill("#bufferForm input",value)
+        p.locator("#bufferForm").get_by_role("button",name="Apply").click()
+    set_buffer("100.001")
+    assert p.locator("#bufferForm input:invalid").count()==1
+    assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    set_buffer("100")
+    assert p.inner_text("#vista strong")=="C$2,935"
+    assert p.locator(".buffer-line").count()==1 and p.locator("#repair").is_hidden()
+    p.click("#cashBuffer")
+    p.fill("#bufferForm input","200")
+    p.keyboard.press("Escape")
+    assert p.locator("#cashBuffer:focus").count()==1 and "C$100" in p.inner_text("#cashBuffer")
+    set_buffer("200")
+    assert "C$70 below buffer" in p.inner_text("#lowEvent")
+    assert "Below C$200 buffer · May 8" in p.inner_text("#vista")
+    assert p.inner_text("#vista strong")=="C$130"
+    assert "Projected close C$2,935" in p.inner_text("#vista")
+    assert not p.locator("#cashReadout.breach").count() and "C$110/week" in p.inner_text("#tryLimit")
+    set_buffer("100")
+    p.click("#latePay")
+    assert "C$115 below buffer" in p.inner_text("#lowEvent")
+    assert "C$106.66/week" in p.inner_text("#tryLimit")
+    p.click("#tryLimit")
+    assert p.inner_text("#cashReadout strong")=="C$100.02"
+    assert p.locator("#showRisk").count()==0 and "Projected balance" in p.inner_text("#vista")
+    p.click("#activity")
+    assert "Cash buffer C$100" in p.inner_text("#sampleTotals")
+    p.click("#budget")
+    assert p.input_value("#sampleEdit input")=="106.66"
+    assert "Cash buffer C$100" in p.inner_text("#sampleTotals")
+    p.click("#overview")
+    assert "C$100" in p.inner_text("#cashBuffer")
+    set_buffer("420.01")
+    assert "Even zero" in p.inner_text("#repair") and "C$0.01" in p.inner_text("#repair")
+    p.click("#tryLimit") # Undo is still available after tightening the buffer.
+    assert p.inner_text("#cashReadout strong")=="−C$15"
+    assert p.locator("#tryLimit").is_hidden()
+    p.click("#cashBuffer")
+    p.click("#clearBuffer")
+    assert p.locator(".buffer-line").count()==0 and "C$140/week" in p.inner_text("#tryLimit")
+    set_buffer("420")
+    p.click("#tryLimit")
+    assert p.inner_text("#cashReadout strong")=="C$420"
+    p.click("#budget")
+    p.click("#resetTrial")
+    p.click("#overview")
+    assert p.inner_text("#cashBuffer")=="Cash buffer" and p.locator("#repair").is_hidden()
     assert p.inner_text("#vista strong")=="C$2,935"
     p.click('#weekReview a[href="#reconcile/split"]')
     p.wait_for_selector('[data-case="split"][aria-pressed="true"]')
@@ -102,6 +191,6 @@ def check(browser, w, theme):
 
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
-    for w,theme in [(320,"light"),(390,"dark"),(768,"light"),(1440,"dark")]:
+    for w,theme in [(320,"light"),(390,"dark"),(768,"light"),(900,"light"),(1440,"dark")]:
         check(b,w,theme)
     b.close()

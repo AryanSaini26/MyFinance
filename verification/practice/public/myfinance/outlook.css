@@ -722,3 +722,26 @@ details.thesis label,
     scroll-behavior: auto;
   }
 }
+
+#desk .sample-filters{width:fit-content}
+#desk #sampleList{container-type:inline-size}
+#desk #sampleList>div{padding-block:11px;gap:10px;font-size:15px}
+#desk #sampleList .movement{display:flex;align-items:center;gap:12px;font-weight:540;letter-spacing:-.015em}
+#sampleList .round{flex:none}
+#desk #sampleList :is(small,a,.sample-head){font-size:13px;font-weight:460}
+#desk #sampleList a{display:inline-block;line-height:24px}
+#desk #sampleList a svg{width:14px;height:14px}
+#desk #filterTotal{font-size:13px;color:var(--muted)}
+#sampleTotals>strong{overflow-wrap:anywhere}
+#desk #sampleList [data-low]{background:var(--mf-select);box-shadow:0 0 0 8px var(--mf-select);clip-path:inset(0 -8px round 10px);border-color:transparent}
+#desk #sampleList [data-low]+div{border-color:transparent}
+#sampleList b span{display:none}
+@container (max-width:475px){
+  #desk #sampleList .sample-head{display:none}
+  #desk #sampleList>div{font-size:14px;gap:0 6px;grid-template-columns:minmax(0,1fr) minmax(0,40%)}
+  #desk #sampleList .movement{grid-row:span 2;gap:7px}
+  #desk #sampleList .round{width:30px;height:30px}
+  #desk #sampleList b+b{font-size:12px;font-weight:460}
+  #desk #sampleList b+b:not(.loss){color:var(--sub)}
+  #sampleList b span{display:inline}
+}

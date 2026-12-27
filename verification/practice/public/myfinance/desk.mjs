@@ -6,6 +6,7 @@ import {
   coin,
   ribbons,
   drawTape,
+  assetLinks,
   tape,
   incident,
 } from "./studio.mjs?v=40";
@@ -105,7 +106,7 @@ function csv(name, lines) {
   setTimeout(() => URL.revokeObjectURL(el.href), 2000);
 }
 export function mountDesk({ ask, expire }) {
-  let lastStatement, trial = {};
+  let lastStatement, trial = {}, watch = {pins: new Set()};
   const navigation = setupNavigation();
   let selectedMonth, marketRoute = "#markets";
   let stableRoute = location.hash,
@@ -199,6 +200,7 @@ export function mountDesk({ ask, expire }) {
   }
   async function session(on, announce = false) {
     trial = {};
+    if (on !== signed || announce) watch = {pins: new Set()};
     const firstLoad = epoch === 0;
     const n = ++epoch;
     const settle = () => {
@@ -837,8 +839,17 @@ export function mountDesk({ ask, expire }) {
     );
   }
   function markets(p) {
+    if (!$("marketStyles")) {
+      const sheet = document.createElement("link");
+      sheet.id = "marketStyles";
+      sheet.rel = "stylesheet";
+      sheet.href = "/myfinance/markets.css?v=49";
+      document.head.append(sheet);
+    }
     const graphics = import("./plot.mjs").catch(() => null);
     let chartGeneration = 0;
+    const initial = watch.watching && watch.pins.size ? [...watch.pins] :
+      Object.keys(names).filter(s => isStock(s) === isStock(symbol));
     const held = p.holdings[symbol],
       available = free(state, symbol);
     const strategy = ["BTC", "ETH"].includes(symbol)
@@ -846,36 +857,16 @@ export function mountDesk({ ask, expire }) {
           <div><small>Strategy lab · ${symbol} on Kraken</small><b>Test six rules against buy &amp; hold</b></div><span aria-hidden="true">→</span></a>`
       : strategyChoices(symbol);
     $("panel").innerHTML =
-      switcher(symbol, period) +
-      '<div class="assets">' +
-      Object.entries(names)
-        .filter(([s]) => isStock(s) === isStock(symbol))
-        .map(
-          ([s, n]) =>
-            "<a " +
-            (symbol === s ? 'aria-current="true"' : "") +
-            ' href="#markets/' +
-            s +
-            "/" +
-            period +
-            '">' +
-            coin(s) +
-            "<div><b>" +
-            s +
-            "</b><span>" +
-            n +
-            '</span></div><div class="spark" id="mini' +
-            s +
-            '"></div></a>',
-        )
-        .join("") +
-      "</div>" +
+      '<div class="market-options">' + switcher(symbol, period) +
+      `<span class="close-period">Last closes · ${period}</span><div id="watchControls" hidden></div></div>` +
+      `<div id="instruments" class="assets" role="group" aria-label="Last completed closes in USD, ${period}" style="--columns:${Math.min(5, initial.length)}">` +
+      assetLinks(initial, symbol, period) + "</div>" +
       '<div class="workspace"><section class="chart"><div class="line"><strong>' +
       coin(symbol) +
       " " +
       names[symbol] +
       (isStock(symbol) ? " · Perp" : "") +
-      ' / USD</strong><div class="chart-toolbar"><div class="toggle">' +
+      ' / USD<button id="pinAsset" hidden></button></strong><div class="chart-toolbar"><div class="toggle">' +
       ["1D", "1W", "1M"]
         .map(
           (i) =>
@@ -891,11 +882,12 @@ export function mountDesk({ ask, expire }) {
         )
         .join("") +
       '</div><div class="toggle modes"><button id="lineMode" aria-label="Line chart" title="Line chart"><svg width="21" height="18" viewBox="0 0 22 18" aria-hidden="true"><path d="M1 15 8 7l5 4 8-9" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><button id="candles" aria-label="Candlestick chart" title="Candlestick chart"><svg width="21" height="18" viewBox="0 0 22 18" stroke="currentColor" aria-hidden="true"><path d="M5 4v14m6-18v14m6-11v14"/><path stroke-width="4" d="M5 7v8m6-12v7m6-4v7"/></svg></button></div></div></div>' +
-      `<div class="mid"><span id="mark" class="big">—</span><span class="caption" id="marketBasis">Waiting for a midpoint…</span></div>
+      `<div class="mid"><span id="mark" class="big">—</span><span id="movement" title="Return between completed closes"></span></div>
+      <div class="caption" id="marketBasis">Waiting for a midpoint…</div>
       <div id="atPrice"></div>
       <div class="field"><div id="plot">Loading price history…</div><div id="scale" aria-hidden="true"></div></div>
       <div class="line axis" id="ticks"></div>
-      <div class="line key"><span id="seriesname"></span><span id="movement"></span></div>
+      <div class="line key"><span id="seriesname"></span></div>
       <p class="caption" id="chartStatus" hidden></p>` +
       strategy + '</section>' +
       '<aside id="orderForm"><div class="line"><h2>Order ticket</h2><small>Paper</small></div><div id="venue" class="caption">Connecting…</div><div class="sides"><button id="buy">Buy</button><button id="sell">Sell</button></div><div class="line prices"><span>Bid <b id="bid">—</b></span><span>Ask <b id="ask">—</b></span></div>' +
@@ -953,7 +945,7 @@ export function mountDesk({ ask, expire }) {
     const trade = document.createElement("button");
     trade.className = "ticket-shortcut";
     trade.textContent = "Order ticket";
-    document.querySelector(".switches").append(trade);
+    $("desk").querySelector(".mast").append(trade);
     trade.onclick = () => {
       $("orderForm").scrollIntoView({ block: "start" });
       $("qty").focus({ preventScroll: true });
@@ -1247,13 +1239,24 @@ export function mountDesk({ ask, expire }) {
       ticket();
     }
     ticket();
-    const stopTape = tape(symbol, period, s => pinned(state, s));
+    let stopTape = () => {}, latestChart;
+    const refreshTape = () => {
+      stopTape();
+      if (latestChart !== undefined) drawTape(symbol, latestChart);
+      stopTape = tape(symbol, period, s => pinned(state, s));
+    };
+    refreshTape();
+    graphics.then(module => {
+      if (retired) return;
+      if (module) module.watchlist(watch, symbol, period, refreshTape, initial);
+    });
     const start = () =>
       stream(
         symbol,
         period,
         paint,
         (data) => {
+          latestChart = data;
           drawTape(symbol, data);
           const version = ++chartGeneration;
           if (data) {
@@ -1261,7 +1264,7 @@ export function mountDesk({ ask, expire }) {
             const stamp = new Date(history.end).toISOString().slice(0, 16).replace("T", " ");
             put("seriesname", `${history.market} · ${history.interval} closes through ${stamp} UTC` +
               (data.fallback ? " · Fallback" : ""));
-            $("movement").style.color = history.change >= 0 ? "var(--mf-action)" : "var(--mf-loss)";
+            $("movement").style.color = history.change >= 0 ? "var(--green)" : "var(--mf-loss)";
             reconcileChart();
             graphics.then(module => {
               if (retired || version !== chartGeneration) return;

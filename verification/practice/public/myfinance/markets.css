@@ -1,0 +1,150 @@
+/* The research surface stays outside the planning page's startup bundle. */
+.mf #desk[data-page="markets"] .mast {margin:18px 0 14px;gap:10px}
+.mf #desk[data-page="markets"] .mast>div:first-child {flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap}
+.mf #desk[data-page="markets"] .mast h1 {font-size:clamp(1.45rem,2vw,1.85rem)}
+.mf #desk .ticket-shortcut {font-size:13px;padding:7px 12px;color:var(--inv);background:var(--accent)}
+.mf #desk .market-options {display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.mf #desk .market-options .switches {margin:0;gap:2px;min-height:0;justify-content:flex-start}
+.mf #desk .market-options .switches>a {padding:7px 12px;min-height:36px}
+.mf #desk .market-options .switches a:first-child {margin-left:-2px}
+.mf #desk .market-options .switches a[aria-current] {background:var(--panel);border-color:var(--line);box-shadow:0 1px 3px #17204409}
+.mf #desk .market-options .switches a[aria-current]::before {display:none}
+.close-period {font-size:13px;color:var(--muted);margin:0 12px 0 auto;padding-right:16px;border-right:1px solid var(--line-strong)}
+#watchControls {display:flex;gap:3px;align-items:center}
+@media(max-width:700px){.close-period {display:none}#watchControls{margin-left:auto}}
+#watchControls>button,.mf #desk #pinAsset {display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;border:0;padding:5px 7px;min-height:36px;color:var(--sub);background:transparent;font-weight:530}
+#watchControls>button:hover,.mf #desk #pinAsset:hover {background:var(--lift);color:var(--text)}
+#watchControls>button svg,#pinAsset svg {width:18px;height:18px;min-height:0}
+.mf #desk #watchFilter[aria-pressed=true] {color:var(--accent);background:var(--mf-select)}
+#watchFilter span:empty {display:none}
+#watchFilter span {color:var(--accent);font-weight:630}
+#watchFilter[aria-pressed=true] svg,#pinAsset[aria-pressed=true] svg {fill:var(--mf-warn);stroke:var(--mf-warn)}
+.mf #watchDialog {width:min(440px,94vw);padding:22px;max-height:88dvh}
+#watchDialog form {display:grid;gap:16px}
+.mf #desk #watchDialog h2,.mf #desk #watchDialog p {margin:0}
+#watchDialog p {font-size:14px;color:var(--muted)}
+#watchDialog fieldset {min-width:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;border:none}
+#watchDialog legend {font-size:14px;font-weight:600;padding:0;margin-bottom:8px}
+.mf #desk #watchDialog label {display:flex;align-items:center;gap:8px;color:var(--text);padding:10px;border:1px solid var(--line);border-radius:9px;margin:0;font-size:14px;cursor:pointer}
+#watchDialog label .coin {width:23px;height:23px;min-height:0}
+.mf #desk #watchDialog label:has(:checked) {background:var(--mf-select);border-color:var(--mf-select-border)}
+.mf #desk #watchDialog input {margin:0 0 0 auto;width:17px;height:17px;min-height:0;accent-color:var(--accent);cursor:pointer;appearance:auto}
+.mf #desk #watchDialog footer {display:flex;justify-content:flex-end;gap:8px;padding:14px 0 0;border-top:1px solid var(--line);margin:0}
+.mf #desk #watchDialog footer button {padding:8px 18px;min-height:40px}
+
+/* Make five cards one instrument strip. Align prices, reserve the active
+   rule for the symbol currently in the chart, and keep touch targets large. */
+.mf #instruments {grid-template-columns:repeat(var(--columns,5),minmax(0,1fr));gap:0;border-radius:14px;box-shadow:var(--mf-shadow-card);background:var(--panel);margin:0 0 16px}
+.mf #instruments a {position:relative;background:transparent;border:0;border-radius:0;box-shadow:none;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 9px;padding:13px clamp(10px,1.15vw,22px) 12px;container-type:inline-size}
+.mf #instruments a:first-child {border-top-left-radius:14px;border-bottom-left-radius:14px}
+.mf #instruments a:last-child {border-top-right-radius:14px;border-bottom-right-radius:14px}
+.mf #instruments a:hover {background:var(--bg);transform:none}
+.mf #instruments a[aria-current] {background:linear-gradient(0deg,var(--mf-select),transparent)}
+.mf #instruments a:focus-visible {z-index:2}
+#instruments a::before {content:"";position:absolute;left:0;height:62%;top:19%;width:1px;background:var(--line)}
+#instruments a:first-child::before {display:none}
+#instruments a[aria-current]::after {content:"";position:absolute;bottom:0;background:var(--accent);height:3px;left:10%;width:80%;border-radius:3px 3px 0 0}
+.mf #instruments .coin {width:26px;height:26px;min-height:0}
+.mf #instruments b {font-size:14px;font-weight:625;letter-spacing:-.015em}
+.mf #instruments a>div:first-of-type {display:flex;gap:6px;align-items:baseline;min-width:0}
+.mf #instruments a span {margin:0;font-size:12px;line-height:1.25;text-overflow:ellipsis;overflow:hidden;color:var(--sub);white-space:nowrap}
+.mf #instruments .spark {grid-column:1/-1;margin:0;display:grid;grid-template-columns:1fr auto;align-items:center;min-height:24px;gap:3px;line-height:1.25;text-align:left}
+.mf #instruments .spark:empty {width:90%;height:14px;min-height:14px;margin:5px 0}
+.mf #instruments .spark small {font-size:14px;font-weight:560;letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums}
+.mf #instruments .spark em {font-size:13px;font-weight:540;margin:0;text-align:right}
+.mf #instruments .spark svg {position:absolute;top:14px;right:12px;display:block;width:clamp(42px,4.2vw,72px);height:23px;min-height:0}
+@container (min-width:125px) and (max-width:202px) {
+  .mf #instruments a span {display:none}
+}
+@container (max-width:145px) {
+  .mf #instruments .spark small {font-size:12px}
+  .mf #instruments .spark em {font-size:12px}
+  .mf #instruments .spark svg {width:32px}
+}
+@container (max-width:124px) {
+  .mf #instruments .spark svg,.mf #instruments .spark small,.mf #instruments a span {display:none}
+  .mf #instruments .spark {display:block;min-height:15px}
+  .mf #instruments .spark em {text-align:left}
+}
+.mf #desk[data-page="markets"] .chart {min-width:0;gap:0}
+.mf #desk[data-page="markets"] .chart>.line:first-child {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.mf #desk[data-page="markets"] .chart strong {display:flex;align-items:center;gap:9px;font-size:17px;font-weight:570;letter-spacing:-.03em}
+.mf #desk .chart-toolbar {gap:7px}
+.mf #desk .chart-toolbar .toggle {background:var(--bg);border:0;padding:3px;border-radius:9px;margin:0}
+.mf #desk .chart-toolbar .toggle>* {display:grid;place-items:center;padding:7px 10px;border-radius:7px;min-height:32px;font-size:13px;color:var(--sub);font-weight:540;background:transparent}
+.mf #desk .chart-toolbar .toggle>:is([aria-current],[aria-pressed=true]) {background:var(--panel);box-shadow:var(--mf-shadow-card);color:var(--accent)}
+.mf #desk .chart-toolbar .toggle>:hover {color:var(--text)}
+.mf #desk[data-page="markets"] .mid {display:flex;justify-content:flex-start;align-items:center;gap:4px 13px;margin:11px 0 5px}
+.mf #movement:not(:empty) {display:inline-block}
+.mf #movement {font-size:14px;font-weight:560;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.mf #desk #marketBasis {font-size:13px;margin:0 0 8px;min-height:1.45em}
+.mf #desk #atPrice {color:var(--sub);font-size:12px;line-height:1.4;min-height:18px;font-variant-numeric:tabular-nums}
+.mf #scale {width:60px;flex:none}
+.mf #scale .last-close {color:var(--panel);padding:4px 5px;border-radius:5px;font-size:11.5px;font-weight:600}
+.mf #desk #plot .cursor {border-left:1px dashed var(--sub)}
+#plot .cursor::after {content:"";position:absolute;top:var(--point);transform:translate(-55%,-50%);width:9px;height:9px;border-radius:50%;background:var(--accent);border:2px solid var(--panel);box-shadow:0 0 0 4px var(--mf-select-border)}
+.mf #desk #venue {font-size:13px;line-height:1.55;text-wrap:balance}
+.mf #desk #venue[data-live=true]::before {background:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 12%,transparent)}
+.mf #desk #orderForm .sides {margin:8px 0 2px;background:var(--bg);padding:4px;gap:4px;border-radius:10px}
+.mf #desk #orderForm .sides button {background:transparent;color:var(--sub);border:none;box-shadow:none}
+.mf #desk #orderForm .sides button[aria-pressed=true] {background:var(--panel);box-shadow:var(--mf-shadow-card);color:var(--green);font-weight:600}
+.mf #desk #orderForm #sell[aria-pressed=true] {color:var(--loss)}
+.mf #desk #orderForm #bid {color:var(--green)}
+.mf #desk #orderForm .pair,.mf #desk #marketCash {font-variant-numeric:tabular-nums}
+@media(max-width:1100px){
+  .mf #desk .market-options .switches>a {padding:6px 9px}
+}
+@media(max-width:690px){
+  .mf #desk[data-page="markets"] .mast {margin:15px 0 9px}
+  .mf #desk[data-page="markets"] .mast>div:first-child {flex-direction:column;align-items:flex-start;gap:2px}
+  .mf #desk[data-page="markets"] .mast small {font-size:12px}
+  .mf #desk .market-options {gap:3px;margin-bottom:7px}
+  .mf #desk .market-options .switches {width:auto;gap:0}
+  .mf #desk .market-options .switches>a {padding:6px 8px;font-size:13px}
+  #watchControls>button {font-size:13px;gap:3px}
+  .mf #desk #editWatch {min-width:31px;padding:4px}
+  .mf #instruments {margin-bottom:12px}
+  .mf #instruments a {display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 1px 9px;gap:4px}
+  .mf #instruments .coin {width:23px;height:23px;min-height:0}
+  .mf #instruments b {font-size:12px}
+  .mf #instruments .spark {min-height:16px;display:block}
+  .mf #instruments .spark em {font-size:11px;text-align:center}
+  .mf #instruments .spark:empty {height:10px;min-height:10px;width:55%;margin:3px 0}
+  .mf #instruments .spark svg,.mf #instruments .spark small,.mf #instruments a span {display:none}
+  .mf #desk[data-page="markets"] .chart>.line:first-child {flex-direction:row;gap:4px}
+  .mf #desk[data-page="markets"] .chart strong {font-size:15px;gap:6px}
+  .mf #desk[data-page="markets"] .chart strong .coin {width:23px;height:23px;min-height:0;display:inline-block}
+  .mf #desk #pinAsset {padding:4px;min-width:32px}
+  .mf #desk .chart-toolbar {gap:4px;justify-content:space-between}
+  .mf #desk .chart-toolbar .toggle>* {padding:6px 8px}
+  .mf #desk[data-page="markets"] .mid {margin-top:8px}
+  .mf #movement {font-size:12px}
+  .mf #desk #marketBasis {font-size:12px;min-height:0;margin:2px 0 4px}
+  .mf #desk #atPrice {font-size:11px}
+  .mf #desk[data-page="markets"] .field {min-height:210px}
+  .mf #desk #scale {width:48px;font-size:10px}
+  .mf #scale .last-close {font-size:10px;padding:3px 4px}
+}
+@media(max-width:540px){
+  .mf #desk[data-page="markets"] .mast small {display:none}
+  .mf #desk[data-page="markets"] .chart-toolbar {width:100%}
+  .mf #desk #watchFilter {font-size:0;gap:1px;min-width:33px;padding:5px}
+  .mf #desk #watchFilter span {font-size:12px}
+}
+@media(max-width:370px){
+  .mf #desk .market-options .switches>a {padding:6px 5px;font-size:12px}
+  .mf #desk #watchDialog {padding:14px}
+  .mf #desk #watchDialog label {gap:4px;padding:8px 5px}
+  .mf #desk .market-options .switches {margin:auto 0}
+  .mf #desk #watchFilter span {display:none}
+  .mf #desk #watchDialog label b {font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  .mf #instruments .spark:empty {animation:none}
+}
+
+/* Estimating offscreen rows made the footer move after the user scrolled
+   to it. Size these short lists from their actual content on first layout. */
+.mf #desk[data-page="markets"] #panel :is(#resting,.list) .row {content-visibility:visible}
+.mf #desk[data-page="markets"] #resting [data-decision] {min-height:2lh}
+#watchNote {margin:-5px 0 12px;color:var(--sub);font-size:13px}

@@ -1,5 +1,6 @@
 import { chartHistory, closeSummary } from "./candles.mjs";
 import { mini } from "./strategies.mjs";
+import { names, isStock } from "./ledger.mjs";
 const art = {
   BTC: [
     "#f79a24",
@@ -64,6 +65,11 @@ export function ribbons() {
     "</svg>"
   );
 }
+export function assetLinks(symbols, symbol, period) {
+  return symbols.map(s => `<a href="#markets/${s}/${period}"${s === symbol ? ' aria-current="true"' : ""}>
+    ${coin(s)}<div><b>${s}</b><span>${isStock(s) ? "Perp" : names[s]}</span></div>
+    <div class="spark" id="mini${s}"></div></a>`).join("");
+}
 export function drawTape(symbol, series) {
   const box = document.getElementById("mini" + symbol);
   if (!box) return;
@@ -75,12 +81,13 @@ export function drawTape(symbol, series) {
   const prices = series.points.map((p) => p[1]);
   const { market, span, end, delayed, expires, percent, change } = closeSummary(series);
   const late = delayed || expires <= Date.now();
-  const tone = late ? "var(--mf-tertiary)" : change >= 0 ? "var(--mf-action)" : "var(--mf-loss)";
-  box.title = `${market} · ${span} to ${new Date(end).toLocaleString()}`;
+  const tone = late ? "var(--mf-tertiary)" : change >= 0 ? "var(--green)" : "var(--mf-loss)";
+  const close = prices.at(-1).toLocaleString("en-US", {style:"currency",currency:"USD",maximumFractionDigits:prices.at(-1) < 100 ? 4 : 2});
+  box.title = `${market} · ${span} to ${new Date(end).toLocaleString()} · Close ${close}`;
   box.innerHTML =
-    mini(prices, tone) +
+    (late ? "" : `<small>${close}</small>`) + mini(prices, tone) +
     `<em style="color:${tone}">${late ? "Delayed" : percent}</em>`;
-  box.querySelector("em").setAttribute("aria-label", box.textContent + " · " + box.title);
+  box.querySelector("em").setAttribute("aria-label", box.querySelector("em").textContent + " · " + box.title);
 }
 export function tape(symbol, period, venueFor) {
   const abort = new AbortController();
@@ -117,14 +124,14 @@ export function visualize(series, mode) {
   const lo = candles ? Math.min(...points.map((x) => x[4])) : Math.min(...a),
     hi = candles ? Math.max(...points.map((x) => x[3])) : Math.max(...a);
   const delta = a.at(-1) / a[0] - 1,
-    tone = delta >= 0 ? "var(--mf-action)" : "var(--mf-loss)";
+    tone = delta >= 0 ? "var(--green)" : "var(--mf-loss)";
   const y = (v) => 14 + (174 * (hi - v)) / (hi - lo || 1),
     w = 680 / points.length,
     x = (i) => w * (i + 0.5);
   const d = a
     .map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1))
     .join("");
-  const color = ([, p, o]) => (p >= o ? "var(--mf-action)" : "var(--mf-loss)");
+  const color = ([, p, o]) => (p >= o ? "var(--green)" : "var(--mf-loss)");
   const max = Math.max(...points.map((x) => x[5] || 0), 1);
   const vol = has
     ? points
@@ -193,6 +200,12 @@ export function visualize(series, mode) {
         "</span>",
     )
     .join("");
+  // Label the last completed close, keeping the live midpoint distinct.
+  const scale = document.getElementById("scale");
+  const lastY = 100 * y(a.at(-1)) / 236;
+  for (const tick of scale.children)
+    if (Math.abs(parseFloat(tick.style.top) - lastY) < 11) tick.hidden = true;
+  scale.insertAdjacentHTML("beforeend", `<span class="last-close" title="Last completed close" style="top:${lastY}%;background:${tone}">${fmt(a.at(-1))}</span>`);
   document.getElementById("candles").disabled = !has;
   document
     .getElementById("candles")

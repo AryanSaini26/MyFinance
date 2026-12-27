@@ -142,3 +142,9 @@
 @media(prefers-reduced-motion:reduce){
   .mf #instruments .spark:empty {animation:none}
 }
+
+/* Estimating offscreen rows made the footer move after the user scrolled
+   to it. Size these short lists from their actual content on first layout. */
+.mf #desk[data-page="markets"] #panel :is(#resting,.list) .row {content-visibility:visible}
+.mf #desk[data-page="markets"] #resting [data-decision] {min-height:2lh}
+#watchNote {margin:-5px 0 12px;color:var(--sub);font-size:13px}

@@ -10,6 +10,9 @@ export function watchlist(state, symbol, period, refresh, initial) {
   const saved = state.pins;
   const strip = $("instruments");
   strip.dataset.key = initial.join("-");
+  const note = document.createElement("p");
+  note.id = "watchNote";
+  strip.after(note);
   const controls = $("watchControls");
   const pin = $("pinAsset");
   pin.innerHTML = star;
@@ -41,6 +44,9 @@ export function watchlist(state, symbol, period, refresh, initial) {
     filter.setAttribute("aria-pressed", String(watching));
     filter.querySelector("span").textContent = saved.size || "";
     const symbols = watching ? Array.from(saved) : all;
+    const contracts = watching ? symbols.filter(isStock) : [];
+    note.hidden = !contracts.length;
+    note.textContent = contracts.length ? "Equity perpetuals in watchlist · " + contracts.join(", ") : "";
     // Reuse in-flight sparklines if only the star changed.
     const key = symbols.join("-");
     if (strip.dataset.key === key) return;

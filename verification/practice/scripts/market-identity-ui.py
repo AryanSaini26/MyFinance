@@ -91,6 +91,7 @@ with sync_playwright() as pw:
         page.click('#watchDialog [type="submit"]')
         expect(page.locator(".assets b")).to_have_text(["ETH", "NVDA"])
         expect(page.locator("#qty")).to_have_value("0.2")
+        expect(page.locator("#watchNote")).to_have_text("Equity perpetuals in watchlist · NVDA")
         expect(page.locator("#miniNVDA em")).to_contain_text("%")
         page.click('.assets [href="#markets/NVDA/1W"]')
         expect(page.locator("#marketBasis")).to_contain_text("trade[XYZ] perpetual")
@@ -164,6 +165,9 @@ with sync_playwright() as pw:
         expect(page.locator("#resting .order-reserve")).to_have_text("Reserved US$9,004.50")
         expect(page.locator("#available")).to_have_text("$995.50")
         check_cash(page, "#marketCash", "$10,000.00", "$9,004.50", "$995.50")
+        # Skipping layout for the offscreen row shifted the footer under a
+        # WebKit click. Its final size must be known before scrolling to it.
+        expect(page.locator("#resting .row")).to_have_css("content-visibility", "visible")
         page.click("#performance")
         expect(page.locator(".start-invest h2")).to_have_text("$995.50 ready to invest")
         check_cash(page, "#performanceCash", "$10,000.00", "$9,004.50", "$995.50")

@@ -470,17 +470,28 @@ console.log(
   assert.equal(run(14000).low.balance, 0);
   assert.equal(run(14001).low.balance, -3);
   assert.equal(weeklyLimit(run(14500, 0), 14500), 14500);
+  assert.equal(weeklyLimit(run(14500), 14500, 10000), 10666);
+  assert.equal(run(10666).low.balance, 10002);
+  assert.equal(run(10667).low.balance, 9999);
+  assert.equal(weeklyLimit(run(14500), 14500, 42000), 0);
+  assert.equal(weeklyLimit(run(0), 0, 42000), 0);
+  assert.equal(weeklyLimit(run(0), 0, 42001), null);
+  for (const bad of [-1, 0.5, NaN, 1e9 + 1])
+    assert.throws(() => weeklyLimit(run(14500), 14500, bad), RangeError);
   for (const horizon of [30, 60, 90]) {
     for (let i = 0; i <= 16; i++) {
       const trial = weekly => project("2027-05", {
         ...example, weekly, opening: i * 7 - 1, pay: 15, payday: "2027-05-08",
         rentDay: i % 2 ? 1 : 8, rent: 15, moving: 9,
       }, {}, horizon, i % 3, i, "2027-05-03");
-      let safe = null;
-      for (let cents = 12; cents >= 0; cents--) {
-        if (!trial(cents).gap) { safe = cents; break; }
+      for (const buffer of [0, 1, 9, 20]) {
+        let safe = null;
+        for (let cents = 12; cents >= 0; cents--) {
+          if (trial(cents).low.balance >= buffer) { safe = cents; break; }
+        }
+        assert.equal(weeklyLimit(trial(12), 12, buffer), safe);
       }
-      assert.equal(weeklyLimit(trial(12), 12), safe);
     }
   }
 }
+console.log("Weekly limits matched all 204 exhaustive buffer checks.");

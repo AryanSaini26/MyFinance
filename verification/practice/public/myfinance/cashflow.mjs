@@ -207,14 +207,16 @@ export function nextPayday({ opening, days, events }, asOf = days[0].date) {
 // With all other payments fixed, every cent trimmed adds one cent to the
 // balance per weekly debit so far. All prefixes must clear, even on payday.
 // Only for fixed schedules. A skipped transfer could change on recomputation.
-export function weeklyLimit({ opening, events }, weekly) {
-  if (opening < 0) return null;
+export function weeklyLimit({ opening, events }, weekly, buffer = 0) {
+  if (!Number.isSafeInteger(buffer) || buffer < 0 || buffer > 1e9)
+    throw RangeError("Invalid cash buffer.");
+  if (opening < buffer) return null;
   let count = 0, cut = 0;
   for (const event of events) {
     if (event.label === "Weekly spending") count++;
-    if (event.balance >= 0) continue;
+    if (event.balance >= buffer) continue;
     if (!count) return null;
-    cut = Math.max(cut, Math.ceil(-event.balance / count));
+    cut = Math.max(cut, Math.ceil((buffer - event.balance) / count));
     if (cut > weekly) return null;
   }
   return weekly - cut;

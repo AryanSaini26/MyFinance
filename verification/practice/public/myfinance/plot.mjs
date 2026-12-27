@@ -1,3 +1,4 @@
+export { watchlist } from "./watchlist.mjs";
 import { attachRange, detachRange } from "../terminal/range-measure.mjs";
 import { visualize } from "./studio.mjs?v=40";
 export { detachRange };
@@ -70,6 +71,7 @@ export function graph(series) {
     view.setAttribute("aria-valuetext", description);
     cursor.hidden = !visible;
     cursor.style.left = (100 * (index + 0.5)) / a.length + "%";
+    cursor.style.setProperty("--point", 100 * geometry.y(index) / 236 + "%");
     put(
       "atPrice",
       visible
@@ -82,7 +84,7 @@ export function graph(series) {
   inspect(index, document.activeElement === view);
   view.onpointermove = view.onpointerdown = (e) => {
     const r = view.getBoundingClientRect();
-    inspect(Math.round(((e.clientX - r.left) * (a.length - 1)) / r.width));
+    inspect(Math.floor(((e.clientX - r.left) * a.length) / r.width));
   };
   attachRange(view, {
     key:[location.hash,series.source,a.length].join("/"), values:a, ...geometry,

@@ -39,7 +39,7 @@ function classify(tags) {
 const accounts = new WeakMap();
 const local = new WeakMap();
 // Private, short-lived matching keys. No row, ledger export or receipt has a
-// reference or a merchant field. Edits that replace a row drop its identity.
+// reference or a merchant field.
 export function evidenceFor(entry) { return local.get(entry); }
 
 function clearIdentifier(id) {
@@ -51,7 +51,9 @@ function clearIdentifier(id) {
 export async function accountEvidence(entries) {
   const account = accounts.get(entries);
   if (!account?.explicit || !clearIdentifier(account.id)) return null;
-  const data = JSON.stringify(["account.v1", account.type || "", account.id]);
+  const data = JSON.stringify(account.institution
+    ? ["account.v2",account.institution,account.type || "",account.id]
+    : ["account.v1",account.type || "",account.id]);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
@@ -59,6 +61,7 @@ export async function accountEvidence(entries) {
 export function accountScope(statementEntries, ledgerEntries) {
   const a = accounts.get(statementEntries), b = accounts.get(ledgerEntries);
   if (!a || !b) return "unknown";
+  if (a.institution !== b.institution) return a.institution && b.institution ? "different" : "unknown";
   if (a.type && b.type && a.type !== b.type) return "different";
   if (!clearIdentifier(a.id) || !clearIdentifier(b.id)) return "unknown";
   if (a.id !== b.id) return "different";
@@ -94,12 +97,13 @@ export function parseBank(text) {
     throw Error("Use all eight RBC columns in their original order.");
   if (date == null || (amount == null ? debit == null : debit != null || credit != null))
     throw Error("Use Date and Amount, or Date with Debit and optional Credit.");
-  const account = find("account number", "account id", "account");
+  const account = find("account number", "account id", "account_id", "account");
+  const institution = find("institution id", "institution_id", "bank id");
   const bankId = find("transaction id", "transaction_id", "fitid");
   const merchant = find("merchant", "merchant name");
   const accountType = find("account type");
   const balance = find("balance", "running balance");
-  let firstAccount, firstType;
+  let firstAccount, firstType, firstInstitution;
   const entries = [];
   for (const [i, line] of lines.entries()) {
     const n = i + 2;
@@ -124,7 +128,8 @@ export function parseBank(text) {
     }
     firstAccount ??= cells[account];
     firstType ??= cells[accountType];
-    if (cells[account] !== firstAccount || cells[accountType] !== firstType)
+    firstInstitution ??= cells[institution];
+    if (cells[account] !== firstAccount || cells[accountType] !== firstType || cells[institution] !== firstInstitution)
       throw Error("Choose one account per file.");
     const tag = cells[status]?.toLowerCase();
     if (tag && !["pending", "posted", "cleared", "completed", "settled"].includes(tag))
@@ -139,7 +144,7 @@ export function parseBank(text) {
     });
     const ref = cells[bankId], name = cells[merchant] || cells[description];
     const scope = clearIdentifier(firstAccount) && headers[account] !== "account"
-      ? JSON.stringify([firstType?.toLowerCase() || "", firstAccount, unit]) : null;
+      ? JSON.stringify([firstInstitution || "",firstType?.toLowerCase() || "", firstAccount, unit]) : null;
     local.set(entries.at(-1), {
       scope, ref: scope && clearIdentifier(ref) ? JSON.stringify([scope,ref]) : null,
       merchant: name?.trim().replace(/\s+/g," ").toLowerCase()
@@ -147,6 +152,7 @@ export function parseBank(text) {
   }
   accounts.set(entries, {
     id: firstAccount,
+    institution: firstInstitution,
     type: firstType?.toLowerCase(),
     explicit: account != null && headers[account] !== "account"
   });

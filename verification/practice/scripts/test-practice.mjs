@@ -1,3 +1,4 @@
+import "./test-inspector.mjs";
 import "./test-fill-study.mjs";
 import "./test-settlement.mjs";
 import "./test-watch-rules.mjs";

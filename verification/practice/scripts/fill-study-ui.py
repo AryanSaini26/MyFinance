@@ -61,6 +61,18 @@ def check(browser, width, theme):
     storage = page.evaluate("JSON.stringify(localStorage)")
     page.on("request", lambda r: writes.append(r.method) if r.method not in ("GET", "HEAD") else None)
     verify(2, "size", "Waiting", "If partial", "60% possible", "0.02 BTC", "$0.90", "$1,801.38")
+    # Measure an actual press. Touch browsers may retain :active for a
+    # frame after tap(), so measuring only after release misses shrinkage.
+    current = page.locator(checked)
+    current.scroll_into_view_if_needed()
+    rect = current.bounding_box()
+    page.mouse.move(rect["x"]+rect["width"]/2, rect["y"]+rect["height"]/2)
+    page.mouse.down()
+    try:
+        pressed = current.bounding_box()
+        assert pressed["height"] >= 44 and pressed["height"] >= rect["height"] - 0.1, (width, rect, pressed)
+    finally:
+        page.mouse.up()
     page.locator(checked).press("ArrowDown")
     assert page.locator(checked + ":focus").count() == 1
     verify(3, "price", "$5 above", "0% filled", "$0.00")

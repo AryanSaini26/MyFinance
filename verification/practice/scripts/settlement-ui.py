@@ -86,8 +86,81 @@ def check(browser,width,theme):
     fit()
     page.close()
 
+def cross_month(browser,width,theme):
+    p=browser.new_page(viewport={"width":width,"height":844},color_scheme=theme,
+                       reduced_motion="reduce",has_touch=width<500)
+    p.set_default_timeout(5500)
+    p.add_init_script("window.WebSocket=class {constructor(){throw Error()} }")
+    errors=[]
+    p.on("pageerror",lambda e:errors.append(str(e)))
+    p.on("request",lambda r:errors.append(r.method) if r.method!="GET" else None)
+    p.route("**/*",fixtures)
+    use=p.tap if width<500 else p.click
+    text=p.inner_text
+    def month(m,create=False):
+        p.goto(base+"/myfinance/#budget/2027-"+m)
+        if create:
+            p.wait_for_selector("#income")
+            p.fill("#income","200")
+            use("#plan [data-write]")
+        p.wait_for_selector(".balance-card")
+    def panel():
+        if not p.locator(".statement").evaluate("el=>el.open"):
+            use(".statement summary")
+        p.wait_for_selector("#chooseCSV:enabled")
+    def load(*charges):
+        panel()
+        rows=["Account ID,Transaction ID,Date,Amount,Category"]
+        rows.extend(f"fictional-account,fictional-ref-{ref},2027-{day},-{amount},Bills"
+                    for ref,day,amount in charges)
+        p.set_input_files("#statementFile",dict(name="sample.csv",mimeType="text/csv",
+                          buffer="\n".join(rows).encode()))
+        p.wait_for_selector(".csv-item")
+    def fits():
+        assert not errors,errors
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        assert "fictional-" not in text(".statement")
+        assert not p.evaluate("JSON.stringify(localStorage).includes('fictional-')")
+    month("05",True)
+    use("#dueList summary")
+    p.select_option("#billKind",label="Bills")
+    p.fill("#billAmount","80")
+    p.fill("#due","2027-05-31")
+    use("#billForm [data-write]")
+    bill=p.get_attribute("[data-pay]","data-pay")
+    due=("same","05-31",80)
+    load(("unrelated","05-10",80),due)
+    assert p.locator(".review-choice select").count()==1
+    p.uncheck(".csv-item input[type=checkbox]")
+    p.select_option(".review-choice select",bill)
+    use("#postCSV")
+    p.wait_for_selector("[data-remove]")
+    month("06",True)
+    load(("same","06-02",84))
+    assert "Bank correction" in text(".csv-item") and "2027-05-31" in text(".csv-item")
+    p.select_option(".review-choice select",bill)
+    assert p.is_disabled("#postCSV")
+    p.select_option("[aria-label='Reason for row 2']",index=1)
+    assert "Across months, outflows up C$4.00" in text("#csvImpact")
+    assert "C$116.00" in text("#csvImpact") and "C$200.00" in text("#csvImpact")
+    fits()
+    use("#postCSV")
+    p.wait_for_selector("[data-remove]")
+    panel()
+    assert "Across months, outflows up C$4.00" in text("#csvReceipt")
+    use("#undoCSV")
+    assert p.locator("[data-remove]").count()==0 and "$200.00" in text("#available")
+    month("05")
+    p.wait_for_selector("[data-remove]")
+    assert p.locator("[data-remove]").count()==1 and "$120.00" in text("#available")
+    load(due)
+    assert "Already posted" in text(".csv-item") and p.is_disabled("#postCSV")
+    fits()
+    p.close()
+
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
     for w,t in ((320,"light"),(390,"dark"),(768,"light"),(1440,"dark")):
         check(b,w,t)
+        cross_month(b,w,t)
     b.close()

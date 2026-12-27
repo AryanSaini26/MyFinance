@@ -1,0 +1,68 @@
+/* One running ledger in posting order. Keep the day selector still while stepping. */
+.mf #desk #dayPanel {
+  border:1px solid var(--line);
+  border-radius:14px;
+  margin-bottom:12px;
+  font-size:14px;
+  overflow:hidden;
+  font-variant-numeric:tabular-nums;
+  color:var(--text);
+  background:var(--panel);
+}
+#dayPanel .trace-nav, #dayPanel .trace-room {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:6px 10px;
+  background:var(--bg);
+}
+.mf #desk #dayPanel button {
+  color:var(--accent);
+  background:var(--panel);
+  border:1px solid var(--line);
+  min-width:42px;
+  min-height:42px;
+  padding:0;
+  border-radius:10px;
+  display:grid;
+  place-items:center;
+}
+.mf #desk #dayPanel button[aria-disabled=true] {color:var(--muted);opacity:.55;cursor:default}
+.mf #desk #dayPanel button:hover:not([aria-disabled=true]) {background:var(--mf-select)}
+#dayPanel .trace-rows {padding:4px 16px}
+#dayPanel .trace-key,
+#dayPanel .trace-rows>div {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto minmax(82px,24%);
+  align-items:baseline;
+  gap:4px 8px;
+  padding:10px 0;
+  overflow-wrap:anywhere;
+}
+#dayPanel .trace-key {padding:10px 16px 0;color:var(--sub);font-size:12px}
+#dayPanel .trace-key span:last-child {text-align:right}
+#dayPanel .trace-name {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#dayPanel .trace-rows .loss {color:var(--loss)}
+#dayPanel .trace-rows>div>span:first-child {color:var(--sub)}
+#dayPanel .trace-rows b {grid-column:3; text-align:right; font-weight:585}
+#dayPanel .trace-rows small {display:block;color:var(--muted);padding:8px 0}
+#dayPanel .trace-close {border-top:1px solid var(--line)}
+#dayPanel .trace-close b {font-size:16px}
+#dayPanel .trace-rows .trace-min {color:var(--accent)}
+#dayPanel .trace-rows div:not(.trace-entry) span {grid-column:span 2}
+#dayPanel .trace-room {padding:12px 16px;flex-wrap:wrap;background:var(--mf-select)}
+.mf #desk #dayPanel .trace-room p {flex:1 1 170px;color:var(--text);font-size:14px;line-height:1.55;margin:0}
+.mf #desk #dayPanel .trace-room button {padding:6px 12px;font-size:14px}
+@container forecast (max-width:410px) {
+  .mf #desk #dayPanel {font-size:13px}
+  #dayPanel .trace-rows {padding:2px 12px}
+  #dayPanel .trace-key {padding-inline:12px}
+  #dayPanel .trace-key span:nth-child(2) {display:none}
+  #dayPanel .trace-key, #dayPanel .trace-rows>div {grid-template-columns:minmax(0,1fr) minmax(70px,auto);padding-block:8px}
+  #dayPanel .trace-rows b {grid-column:2}
+  #dayPanel .trace-rows div:not(.trace-entry) span {grid-column:1}
+  #dayPanel .trace-entry span:nth-child(2) {grid-column:1;grid-row:2;font-size:12px;color:var(--sub)}
+  #dayPanel .trace-room {padding:12px}
+  .mf #desk #dayPanel .trace-room button {width:100%}
+}

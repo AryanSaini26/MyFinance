@@ -1,9 +1,17 @@
 import { evidenceFor } from "./bank-file.mjs";
 import { dateAt, monthly } from "./cashflow.mjs";
 
-// Evidence follows an unchanged entry in this tab only. An edited row, a
-// restored budget and a JSON receipt deliberately have no identity attached.
+// Ledger amendments use object spread. An opaque token survives those edits,
+// but never crosses JSON, CSV or structuredClone. Its evidence is tab-only.
 const keys = new WeakMap();
+const token = Symbol();
+const evidence = item => keys.get(item) ?? keys.get(item?.[token]);
+function bind(item, info) {
+  if (info.scope || info.observation) {
+    item[token] = {};
+    keys.set(item[token], info);
+  } else keys.set(item, info);
+}
 const daysApart = (a,b) => Math.abs(Date.parse(a)-Date.parse(b))/86400000;
 const near = (value, baseline) => 5*Math.abs(value-baseline) <= baseline;
 
@@ -11,12 +19,13 @@ export function billChoices(row, bills = []) {
   if (row.unit && row.unit !== "CAD") return [];
   const info = keys.get(row);
   return bills.filter(b => {
-    const scope = keys.get(b)?.scope;
+    const scope = evidence(b)?.scope;
     if (scope && scope !== info?.scope) return false;
-    const gap = daysApart(row.day,b.day);
-    if (row.day.slice(0,7) !== b.day.slice(0,7) && gap > 5) return false;
-    return b.amount === row.amount ||
-      (gap <= 5 && near(row.amount,b.amount) && (b.kind === row.kind || row.kind === 5));
+    // An already linked correction can change substantially. Reconfirm the
+    // original bill explicitly, even when outside the new-candidate window.
+    if (info?.previous?.bill === b) return true;
+    return daysApart(row.day,b.day) <= 5 && near(row.amount,b.amount) &&
+      (b.kind === row.kind || row.kind === 5);
   });
 }
 
@@ -28,15 +37,32 @@ export function decision(row, choice, kind = row.kind, reason) {
 }
 export function remember(row, entry, bill) {
   const info = keys.get(row);
-  if (info) keys.set(entry, {scope:info.scope,ref:info.ref,native:row.native,unit:row.unit,bill,reason:row.reason});
+  if (info) bind(entry, {scope:info.scope,ref:info.ref,observation:info.observation,native:row.native,unit:row.unit,
+    day:row.day,amount:row.amount,bill,reason:row.reason});
 }
-export function attachScope(row,bill) { keys.set(bill,{scope:keys.get(row)?.scope}); }
+export function attachScope(row,bill) { bind(bill,{scope:keys.get(row)?.scope}); }
 export function assertFresh(row,expenses) {
   const key = keys.get(row);
-  if (key?.ref && expenses.some(e => e !== key.previous?.entry && keys.get(e)?.ref === key.ref))
-    throw Error("Bank reference already recorded. Review the previous payment first.");
+  if (!key) return;
+  for (const e of expenses) {
+    const old = evidence(e);
+    if (key.ref && old?.ref === key.ref && e !== key.previous?.entry)
+      throw Error("Bank reference already recorded. Review the previous payment first.");
+    if (old?.observation === key.observation)
+      throw Error("This statement row has already been posted.");
+  }
 }
 export function previousMatch(row) { return keys.get(row)?.previous; }
+
+// A reservation paid early or late may have moved to another month. Its
+// original due date still occupies the slot, even after a user amendment.
+export function canReserve(months, {nextDay,kind}) {
+  const plan = months[nextDay.slice(0,7)];
+  const same = e => e?.day === nextDay && e.kind === kind;
+  if (!plan || (plan.bills || []).some(same) || plan.expenses.some(same)) return false;
+  return !Object.values(months).some(m => m.expenses.some(e =>
+    same(e.reservation) || same(evidence(e)?.bill)));
+}
 
 // Group by a merchant only inside a single-account file. Require exactly one
 // posted debit in each of the three preceding months, including February's
@@ -59,6 +85,8 @@ export function recurring(entries, month) {
   for (const group of history.values()) {
     const series = months.map(m=>group.get(m));
     if (series.some(e=>!e)) continue;
+    const refs = series.map(e=>evidenceFor(e)?.ref).filter(Boolean);
+    if (new Set(refs).size !== refs.length) continue;
     const due = Math.max(...series.map(e=>+e.day.slice(-2)));
     const amount = series.map(e=>-e.amount).sort((a,b)=>a-b)[1];
     if (series.some(e=>!monthly(e.day,due) || !near(-e.amount,amount))) continue;
@@ -78,24 +106,34 @@ export function recurring(entries, month) {
 export function reviewRows(rows, entries, expenses, month) {
   const source = new Map(entries.map(e=>[e.line,evidenceFor(e)]));
   const suggestions = recurring(entries,month);
-  const remaining = new Set(expenses), seen = new Set();
+  const remaining = new Set(expenses), seen = new Set(), repeated = new Set();
+  // A file may contain both old and revised posted debits in different
+  // months. Never silently choose a version by its position in the file.
+  for (const entry of entries) {
+    const ref = source.get(entry.line).ref;
+    if (!ref || entry.pending || entry.amount >= 0 || (entry.movement && entry.movement !== "review")) continue;
+    if (seen.has(ref)) repeated.add(ref);
+    seen.add(ref);
+  }
   const identified = new Map();
   for (const e of expenses) {
-    const ref = keys.get(e)?.ref;
+    const ref = evidence(e)?.ref;
     if (ref) identified.set(ref,e);
   }
   for (const row of rows) {
     const {scope,ref} = source.get(row.line);
-    const info = {scope,ref};
+    // A specific file row can be submitted once, even without an ID. A new
+    // file gets fresh observations and must pass normal duplicate review.
+    const info = {scope,ref,observation:{}};
     keys.set(row,info);
-    if (ref && seen.has(ref)) throw Error("Repeated transaction ID. Use a single posted version per payment.");
-    if (ref) seen.add(ref);
+    if (repeated.has(ref)) throw Error("Repeated transaction ID. Use a single posted version per payment.");
     const past = identified.get(ref);
     if (past) {
       remaining.delete(past);
-      const old = keys.get(past);
+      const old = evidence(past);
       row.matched = true;
-      if (row.day !== past.day || row.amount !== past.amount || old.native !== row.native) {
+      if (old.day !== past.day || old.amount !== past.amount) row.edited = true;
+      if (row.day !== old.day || row.amount !== old.amount || old.native !== row.native) {
         info.previous = {entry:past, bill:old.bill};
         row.corrected = true;
       } else row.recorded = true;
@@ -107,7 +145,7 @@ export function reviewRows(rows, entries, expenses, month) {
     if (row.matched) continue;
     const info = keys.get(row);
     for (const e of remaining) {
-      const old = keys.get(e);
+      const old = evidence(e);
       if (old?.ref && info.ref || old?.scope && info.scope && old.scope !== info.scope) continue;
       if (old && (old.unit !== row.unit || old.native !== row.native)) continue;
       if (e.day !== row.day || e.amount !== row.amount) continue;

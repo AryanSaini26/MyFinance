@@ -159,6 +159,7 @@ export function sampleView(root, { page, month, trial }) {
         if (location.hash !== "#overview" || !slider) return;
         slider.value = link.dataset.day;
         slider.dispatchEvent(new Event("input"));
+        document.getElementById("traceDay")?.click();
         slider.focus({preventScroll: true});
         slider.scrollIntoView({block: "center"});
       }, {once: true});

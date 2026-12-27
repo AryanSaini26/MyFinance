@@ -8,7 +8,7 @@ Only USD amounts and check dates are requested, without names, payment numbers o
 
 ## Check the handoff from Python to Go
 
-New runs record both the raw download digest and a separate `normalized_sha256` for the two-column CSV. Negative zero is written as 0.00 to match PostgreSQL. Before opening the test database, Go checks the normalized file against the adjacent manifest, requires two fields per record and compares row counts. The replay parses those same bytes. A date change or a pair of offsetting edits can preserve both the count and the net amount, so comparing totals would miss them.
+New runs record both the raw download digest and a separate `normalized_sha256` for the two-column CSV. Negative zero is written as 0.00 to match PostgreSQL. Before opening the test database, Go checks the normalized file against the adjacent manifest, requires two fields per record and compares row counts. It validates calendar dates and canonical USD amounts at PostgreSQL’s precision, then independently calculates first and last dates, distinct days and net cents. Totals use arbitrary-precision integers so large batches remain exact. A missing total fails even when the true total is zero. The replay parses those same bytes. A date change or a pair of offsetting edits can preserve both the count and the net amount, so comparing totals would miss them.
 
 The digest detects a mismatched export. It cannot authenticate the upstream source or detect an error shared by the exporter and its manifest. Older checked-in evidence predates this field. Keep each fresh pair together. Run `go test -run '^TestPaymentRecords$' ./internal/syncer` from `services/sync` for offline examples, including duplicate payments that must remain separate.
 

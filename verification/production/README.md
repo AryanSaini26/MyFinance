@@ -23,6 +23,12 @@ Run **Public payments and live Grafana** in Actions on a fork. All writes target
 
 A separate read-only check on the deployed private application retrieved AAPL prices and options and MSFT archived daily data. The initial MSFT query waited for a history scan. The public stock preview now requests a single weekday with a 4.5-second provider budget before the separate history request. A missing holiday quote cannot stop that request, and a single observation never implies a zero return.
 
+## What happens when a provider changes its page boundaries?
+
+The current replay retains the two passes measured above and adds a third. It walks the same source rows backwards in pages of at most 317. Each page after the first includes the final row of the previous page, modelling an inclusive resume cursor. The original export position stays attached to the payment even when the order changes. An equal date and amount under another ID still represents a separate payment.
+
+For a 50,000-row input the final pass sends 50,158 deliveries across 159 pages. All three passes together should publish 359 batches, advance the cursor 359 times and leave exactly 50,000 transactions and 50,000 ledger changes. The test checks individual rows, event coverage and ownership after every pass. The earlier two-pass timing above excludes this third pass. No real bank IDs or live account writes are involved.
+
 ## Distinguish payment replay from recovery
 
 The 50,000-payment study above tests import integrity. The [separate recovery drill](../soak/README.md) uses synthetic tenants and a fresh database for each phase. The two samples have different input distributions and are reported separately.

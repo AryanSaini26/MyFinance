@@ -60,7 +60,7 @@ def check(browser, width):
         data = json.loads(raw)
         assert data["schema"] == "myfinance.statement.v1" and data["amounts"] == "integer cents"
         assert data["currency"] == currency and "trace" not in data
-        assert all(set(day) <= {"date", "count", "net", "balance"} for day in data["daily"])
+        assert all(set(day) <= {"date", "count", "credits", "debits", "net", "balance"} for day in data["daily"])
         return data
 
     def upload(source, bad=None):
@@ -81,6 +81,7 @@ def check(browser, width):
     outcome("difference", "Row 3 is the first mismatch")
     assert p.inner_text(".rc-outcome strong") == "C$50.00"
     assert p.locator(".rc-break").count() == 1
+    assert "1 date differs" in p.inner_text("#rcBoth") and "2027-05-05" in p.inner_text("#rcBoth")
     if width in (390, 1440) and os.getenv("RC_SHOTS"):
         p.evaluate("scrollTo(0,0)")
         p.screenshot(path=Path(os.environ["RC_SHOTS"]) / f"rc{width}.png", animations="disabled")
@@ -89,10 +90,20 @@ def check(browser, width):
     p.press('[data-case="complete"]', "Enter")
     outcome("balanced", "Balances agree")
     assert p.locator(".rc-break").count() == 0
+    assert "Daily activity agrees" in p.inner_text("#rcBoth")
     p.press('[data-case="offset"]', "Space")
     outcome("difference", "ending totals agree")
     assert p.inner_text(".rc-outcome strong") == "C$0.00"
     assert p.locator(".rc-break").count() == 2
+    assert "2 dates differ" in p.inner_text("#rcBoth")
+    p.press("#rcBoth button:last-child", "Enter")
+    assert "2027-05-07" in p.inner_text("#rcBoth")
+    fits("compare two dates")
+    p.press('[data-case="split"]', "Enter")
+    outcome("balanced", "Balances agree")
+    assert "1 date differs" in p.inner_text("#rcBoth")
+    assert "C$12.50 twice" in p.inner_text("#rcBoth") and "2 unmatched" in p.inner_text("#rcBoth")
+    fits("same daily totals")
     p.press("#rcOpen", "Tab")
     assert p.evaluate("document.activeElement.id") == "rcEnd"
 
@@ -106,12 +117,24 @@ def check(browser, width):
     p.fill("#rcEnd", "124.50")
     outcome("balanced", "C$124.50")
     assert downloads == []
+    p.press("#rcCompare > summary", "Enter")
+    def pair(source):
+        p.set_input_files("#rcLedger", dict(name=filename, mimeType="text/csv", buffer=source.encode()))
+        assert p.input_value("#rcLedger") == ""
+    pair(mixed.replace("-25.50", "-25.51"))
+    p.locator("#rcBoth").get_by_text("1 date differs", exact=False).wait_for()
+    assert "2027-05-02" in p.inner_text("#rcBoth")
+    assert merchant not in p.inner_text("#desk")
     cad = report("CAD")
     assert not cad["example"] and cad["credits"] == 5000 and cad["debits"] == 2550
     assert cad["net"] == 2450 and cad["pending"] == 1 and cad["checked"] == 2
     assert len(cad["daily"]) == 2 and cad["difference"] == 0
     p.select_option("#rcUnit", "USD")
     assert p.input_value("#rcOpen") == "" and p.input_value("#rcEnd") == ""
+    assert "Daily activity agrees" in p.inner_text("#rcBoth")
+    pair("Date,Amount\n2027-05-07,1.2345")
+    p.locator("#rcBoth").get_by_text("amount on line 2", exact=False).wait_for()
+    assert "Daily activity agrees" not in p.inner_text("#rcBoth")
     p.fill("#rcOpen", "60")
     p.fill("#rcEnd", "55.255")
     outcome("difference", "two decimal places")
@@ -181,8 +204,28 @@ def check(browser, width):
     print(width, "statement checks passed", flush=True)
 
 
+def optional_failure(browser):
+    p = browser.new_page()
+    p.set_default_timeout(6000)
+    p.route("**/*", serve)
+    p.route("**/myfinance/{guest-,}reconcile.mjs*", lambda r: r.abort())
+    p.goto(base + "/myfinance/#budget")
+    p.click("#tryPlan")
+    p.click("#plan [data-write]")
+    p.click(".statement > summary")
+    p.click("#cashCSV")
+    p.get_by_text("Balance check unavailable", exact=False).wait_for()
+    p.click("#postCSV")
+    assert p.inner_text("#available") == "$2,870.00"
+    p.click(".statement > summary")
+    p.click("#undoCSV")
+    assert p.inner_text("#available") == "$2,900.00"
+    p.close()
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
     for size in (390, 1440, 320, 768):
         check(browser, size)
+    optional_failure(browser)
     browser.close()

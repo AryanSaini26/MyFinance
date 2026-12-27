@@ -1,11 +1,14 @@
 import { parseBank, cap } from "./bank-file.mjs";
-import { reconcile, readBalance } from "./reconciliation.mjs";
+import { reconcile, readBalance, comparePostings } from "./reconciliation.mjs";
 
 const base = "Date,Amount,Balance,Category\n2027-05-02,200,1200,Income\n";
 const purchase = "2027-05-07,-25,1125,Groceries";
+const funded = base + "2027-05-05,-50,1150,Transfer\n";
+const twins = funded + "2027-05-07,-12.50,1137.50,Groceries\n2027-05-07,-12.50,1125,Groceries";
 const cases = {
   missing: base + purchase,
-  complete: base + "2027-05-05,-50,1150,Transfer\n" + purchase,
+  complete: funded + purchase,
+  split: funded + "2027-05-07,-5,1145,Groceries\n2027-05-07,-20,1125,Groceries",
   offset: base + "2027-05-05,-40,1150,Transfer\n2027-05-07,-35,1125,Groceries"
 };
 
@@ -43,12 +46,13 @@ export function statementView(root) {
       <button data-case="missing">Missing transfer</button>
       <button data-case="complete">Complete file</button>
       <button data-case="offset">Offsetting errors</button>
+      <button data-case="split">Same-day purchases</button>
     </div>
     <p role="alert" id="rcError"></p><div id="rcBook"></div>
     <details class="rc-guide"><summary>File formats and privacy</summary>
     <p>Use one account per file. Enter the posted balances immediately before and after the entire file, separately for CAD and USD. Use practice amounts only. No currency conversion, account sign-in or upload is needed.</p>
     <p>Use RBC or Wealthsimple Cash exports, or CSV with Date (YYYY-MM-DD), Amount (negative for money out) or separate positive Debit and Credit columns. Balance, Status and Currency are optional. Currency defaults to CAD. A missing status means posted. Rows marked pending are excluded.</p>
-    <p>Use up to 5,000 rows and 500 KB. Keep dates in order, oldest or newest first. The file stays in this tab. Navigating away clears the check. A downloaded report includes dates, totals, balances and the first mismatch. Keep it private.</p>
+    <p>Use up to 5,000 rows and 500 KB. Keep dates in order, oldest or newest first. The files stay in this tab. The report covers only the first file. Navigating away clears the check. A downloaded report includes dates, totals, balances and the first mismatch. Keep it private.</p>
     <a href="#budget">Open monthly plan</a></details>
   </div>`;
   const book = root.querySelector("#rcBook"), error = root.querySelector("#rcError");
@@ -62,7 +66,7 @@ export function statementView(root) {
   }
   function sample(key) {
     reset(key);
-    mount(book, parseBank(cases[key]).entries, true);
+    mount(book, parseBank(cases[key]).entries, true, true, key === "split" ? twins : cases.complete);
   }
   for (const b of buttons) b.onclick = () => sample(b.dataset.case);
   root.querySelector("#rcChoose").onclick = () => file.click();
@@ -77,7 +81,7 @@ export function statementView(root) {
       if (current !== generation || !root.isConnected) return;
       const { entries } = parseBank(input);
       if (!entries.length) throw Error("No rows found. Choose a CSV with transactions.");
-      mount(book, entries, false);
+      mount(book, entries, false, true);
     } catch (e) {
       if (current === generation) error.textContent = e.message;
     }
@@ -85,7 +89,7 @@ export function statementView(root) {
   sample("missing");
 }
 
-function mount(root, entries, example) {
+function mount(root, entries, example, standalone = false, reference) {
   const units = [...new Set(entries.map(e => e.unit))];
   const values = new Map(units.map(u => [u, example ? ["1000.00","1125.00"] : ["",""]]));
   const dates = entries.map(e => e.day).sort();
@@ -100,7 +104,11 @@ function mount(root, entries, example) {
       <div class="rc-answers" role="status" aria-live="polite" aria-atomic="true"></div>
     </div>
     <div class="rc-steps"></div>
-    <div class="rc-footer"><button id="rcDownload">Download check</button>
+    ${standalone ? `<details id="rcCompare" class="rc-guide"${example ? " open" : ""}>
+      <summary>${example ? "Compare with the complete ledger" : "Compare with a second CSV"}</summary>
+      ${example ? "" : '<p>Choose a ledger for the same account and dates. Use the same column formats and signs. Only the selected currency is compared. Both files stay in this tab.</p><input hidden type="file" id="rcLedger" aria-label="Ledger CSV" accept=".csv,text/csv"><button id="rcPair">Open ledger CSV</button>'}
+      <div role="status" id="rcBoth"></div></details>` : ""}
+    <div class="rc-footer"><button id="rcDownload">Download statement check</button>
       <span>Local calculation · posted rows only</span></div>`;
   const get = s => root.querySelector(s);
   const unit = get("#rcUnit"), opening = get("#rcOpen"), closing = get("#rcEnd");
@@ -108,6 +116,81 @@ function mount(root, entries, example) {
   for (const name of units) unit.add(new Option(name, name));
   const fmt = new Intl.NumberFormat("en-CA", {minimumFractionDigits:2,maximumFractionDigits:2});
   const money = n => n == null ? "—" : (n < 0 ? "−" : "") + (unit.value === "CAD" ? "C$" : "US$") + fmt.format(Math.abs(n)/100);
+// The optional second file is evaluated independently of opening/closing
+  // claims. It contributes nothing to the statement-only report.
+  let other = example ? parseBank(reference).entries : null;
+  let pendingRead = 0;
+  const comparison = get("#rcCompare");
+  function showComparison() {
+    if (!comparison) return;
+    const selected = unit.value;
+    const detail = get("#rcBoth");
+    if (!other) { detail.replaceChildren(); return; }
+    try {
+      const a = reconcile(entries, selected, null, null);
+      const b = reconcile(other, selected, null, null);
+      if (!a.count || !b.count) throw Error("Both files need posted rows in " + selected + ".");
+      const diff = comparePostings(a, b);
+      const caption = diff.length
+        ? `${diff.length} ${diff.length === 1 ? "date differs" : "dates differ"} · ${diff[0].date} first`
+        : "Daily activity agrees";
+      const extra = side => side.count ? side.count + " unmatched, including " + money(side.first) : "All accounted for";
+      const stats = day => day
+        ? `${day.count} posted · ${money(day.credits)} in · ${money(day.debits)} out`
+        : "No postings";
+      detail.innerHTML = `<strong>${caption}</strong>`;
+      if (diff.length) {
+        const list = document.createElement("div");
+        const nav = document.createElement("div");
+        nav.className = "rc-nav";
+        nav.innerHTML = "<button>Earlier</button><span></span><button>Later</button>";
+        let index = 0;
+        function showDay() {
+          const day = diff[index];
+          list.innerHTML = `<b>${day.date}</b><p>Statement · ${stats(day.statement)}</p><p>${extra(day.left)}</p><p>Ledger · ${stats(day.ledger)}</p><p>${extra(day.right)}</p>`;
+          nav.querySelector("span").textContent = (index + 1) + " of " + diff.length;
+          nav.firstChild.disabled = index === 0;
+          nav.lastChild.disabled = index === diff.length - 1;
+        }
+        nav.firstChild.onclick = () => { index--; showDay(); };
+        nav.lastChild.onclick = () => { index++; showDay(); };
+        detail.append(list);
+        if (diff.length > 1) detail.append(nav);
+        showDay();
+      }
+      if (reference === twins && diff.length) {
+        const note = document.createElement("p");
+        note.textContent = "Both files show two purchases totalling C$25. The statement shows C$5 and C$20. The ledger shows C$12.50 twice.";
+        detail.append(note);
+      }
+      const hint = document.createElement("p");
+      hint.textContent = "Compared posted dates, signed amounts and repeat counts in " + selected + ". Equal amounts on a date can still refer to different purchases.";
+      detail.append(hint);
+    } catch (error) {
+      detail.textContent = error.message;
+    }
+  }
+  if (comparison && !example) {
+    const file = get("#rcLedger");
+    get("#rcPair").onclick = () => file.click();
+    file.onchange = async () => {
+      const source = file.files[0];
+      file.value = "";
+      if (!source) return;
+      other = null;
+      const current = ++pendingRead;
+      get("#rcBoth").textContent = "Checking ledger…";
+      try {
+        if (source.size > cap) throw Error("Choose a file under 500 KB.");
+        const input = await source.text();
+        if (!root.isConnected || current !== pendingRead || !comparison.isConnected) return;
+        other = parseBank(input).entries;
+        showComparison();
+      } catch (error) {
+        if (current === pendingRead && comparison.isConnected) get("#rcBoth").textContent = error.message;
+      }
+    };
+  }
   const describe = r => {
     if (r.firstGap) return `Row ${r.firstGap.line} is the first mismatch. Expected ${money(r.firstGap.expected)}, found ${money(r.firstGap.balance)}.${r.difference === 0 ? " The ending totals agree, but a running balance differs." : ""}`;
     if (!r.count) return "There are no posted rows in this currency.";
@@ -171,6 +254,7 @@ function mount(root, entries, example) {
   opening.oninput = closing.oninput = update;
   unit.onchange = () => {
     [opening.value, closing.value] = values.get(unit.value);
+    showComparison();
     update();
   };
   unit.onchange();

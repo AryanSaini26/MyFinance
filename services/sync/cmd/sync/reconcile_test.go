@@ -64,7 +64,8 @@ func TestReconcileRequests(t *testing.T) {
 
 func TestReconcileExactTotals(t *testing.T) {
 	r := statementReport{Opening: -1}
-	if err := r.addDay("2026-01-01", 2, maxStatementCents, maxStatementCents); err != nil || r.Computed != -1 || r.Net != 0 {
+	if err := r.addDay("2026-01-01", 2, maxStatementCents, maxStatementCents); err != nil || r.Computed != -1 || r.Net != 0 ||
+		r.Daily[0].Credits != maxStatementCents || r.Daily[0].Debits != maxStatementCents {
 		t.Fatal(r, err)
 	}
 	if err := r.addDay("2026-01-02", 2, 1, 1); !errors.Is(err, errStatementRange) {
@@ -135,7 +136,12 @@ func TestReconcilePostgreSQL(t *testing.T) {
 	exec(`UPDATE transactions SET removed_at=now() WHERE account_id='20000000-0000-0000-0000-000000000001' AND description='Voided'`)
 	query(strings.Replace(body, "CAD", "USD", 1), 409)
 	r := query(body, 200)
-	want := []statementDay{{"2024-01-01", 1, 5001, 5001}, {"2024-01-02", 3, -800, 4201}, {"2024-12-31", 1, -1020, 3181}}
+	want := []statementDay{
+		{Date: "2024-01-01", Count: 1, Credits: 5001, Net: 5001, Balance: 5001},
+		// The charge and reversal cancel in net cash, but both gross amounts remain visible.
+		{Date: "2024-01-02", Count: 3, Credits: 1020, Debits: 1820, Net: -800, Balance: 4201},
+		{Date: "2024-12-31", Count: 1, Debits: 1020, Net: -1020, Balance: 3181},
+	}
 	if !r.Matched || r.Difference != 0 || r.Credits != 6021 || r.Debits != 2840 || r.Count != 5 || r.Net != 3181 || r.Computed != 3181 || !slices.Equal(r.Daily, want) || r.Scope == "" {
 		t.Fatalf("unexpected report %+v", r)
 	}

@@ -58,3 +58,8 @@
   .mf #desk .rc .rc-nav button { font-size:13px; padding-inline:8px; }
 }
 html[data-theme="light"] .mf #desk .rc { --mf-warn:#92400e; }
+.mf #desk #rcBoth { overflow-wrap:anywhere; font-size:14px; }
+.mf #desk #rcBoth:not(:empty) { padding-top:12px; }
+.mf #desk #rcBoth > strong { display:block; color:var(--mf-text); font-size:16px; }
+.mf #desk #rcBoth > div:not(.rc-nav) { margin-block:12px; padding:12px 16px; border-inline-start:3px solid var(--mf-warn); background:var(--mf-warn-soft); }
+.mf #desk #rcBoth > div p { margin:4px 0; font-size:14px; color:var(--mf-text); }

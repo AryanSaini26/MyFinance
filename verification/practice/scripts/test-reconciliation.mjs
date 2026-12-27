@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { cap, parseBank, rbc } from "../public/myfinance/bank-file.mjs";
-import { readBalance, reconcile } from "../public/myfinance/reconciliation.mjs";
+import { comparePostings, compareDays, readBalance, reconcile } from "../public/myfinance/reconciliation.mjs";
 
 const read = csv => parseBank(csv).entries;
 const check = (csv, a, b, unit = "CAD") => reconcile(read(csv), unit, a, b);
@@ -55,9 +55,9 @@ const cad = check(mixed.join("\n"), -1, -2);
 assert.equal(cad.state, "balanced");
 assert.deepEqual([cad.credits, cad.debits, cad.count, cad.checked, cad.pending], [11, 12, 4, 4, 1]);
 assert.deepEqual(cad.daily, [
-  { date: a, count: 1, net: 11, balance: 10 },
-  { date: b, count: 2, net: -11, balance: -1 },
-  { date: c, count: 1, net: -1, balance: -2 },
+  { date: a, count: 1, credits: 11, debits: 0, net: 11, balance: 10 },
+  { date: b, count: 2, credits: 0, debits: 11, net: -11, balance: -1 },
+  { date: c, count: 1, credits: 0, debits: 1, net: -1, balance: -2 },
 ]);
 assert.equal(check(mixed.join("\n"), 300, 1300, "USD").state, "balanced");
 const reversed = read([mixed[0], ...mixed.slice(1).reverse()].join("\n"));
@@ -105,9 +105,61 @@ assert.ok(noOpening.daily.every(d => d.balance === null));
 assert.equal(report(movements, 100000, null).state, "unverified");
 assert.equal(check("Date,Amount,Status\n" + a + ",1,pending", 0, 0).state, "unverified");
 
+// One missing transfer shifts every later balance, but only one date differs.
+const complete = report(movements).daily;
+assert.deepEqual(compareDays([], []), []);
+assert.deepEqual(compareDays(complete, noOpening.daily), []);
+assert.deepEqual(compareDays(missing.daily, complete), [
+  { date: b, statement: null, ledger: complete[1] },
+]);
+assert.deepEqual(compareDays(complete, missing.daily), [
+  { date: b, statement: complete[1], ledger: null },
+]);
+const oldSnapshot = Object.freeze([complete[2], complete[0]]);
+assert.deepEqual(compareDays([complete[1]], oldSnapshot), [
+  { date: a, statement: null, ledger: complete[0] },
+  { date: b, statement: complete[1], ledger: null },
+  { date: c, statement: null, ledger: complete[2] },
+]);
+assert.deepEqual(compareDays(complete, newest.daily).map(d => d.date), [a, b, c]);
+assert.deepEqual(compareDays(complete, complete.toReversed()), []);
+assert.deepEqual(compareDays(complete, offset.daily), [
+  { date: b, statement: complete[1], ledger: offset.daily[1] },
+  { date: c, statement: complete[2], ledger: offset.daily[2] },
+]);
+
+// Equal daily net can hide repeated debits or different gross movement.
+const posted = (...values) => check("Date,Amount\n" +
+  values.map(v => b + "," + v).join("\n"), 0, null).daily;
+const repeated = posted("-12.50", "-12.50"), combined = posted("-25");
+assert.deepEqual(compareDays(repeated, combined), [
+  { date: b, statement: repeated[0], ledger: combined[0] },
+]);
+const refunded = posted("10", "-10"), larger = posted("11", "-11");
+assert.deepEqual(refunded[0], { date: b, count: 2, credits: 1000, debits: 1000, net: 0, balance: 0 });
+assert.deepEqual(compareDays(refunded, larger), [
+  { date: b, statement: refunded[0], ledger: larger[0] },
+]);
+// Matching daily totals cannot prove individual transactions are identical.
+assert.deepEqual(compareDays(repeated, posted("-5", "-20")), []);
+const zero = posted("0");
+assert.deepEqual(compareDays([], zero), [{ date: b, statement: null, ledger: zero[0] }]);
+assert.deepEqual(compareDays(complete, [{ ...complete[0], net: 0 }, ...complete.slice(1)]),
+  [{ date: a, statement: complete[0], ledger: { ...complete[0], net: 0 } }]);
+
 // Gross totals, temporary daily balances and signed differences must each
 // remain exact even when the final net would fit in a JavaScript number.
 const max = Number.MAX_SAFE_INTEGER;
+const edge = { date: b, count: 2, credits: max, debits: max, net: 0, balance: 0 };
+const cent = { ...edge, credits: max - 1, net: -1, balance: -1 };
+assert.deepEqual(compareDays([edge], [cent]), [{ date: b, statement: edge, ledger: cent }]);
+for (const invalid of [
+  [edge, edge], [{ ...edge, date: "2027-02-29" }], [{ ...edge, credits: max + 1 }],
+  [{ ...edge, count: 1.5 }], [{ ...edge, debits: -1 }], [{ date: b, count: 2, net: 0 }],
+]) {
+  assert.throws(() => compareDays(invalid, []));
+  assert.throws(() => compareDays([], invalid));
+}
 const amounts = (...xs) => xs.map((amount, i) => ({ unit: "CAD", day: [a,b,c][i], amount }));
 for (const [rows, start, end] of [
   [amounts(max, 1, -max), 0, 1],
@@ -118,4 +170,14 @@ for (const [rows, start, end] of [
   [[{ ...amounts(0)[0], balance: 0.5 }], null, null],
 ]) assert.throws(() => reconcile(rows, "CAD", start, end), /supported range/);
 
-console.log("Statement checks passed for native currencies, ordering, checkpoints, reversals and limits.");
+console.log("Statement checks passed for currencies, checkpoints, daily ledger differences and exact cents.");
+
+const postings = xs => reconcile(xs.map(amount => ({ day: b, amount, unit:"CAD" })), "CAD", 0, 0);
+const twins = postings([-1250, -1250]), swapped = postings([-500,-2000]);
+assert.equal(compareDays(twins.daily, swapped.daily).length, 0);
+const [split] = comparePostings(twins, swapped);
+assert.deepEqual(split.left, { count: 2, first: -1250 });
+assert.deepEqual(split.right, { count: 2, first: -500 });
+assert.equal(comparePostings(twins, postings([-1250]))[0].left.count, 1);
+assert.deepEqual(comparePostings(swapped, postings([-2000, -500])), []);
+assert.throws(() => comparePostings(twins, { ...swapped, currency: "USD" }), /currency/);

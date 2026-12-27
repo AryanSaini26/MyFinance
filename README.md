@@ -8,9 +8,9 @@ MyFinance checks whether a bank statement adds up, shows when cash will run shor
 
 ## Can the closing balance be right when two transactions are wrong?
 
-Open **Statement check** and choose **Offsetting errors**. The closing difference is C$0.00, but row 3 is C$10 off. Switch to **Complete file** to see how a transfer affects cash without becoming an expense. Try the examples without signing in or uploading a file.
+Open **Statement check** and choose **Offsetting errors**. The closing difference is C$0.00, but row 3 is C$10 off. Switch to **Complete file** to see how a transfer affects cash without becoming an expense. Try **Same-day purchases** to catch a mismatch that even daily totals miss. All four examples work without signing in or uploading a file.
 
-The [browser and Go/PostgreSQL comparison](docs/STATEMENT_CHECK.md) checks **10,000 synthetic CSV rows across 128 periods**. It compares totals and 5,552 daily balances, including leap day, pending and removed entries, two currencies and one-cent errors. The browser can also check supplied running balances. The private service checks account totals using one database snapshot.
+The [browser and Go/PostgreSQL comparison](docs/STATEMENT_CHECK.md) checks **10,000 synthetic CSV rows across 128 periods**. It compares totals and 5,552 daily balances, including leap day, pending and removed entries, two currencies and one-cent errors. Guests can compare two local CSVs by date, amount and repeat count. The self-hosted dashboard compares a local file with daily totals from one PostgreSQL snapshot. Only account, period, currency and opening and closing balances go to the API.
 
 ## What did concurrency cost?
 

@@ -1621,10 +1621,19 @@ export function mountDesk({ ask, expire }) {
       root.ontoggle = async () => {
         if (!root.open || !$("chooseCSV")?.disabled) return;
         try {
-          const [{ reviewStatement, postBatch, undoBatch }, { checkFile }] = await Promise.all([
-            import("./statement.mjs"), import("./reconcile.mjs")
-          ]);
+          const { reviewStatement, postBatch, undoBatch } = await import("./statement.mjs");
           if (!root.isConnected) return;
+          root.querySelector("[role=status]").textContent = "";
+          // Keep the receipt and undo path independent of the optional balance UI.
+          const checkFile = (host, entries) => {
+            const slot = document.createElement("div");
+            host.replaceChildren(slot);
+            import("./reconcile.mjs").then(module => {
+              if (slot.isConnected) module.checkFile(slot, entries);
+            }).catch(() => {
+              slot.textContent = "Balance check unavailable. You can still review expenses.";
+            });
+          };
           reviewStatement(root, month, plan, money, (payload) => {
             if (signed || !root.isConnected || locked || state.months[month] !== plan) return;
             if (dirty) throw Error("Finish your budget edits before changing expenses.");

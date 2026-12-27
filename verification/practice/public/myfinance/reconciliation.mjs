@@ -29,10 +29,14 @@ export function reconcile(entries, unit, opening, closing) {
     if (row.balance != null) checkCents(row.balance);
     if (i && row.day > posted[i-1].day) up = true;
     if (i && row.day < posted[i-1].day) down = true;
-    if (row.amount > 0) credits = add(credits, row.amount);
-    else debits = add(debits, -row.amount);
-    const bucket = daily.get(row.day) ?? { date: row.day, count: 0, net: 0 };
-    bucket.net = add(bucket.net, row.amount);
+    const bucket = daily.get(row.day) ?? { date: row.day, count: 0, credits: 0, debits: 0 };
+    if (row.amount > 0) {
+      credits = add(credits, row.amount);
+      bucket.credits = add(bucket.credits, row.amount);
+    } else {
+      debits = add(debits, -row.amount);
+      bucket.debits = add(bucket.debits, -row.amount);
+    }
     bucket.count++;
     daily.set(row.day, bucket);
   }
@@ -42,6 +46,7 @@ export function reconcile(entries, unit, opening, closing) {
   const days = [...daily.values()].sort((a,b) => a.date.localeCompare(b.date));
   let running = opening;
   for (const day of days) {
+    day.net = add(day.credits, -day.debits);
     if (running != null) running = add(running, day.net);
     day.balance = running;
   }
@@ -70,4 +75,74 @@ export function reconcile(entries, unit, opening, closing) {
     currency: unit, opening, closing, count, credits, debits, net, computed, difference,
     pending: lines.length - count, ordered, checked, firstGap, state, daily: days, trace
   };
+}
+
+const measures = ["count", "credits", "debits", "net"];
+
+function indexDays(days) {
+  const index = new Map();
+  for (const day of days) {
+    const date = day.date;
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date ||
+        index.has(date))
+      throw Error("Expected one entry per calendar date.");
+    // Older reports without gross amounts cannot establish daily agreement.
+    if (measures.some(k => !Number.isSafeInteger(day[k])) ||
+        day.count < 0 || day.credits < 0 || day.debits < 0)
+      throw Error("Expected daily counts, credits, debits and net in exact integers.");
+    index.set(date, day);
+  }
+  return index;
+}
+
+// Compare posted activity within one currency. A missing posting can shift
+// every later balance, so only report dates whose actual movements differ.
+export function compareDays(statementDaily, ledgerDaily) {
+  const file = indexDays(statementDaily), book = indexDays(ledgerDaily);
+  const dates = new Set([...file.keys(), ...book.keys()]);
+  const differences = [];
+  for (const date of [...dates].sort()) {
+    const statement = file.get(date) ?? null, ledger = book.get(date) ?? null;
+    if (!statement || !ledger || measures.some(k => statement[k] !== ledger[k]))
+      differences.push({ date, statement, ledger });
+  }
+  return differences;
+}
+// Both CSVs are available locally, so compare multiplicity as well as totals.
+// The first residual on each side is an example, never an inferred match.
+export function comparePostings(statement, ledger) {
+  function byDay(rows) {
+    const days = new Map();
+    for (const { day, amount } of rows) {
+      const counts = days.get(day) ?? new Map();
+      counts.set(amount, (counts.get(amount) ?? 0) + 1);
+      days.set(day, counts);
+    }
+    return days;
+  }
+  function residual(left, right) {
+    let count = 0, first = null;
+    for (const [amount, n] of left ?? []) {
+      const extra = n - (right?.get(amount) ?? 0);
+      if (extra > 0) {
+        count += extra;
+        first ??= amount;
+      }
+    }
+    return { count, first };
+  }
+  // reconcile() already selected posted rows in one currency for each trace.
+  if (statement.currency !== ledger.currency) throw Error("Select the same currency.");
+  const a = byDay(statement.trace), b = byDay(ledger.trace);
+  const file = indexDays(statement.daily), book = indexDays(ledger.daily);
+  const result = [];
+  for (const date of [...new Set([...a.keys(), ...b.keys()])].sort()) {
+    const left = residual(a.get(date), b.get(date));
+    const right = residual(b.get(date), a.get(date));
+    if (left.count || right.count) result.push({
+      date, statement: file.get(date) ?? null, ledger: book.get(date) ?? null, left, right
+    });
+  }
+  return result;
 }

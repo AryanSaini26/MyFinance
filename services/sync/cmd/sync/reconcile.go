@@ -44,6 +44,8 @@ func (s statementRequest) valid() bool {
 type statementDay struct {
 	Date    string `json:"date"`
 	Count   int64  `json:"count"`
+	Credits int64  `json:"credits"`
+	Debits  int64  `json:"debits"`
 	Net     int64  `json:"net"`
 	Balance int64  `json:"balance"`
 }
@@ -97,7 +99,10 @@ func (r *statementReport) addDay(date string, count, credits, debits int64) erro
 	if !safeCents(r.Computed) {
 		return errStatementRange
 	}
-	r.Daily = append(r.Daily, statementDay{Date: date, Count: count, Net: credits - debits, Balance: r.Computed})
+	r.Daily = append(r.Daily, statementDay{
+		Date: date, Count: count, Credits: credits, Debits: debits,
+		Net: credits - debits, Balance: r.Computed,
+	})
 	return nil
 }
 

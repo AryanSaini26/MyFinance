@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - "database/migrations/**"
+      - "deploy/private/**"
       - "services/sync/internal/syncer/replay_scale_test.go"
       - "services/sync/internal/syncer/observe_test.go"
       - ".github/workflows/cold-restore.yml"

@@ -17,7 +17,7 @@ function styles() {
   const css = document.createElement("link");
   css.id = "rcStyles";
   css.rel = "stylesheet";
-  css.href = "/myfinance/reconcile.css?v=45";
+  css.href = "/myfinance/reconcile.css?v=46";
   document.head.append(css);
 }
 
@@ -64,9 +64,10 @@ export function statementView(root) {
     for (const b of buttons) b.setAttribute("aria-pressed", b.dataset.case === choice);
     return ++generation;
   }
+  const reviews = new Map(Object.keys(cases).map(k=>[k,new Map()]));
   function sample(key) {
     reset(key);
-    mount(book, parseBank(cases[key]).entries, true, true, key === "split" ? twins : cases.complete);
+    mount(book, parseBank(cases[key]).entries, true, true, key === "split" ? twins : cases.complete, reviews.get(key));
   }
   for (const b of buttons) b.onclick = () => sample(b.dataset.case);
   root.querySelector("#rcChoose").onclick = () => file.click();
@@ -89,7 +90,7 @@ export function statementView(root) {
   sample("missing");
 }
 
-function mount(root, entries, example, standalone = false, reference) {
+function mount(root, entries, example, standalone = false, reference, reviews) {
   const units = [...new Set(entries.map(e => e.unit))];
   const values = new Map(units.map(u => [u, example ? ["1000.00","1125.00"] : ["",""]]));
   const dates = entries.map(e => e.day).sort();
@@ -134,7 +135,7 @@ function mount(root, entries, example, standalone = false, reference) {
       const caption = diff.length
         ? `${diff.length} ${diff.length === 1 ? "date differs" : "dates differ"} · ${diff[0].date} first`
         : "Daily activity agrees";
-      const extra = side => side.count ? side.count + " unmatched, including " + money(side.first) : "All accounted for";
+      const extra = side => side.count ? side.count + " unmatched, including " + money(side.first) : "No unmatched entries on this side";
       const stats = day => day
         ? `${day.count} posted · ${money(day.credits)} in · ${money(day.debits)} out`
         : "No postings";
@@ -145,9 +146,48 @@ function mount(root, entries, example, standalone = false, reference) {
         nav.className = "rc-nav";
         nav.innerHTML = "<button>Earlier</button><span></span><button>Later</button>";
         let index = 0;
+        const review = document.createElement("section");
+        if (reviews) {
+          review.className = "rc-review";
+          review.setAttribute("aria-label", "Review queue");
+          review.innerHTML = `<div class="rc-head"><strong>Review queue</strong><span></span></div>
+            <p role="status"></p><div class="rc-actions">
+            <button data-reason="delay">Posting delay</button>
+            <button data-reason="unresolved">Unresolved</button>
+            <button data-reason="correction">Correction needed</button>
+            <button id="rcUndo">Undo decision</button></div>
+            <small>Fictional decisions stay here until you leave. Flag a correction to follow up. Balances stay unchanged.</small>`;
+        }
+        function showReview(date) {
+          if (!reviews) return;
+          const history = reviews.get(date) || [];
+          const label = {delay:"Posting delay", unresolved:"Unresolved", correction:"Correction needed"};
+          const current = history.at(-1);
+          review.querySelector("span").textContent = diff.filter(d => !reviews.get(d.date)?.length).length + " unreviewed";
+          const status = review.querySelector("p");
+          status.textContent = date + " · " + (label[current] || "Awaiting review");
+          const apply = reason => {
+            if ((reviews.get(date) || history) !== history) {
+              status.textContent = "This decision changed. Reopen this date before editing.";
+              return;
+            }
+            if (current === reason) return;
+            reviews.set(date, reason ? [...history,reason] : history.slice(0,-1));
+            showReview(date);
+          };
+          for (const button of review.querySelectorAll("[data-reason]")) {
+            const reason = button.dataset.reason;
+            button.setAttribute("aria-pressed", current === reason);
+            button.onclick = () => apply(reason);
+          }
+          const undo = review.querySelector("#rcUndo");
+          undo.disabled = !current;
+          undo.onclick = () => apply(null);
+        }
         function showDay() {
           const day = diff[index];
           list.innerHTML = `<b>${day.date}</b><p>Statement · ${stats(day.statement)}</p><p>${extra(day.left)}</p><p>Ledger · ${stats(day.ledger)}</p><p>${extra(day.right)}</p>`;
+          showReview(day.date);
           nav.querySelector("span").textContent = (index + 1) + " of " + diff.length;
           nav.firstChild.disabled = index === 0;
           nav.lastChild.disabled = index === diff.length - 1;
@@ -156,6 +196,7 @@ function mount(root, entries, example, standalone = false, reference) {
         nav.lastChild.onclick = () => { index++; showDay(); };
         detail.append(list);
         if (diff.length > 1) detail.append(nav);
+        if (reviews) detail.append(review);
         showDay();
       }
       if (reference === twins && diff.length) {

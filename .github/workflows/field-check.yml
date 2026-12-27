@@ -20,7 +20,15 @@ jobs:
           python-version: "3.12"
       - name: Fetch pinned Apple daily bars and reconcile all fills
         run: |
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/plotly/datasets/0c447c47b757ad74edecab31f0d72f849d2e67c2/finance-charts-apple.csv > "$RUNNER_TEMP/market.csv"
+          set -euo pipefail
+          file="$RUNNER_TEMP/market.csv"
+          if ! curl -fsSL --max-time 20 --retry 2 -o "$file" \
+            https://raw.githubusercontent.com/plotly/datasets/0c447c47b757ad74edecab31f0d72f849d2e67c2/finance-charts-apple.csv; then
+            echo "Raw file unavailable. Fetching the identical Git blob through GitHub's API."
+            curl -fsSL --max-time 20 --retry 2 -H 'Accept: application/vnd.github.raw+json' \
+              -o "$file" https://api.github.com/repos/plotly/datasets/git/blobs/7b1bab3953bb5cdf47e84de1048ca04b0c991987
+          fi
+          # Both transports must pass the original blob check and Decimal oracle.
           python tools/verify_market.py "$RUNNER_TEMP/market.csv" | tee receipt.json
           cat receipt.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

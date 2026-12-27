@@ -30,16 +30,80 @@ const report = {
 };
 let ownerCookie: string, otherCookie: string;
 
-function submit(data: unknown, cookie = ownerCookie) {
+function submit(data: unknown, cookie = ownerCookie, path = "reconcile") {
   return handle(
-    new Request(origin + "/api/accounts/reconcile", {
+    new Request(origin + "/api/accounts/" + path, {
       method: "POST",
       headers: { origin, cookie, "Content-Type": "application/json" },
       body: JSON.stringify(data),
     }),
-    ["accounts", "reconcile"],
+    ["accounts", path],
   );
 }
+
+it("serializes decision retries, rejects conflicts and undoes only the selected day", async () => {
+  const base = { accountId, day: "2024-02-28", evidence: "a".repeat(64) };
+  const write = {
+    ...base,
+    action: "delay",
+    revision: 0,
+    operation: randomUUID(),
+  };
+  const send = (payload: unknown, cookie?: string) =>
+    submit(payload, cookie, "reviews");
+  expect((await send(write, otherCookie)).status).toBe(404);
+  expect((await send(write, "")).status).toBe(401);
+  expect((await send({ ...write, csv: "never" })).status).toBe(400);
+  const twins = await Promise.all([send(write), send(write)]);
+  for (const r of twins)
+    expect(await r.json()).toEqual({
+      revision: 1,
+      decision: "delay",
+      canUndo: true,
+    });
+  expect((await send({ ...write, action: "correction" })).status).toBe(409);
+  const changes = ["unresolved", "correction"].map((action) =>
+    send({ ...write, action, revision: 1, operation: randomUUID() }),
+  );
+  expect((await Promise.all(changes)).map((x) => x.status).sort()).toEqual([
+    200, 409,
+  ]);
+  const next = { ...write, day: "2024-02-29", operation: randomUUID() };
+  expect((await send(next)).status).toBe(200);
+  const undo = (revision: number) =>
+    send({ ...base, action: "undo", revision, operation: randomUUID() });
+  expect(await (await undo(2)).json()).toEqual({
+    revision: 3,
+    decision: "delay",
+    canUndo: true,
+  });
+  expect(await (await undo(3)).json()).toEqual({
+    revision: 4,
+    decision: "open",
+    canUndo: false,
+  });
+  expect((await undo(4)).status).toBe(409);
+  expect(await (await send(write)).json()).toMatchObject({
+    revision: 4,
+    decision: "open",
+  });
+  expect(
+    await (await send({ ...base, action: "read", day: next.day })).json(),
+  ).toMatchObject({ revision: 1, decision: "delay" });
+  expect(
+    await (
+      await send({ ...base, action: "read", evidence: "b".repeat(64) })
+    ).json(),
+  ).toMatchObject({ revision: 0, decision: "open" });
+  expect(
+    (
+      await db().query(
+        "SELECT revision FROM statement_reviews WHERE account_id=$1",
+        [accountId],
+      )
+    ).rowCount,
+  ).toBe(5);
+});
 
 beforeAll(async () => {
   vi.stubEnv("COOKIE_SECURE", "false");

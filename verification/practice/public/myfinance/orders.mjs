@@ -17,6 +17,17 @@ const safe = (n) => Number.isSafeInteger(n) && n >= 1 && n <= 1e13;
 const ensure = (x, msg) => {
   if (!x) throw Error(msg);
 };
+// Client observations document the review only. Execution always uses the
+// independently selected book (server book for signed-in orders).
+export const snapshot = q => [q.at,q.bid,q.ask];
+export function reviewed(a, now) {
+  if (a.reviewed === undefined) return;
+  const v=a.reviewed;
+  ensure(Array.isArray(v) && v.length===3 && v.every(safe) && v[2]>v[1] &&
+    fresh({at:v[0]},now) && v[a.side==="buy"?2:1]===a.reference,
+    "Review quote expired or changed. Review the order again.");
+  return v.slice();
+}
 export const open = (o) => o.status === "waiting" || o.status === "triggered";
 // Lock an existing position or working order to its actual reference.
 // Recompute from the ledger so older accounts need no migration.
@@ -149,6 +160,7 @@ export function submit(state, a, q, now) {
     stop,
     reserve,
     thesis: reason(a.thesis),
+    reviewed: reviewed(a, now),
     created: now,
     expires: now + 86400000,
     status: "waiting",
@@ -204,7 +216,7 @@ export function match(state, q, now = Date.now()) {
     if (o.stop && o.status === "waiting") {
       if (buy ? px < o.stop : px > o.stop) return o;
       changed = true;
-      o = { ...o, status: "triggered" };
+      o = { ...o, status: "triggered", trigger: snapshot(q), triggeredAt: now };
     }
     if (o.limit && (buy ? px > o.limit : px < o.limit)) return o;
     if ((buy ? buySize : sellSize) < o.units) return o;
@@ -238,6 +250,14 @@ export function match(state, q, now = Date.now()) {
       at: now,
       quotedAt: q.at,
       kind: o.kind,
+      reviewed: o.reviewed,
+      executed: snapshot(q),
+      feeBps: 5,
+      created: o.created,
+      stop: o.stop,
+      limit: o.limit,
+      trigger: o.trigger,
+      triggeredAt: o.triggeredAt,
       levelSize: buy ? q.buySize : q.sellSize,
       thesis: o.thesis || "",
     });

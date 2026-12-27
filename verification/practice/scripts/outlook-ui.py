@@ -135,7 +135,8 @@ with sync_playwright() as pw:
         contains("feedback","Journal saved")
         click("markets");click("performance")
         assert page.input_value("#reflection")=="Spread and fees matter."
-        page.locator("#point").press("Home")
+        # Valuation can finish after the journal. Wait for the range to accept input.
+        page.locator("#point:enabled").press("Home")
         contains("pointLabel","10,000")
         fit("again")
         page.clock.set_fixed_time("2027-01-10T12:00:00")

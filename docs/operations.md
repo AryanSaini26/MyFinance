@@ -21,9 +21,11 @@ Use two callers for this skewed fixture. In this baseline, every immediate clien
 
 ## Repeated submissions during a lease
 
-An owner-scoped row lock orders each trigger against claims. The first trigger during a live lease sets a pending bit. Repeated triggers leave that bit and its original queue time in place, then return busy before admission. A due request without a live lease can still be claimed. An explicit sync keeps its existing ability to restart failed work, while background recovery respects backoff.
+An explicit request with capacity can now claim an idle item in one PostgreSQL statement. The same statement sets the lease, advances its fence and consumes the pending bit. The first attempt skips locked rows. A miss prompts a second check inside a cancellable transaction. After waiting for the current writer the caller must receive the result before it can commit, so a timeout while waiting cannot leave an abandoned lease. A missing or inactive item still returns 404. An ambiguous commit still relies on the existing expiry and recovery logic.
 
-Run `go test -race -count=1 -v ./internal/syncer -run TestCoalesce` from `services/sync` with TEST_DATABASE_URL pointing to a **disposable migrated test database**. The fixture truncates test tables. Check the row version across 64 concurrent submissions, ownership, a single follow-up publication and retry after a failure. A row lock can still generate WAL. This tests row churn and correctness. Remeasure latency before comparing against the historical latency numbers above.
+While PostgreSQL decides, only one provisional slot per item counts against the process limit. A request without a slot still reaches the durable queue. A live lease keeps its original expiration and fence. The first competing trigger requests one follow-up. Further duplicates preserve the pending row and its queue time. An explicit sync can restart a failed item. Background recovery respects backoff.
+
+Run `go test -race -count=1 -v ./internal/syncer -run 'TestDirectClaim|TestSlowLock|TestCoalesce|TestPressure'` from `services/sync` with TEST_DATABASE_URL pointing to a **disposable migrated test database**. The fixtures truncate tables. They reject a split idle claim, race two waiting submissions against another lease, verify progress for a quiet owner and check that 64 duplicates preserve the same row version. A row lock can still generate WAL. See the [paired comparison](../verification/claims/README.md) for the measured trade-offs.
 
 ## Failure and recovery
 

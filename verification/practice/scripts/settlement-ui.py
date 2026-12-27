@@ -63,6 +63,10 @@ def check(browser,width,theme):
         page.wait_for_selector(".csv-item")
     upload(88)
     assert "3 monthly payments" in text(".csv-item")
+    assert "C$8.00 more · 2 days late" in text(".bill-evidence")
+    assert "entire C$80.00 reservation" in text(".bill-evidence")
+    assert not page.input_value(".review-choice select") and page.is_disabled("#postCSV")
+    assert page.get_attribute(".review-choice select","aria-describedby")==page.get_attribute(".bill-evidence","id")
     click(".csv-item details summary")
     page.wait_for_selector(".csv-item details p")
     assert "C$112" in text(".csv-item details") and "C$32" in text(".csv-item details"),text(".csv-item details")
@@ -75,6 +79,7 @@ def check(browser,width,theme):
     click(".statement summary")
     upload(89)
     assert "Bank correction" in text(".csv-item")
+    assert page.locator(".bill-evidence").count()==0
     page.select_option(".review-choice select",identifier)
     assert page.is_disabled("#postCSV")
     page.select_option("[aria-label='Reason for row 5']",index=1)

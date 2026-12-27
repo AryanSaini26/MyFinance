@@ -23,7 +23,7 @@ export function sampleView(root, { page, month, trial }) {
     const style = document.createElement("link");
     style.id = "sampleStyles";
     style.rel = "stylesheet";
-    style.href = "/myfinance/sample.css?v=53";
+    style.href = "/myfinance/sample.css?v=56";
     document.head.append(style);
   }
   const plan = page === "budget";
@@ -32,10 +32,11 @@ export function sampleView(root, { page, month, trial }) {
     <section class="sample-book">
       <div class="line"><h2>${plan ? "Plan the month" : "Projected activity"}</h2><a href="#overview">Back to forecast</a></div>
       <p class="sample-dates"></p>
+      <div class="pay-preview"><span id="payStatus"></span><a href="#overview/compare" id="compareTiming">Compare paydays →</a></div>
       <div id="billLink"></div>
       ${plan ? `<form id="sampleEdit">
           <label>Weekly spending · CAD<input name="weekly" type="number" step="0.01" min="0" max="10000000" inputmode="decimal" required></label>
-          <label>Payday<select name="delay"><option value="0">On time · May 14</option><option value="7">7 days late · May 21</option></select></label>
+          <label>Payday<select name="delay"><option value="0">On time · May 14</option>${Array.from({length:14}, (_,i) => `<option value="${i+1}">${i+1} day${i?"s":""} late · May ${15+i}</option>`).join("")}</select></label>
           <button class="primary">Update forecast</button></form>
           <output id="planPreview" hidden></output><div class="line"><h3>Cash commitments</h3><button id="resetTrial">Reset sample</button></div>`
         : `<div id="weekLens"></div><div class="sample-filters seg" role="group" aria-label="Filter movements">
@@ -63,6 +64,12 @@ export function sampleView(root, { page, month, trial }) {
     const r = project(sampleMonth, { ...example, weekly }, trial.months ?? {}, horizon, delay, extra, extraDate);
     const end = day(r.days.at(-1).date);
     find(".sample-dates").textContent = "May 1 – " + end + ", 2027 · " + horizon + " days";
+    const status = find("#payStatus");
+    const pays = r.events.filter(e => e.label === "Paycheque");
+    status.classList.toggle("loss", !!r.gap);
+    status.textContent = r.gap ? amount(-r.gap.balance) + " short on " + day(r.gap.date)
+      : r.low.balance < buffer ? amount(buffer-r.low.balance) + " below buffer"
+      : pays.length ? "First pay · " + day(pays[0].date) : "No pay in this period";
     const row = (key, value) => `<div><span>${key}</span><b>${amount(value)}</b></div>`;
     const high = Math.max(...r.days.map(d=>d.balance),100), low = Math.min(r.low.balance,0);
     const line = r.days.map((d,i) => (i ? "H" + (320*i/(horizon-1)).toFixed(1) + "V" : "M0 ") +

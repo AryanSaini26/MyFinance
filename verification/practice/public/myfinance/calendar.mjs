@@ -51,7 +51,7 @@ const period = iso => iso.slice(0, 7);
 const drafts = new WeakMap();
 const caret = back => `<svg aria-hidden="true" class="mf-icon" viewBox="0 0 24 24"><path d="${back ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"}"/></svg>`;
 
-export function mountCalendar(root, {result, buffer = 0, selected, extra = 0, extraDate, fromDetails = false, onApply, onSelect}) {
+export function mountCalendar(root, {result, buffer = 0, selected, extra = 0, extraDate, fromDetails = false, replacing = "", onApply, onSelect}) {
   if (result.skipped?.length || !result.days.length) {
     root.textContent = "Use a forecast with all transfers scheduled to compare purchase dates.";
     return;
@@ -76,6 +76,7 @@ export function mountCalendar(root, {result, buffer = 0, selected, extra = 0, ex
   const field = id => root.querySelector("#" + id);
   const floor = buffer ? cash(buffer) + " buffer" : "zero";
   root.innerHTML = `<div class="purchase-calendar">
+    ${replacing ? `<p role="status">Applying a new cost replaces ${replacing} outside this forecast.</p>` : ""}
     <div class="cal-input">
       <label>Extra cost · CAD<input id="calCost" name="purchase" inputmode="decimal" type="number" min=".01" step=".01" max="10000000" required value="${extra ? extra / 100 : 250}" aria-describedby="calHelp"></label>
       <div><span id="calWhen"></span><strong id="calRoom"></strong></div>

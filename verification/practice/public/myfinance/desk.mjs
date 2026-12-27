@@ -206,7 +206,7 @@ export function mountDesk({ ask, expire }) {
     const firstLoad = epoch === 0;
     const n = ++epoch;
     const settle = () => {
-      if (!firstLoad || !location.hash || ["#overview/calendar", "#overview/day"].includes(location.hash) || location.hash.endsWith("/schedule")) return;
+      if (!firstLoad || !location.hash || ["#overview/compare", "#overview/calendar", "#overview/day"].includes(location.hash) || location.hash.endsWith("/schedule")) return;
       requestAnimationFrame(() => {
         if (epoch === n && (document.activeElement === document.body ||
             document.activeElement.matches("header nav a,footer a,h1"))) {
@@ -534,7 +534,14 @@ export function mountDesk({ ask, expire }) {
       const sheet = document.createElement("link");
       sheet.id = "investingStyles";
       sheet.rel = "stylesheet";
-      sheet.href = "/myfinance/investing.css?v=50";
+      sheet.href = "/myfinance/investing.css?v=56";
+      document.head.append(sheet);
+    }
+    if (["activity","budget","reconcile"].includes(page) && !$("planningStyles")) {
+      const sheet = document.createElement("link");
+      sheet.id = "planningStyles";
+      sheet.rel = "stylesheet";
+      sheet.href = "/myfinance/planning.css?v=56";
       document.head.append(sheet);
     }
     const demoPlan = !signed && !Object.keys(state.months).length &&
@@ -651,7 +658,7 @@ export function mountDesk({ ask, expire }) {
         const recent = state.months[month] ? month : selectedMonth ? null : saved[0] || plans[0];
         const active = recent && state.months[recent]?.flow ? recent : null;
         const sample = !active || location.hash === "#overview/sample";
-        const previewCalendar = !active && location.hash === "#overview/calendar";
+        const previewCalendar = !active && ["#overview/calendar","#overview/compare"].includes(location.hash);
         const demo = sample && (!recent || previewCalendar || location.hash === "#overview/sample");
         const context = $("desk").querySelector(".mast small");
         context.textContent = demo ? "Sample plan · May 2027" : new Date(recent + "-01T12:00").toLocaleDateString("en-CA", {month:"long",year:"numeric"}) + " · CAD";

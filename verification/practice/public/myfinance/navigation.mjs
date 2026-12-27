@@ -175,6 +175,7 @@ function setupSearch() {
   if (!/Mac|iPhone|iPad/.test(navigator.platform)) shortcut.textContent = "Ctrl K";
   const destinations = [
     ["Overview", "#overview", "cash forecast"],
+    ["Compare paydays", "#overview/compare", "forecast late paycheque delay risk"],
     ["Purchase calendar", "#overview/calendar", "spending room find date"],
     ["Statement check", "#reconcile", "compare bank csv reconciliation"],
     ["Monthly plan", "budget", "bills savings income"],

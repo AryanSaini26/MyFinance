@@ -46,8 +46,8 @@ function cashPlot(r, baseline, buffer) {
     pad = 12,
     high = 189,
     values = [...r.events, ...baseline.events].map((e) => e.balance);
-  const min = Math.min(0, ...values, r.low.balance),
-    top = Math.max(100, ...values, r.days[0].balance, min + 1);
+  const min = Math.min(0, ...values, r.low.balance, baseline.low.balance),
+    top = Math.max(100, ...values, r.days[0].balance, baseline.days[0].balance, min + 1);
   // Keep an honest stepped series and scale labels. Values here are cents.
   const rough = (top-min)/4;
   const base = Math.pow(10, Math.floor(Math.log10(rough)));
@@ -84,9 +84,12 @@ function cashPlot(r, baseline, buffer) {
     ${buffer && buffer <= max ? `<path class="buffer-line" d="M12 ${y(buffer)}H728" stroke="var(--mf-warn)" stroke-width="1.5" stroke-dasharray="2 3"/>` : ""}
     ${baseline !== r ? `<path d="${path(baseline.days)}" stroke="var(--mf-tertiary)" stroke-width="2" opacity=".8" stroke-dasharray="5 6" fill="none"/>` : ""}
     <path d="${line}" stroke="currentColor" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-width="2.4" fill="none"/>
-    ${r.events.filter(e=>e.label==="Paycheque").map(e=>`<circle cx="${x(e.date)}" cy="${y(e.balance)}" r="4" fill="var(--green)" stroke="var(--panel)" stroke-width="1.5"/>`).join("")}
+
     <path id="lowMarker" d="M${lx} ${ly}V${y(r.days.find(d => d.date === r.low.date).balance)}" stroke="currentColor" stroke-width="2" stroke-dasharray="3 4"/>
-    <path id="cashCursor" stroke="var(--mf-tertiary)" stroke-dasharray="2 5"/><circle cx="${lx}" cy="${ly}" r="5.5" fill="currentColor" stroke="var(--mf-surface)" stroke-width="3"/></svg>
+    <path id="cashCursor" stroke="var(--mf-tertiary)" stroke-dasharray="2 5"/></svg>
+    ${r.events.filter(e=>e.label==="Paycheque").map(e=>`<i class="pay-point" aria-hidden="true" style="left:${100*x(e.date)/width}%;top:calc(var(--plot)*${y(e.balance)/206})"></i>`).join("")}
+    <i class="low-point" aria-hidden="true" style="left:${100*lx/width}%;top:calc(var(--plot)*${ly/206})"></i>
+    <span class="point-tag" aria-hidden="true"></span>
     <i class="inspect-dot" aria-hidden="true"></i>
     <div class="flow-tip" id="cashTip" hidden></div>
     <div class="flow-axis">${marks.map(m => `<span style="left:${100*x(m)/width}%">${day(m)}</span>`).join("")}</div>`;
@@ -109,7 +112,7 @@ export function forecastView(
   if (sample) count("sample");
   let delay = trial?.delay ?? (late ? 7 : 0),
     horizon = trial?.horizon ?? 30,
-    extra = trial?.extra ?? 0,
+    cost = trial?.outside ?? trial?.extra ?? 0,
     extraDate = trial?.extraDate ?? start;
   const read = (id) => root.querySelector("#" + id);
   root.innerHTML = `${compact ? "" : '<div class="flow-over"><section class="vista" id="vista" aria-label="Balance outlook"></section><section id="cf-summary" aria-label="Forecast summary"></section></div>'}
@@ -117,8 +120,9 @@ export function forecastView(
     <div class="flow-main">
       <div class="flow-top">
       <h2 class="forecast-mode">
-        <button type="button" id="showChart" aria-pressed="true" aria-controls="cashPlot">${glyph("chart-line")}<span>Forecast</span></button>
-        <button type="button" id="showCalendar" aria-pressed="false" aria-controls="calendarView" title="Find a date for a purchase">${glyph("calendar-days")}<span>Calendar</span></button>
+        <button type="button" aria-label="Forecast chart" id="showChart" aria-pressed="true" aria-controls="cashPlot">${glyph("chart-line")}<span>Forecast</span><span class="short-tab">Chart</span></button>
+        <button type="button" aria-label="Calendar dates" id="showCalendar" aria-pressed="false" aria-controls="calendarView" title="Find a date for a purchase">${glyph("calendar-days")}<span>Calendar</span><span class="short-tab">Dates</span></button>
+        ${schedule.pay && !compact ? `<button type="button" id="showPaydays" aria-pressed="false" aria-controls="payView" title="Compare payday delays">${glyph("arrow-left-right")}<span>Compare</span></button>` : ""}
       </h2>
       <div class="seg" aria-label="Forecast length" role="group">${[30, 60, 90].map((n) => `<button data-span="${n}" aria-label="${n} days">${n}D</button>`).join("")}</div></div>
       ${trial ? '<div id="repair" hidden><span></span><button type="button" id="tryLimit"></button></div>' : ""}
@@ -139,10 +143,12 @@ export function forecastView(
       ${schedule.transfer ? '<label>Savings transfers<select id="fundingMode"><option value="planned">As scheduled</option><option value="skip">Skip if short</option></select></label>' : ""}
       <form id="costForm" hidden><label>Extra cost · CAD<input type="number" min="0.01" max="10000000" required step=".01" inputmode="decimal" name="surprise" value="250"></label>
       <label>Expense date<input type="date" name="when" required min="${start}" value="${start}"></label><button>Compare</button><button type="button" id="undoExtra">Clear cost</button><button id="moveCost" type="button" hidden></button></form>
+      <p class="flow-note" id="pendingCost" role="status" hidden></p>
       <p class="flow-note" id="delta"></p>
+      <section id="payView" aria-label="Compare payday delays" hidden></section>
       <div id="calendarView" hidden></div>
     </div>
-    <div class="flow-side"><div class="line"><h2>Cash movements</h2>${trial ? '<a href="#activity/sample">View all</a>' : '<span class="currency">CAD</span>'}</div><div id="timeline"></div>
+    <div class="flow-side"><div class="line"><h2 id="timelineTitle">Cash movements</h2>${trial ? '<a href="#activity/sample">View all</a>' : '<span class="currency">CAD</span>'}</div><div id="timeline"></div>
     ${trial ? `<a class="link-bill" href="#activity/bills">${trial.bill === "linked" ? "C$88 settled · View receipt" : trial.bill ? "C$80 due · Review bill" : "Compare a recurring bill"} →</a>` : ""}
     <p class="flow-note" id="untilPay" aria-live="polite"></p>
     <details id="cf-more"><summary aria-describedby="untilPay">Full calendar</summary><div id="allDays" tabindex="0" role="region" aria-label="Daily forecast"></div></details>
@@ -152,6 +158,7 @@ export function forecastView(
     ${compact ? "" : `<a href="#budget/${month}${sample ? "" : "/schedule"}">${sample ? "Create a plan" : "Edit cash calendar"}</a>`}</div>`;
   if (trial) {
     const header = root.querySelector(".flow-over");
+    if (trial.slim === undefined && matchMedia("(max-width:685px) and (max-height:760px)").matches) trial.slim = true;
     if (location.hash==="#overview/compact") trial.slim = true;
     if (location.hash==="#overview/full") trial.slim = false;
     const shrink = document.createElement("button");
@@ -197,8 +204,8 @@ export function forecastView(
     };
     read("repair").before(root.querySelector(".what-if"), read("costForm"));
     read("costForm").elements.when.value = extraDate;
-    if (extra) {
-      read("costForm").elements.surprise.value = extra / 100;
+    if (cost) {
+      read("costForm").elements.surprise.value = cost / 100;
       read("costForm").hidden = false;
       read("extraCost").setAttribute("aria-expanded", true);
     }
@@ -207,17 +214,30 @@ export function forecastView(
   const calendarRoot = read("calendarView");
   const form = read("costForm");
   const trace = read("traceDay"), panel = read("dayPanel");
-  let turn = 0, revision = 0, forecastVersion = 0;
-  function setCalendar(open) {
+  const payRoot = read("payView"), payToggle = read("showPaydays");
+  let turn = 0, revision = 0, forecastVersion = 0, chosen = delay || 7;
+  function setCalendar(open, studying = false) {
     ++turn;
     main.toggleAttribute("data-calendar", open);
+    main.toggleAttribute("data-paydays", studying);
+    read("timelineTitle").textContent = studying ? "Current forecast" : "Cash movements";
+    payRoot.hidden = !studying;
+    if (!studying) payRoot.replaceChildren();
+    payToggle?.setAttribute("aria-pressed", String(studying));
     read("showCalendar").setAttribute("aria-pressed", String(open));
-    read("showChart").setAttribute("aria-pressed", String(!open));
+    read("showChart").setAttribute("aria-pressed", String(!open && !studying));
     calendarRoot.hidden = !open;
     if (!open) calendarRoot.replaceChildren();
   }
   read("showChart").onclick = () => setCalendar(false);
   function render(keepDay = false) {
+    // A shorter window excludes the purchase without deleting it. Other
+    // views only consume active expenses and cannot post a future one early.
+    const extra = extraDate <= dateAt(start, horizon - 1) ? cost : 0;
+    const pending = read("pendingCost");
+    pending.hidden = !cost || !!extra;
+    pending.textContent = pending.hidden ? "" :
+      short(cost) + " on " + day(extraDate) + " is outside this forecast. Extend the range to include it again.";
     const original = project(m, trial ? example : schedule, plans, horizon);
     const skipIfShort = read("fundingMode")?.value === "skip";
     const compare = delay || extra || skipIfShort || (trial && schedule.weekly !== example.weekly);
@@ -226,7 +246,7 @@ export function forecastView(
       : original;
     const low = r.low, buffer = trial?.buffer ?? 0;
     if (trial) {
-      Object.assign(trial, {delay, horizon, extra, extraDate, weekly: schedule.weekly});
+      Object.assign(trial, {delay, horizon, extra, outside: cost - extra || undefined, extraDate, weekly: schedule.weekly});
       read("cashBuffer").textContent = "Cash buffer" + (buffer ? " " + short(buffer) : "");
       const box = read("repair"), apply = read("tryLimit");
       const limit = weeklyLimit(r, schedule.weekly, buffer);
@@ -260,7 +280,7 @@ export function forecastView(
     // Re-evaluate on every horizon change and ignore obsolete module loads.
     const applyCost = function(cents, date) {
       setCalendar(false);
-      extra = cents;
+      cost = cents;
       extraDate = date;
       form.elements.when.value = date;
       form.elements.surprise.value = cents / 100;
@@ -276,8 +296,8 @@ export function forecastView(
     const version = ++forecastVersion;
     const move = read("moveCost");
     const scheduled = extra && !skipIfShort ? project(m, schedule, plans, horizon, delay) : null;
-    const hasDraft = () => !!extra && (form.elements.when.value !== extraDate ||
-      Math.round(form.elements.surprise.valueAsNumber * 100) !== extra);
+    const hasDraft = () => !!cost && (form.elements.when.value !== extraDate ||
+      Math.round(form.elements.surprise.valueAsNumber * 100) !== cost);
     form.oninput = () => {
       move.hidden = true;
       activeDay?.(+select.value);
@@ -294,6 +314,31 @@ export function forecastView(
         }
       }).catch(() => {}); // The original cost and calendar still work offline.
     }
+    const showStudy = async () => {
+      const opening = payRoot.hidden;
+      setCalendar(false, true);
+      const currentTurn = turn;
+      payRoot.innerHTML = '<p role="status">Comparing paydays…</p>';
+      try {
+        const {mountPaydays} = await import("./paydays.mjs");
+        if (!payRoot.isConnected || turn !== currentTurn) return;
+        mountPaydays(payRoot, {month:m, schedule, plans, horizon, extra, extraDate, skipIfShort, buffer}, {
+          money:short, day, chosen,
+          preview: n => { chosen = n; },
+          apply(n) {
+            delay = n;
+            setCalendar(false);
+            render();
+            read(n ? "latePay" : "onTime").focus({preventScroll:true});
+            main.scrollIntoView({block:"start", behavior:"instant"});
+          },
+        });
+        if (opening) main.scrollIntoView({block:"start", behavior:"instant"});
+      } catch {
+        if (turn === currentTurn) payRoot.innerHTML = '<p role="status">Comparison unavailable. Choose Forecast to try a delay there.</p>';
+      }
+    };
+    if (payToggle) payToggle.onclick = () => { if (payRoot.hidden) showStudy(); };
     const showCalendar = async (fromDetails = false) => {
       const opening = calendarRoot.hidden;
       setCalendar(true);
@@ -311,6 +356,7 @@ export function forecastView(
             syncPoint();
           },
           onApply: applyCost,
+          replacing: cost && !extra ? short(cost) + " on " + day(extraDate) : "",
         });
         if (fromDetails) read("calCost")?.focus({preventScroll:true});
         if (opening) requestAnimationFrame(() => {
@@ -362,6 +408,11 @@ export function forecastView(
       read("cashCursor").setAttribute("d", "M" + x + " 8V200");
       dot.style.left = 100*x/740 + "%";
       dot.style.top = "calc(var(--plot)*" + plot.heights[idx] + ")";
+      const tag = read("cashPlot").querySelector(".point-tag");
+      tag.hidden = showTip || point.minimum < point.balance || point.balance !== low.balance;
+      tag.textContent = short(point.balance);
+      tag.style.left = "clamp(52px, " + 100*x/740 + "%, 100% - 52px)";
+      tag.style.top = "calc(var(--plot)*" + plot.heights[idx] + (plot.heights[idx] < .4 ? " + 25px)" : " - 26px)");
       // Once a day is pinned, keep the corresponding part of a long
       // forecast visible. Never shift a pointer target on hover.
       if (!panel.hidden && calendarRoot.hidden) {
@@ -506,7 +557,7 @@ export function forecastView(
       ["Income", r.income],
       ["Outflows", r.out],
       ["Closing cash", r.balance],
-      trial ? ["Low · " + day(low.date), low.balance] : [r.unfunded.length ? "Savings if funded" : "Savings", r.savings],
+      trial ? ["Opening", r.opening] : [r.unfunded.length ? "Savings if funded" : "Savings", r.savings],
     ];
     const change = r.balance - r.opening;
     if (!compact) {
@@ -534,28 +585,34 @@ export function forecastView(
       };
     }
     const marks = ["briefcase-business","receipt-text","wallet","piggy-bank"];
-    if (trial) marks[3] = "calendar-days";
+    if (trial) {
+      // Read the three cash components in order, even on a narrow screen.
+      summary.unshift(summary.pop());
+      marks.unshift("wallet");
+    }
     const expanded = read("allocation")?.open;
     read("cf-summary").innerHTML =
       summary.map(([key,value],index) => compact
         ? `<div><span>${key}</span><strong>${short(value)}</strong></div>`
-        : index===2 ? "" : `<div><i class="round ${marks[index]}">${glyph(marks[index])}</i><span>${key}</span><strong>${short(value)}</strong></div>`).join("") +
+        : index===(trial ? 3 : 2) ? "" : `<div><i class="round ${marks[index]}">${glyph(marks[index])}</i><span>${key}</span><strong>${short(value)}</strong></div>`).join("") +
       (r.unfunded.length ? `<p>Funding needed on ${day(r.unfunded[0].date)}. The ${short(schedule.transfer)} transfer would take cash below zero. Choose “Skip if short” to compare.</p>` : "") +
       (r.skipped.length ? `<p>Skipped ${r.skipped.length} transfer${r.skipped.length > 1 ? "s" : ""} for insufficient cash. First skipped on ${day(r.skipped[0].date)}.</p>` : "") +
       (schedule.target
         ? `<p>Goal of ${short(schedule.target)} · ${r.reached ? "Projected by " + day(r.reached) : r.unfunded.length ? "Conditional on funding" : short(schedule.target - r.savings) + " remaining at day " + horizon}${r.gap ? " · Resolve the cash shortfall first." : ""}</p>`
         : "");
-    if (trial) read("cf-summary").lastElementChild.querySelector("strong").classList.toggle("loss", !!r.gap);
+    if (trial) read("cf-summary").firstElementChild.querySelector("strong").classList.toggle("loss", r.opening < 0);
     if (!compact && r.out) {
       read("cf-summary").insertAdjacentHTML("beforeend", allocation(r));
       read("allocation").open = !!expanded;
     }
     for (const btn of root.querySelectorAll("[data-span]"))
       btn.setAttribute("aria-pressed", +btn.dataset.span === horizon);
+    read("latePay").textContent = delay === 1 ? "1 day late" : (delay || 7) + " days late";
     read("latePay").setAttribute("aria-pressed", !!delay);
     read("onTime").setAttribute("aria-pressed", !delay);
     read("costForm").elements.when.max = dateAt(start, horizon - 1);
-    read("undoExtra").hidden = !extra;
+    read("undoExtra").hidden = !cost;
+    if (!payRoot.hidden) showStudy();
     if (!calendarRoot.hidden) showCalendar();
   }
   if (read("fundingMode")) read("fundingMode").onchange = render;
@@ -563,11 +620,6 @@ export function forecastView(
     (btn) =>
       (btn.onclick = () => {
         horizon = +btn.dataset.span;
-        if (extraDate > dateAt(start, horizon - 1)) {
-          extra = 0;
-          extraDate = start;
-          read("costForm").elements.when.value = start;
-        }
         render(true);
       }),
   );
@@ -577,7 +629,8 @@ export function forecastView(
     render();
   };
   read("latePay").onclick = () => {
-    delay = 7;
+    if (delay) return;
+    chosen = delay = 7;
     if (sample) count("shift");
     render();
   };
@@ -587,15 +640,18 @@ export function forecastView(
   };
   read("costForm").onsubmit = (e) => {
     e.preventDefault();
-    extra = Math.round(e.target.elements.surprise.valueAsNumber * 100);
+    cost = Math.round(e.target.elements.surprise.valueAsNumber * 100);
     extraDate = e.target.elements.when.value;
     render();
   };
   read("undoExtra").onclick = () => {
-    extra = 0;
+    cost = 0;
+    extraDate = start;
+    form.elements.when.value = start;
     render();
   };
   render();
+  if (location.hash === "#overview/compare") payToggle?.click();
   if (!compact && location.hash === "#overview/day") trace.click();
   if (!compact && location.hash === "#overview/calendar") {
     read("showCalendar").click();

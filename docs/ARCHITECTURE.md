@@ -61,7 +61,7 @@ A successful Plaid response does not imply a successful commit. Go returns succe
 
 ## Synchronization algorithm
 
-`internal/syncer/store.go` records a request before claiming an expiring lease. A competing trigger can receive HTTP 409 while its intent remains queued. The publisher locks and checks active ownership, token, cursor, lease and fence after collecting all pages. [Recovery and workspace details](WORKSPACE.md).
+An explicit sync in [store.go](../services/sync/internal/syncer/store.go) takes a fenced two-minute lease in a single statement when the item is idle and the worker has capacity. Requests that find a live lease or no local slot preserve one durable follow-up and return HTTP 409. If a competing writer holds the row lock, the admitted caller rechecks eligibility inside a cancellable transaction. The worker releases row locks before provider I/O. The publisher locks and checks active ownership, token, cursor, lease and fence after collecting all pages. [Recovery and workspace details](WORKSPACE.md).
 
 `plaid.go:Collect` follows each next cursor. A pagination mutation discards the sequence and restarts at the original committed cursor, with at most three sequences per claim. Each page allows four fetch attempts for transient failures such as HTTP 429, server errors, network errors and `PRODUCT_NOT_READY`. Permanent errors stop immediately.
 

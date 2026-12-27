@@ -140,7 +140,7 @@
   color: var(--sub);
 }
 #fillStudy [data-arrival][data-check=full] > :last-child { color: var(--green) }
-#fillStudy [data-arrival][data-check=size] > :last-child { color: var(--mf-warn) }
+#fillStudy [data-arrival][data-check=size] > :last-child { color: color-mix(in srgb, var(--mf-warn) 77%, var(--text)) }
 #fillStudy [data-arrival][aria-checked=true] {
   border-color: var(--mf-select-border);
   background: var(--mf-select);

@@ -162,9 +162,11 @@ export function mountCalendar(root, {result, buffer = 0, selected, extra = 0, ex
     const detail = d.lowDate === d.date && paydays.has(d.date)
       ? "The balance reaches " + cash(check.minimum) + " before your " + day(d.date) + " paycheque."
       : "Lowest balance after purchase · " + cash(check.minimum) + " on " + day(d.lowDate) + ".";
+    const earlier = result.low.date < d.date && result.low.balance < check.minimum && !d.prior
+      ? "The earlier low of " + cash(result.low.balance) + " on " + day(result.low.date) + " stays on the chart." : "";
     const warning = d.prior
       ? "Your plan already falls below " + target + " on " + day(d.prior.date) + ". A later purchase cannot fix that."
-      : breached ? "Even without this purchase, the plan falls below " + target + " on " + day(breached.date) + "." : "";
+      : breached ? "Even without this purchase, the plan falls below " + target + " on " + day(breached.date) + "." : earlier;
     const unavailable = !check.fits && !check.next ? " No later date fits through " + day(end) + "." : "";
     status.innerHTML = `<b${check.protected ? ' class="gain"' : ""}>${headline}</b>
       <span>${detail}${unavailable}</span>${warning ? `<span class="cal-warning">${warning}</span>` : ""}`;

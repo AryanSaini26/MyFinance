@@ -2,6 +2,7 @@ import { apply, kinds, validMonth } from "./ledger.mjs";
 import { dateAt, dayOK, monthly, project } from "./cashflow.mjs";
 import { pace } from "./plans.mjs";
 
+import { attachScope, assertFresh, billChoices, decision, previousMatch, remember, reviewRows } from "./settlement.mjs";
 import { parseBank, cap, rbc, cash } from "./bank-file.mjs";
 
 function convert(cents, { rate, rateDate }) {
@@ -20,10 +21,12 @@ function difference(rows) {
   return rows.slice(1).reduce((sum, r, i) => sum + Math.abs(r.balance - rows[i].balance - r.amount), 0);
 }
 
-// A debit can settle a same-amount reservation in the same month. Date and
-// category help identify it. Neither is proof, even if there is one candidate.
-function candidates(row, bills = []) {
-  return bills.filter(b => b.amount === row.amount);
+function availableBills(months, month, row) {
+  const nearby = [-5,5].map(n => dateAt(row.day,n).slice(0,7));
+  const bills = [...new Set([month,...nearby])].flatMap(m => months[m]?.bills || []);
+  const past = previousMatch(row);
+  if (past?.bill) bills.push(past.bill);
+  return billChoices(row,bills);
 }
 
 // Rent recurs in the calendar without a bill ID. It already reduces the
@@ -42,11 +45,6 @@ export function compareStatement(text, month, expenses, options = {}) {
   if (!validMonth(month) || text.length > cap) throw Error("Choose a month and a CSV under 500 KB.");
   const { entries, format } = parseBank(text);
   options.inspect?.(entries);
-  const counts = new Map();
-  for (const e of expenses) {
-    const key = e.day + "/" + e.amount;
-    counts.set(key, (counts.get(key) || 0) + 1);
-  }
   const rows = [], excluded = {}, exclusions = [], balances = { CAD: [], USD: [] };
   let skipped = 0, fx;
   for (const row of entries) {
@@ -64,12 +62,11 @@ export function compareStatement(text, month, expenses, options = {}) {
     const value = unit === "CAD" ? cost : convert(cost, options);
     if (unit === "USD") fx = { rate: options.rate, rateDate: options.rateDate };
     if (rows.length === 300 || value > 1e9 || !value) throw Error("Use up to 300 expenses of C$0.01 to C$10,000,000 each.");
-    const key = day + "/" + value, left = counts.get(key) || 0;
-    if (left) counts.set(key, left - 1);
     rows.push({ line: n, day, amount: value, unit, native: cost,
-      kind, matched: left > 0,
+      kind, matched: false,
       uncertain: movement === "review" });
   }
+  reviewRows(rows, entries, expenses, month);
   return { rows, skipped, excluded, exclusions, fx, format,
     differences: { CAD: difference(balances.CAD), USD: difference(balances.USD) } };
 }
@@ -85,7 +82,8 @@ function totals(months, month) {
   const { available, spent, due } = pace(plan, month, month + "-01");
   const result = { available, spent, reserved: due };
   if (plan.flow) {
-    const { low } = project(month, plan.flow, months, 90);
+    const { low, balance } = project(month, plan.flow, months, 90);
+    result.close = balance;
     result.low = { date: low.date, event: low.label, cents: low.balance };
   }
   return result;
@@ -95,46 +93,72 @@ function totals(months, month) {
 // operations. Revalidate the choices against the current month on every run.
 function prepare(state, month, rows) {
   if (!rows.length) throw Error("Choose at least one expense.");
-  const bills = state.months[month].bills || [];
-  const linked = [], used = new Set();
+  const linked = [], used = new Set(), replaced = [], scheduled = [];
   let next = state;
   for (const row of rows) {
-    const options = candidates(row, bills);
+    assertFresh(row,Object.values(next.months).flatMap(m=>m.expenses));
+    if (row.recorded) throw Error("This bank transaction has already been recorded.");
+    const options = availableBills(state.months,month,row);
+    const previous = previousMatch(row);
+    if (row.corrected && !previous) throw Error("Reopen this statement to confirm the correction.");
+    if (previous) {
+      const plan = next.months[month], index = plan.expenses.indexOf(previous.entry);
+      if (index < 0) throw Error("The original charge changed. Reopen your file.");
+      replaced.push({...previous, index:state.months[month].expenses.indexOf(previous.entry), slot:rows.indexOf(row)});
+      next = undoBatch(next, {month, entries:[previous.entry],
+        linked: previous.bill ? [{bill:previous.bill,index:60}] : []});
+    }
     if (row.billId) {
       const bill = options.find(b => b.id === row.billId);
       if (!bill) throw Error("The reserved bill changed. Review your statement again.");
       if (used.has(bill.id)) throw Error("Two rows point to one bill. Match it once and review the other row.");
       used.add(bill.id);
-      linked.push({ bill, index: bills.indexOf(bill) });
-      next = apply(next, { type: "pay", month, id: bill.id, paidOn: row.day });
+      const owner = bill.day.slice(0,7);
+      const index = state.months[owner].bills?.indexOf(bill) ?? -1;
+      if (index >= 0) linked.push({ bill, index });
+      next = apply(next, { type: "pay", month:owner, id: bill.id, paidOn: row.day });
+      if (bill.amount !== row.amount) next = apply(next, { type:"amend", target:"expense",
+        month, id:bill.id, amount:row.amount, day:row.day, kind:bill.kind });
     } else {
       if ((options.length || row.uncertain || row.matched || plannedRent(row, state.months[month])) && row.choice !== "purchase")
         throw Error("Choose a bill, a separate purchase or skip this row.");
       next = postExpenses(next, month, [row]);
     }
+    const entry = next.months[month].expenses.at(-1);
+    remember(row,entry,options.find(b=>b.id===row.billId));
+    if (row.reserveNext) {
+      const { nextDay:day, amount, kind } = row.recurring;
+      const destination = day.slice(0,7), plan = next.months[destination];
+      if (!plan || [...(plan.bills||[]),...plan.expenses].some(b=>b.kind===kind && b.day===day))
+        throw Error("Check the next month's plan. A similar bill may already be there.");
+      next = apply(next,{type:"bill",id:crypto.randomUUID(),month:destination,day,amount,kind});
+      const bill = next.months[destination].bills.at(-1);
+      attachScope(row,bill);
+      scheduled.push({bill,entryId:entry.id});
+    }
   }
-  return { next, linked, impact: { before: totals(state.months, month), after: totals(next.months, month) } };
+  return { next, linked, replaced, scheduled, impact: { before: totals(state.months, month), after: totals(next.months, month) } };
 }
 
 export function postBatch(state, month, { rows, report }) {
-  const { next, linked, impact } = prepare(state, month, rows);
+  const { next, linked, replaced, scheduled, impact } = prepare(state, month, rows);
   const entries = next.months[month].expenses.slice(-rows.length);
   const receipt = {
     month, ...report, batch: crypto.randomUUID(), createdAt: new Date().toISOString(),
     currency: "CAD", impact, addedCents: rows.reduce((sum, r) => sum + r.amount, 0),
     releasedCents: linked.reduce((sum, r) => sum + r.bill.amount, 0),
     rows: rows.map((row, i) => {
-      const bill = linked.find(r => r.bill.id === row.billId)?.bill;
+      const bill = row.billId && availableBills(state.months,month,row).find(b=>b.id===row.billId);
       return { ...row, entryId: entries[i].id, kind: entries[i].kind,
-        action: bill ? "settled bill" : "purchase", due: bill?.day };
+        action: bill ? "settled bill" : "purchase", due: bill?.day, reservedCents:bill?.amount };
     }),
   };
-  return [next, { month, entries, linked, receipt }];
+  return [next, { month, entries, linked, replaced, scheduled, receipt }];
 }
 
 // Remove only unchanged members of the last batch. A later manual edit,
 // replacement or unrelated expense with the same amount belongs to the user.
-export function undoBatch(state, { month, entries, linked = [] }) {
+export function undoBatch(state, { month, entries, linked = [], replaced = [], scheduled = [] }) {
   const plan = state.months[month];
   if (!plan) return state;
   const ids = new Set(entries.filter(e => plan.expenses.some(r =>
@@ -142,14 +166,31 @@ export function undoBatch(state, { month, entries, linked = [] }) {
   )).map(e => e.id));
   if (!ids.size) return state;
   const result = { ...plan, expenses: plan.expenses.filter(e => !ids.has(e.id)) };
-  const reopen = linked.filter(x => ids.has(x.bill.id)).sort((a, b) => a.index - b.index);
-  if (reopen.length) {
-    result.bills = [...(plan.bills || [])];
-    if (result.bills.length + reopen.length > 60)
-      throw Error("Make room for the original bills before undoing. Nothing changed.");
-    for (const { bill, index } of reopen) result.bills.splice(index, 0, bill);
+  const months = {...state.months, [month]:result};
+  for (const {bill,entryId} of scheduled) {
+    if (!ids.has(entryId)) continue;
+    const m = bill.day.slice(0,7), plan = months[m];
+    if (plan?.bills?.includes(bill)) months[m] = {...plan,bills:plan.bills.filter(b=>b!==bill)};
   }
-  return { ...state, months: { ...state.months, [month]: result } };
+  for (const change of [...replaced].sort((a,b)=>a.index-b.index)) {
+    if (!ids.has(entries[change.slot].id)) continue;
+    if (change.bill && entries[change.slot].id !== change.bill.id) {
+      const m = change.bill.day.slice(0,7), old = months[m];
+      if (!old?.bills?.includes(change.bill)) throw Error("The reopened bill changed. Nothing was undone.");
+      months[m] = {...old,bills:old.bills.filter(b=>b!==change.bill)};
+    }
+    result.expenses.splice(change.index,0,change.entry);
+  }
+  const reopen = linked.filter(x => ids.has(x.bill.id)).sort((a,b)=>a.index-b.index);
+  for (const {bill,index} of reopen) {
+    const m = bill.day.slice(0,7), owner = months[m];
+    if (!owner || owner.bills?.length >= 60 || owner.bills?.some(b=>b.id===bill.id) ||
+        owner.expenses.some(e=>e.id===bill.id)) throw Error("Make room for the original bills before undoing. Nothing changed.");
+    const bills = [...(owner.bills || [])];
+    bills.splice(index,0,bill);
+    months[m] = {...owner,bills};
+  }
+  return {...state,months};
 }
 
 export function reviewStatement(root, month, plan, money, publish, previous, months = { [month]: plan }, checkFile) {
@@ -173,10 +214,10 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
       "Available " + cad(before.available) + " → " + cad(after.available);
     const released = before.reserved - after.reserved;
     const expenses = after.spent - before.spent;
-    return room + ". " + (released ? cad(released) + " from reserved to spent. " : "") +
+    return room + ". " + (released > 0 ? cad(released) + " from reserved to spent. " : released < 0 ? cad(-released) + " back on reserve. " : "") +
       (expenses > released ? "New spending " + cad(expenses - released) + ". " : "") +
       (before.low ? "90-day low " + cad(before.low.cents) + " on " + before.low.date +
-        " → " + cad(after.low.cents) + " on " + after.low.date + " (" + after.low.event + ")." : "");
+        " → " + cad(after.low.cents) + " on " + after.low.date + " (" + after.low.event + "). Close " + cad(after.close) + "." : "");
   };
   let generation = 0;
   function clear() {
@@ -231,7 +272,7 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
       item.className = "csv-item";
       const native = row.unit === "USD" ? `US${money(row.native)} → ` : "";
       const text = `Row ${row.line} · ${row.day} · ${native}${cad(row.amount)}`;
-      const choices = candidates(row, plan.bills);
+      const choices = availableBills(months,month,row);
       const rent = plannedRent(row, plan);
       const category = document.createElement("select");
       category.setAttribute("aria-label", "Category for row " + row.line);
@@ -239,25 +280,61 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
       category.value = String(row.kind);
       item.append(label, category);
       list.append(item);
-      let read;
-      if (choices.length || row.uncertain || rent) {
+      let read, reason;
+      if (row.recorded) {
+        label.textContent = text + " · Already posted · bank reference matched" +
+          (row.previousReason ? " · " + row.previousReason : "");
+        read = () => "skip";
+      } else if (choices.length || row.uncertain || row.corrected || row.recurring || rent) {
         label.className = "review-choice";
         const caption = document.createElement("span"), select = document.createElement("select");
         caption.textContent = text + (row.uncertain ? " · Possible transfer" : "") +
           (row.matched ? " · Possible recorded expense" : "") +
-          (choices.length ? " · Same amount as a reserved bill" : "") +
+          (row.corrected ? " · Bank correction · replace your earlier entry or skip" : "") +
+          (row.recurring ? " · 3 monthly payments · expected " + cad(row.recurring.amount) + " on " + row.recurring.day : "") +
+          (choices.length ? choices.every(b=>b.amount === row.amount) ? " · Same amount as a reserved bill" : " · Possible variable bill" : "") +
           (rent ? ` · Rent is already scheduled for ${rent}. Skip the same payment to keep that date.` : "");
         select.name = "decision" + row.line;
         select.required = true;
         select.add(new Option("Choose how to record", ""));
         for (const bill of choices) {
-          const number = choices.length > 1 ? " #" + (plan.bills.indexOf(bill) + 1) : "";
-          select.add(new Option("Match " + kinds[bill.kind] + number + " · " + bill.day, bill.id));
+          const number = choices.length > 1 ? " #" + (choices.indexOf(bill)+1) : "";
+          select.add(new Option("Match " + kinds[bill.kind] + number + " · " + bill.day + " · " + cad(bill.amount), bill.id));
         }
         select.add(new Option(choices.length || row.matched || rent ? "Separate purchase" : "Record purchase", "purchase"));
         select.add(new Option(rent ? "Already planned · skip" : "Skip this row", "skip"));
         label.append(caption, select);
-        read = () => select.value;
+        if (choices.length > 1 || row.corrected) {
+          reason = document.createElement("select");
+          reason.setAttribute("aria-label","Reason for row " + row.line);
+          reason.add(new Option("Choose a reason",""));
+          for (const option of ["Checked bank record","Confirmed bill date","Confirmed payee","Separate charge","Updated amount or date"])
+            reason.add(new Option(option,option));
+          item.append(reason);
+        }
+        if (choices.length) {
+          const detail = document.createElement("details"), summary = document.createElement("summary");
+          summary.textContent = "Compare cash impact";
+          detail.append(summary);
+          detail.style.gridColumn = "1 / -1";
+          detail.ontoggle = () => {
+            if (!detail.open || detail.children.length>1) return;
+            for (const [i,choice] of [...choices.map(b=>b.id),"purchase"].entries()) {
+              const p = document.createElement("p");
+              const label = choices[i] ? "Bill " + (i+1) + " · " + choices[i].day : "Separate";
+              try {
+                const {impact} = prepare({months},month,[decision(row,choice)]);
+                p.textContent = label + " · " + explain(impact);
+              } catch(e) { p.textContent = e.message; }
+              detail.append(p);
+            }
+          };
+          item.append(detail);
+        }
+        read = () => {
+          if (reason) reason.hidden = !select.value || select.value === "skip";
+          return reason && !reason.hidden && !reason.value ? "" : select.value;
+        };
       } else {
         const box = document.createElement("input");
         box.type = "checkbox";
@@ -265,7 +342,20 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
         label.append(box, text + (row.matched ? " · Possible match" : ""));
         read = () => box.checked ? "purchase" : "skip";
       }
-      return { read, item, category, rent };
+      let reserve;
+      if (row.recurring && !row.matched) {
+        const {nextDay,amount,kind} = row.recurring;
+        const future = months[nextDay.slice(0,7)];
+        if (future && ![...(future.bills||[]),...future.expenses].some(b=>b.day===nextDay && b.kind===kind)) {
+          const label = document.createElement("label");
+          label.style.gridColumn = "1 / -1";
+          reserve = document.createElement("input");
+          reserve.type = "checkbox";
+          label.append(reserve,"Reserve " + cad(amount) + " for " + nextDay + " when posting");
+          item.append(label);
+        }
+      }
+      return { read, item, category, rent, reason, reserve };
     });
     const views = { all: "All debits", review: "Needs decision", picked: "Selected", skip: "Skipped", excluded: "Excluded by file rules" };
     for (const key of Object.keys(views)) filter.add(new Option(views[key], key));
@@ -317,8 +407,11 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
         if (choice === "skip") {
           ignored.push({ line: row.line, reason: controls[i].rent ? "scheduled rent" : row.matched ? "possible recorded expense" :
             row.uncertain ? "possible transfer" : "not selected" });
-        } else if (choice === "purchase") picked.push({ ...row, kind: Number(controls[i].category.value), choice });
-        else picked.push({ ...row, billId: choice });
+        } else {
+          const selected = decision(row,choice,Number(controls[i].category.value),controls[i].reason?.value);
+          if (controls[i].reserve?.checked) selected.reserveNext = true;
+          picked.push(selected);
+        }
       }
       add.textContent = "Nothing to post";
       impactText.textContent = "";

@@ -1,0 +1,234 @@
+/* Inline experiment in Orders, sized to its own column. */
+#desk #fillStudy:not(:empty) {
+  container-type: inline-size;
+  margin-bottom: 18px;
+  border-radius: var(--mf-panel-radius);
+  box-shadow: var(--mf-shadow-card);
+  background: var(--panel);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  line-height: 1.45;
+  font-size: 14px;
+}
+#fillStudy #fsToggle, #fillStudy [data-arrival], #fillStudy #fsReset {
+  margin: 0;
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  color: var(--text);
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: var(--mf-control-radius);
+  box-shadow: none;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+#fillStudy #fsToggle {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  border-radius: var(--mf-panel-radius);
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -.02em;
+  padding: 16px 20px;
+}
+#fillStudy #fsToggle small {
+  display: block;
+  font-size: 13px;
+  margin-top: 2px;
+  letter-spacing: normal;
+  font-weight: 450;
+  color: var(--sub);
+}
+#fsToggle > svg:first-child {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--mf-inner-radius);
+  background: var(--mf-select);
+  color: var(--accent);
+  padding: 8px;
+}
+#fsToggle > svg:last-child { color: var(--sub); width: 18px; height: 18px }
+#fsToggle[aria-expanded=true] > svg:last-child { transform: rotate(180deg) }
+#fillStudy #fsPanel { padding: 0 20px 17px }
+#fillStudy .fs-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr)) auto;
+  align-items: end;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+}
+#desk #fillStudy .fs-controls label {
+  grid-template-columns: minmax(0,1fr);
+  width: 100%;
+  max-width: none;
+  display: grid;
+  margin: 0;
+  gap: 5px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 520;
+  min-width: 0;
+}
+#desk #fillStudy .fs-controls select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding-block: 8px;
+  margin: 0;
+  font-size: 16px;
+}
+#fillStudy #fsReset {
+  text-align: center;
+  border-color: var(--line-strong);
+  padding: 8px 14px;
+}
+#fillStudy .fs-main {
+  display: grid;
+  grid-template-columns: minmax(0,1.45fr) minmax(280px,1fr);
+  align-items: start;
+  gap: 22px;
+}
+#fillStudy .fs-tape { display: grid; gap: 3px }
+#fillStudy .fs-head, #fillStudy [data-arrival] {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr .94fr 1.15fr;
+  align-items: center;
+  width: 100%;
+  gap: 6px;
+  padding: 0 12px;
+  text-align: right;
+}
+#fillStudy .fs-head {
+  padding: 8px 13px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 500;
+}
+#fillStudy :is(.fs-head,[data-arrival]) > :first-child { text-align: left }
+#fillStudy [data-arrival] { min-height: 49px }
+#fillStudy [data-arrival] > :first-child {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px,1.2cqw,10px);
+  font-weight: 600;
+}
+#fillStudy [data-arrival] > :first-child::before {
+  content: "";
+  box-sizing: border-box;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--sub);
+  border-radius: 50%;
+}
+#fillStudy [data-arrival][aria-checked=true] > :first-child::before {
+  border: 4px solid currentColor;
+  background: var(--panel);
+}
+#fillStudy .fs-head > :first-child { margin-left: calc(12px + clamp(4px,1.2cqw,10px)) }
+#fillStudy [data-arrival] > :last-child {
+  justify-self: end;
+  font-size: 13px;
+  color: var(--sub);
+}
+#fillStudy [data-arrival][data-check=full] > :last-child { color: var(--green) }
+#fillStudy [data-arrival][data-check=size] > :last-child { color: var(--mf-warn) }
+#fillStudy [data-arrival][aria-checked=true] {
+  border-color: var(--mf-select-border);
+  background: var(--mf-select);
+}
+#fillStudy [data-arrival][aria-checked=true] > :first-child { color: var(--accent) }
+@media (hover:hover) {
+  #fillStudy #fsToggle:hover, #fillStudy #fsReset:hover,
+  #fillStudy [data-arrival][aria-checked=false]:hover { background: var(--mf-raised) }
+}
+#desk #fillStudy :is(button,select):focus-visible { outline: 2px solid var(--mf-focus); outline-offset: 1px }
+#fillStudy #fsReceipt {
+  padding: 16px 18px;
+  background: var(--mf-inset);
+  border: 1px solid var(--line);
+  border-radius: var(--mf-inner-radius);
+  font-size: 13px;
+  color: var(--sub);
+}
+#fsReceipt .fs-verdict { font-weight: 520 }
+#fsReceipt strong {
+  color: var(--text);
+  display: block;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -.04em;
+  margin: 1px 0;
+}
+#fsReceipt[data-check=full] strong { color: var(--green) }
+#fillStudy #fsReceipt p, #fillStudy .fs-note {
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.5;
+}
+#fsReceipt .fs-comparison {
+  border-top: 1px solid var(--line-strong);
+  padding-top: 12px;
+  margin-top: 13px;
+}
+#fsReceipt .fs-amount {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 6px;
+}
+#fsReceipt .fs-amount b { color: var(--text); font-size: 17px; font-weight: 600 }
+#fillStudy #fsReceipt svg {
+  min-height: 0;
+  max-height: 6px;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 4px;
+  fill: var(--line-strong);
+}
+#fsReceipt svg rect + rect { fill: var(--accent) }
+#fsReceipt[data-check=full] svg rect + rect { fill: var(--green) }
+#desk #fillStudy #fsReceipt dl {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin: 14px 0 0;
+  gap: 4px 8px;
+}
+#desk #fillStudy #fsReceipt :is(dt,dd) { font-size: 13px; letter-spacing: normal; line-height: inherit }
+#desk #fillStudy #fsReceipt dd { margin: 0; color: var(--text); text-align: right; font-weight: 530 }
+#fillStudy .fs-note { margin-top: 15px }
+@container (max-width: 705px) {
+  #fillStudy .fs-main { grid-template-columns: 1fr; gap: 14px }
+  #fillStudy [data-arrival] { min-height: 44px }
+}
+@container (max-width: 490px) {
+  #fillStudy #fsToggle { padding: 14px; gap: 9px; font-size: 15px }
+  #fillStudy #fsPanel { padding: 0 12px 14px }
+  #fillStudy .fs-controls { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; padding: 12px 0 }
+  #fillStudy #fsReceipt { padding: 14px }
+  #fillStudy .fs-head, #fillStudy [data-arrival] { padding-inline: 6px; gap: 4px; font-size: 13px }
+  #fillStudy .fs-head { padding-inline: 7px }
+}
+@container (max-width: 340px) {
+  #fillStudy #fsToggle > svg:first-child { display: none }
+  #fillStudy #fsToggle { grid-template-columns: 1fr auto }
+  #fillStudy .fs-head, #fillStudy [data-arrival] { padding-inline: 3px; gap: 2px; font-size: 12px }
+  #fillStudy [data-arrival] > :last-child { font-size: 12px }
+}

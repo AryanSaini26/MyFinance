@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import {billTimelines} from "../public/myfinance/bill-review.mjs";
+import {billChoices,decision} from "../public/myfinance/settlement.mjs";
+import {compareStatement,postBatch,undoBatch} from "../public/myfinance/statement.mjs";
+import {example,project} from "../public/myfinance/cashflow.mjs";
+
+const m = "2027-05", june = "2027-06";
+const plan = () => ({income:350000,goal:0,limits:Array(6).fill(0),expenses:[],bills:[]});
+const base = {months:{[m]:{...plan(),flow:example},[june]:plan()}};
+const reserve = (day="2027-05-14")=>({day,id:crypto.randomUUID(),kind:4,amount:8000});
+const bill=reserve(), second=reserve();
+base.months[m].bills.push(bill,second);
+const header = "Account ID,Transaction ID,Date,Amount,Category,Merchant,Status,Currency";
+const row = (id,day,cost,tag="Posted",account="private-acct",unit="CAD") =>
+  [account,id,day,cost,"Bills","private-name",tag,unit].join(",");
+const history = [2,3,4].map(n=>row("secret"+n,"2027-0"+n+"-14",-80));
+const bank = (state,items,month=m) => compareStatement([header,...items].join("\n"),month,
+  state.months[month].expenses,{rate:"1",rateDate:m+"-01"}).rows;
+const charge = row("private-debit",m+"-16",-88);
+const file = [...history,charge,row("hold",m+"-15",-80,"Pending"),row("refund",m+"-18",10)];
+const [candidate] = bank(base,file);
+assert.equal(bank(base,file).length,1);
+assert.equal(candidate.recurring.nextDay,june+"-14");
+assert.equal(billChoices(candidate,base.months[m].bills).length,2);
+const choice = decision(candidate,second.id,4,"Confirmed bill date");
+choice.reserveNext=true;
+const [paid,receipt] = postBatch(base,m,{rows:[choice]});
+assert.equal(paid.months[m].expenses[0].reservation.amount,8000);
+assert.equal(paid.months[m].expenses[0].amount,8800);
+assert.equal(paid.months[june].bills.length,1);
+assert.equal(receipt.receipt.releasedCents,8000);
+assert.equal(project(m,example,base.months,90).balance-project(m,example,paid.months,90).balance,8800);
+assert.doesNotMatch(JSON.stringify([paid,receipt,candidate]),/private-|secret/);
+assert.deepEqual(undoBatch(paid,receipt),base);
+assert.throws(()=>postBatch(paid,m,{rows:[choice]}),/reference/);
+assert.throws(()=>bank(base,[charge,charge]),/Repeated/);
+const [reordered] = bank(paid,[...file].reverse());
+assert.equal(reordered.recorded,true);
+assert.equal(reordered.previousReason,"Confirmed bill date");
+const [changed] = bank(paid,[row("private-debit",m+"-17",-92)]);
+assert.equal(changed.corrected,true);
+const [revised,revision]=postBatch(paid,m,{rows:[decision(changed,second.id)]});
+assert.equal(revised.months[m].expenses.length,1);
+assert.equal(revised.months[m].expenses[0].reservation.amount,8000);
+assert.deepEqual(undoBatch(revised,revision),paid);
+const [unlinked,proof]=postBatch(paid,m,{rows:[decision(changed,"purchase")]});
+assert.equal(unlinked.months[m].bills.length,2);
+assert.deepEqual(undoBatch(unlinked,proof),paid);
+const [other] = bank(paid,[row("private-debit",m+"-16",-88,"Posted","other")]);
+assert.equal(other.matched,false);
+const [usd] = bank(paid,[row("private-debit",m+"-16",-88,"Posted","private-acct","USD")]);
+assert.equal(usd.matched,false);
+assert.deepEqual(billChoices(usd,[bill]),[]);
+const [wrongAccount] = bank(paid,[row("debit",june+"-14",-80,"Posted","other")],june);
+assert.equal(billChoices(wrongAccount,paid.months[june].bills).length,0);
+const anonymous=row("",m+"-16",-88);
+assert.deepEqual(bank(paid,[anonymous,charge,anonymous]).map(r=>r.matched),[false,true,false]);
+assert.deepEqual(bank(paid,[anonymous,anonymous]).map(r=>r.matched),[true,false]);
+const sameDay = row("second-debit",m+"-16",-88);
+const two = bank(base,[charge,sameDay]);
+const [both] = postBatch(base,m,{rows:two.map((r,i)=>decision(r,[bill,second][i].id))});
+assert.equal(both.months[m].bills.length,0);
+assert.deepEqual(bank(both,[sameDay,row("private-debit",m+"-17",-90)]).map(r=>!!r.corrected),[false,true]);
+assert.throws(()=>postBatch(base,m,{rows:two.map(r=>decision(r,bill.id))}),/one bill/);
+assert.equal(bank(base,[...history,charge,sameDay])[0].recurring,undefined);
+const edge = reserve("2027-05-31");
+const across={months:{[m]:{...plan(),bills:[edge]},[june]:plan()}};
+const [posted]=bank(across,[row("edge",june+"-02",-84)],june);
+const [moved,ticket]=postBatch(across,june,{rows:[decision(posted,edge.id)]});
+assert.equal(moved.months[m].bills.length,0);
+assert.equal(moved.months[june].expenses[0].amount,8400);
+assert.deepEqual(undoBatch(moved,ticket),across);
+for (const horizon of [30,60,90]) for (const delay of [0,7]) {
+  const {original,base,linked,separate} = billTimelines({horizon,delay});
+  assert.equal(linked.delta,800);
+  assert.equal(separate.delta,8800);
+  assert.deepEqual(undoBatch(linked.state,linked.batch),base);
+  assert.equal(original.balance-linked.result.balance,800);
+}
+// Include a deliberate false suggestion. Reporting it separately prevents
+// conflating the candidate heuristic with duplicates blocked by a bank ID.
+const labelled = [[-80,14,true],[-88,16,true],[-80,28,false],[-120,14,false],[-70,22,false],[-96,12,true]];
+const suggested = labelled.filter(([cost,d])=>{
+  const [r]=bank(base,[row("case",m+"-"+d,cost)]);
+  return billChoices(r,[bill]).length;
+});
+assert.equal(suggested.filter(([, ,truth])=>!truth).length,1);
+assert.equal(suggested.filter(([, ,truth])=>truth).length,3);
+const retries=bank(both,[charge,sameDay]).filter(e=>e.recorded).length;
+assert.equal(retries,2);
+console.log("Fictional cases · 3 supported suggestions and 1 false suggestion in 6 cases. Separately, 2/2 exact retries blocked.");

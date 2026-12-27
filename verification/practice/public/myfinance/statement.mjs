@@ -378,6 +378,25 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
         select.add(new Option(prior?.bill ? "Replace expense and reopen bill" : prior ? "Replace expense" :
           choices.length || alternatives.length || row.matched || rent ? "Separate purchase" : "Record purchase", "purchase"));
         select.add(new Option(rent ? "Already planned · skip" : "Skip this row", "skip"));
+        // An amount and date can match two different merchants. Explain
+        // what a link will release before the reviewer chooses a bill.
+        if (choices.length === 1 && !prior) {
+          const bill = choices[0];
+          const delta = row.amount - bill.amount;
+          const offset = (Date.parse(row.day) - Date.parse(bill.day)) / 86400000;
+          const when = !offset ? "On the due date" :
+            Math.abs(offset) + (Math.abs(offset) === 1 ? " day" : " days") + (offset < 0 ? " early" : " late");
+          const value = delta ? cad(Math.abs(delta)) + (delta < 0 ? " less" : " more") : "Exact amount";
+          const hint = document.createElement("span");
+          hint.className = "bill-evidence";
+          hint.id = "billEvidence-" + row.line;
+          const terms = document.createElement("strong");
+          terms.textContent = value + " · " + when;
+          hint.append(terms, "Check the payee and full settlement. A match clears the entire " +
+            cad(bill.amount) + " reservation, even for a smaller debit.");
+          select.setAttribute("aria-describedby", hint.id);
+          item.append(hint);
+        }
         label.append(caption, select);
         const options = new Map(alternatives.map(b => [b.id,b]));
         classify = (id, kind, why) => options.has(id)

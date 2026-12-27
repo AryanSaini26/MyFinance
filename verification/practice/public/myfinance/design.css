@@ -1649,4 +1649,8 @@ body.mf {
  .mf #desk .flow-top .seg button{padding-inline:2px;min-width:32px}
  .mf #desk .day-inspect:not(:has([data-swing])){gap:4px;padding-inline:5px}
  .mf #desk .day-inspect #dailyValue{font-size:12px}
+ .mf #desk .flow-top+.what-if{gap:4px}
+ .mf #desk #extraCost{padding-inline:3px}
+ .mf #desk .flow-top+.what-if .pay-prefix{display:none}
+ .mf #desk .flow-top+.what-if .pay-normal{display:inline}
 }

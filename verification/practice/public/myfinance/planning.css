@@ -1,0 +1,153 @@
+/* Statement review and month comparisons load with the planning workspace. */
+.mf #csvImpact,
+.mf #csvReceipt {
+  background: var(--mf-select);
+  box-shadow: inset 0 0 0 1px var(--mf-select-border);
+  border-radius: var(--mf-inner-radius);
+  padding: 14px 16px;
+  margin: 12px 0;
+  color: var(--mf-text);
+}
+
+.mf #csvImpact:empty {
+  display: none;
+}
+
+.mf #desk .statement-rows .review-choice {
+  background: var(--mf-warn-soft);
+  color: var(--mf-text);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mf-warn) 32%, transparent);
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--mf-control-radius);
+}
+
+.mf #desk .statement .exports {
+  gap: 10px;
+  justify-content: flex-start;
+  margin-top: 12px;
+}
+
+/* Keep the date, amount and decision together even on a narrow statement. */
+.mf #desk .csv-item.other-dates {
+  grid-template-columns:minmax(0,1fr);
+  gap:8px;
+  font-variant-numeric:tabular-nums;
+}
+.mf #desk .other-dates > span {font-size:14px;line-height:1.5;color:var(--text)}
+.mf #desk .other-dates .review-choice {background:none;padding:0;box-shadow:none}
+.mf #desk .other-dates select {text-overflow:ellipsis;min-height:44px}
+.mf #desk .other-dates .bill-dates {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  min-height:44px;
+  gap:10px;
+  background:var(--mf-select);
+  color:var(--accent);
+  font-size:14px;
+  padding:8px 12px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  white-space:normal;
+  text-align:left;
+}
+.mf #desk .bill-dates::after {
+  content:"";
+  flex:none;
+  width:7px;
+  height:7px;
+  border-right:1.5px solid;
+  border-bottom:1.5px solid;
+  transform:translateY(-2px) rotate(45deg);
+}
+.mf #desk .bill-dates[aria-expanded=true]::after {transform:translateY(2px) rotate(225deg)}
+.mf #desk .bill-offsets {padding:0 10px;font-size:13px;color:var(--sub)}
+.mf #desk .bill-offsets div {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:2px 10px;
+  padding:4px 0;
+}
+.mf #desk .bill-offsets strong {color:var(--text);font-weight:580}
+.mf #desk .statement-rows:has(.other-dates) {max-height:clamp(18rem,55dvh,32rem)}
+
+/* Statement decisions stay visible even when the user narrows the list. */
+.mf #desk #csvFilter {
+  width: min(100%, 19rem);
+  margin: 0 0 12px;
+}
+.mf #desk .csv-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 10rem);
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--mf-line);
+  padding: 8px 2px;
+}
+.mf #desk .csv-item > label {
+  border-top: 0;
+  min-width: 0;
+  color: var(--mf-text);
+  font-variant-numeric: tabular-nums;
+}
+.mf #desk .csv-item select {
+  min-width: 0;
+  width: 100%;
+}
+.mf #desk .csv-item:has(> select[hidden]) > label {
+  grid-column: 1 / -1;
+}
+.mf #desk .statement-rows {
+  container-type: inline-size;
+  padding: 3px;
+}
+.mf #desk .statement-rows [hidden],
+.mf #desk #csvFilter[hidden] {
+  display: none;
+}
+.mf #desk .excluded-row {
+  white-space: pre-line;
+}
+@container (max-width: 32rem) {
+  .mf #desk .csv-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+
+/* The comparison fits both the full month and the narrower sample ledger. */
+#desk #variance .vf {
+  container-type:inline-size;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:var(--mf-inner-radius);
+  margin:14px 0;
+  color:var(--ink);
+  font-size:14px;
+  overflow-wrap:anywhere;
+}
+.mf #desk #variance details.vf summary {
+  display:flex;
+  list-style:none;
+  cursor:pointer;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px 12px;
+  padding:13px 16px;
+  line-height:1.5;
+}
+.mf #desk #variance details.vf summary::-webkit-details-marker{display:none}
+.mf #desk #variance details.vf summary span:first-child{display:flex;align-items:center;gap:9px;font-weight:590}
+.mf #desk #variance details.vf summary svg,.mf #desk #variance details.vf summary span+span{color:var(--accent)}
+.mf #desk #variance details.vf summary span+span{margin-left:auto;font-size:13px}
+.mf #desk #variance details.vf summary::after{content:"";width:6px;height:6px;border:solid var(--sub);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-bottom:3px}
+#desk #variance .vf[open] summary::after{transform:rotate(225deg);margin-bottom:-3px}
+@container (max-width:400px){
+  .mf #desk #variance details.vf summary{padding:12px;column-gap:8px}
+  .mf #desk #variance details.vf summary span+span{order:3;width:100%;padding-left:28px}
+  .mf #desk #variance details.vf summary::after{margin-left:auto}
+}

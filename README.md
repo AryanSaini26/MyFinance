@@ -8,7 +8,9 @@ Two grocery purchases can add up to the correct balance even when both amounts a
 
 Choose **Same-day purchases**. Classify the discrepancy, then change the example. The total stays at C$25. The application asks for a new review. No money moves.
 
-**[Try a late paycheque](https://myfinance.aryansaini.dev/#overview)**. Select **7 days late** and compare the smallest cut to weekly spending that covers every payment. Trace the result in Activity, then undo it on Overview. This forecast stays separate from your own plan.
+**[How late can payday be?](https://myfinance.aryansaini.dev/#overview/compare)** Move payday one day later. Both forecasts close at C$2,935, but the later deposit leaves you C$15 short on May 15. At seven days late, C$1,620 of income also moves outside the 30-day window. Preview the date on the chart, test C$140 per week and undo the change.
+
+[Compare](verification/practice/public/myfinance/paydays.mjs) runs all 15 delays against the same schedule, bills, optional cost and cash minimum. It measures the low before same-day deposits. When a transfer can be skipped, the result can change discontinuously. The summary stops at the first missed minimum, and the comparison leaves out the fixed-schedule spending limit. [Check the arithmetic](verification/practice/scripts/test-paydays.mjs) or [run the browser journey](verification/practice/scripts/paydays-ui.py).
 
 [Two CSV imports, one account](docs/CSV_RETRY.md) shows how reversed rows could deadlock, how the fix handles concurrent retries and where it trades parallelism for consistency. [Hosting limits](docs/FREE_HOSTING.md) explains the public, synthetic and private boundaries.
 

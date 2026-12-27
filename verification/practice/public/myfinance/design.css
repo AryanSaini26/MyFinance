@@ -716,6 +716,44 @@ body.mf {
   text-align: right;
 }
 
+.mf .start-activity {
+  padding: clamp(24px, 3.2vw, 36px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.mf .start-activity p,
+.mf .account-mode p {
+  max-width: 58ch;
+  color: var(--mf-muted);
+  font-size: 14.5px;
+}
+
+.mf .activity-filter {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+
+.mf .activity-filter output {
+  padding: 8px 0;
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--mf-muted);
+}
+
+/* Account links spacing */
+.mf #desk .account-mode .exports {
+  justify-content: flex-start;
+  gap: 20px;
+  margin-top: 14px;
+}
+
 .mf #desk .list {
   background: var(--mf-surface);
   box-shadow: var(--mf-shadow-card);
@@ -771,120 +809,6 @@ body.mf {
   padding: 6px 12px;
   min-height: 34px;
   font-size: 13px;
-}
-
-.mf .start-activity {
-  padding: clamp(24px, 3.2vw, 36px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.mf .start-activity p,
-.mf .account-mode p {
-  max-width: 58ch;
-  color: var(--mf-muted);
-  font-size: 14.5px;
-}
-
-.mf .activity-filter {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin: 0 0 14px;
-}
-
-.mf .activity-filter output {
-  padding: 8px 0;
-  font-size: 14px;
-  font-weight: 560;
-  color: var(--mf-muted);
-}
-
-.mf #csvImpact,
-.mf #csvReceipt {
-  background: var(--mf-select);
-  box-shadow: inset 0 0 0 1px var(--mf-select-border);
-  border-radius: var(--mf-inner-radius);
-  padding: 14px 16px;
-  margin: 12px 0;
-  color: var(--mf-text);
-}
-
-.mf #csvImpact:empty {
-  display: none;
-}
-
-.mf #desk .statement-rows .review-choice {
-  background: var(--mf-warn-soft);
-  color: var(--mf-text);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mf-warn) 32%, transparent);
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border-radius: var(--mf-control-radius);
-}
-
-.mf #desk .statement .exports {
-  gap: 10px;
-  justify-content: flex-start;
-  margin-top: 12px;
-}
-
-/* Keep the date, amount and decision together even on a narrow statement. */
-.mf #desk .csv-item.other-dates {
-  grid-template-columns:minmax(0,1fr);
-  gap:8px;
-  font-variant-numeric:tabular-nums;
-}
-.mf #desk .other-dates > span {font-size:14px;line-height:1.5;color:var(--text)}
-.mf #desk .other-dates .review-choice {background:none;padding:0;box-shadow:none}
-.mf #desk .other-dates select {text-overflow:ellipsis;min-height:44px}
-.mf #desk .other-dates .bill-dates {
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  min-height:44px;
-  gap:10px;
-  background:var(--mf-select);
-  color:var(--accent);
-  font-size:14px;
-  padding:8px 12px;
-  border:1px solid var(--line);
-  border-radius:10px;
-  white-space:normal;
-  text-align:left;
-}
-.mf #desk .bill-dates::after {
-  content:"";
-  flex:none;
-  width:7px;
-  height:7px;
-  border-right:1.5px solid;
-  border-bottom:1.5px solid;
-  transform:translateY(-2px) rotate(45deg);
-}
-.mf #desk .bill-dates[aria-expanded=true]::after {transform:translateY(2px) rotate(225deg)}
-.mf #desk .bill-offsets {padding:0 10px;font-size:13px;color:var(--sub)}
-.mf #desk .bill-offsets div {
-  display:flex;
-  flex-wrap:wrap;
-  align-items:baseline;
-  justify-content:space-between;
-  gap:2px 10px;
-  padding:4px 0;
-}
-.mf #desk .bill-offsets strong {color:var(--text);font-weight:580}
-.mf #desk .statement-rows:has(.other-dates) {max-height:clamp(18rem,55dvh,32rem)}
-
-/* Account links spacing */
-.mf #desk .account-mode .exports {
-  justify-content: flex-start;
-  gap: 20px;
-  margin-top: 14px;
 }
 
 /* Example iframes */
@@ -1129,50 +1053,6 @@ body.mf {
   display: grid;
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
-}
-
-/* Statement decisions stay visible even when the user narrows the list. */
-.mf #desk #csvFilter {
-  width: min(100%, 19rem);
-  margin: 0 0 12px;
-}
-.mf #desk .csv-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(8rem, 10rem);
-  align-items: center;
-  gap: 10px;
-  border-top: 1px solid var(--mf-line);
-  padding: 8px 2px;
-}
-.mf #desk .csv-item > label {
-  border-top: 0;
-  min-width: 0;
-  color: var(--mf-text);
-  font-variant-numeric: tabular-nums;
-}
-.mf #desk .csv-item select {
-  min-width: 0;
-  width: 100%;
-}
-.mf #desk .csv-item:has(> select[hidden]) > label {
-  grid-column: 1 / -1;
-}
-.mf #desk .statement-rows {
-  container-type: inline-size;
-  padding: 3px;
-}
-.mf #desk .statement-rows [hidden],
-.mf #desk #csvFilter[hidden] {
-  display: none;
-}
-.mf #desk .excluded-row {
-  white-space: pre-line;
-}
-@container (max-width: 32rem) {
-  .mf #desk .csv-item {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-  }
 }
 
 /* The workspaces share one navigation tree across desktop and mobile. */
@@ -1593,39 +1473,6 @@ body.mf {
  .mf #desk #cashReadout #cashBuffer{max-width:96px;font-size:12px}
 }
 
-/* The comparison fits both the full month and the narrower sample ledger. */
-#desk #variance .vf {
-  container-type:inline-size;
-  background:var(--panel);
-  border:1px solid var(--line);
-  border-radius:var(--mf-inner-radius);
-  margin:14px 0;
-  color:var(--ink);
-  font-size:14px;
-  overflow-wrap:anywhere;
-}
-.mf #desk #variance details.vf summary {
-  display:flex;
-  list-style:none;
-  cursor:pointer;
-  align-items:center;
-  flex-wrap:wrap;
-  gap:4px 12px;
-  padding:13px 16px;
-  line-height:1.5;
-}
-.mf #desk #variance details.vf summary::-webkit-details-marker{display:none}
-.mf #desk #variance details.vf summary span:first-child{display:flex;align-items:center;gap:9px;font-weight:590}
-.mf #desk #variance details.vf summary svg,.mf #desk #variance details.vf summary span+span{color:var(--accent)}
-.mf #desk #variance details.vf summary span+span{margin-left:auto;font-size:13px}
-.mf #desk #variance details.vf summary::after{content:"";width:6px;height:6px;border:solid var(--sub);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-bottom:3px}
-#desk #variance .vf[open] summary::after{transform:rotate(225deg);margin-bottom:-3px}
-@container (max-width:400px){
-  .mf #desk #variance details.vf summary{padding:12px;column-gap:8px}
-  .mf #desk #variance details.vf summary span+span{order:3;width:100%;padding-left:28px}
-  .mf #desk #variance details.vf summary::after{margin-left:auto}
-}
-
 /* Keep the comparison tools at a stable position while changing views. */
 .mf #desk .flow-main[data-calendar]>:not(.flow-top,#calendarView){display:none!important}
 .mf #desk .forecast-mode{display:flex;align-items:center;gap:clamp(12px,1.5vw,24px)}
@@ -1731,3 +1578,69 @@ body.mf {
  .mf #desk .day-inspect:has([data-swing]) #inspectDay{grid-column:1/-1;width:100%}
 }
 .mf #desk #dailyValue{overflow-wrap:anywhere}
+
+/* Forecast tools share one header and stay in place across views. */
+.mf #desk .flow-main{scroll-margin-top:18px}
+.mf #desk .flow-main[data-paydays]>:not(.flow-top,#payView){display:none!important}
+.mf #desk .forecast-mode .short-tab{display:none}
+.mf #desk .forecast-mode{gap:clamp(12px,3cqi,20px)}
+.mf #desk .forecast-mode button{font-size:17px;gap:6px}
+.mf #desk .day-inspect{background:var(--mf-inset);border-color:var(--line)}
+.mf #desk #pendingCost:not([hidden]){color:var(--ink);border-left:3px solid var(--mf-warn);padding-left:10px}
+.mf #desk #timeline button[data-day]{box-shadow:inset 3px 0 var(--accent)}
+.mf #desk #cashReadout #lowEvent{line-height:1.45}
+@container forecast (max-width:520px){
+ .mf #desk .forecast-mode svg{display:none}
+ .mf #desk .forecast-mode button{font-size:15px}
+ .mf #desk .flow-top{gap:5px}
+}
+@container forecast (max-width:385px){
+ .mf #desk .forecast-mode:has(#showPaydays) .short-tab{display:inline}
+ .mf #desk .forecast-mode:has(#showPaydays) button:has(.short-tab) span:first-of-type{display:none}
+ .mf #desk .forecast-mode{gap:clamp(8px,3cqi,12px)}
+ .mf #desk .forecast-mode button{font-size:clamp(13px,4.6cqi,15px);min-height:40px}
+ .mf #desk .flow-top .seg button{padding-inline:clamp(5px,2.1cqi,8px)}
+ .mf #desk .day-inspect:not(:has([data-swing])){display:grid;grid-template-columns:minmax(40px,1fr) auto auto;padding-inline:7px;gap:6px}
+ .mf #desk .day-inspect:not(:has([data-swing])) #inspectDay{grid-column:auto;min-width:0;width:100%;margin:0}
+ .mf #desk #traceDay{padding-inline:7px}
+}
+@media(max-width:880px){
+ .mf #desk .flow-main{scroll-margin-top:68px}
+}
+@media(max-width:685px) and (max-height:760px){
+ .mf #desk .flow-over.slim .vista:not(.at-risk){display:flex;padding:14px 58px 14px 14px;gap:4px 10px;min-height:62px}
+ .mf #desk .flow-over.slim .vista:not(.at-risk)>span:first-child{font-size:13px}
+ .mf #desk .flow-over.slim .vista:not(.at-risk) strong{font-size:23px}
+ .mf #desk #cashPlot{--plot:clamp(108px,calc(100svh - 559px),144px)}
+ .mf #desk #cashReadout b{font-size:12px}
+}
+@media(min-width:881px){
+ .mf #desk .flow-over:not(.slim) .vista{padding-block:18px}
+ .mf #desk .flow-over #cf-summary>div{padding-block:6px}
+ .mf #desk #cashPlot{--plot:clamp(154px,calc(100svh - 668px),250px)}
+ .mf #desk .flow-top+.what-if{padding-block:10px}
+ .mf #desk #cashReadout{margin-block:14px 8px}
+ .mf #desk #timeline button.cash-row{padding-block:8px}
+}
+@media(min-width:881px) and (max-height:810px){
+ .mf #desk[data-page=overview] .mast{margin:8px 0 13px}
+ .mf #desk .flow-over:not(.slim) .vista{min-height:158px;padding-block:12px;gap:5px}
+ .mf #desk .flow-over:not(.slim) .vista strong{font-size:40px}
+ .mf #desk .flow-over:not(.slim) .date-window{margin-top:5px}
+ .mf #desk .flow-over #cf-summary{padding-block:6px}
+ .mf #desk .flow-over #cf-summary>div{padding-block:4px}
+ .mf #desk .flow-over .round{width:31px;height:31px}
+ .mf #desk .flow-over{margin-bottom:14px}
+ .mf #desk .flow-main,.mf #desk .flow-side{padding-block:15px}
+ .mf #desk #cashReadout{margin-block:10px 6px}
+ .mf #desk #timeline button.cash-row{padding-block:6px}
+}
+.mf #desk #cashPlot :is(.pay-point,.low-point,.point-tag){position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+.mf #desk #cashPlot :is(.pay-point,.low-point){width:10px;height:10px;border-radius:50%;background:var(--green);border:2px solid var(--panel)}
+.mf #desk #cashPlot .low-point{background:currentColor}
+.mf #desk .flow-over .wallet{color:#c4b5fd}
+.mf #desk .flow-main:has(#payView:not([hidden])){align-self:start}
+.mf #desk #cashPlot .point-tag{font-size:12px;line-height:1.5;letter-spacing:-.01em;font-variant-numeric:tabular-nums;font-weight:580;border-radius:7px;background:var(--mf-action);color:var(--mf-action-ink);padding:3px 8px;max-width:104px;overflow-wrap:anywhere}
+@media(max-width:685px) and (min-height:761px) and (max-height:830px){
+ .mf #desk #cashPlot{--plot:clamp(112px,calc(100svh - 692px),138px)}
+}

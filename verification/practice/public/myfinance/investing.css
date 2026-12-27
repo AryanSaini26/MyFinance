@@ -1,3 +1,30 @@
+/* Strategy sensitivity table is only used by the investment workspace. */
+.sensitivity{margin:26px 0 0;padding:0 0 24px;border-bottom:1px solid var(--line)}
+.sensitivity h2,.compare h2{font-size:clamp(20px,2vw,24px);letter-spacing:-.035em;font-weight:560;margin:0;line-height:1.24;text-wrap:balance}
+.scenario{display:grid;grid-template-columns:minmax(220px,1fr) minmax(490px,1.85fr);gap:clamp(20px,4vw,66px);margin-top:10px;align-items:center}
+.scenario p{line-height:1.55;color:var(--sub);font-size:14px;margin:.55rem 0;max-width:42ch}
+.scenario #sReading{font-size:18px;color:var(--text);letter-spacing:-.022em}
+.scenario .thin{color:#ffcd88}
+#sGrid{min-width:0}
+#sGrid table{border-collapse:collapse;table-layout:auto;font-size:14px;width:100%;margin:0}
+#sGrid th,#sGrid td{padding:10px 7px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;font-size:inherit;font-weight:440}
+#sGrid th:first-child{padding-left:0;text-align:left;white-space:normal}
+#sGrid tr>*:last-child{padding-right:0}
+#sGrid tbody tr:last-child>*{border:0}
+#sGrid thead,#sGrid tbody th{color:var(--sub)}
+#sGrid [aria-current] th{color:var(--hue);font-weight:560}
+#sGrid tbody td:last-child{position:relative;padding-left:105px}
+.delta{position:absolute;left:9px;top:calc(50% - 3px);width:88px;height:6px;background:#232a38;border-radius:3px}
+.delta:after{position:absolute;content:"";left:50%;height:12px;top:-3px;border-left:1px solid #79869d}
+.delta i{position:absolute;height:100%;background:var(--hue);border-radius:2px}
+@media(max-width:900px){.scenario{grid-template-columns:1fr;gap:.6rem}.scenario p{max-width:65ch}}
+@media(max-width:620px){
+ .delta{display:none}
+ #sGrid tbody td:last-child{padding-left:3px}
+ #sGrid th,#sGrid td{padding:10px 3px}
+ #sGrid table{font-size:clamp(12px,3.45vw,14px)}
+}
+
 /* ── Markets, Ticker Strip, Chart Toolbar, Range HUD & Stocks Embed ─────────── */
 .mf #desk .switches {
   display: flex;

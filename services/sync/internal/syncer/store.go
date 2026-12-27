@@ -88,34 +88,76 @@ func (s *Service) Requeue(ctx context.Context, item, user string, fence int64) (
 	return n == 1, err
 }
 
-func (s *Service) Sync(ctx context.Context, item, user string) (Result, error) {
-	// Serialize with claims before deciding whether the pending bit is enough.
-	// A trigger after a worker takes the bit must queue one new follow-up.
-	// Explicit Sync still overrides provider backoff. Recovery never does.
-	const request = `WITH locked AS (
- SELECT s.item_id,s.requested,s.retry_at,s.failures,s.lease_until
+func (s *Service) Sync(ctx context.Context, item, user string) (out Result, outcome error) {
+	// A single row transition either grants a fenced lease or preserves
+	// one durable follow-up. A caller without capacity still queues intent.
+	// Existing active leases and their fences must survive a duplicate.
+	// Explicit requests override provider backoff. Recovery never does.
+	const lock = `WITH locked AS (
+ SELECT s.item_id,i.user_id,i.access_token_encrypted,s.requested,s.retry_at,s.failures,
+        $3::boolean AND (s.lease_until IS NULL OR s.lease_until<=now()) AS take
  FROM sync_state s JOIN plaid_items i ON i.id=s.item_id
  WHERE i.id=$1 AND i.user_id=$2 AND i.status='active'
- FOR NO KEY UPDATE OF s
- ), queued AS (
- UPDATE sync_state s SET requested=true,retry_at=now(),failures=0,dead_lettered_at=NULL
+ FOR NO KEY UPDATE OF s`
+	const apply = `
+ ), changed AS (
+ UPDATE sync_state s SET requested=NOT l.take, retry_at=now(), failures=0, dead_lettered_at=NULL,
+        lease_until=CASE WHEN l.take THEN now()+interval '2 minutes' ELSE s.lease_until END,
+        fence=s.fence+l.take::int
  FROM locked l WHERE s.item_id=l.item_id
- AND (NOT l.requested OR l.failures>0 OR l.retry_at>now())
- RETURNING s.item_id
+ AND (l.take OR NOT l.requested OR l.failures>0 OR l.retry_at>now())
+ RETURNING s.item_id,s.cursor,s.fence
  )
- SELECT coalesce(l.lease_until>now(),false) FROM locked l`
-	var occupied bool
-	err := s.DB.QueryRowContext(ctx, request, item, user).Scan(&occupied)
+ SELECT l.item_id,l.user_id,l.take AND c.item_id IS NOT NULL,
+        CASE WHEN l.take THEN l.access_token_encrypted ELSE '' END,coalesce(c.cursor,''),coalesce(c.fence,0)
+ FROM locked l LEFT JOIN changed c USING(item_id)`
+	defer startSpan(ctx, "sync.claim")(&outcome)
+	started := time.Now()
+	// PostgreSQL may normalize the input UUID when scanning the result.
+	reservation := item
+	admit := s.Pressure == nil || s.Pressure.reserve(reservation)
+	var claimed bool
+	var encrypted, start string
+	var fence int64
+	scan := func(row *sql.Row) error {
+		return row.Scan(&item, &user, &claimed, &encrypted, &start, &fence)
+	}
+	var err error
+	if admit {
+		// A blocked autocommit statement can resume after the client times out.
+		// Take the uncontended path in one trip. A waiter must acknowledge its
+		// claim inside a cancellable transaction before PostgreSQL can commit it.
+		err = scan(s.DB.QueryRowContext(ctx, lock+" SKIP LOCKED"+apply, item, user, true))
+		if errors.Is(err, sql.ErrNoRows) {
+			var tx *sql.Tx
+			tx, err = s.DB.BeginTx(ctx, nil)
+			if err == nil {
+				defer tx.Rollback()
+				err = scan(tx.QueryRowContext(ctx, lock+apply, item, user, true))
+				if err == nil {
+					err = tx.Commit()
+				}
+			}
+		}
+		if s.Pressure != nil {
+			s.Pressure.resolve(reservation, err == nil && claimed)
+		}
+	} else {
+		err = scan(s.DB.QueryRowContext(ctx, lock+apply, item, user, false))
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return Result{}, ErrNotFound
 	}
 	if err != nil {
 		return Result{}, err
 	}
-	if occupied {
+	if !claimed {
 		return Result{}, ErrBusy
 	}
-	return s.claim(ctx, item, user)
+	if s.Pressure != nil {
+		defer func() { s.Pressure.leave(time.Since(started), outcome) }()
+	}
+	return s.publishClaim(ctx, item, user, encrypted, start, fence)
 }
 
 // RecoverOne claims an unlocked item and advances its fence in one statement.
@@ -182,6 +224,10 @@ func (s *Service) runClaim(ctx context.Context, recovery bool, item, user string
 	if err != nil {
 		return Result{}, err
 	}
+	return s.publishClaim(ctx, item, user, encrypted, start, fence)
+}
+
+func (s *Service) publishClaim(ctx context.Context, item, user, encrypted, start string, fence int64) (Result, error) {
 	result, err := s.fetchAndPublish(ctx, item, user, encrypted, start, fence)
 	if err != nil {
 		reportCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

@@ -22,12 +22,17 @@ for row in csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))):
     amount = Decimal(row["amount"])
     if not amount.is_finite() or amount != amount.quantize(Decimal(".01")):
         raise ValueError("Payment outside the cents contract")
-    rows.append((when.isoformat(), format(amount, ".2f")))
+    # PostgreSQL normalizes negative zero, so give both ends the same spelling.
+    rows.append((when.isoformat(), format(amount or Decimal(0), ".2f")))
 if not 1000 <= len(rows) <= 50000:
     raise ValueError(f"Unexpected payment count {len(rows)}")
-with Path("payments.csv").open("w") as out:
+normalized = Path("payments.csv")
+with normalized.open("w", encoding="utf-8", newline="") as out:
     csv.writer(out).writerows(rows)
+# Keep both fingerprints. The raw download and the two-column ISO export
+# have different encodings, date formats and headers.
 meta = dict(source=url,sha256=hashlib.sha256(raw).hexdigest(),rows=len(rows),
+            normalized_sha256=hashlib.sha256(normalized.read_bytes()).hexdigest(),
             first=min(rows)[0],last=max(rows)[0],days=len({r[0] for r in rows}),
             net_cents=int(sum(Decimal(r[1]) for r in rows)*100))
 print("SOURCE",json.dumps(meta))

@@ -1,11 +1,15 @@
 package syncer
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -29,6 +33,61 @@ func (p paymentBatch) Fetch(ctx context.Context, token, cursor string) (Page, er
 	return Page{NextCursor: cursor + "x", Accounts: []Account{a}, Added: p.rows}, nil
 }
 
+// Read exactly the bytes that will be replayed. Row count and net amount alone
+// miss reordering, offsetting changes, and substitution of a different date.
+func paymentRecords(data, manifest []byte) ([][]string, error) {
+	var source struct {
+		Digest string `json:"normalized_sha256"`
+		Rows   int    `json:"rows"`
+	}
+	if err := json.Unmarshal(manifest, &source); err != nil {
+		return nil, fmt.Errorf("payment manifest: %w", err)
+	}
+	if fmt.Sprintf("%x", sha256.Sum256(data)) != source.Digest {
+		return nil, errors.New("normalized payments differ from the source manifest")
+	}
+	reader := csv.NewReader(bytes.NewReader(data))
+	reader.FieldsPerRecord = 2
+	rows, err := reader.ReadAll()
+	if err != nil {
+		return nil, fmt.Errorf("payment CSV: %w", err)
+	}
+	if source.Rows != len(rows) || len(rows) == 0 {
+		return nil, fmt.Errorf("manifest describes %d payments, received %d", source.Rows, len(rows))
+	}
+	return rows, nil
+}
+
+func TestPaymentRecords(t *testing.T) {
+	const data = "2026-05-07,9.00\r\n2026-05-07,9.00\r\n2026-05-08,-3.00\r\n"
+	manifest := func(text string, n int) []byte {
+		return []byte(fmt.Sprintf(`{"normalized_sha256":"%x","rows":%d}`, sha256.Sum256([]byte(text)), n))
+	}
+	proof := manifest(data, 3)
+	rows, err := paymentRecords([]byte(data), proof)
+	if err != nil || len(rows) != 3 || rows[0][1] != rows[1][1] || rows[2][1] != "-3.00" {
+		t.Fatalf("equal payments and negative adjustments must survive: %v, %v", rows, err)
+	}
+	for _, tc := range []struct {
+		name, text string
+		source     []byte
+	}{
+		{"offsetting edits", "2026-05-07,8.99\r\n2026-05-07,9.01\r\n2026-05-08,-3.00\r\n", proof},
+		{"different day", strings.Replace(data, "05-07", "05-09", 1), proof},
+		{"wrong count", data, manifest(data, 2)},
+		{"extra field", "1,2,3\n", manifest("1,2,3\n", 1)},
+		{"missing digest", data, []byte(`{"rows":3}`)},
+		{"incomplete manifest", data, []byte("{")},
+		{"empty", "", manifest("", 0)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := paymentRecords([]byte(tc.text), tc.source); err == nil {
+				t.Fatal("accepted inconsistent payment evidence")
+			}
+		})
+	}
+}
+
 func TestChicagoReplay(t *testing.T) {
 	path := os.Getenv("MF_PAYMENTS")
 	endpoint := os.Getenv("MF_TEST_TEMPO")
@@ -38,15 +97,22 @@ func TestChicagoReplay(t *testing.T) {
 	if os.Getenv("GITHUB_ACTIONS") != "true" || !strings.Contains(os.Getenv("TEST_DATABASE_URL"), "@127.0.0.1:5432/myfinance_test") {
 		t.Fatal("use the disposable runner database")
 	}
-	file, err := os.Open(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer file.Close()
-	records, err := csv.NewReader(file).ReadAll()
-	if err != nil || len(records) < 1000 {
+	manifest, err := os.ReadFile(filepath.Join(filepath.Dir(path), "source.json"))
+	if err != nil {
 		t.Fatal(err)
 	}
+	records, err := paymentRecords(data, manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) < 1000 || len(records) > 50000 {
+		t.Fatalf("unexpected payment count: %d", len(records))
+	}
+	t.Logf("Verified normalized CSV for %d source payments", len(records))
 	db := integrationDB(t)
 	key := []byte(strings.Repeat("a", 32))
 	owner := tenants(t, db, key, 1, false)[0]

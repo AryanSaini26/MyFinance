@@ -12,7 +12,7 @@ import {
 } from "./studio.mjs?v=40";
 incident();
 setInterval(incident, 120000);
-import { forecastView, flowEditor } from "./forecast.mjs";
+import { forecastView } from "./forecast.mjs";
 import { paperFunds } from "./performance.mjs";
 import {
   open,
@@ -29,7 +29,6 @@ import {
   classicPanel,
   pendingOrders,
 } from "./panels.mjs?v=30";
-import { planTools } from "./plans.mjs?v=35";
 import {
   reviewTrades,
   orderRows,
@@ -106,6 +105,7 @@ function csv(name, lines) {
   setTimeout(() => URL.revokeObjectURL(el.href), 2000);
 }
 export function mountDesk({ ask, expire }) {
+  let monthlyEditor;
   let lastStatement, trial = {}, watchScope, watch = {pins: new Set()};
   const navigation = setupNavigation();
   let selectedMonth, marketRoute = "#markets";
@@ -207,7 +207,7 @@ export function mountDesk({ ask, expire }) {
     const firstLoad = epoch === 0;
     const n = ++epoch;
     const settle = () => {
-      if (!firstLoad || !location.hash || location.hash.endsWith("/schedule")) return;
+      if (!firstLoad || !location.hash || location.hash === "#overview/calendar" || location.hash.endsWith("/schedule")) return;
       requestAnimationFrame(() => {
         if (epoch === n && (document.activeElement === document.body ||
             document.activeElement.matches("header nav a,footer a,h1"))) {
@@ -652,12 +652,13 @@ export function mountDesk({ ask, expire }) {
         const recent = state.months[month] ? month : selectedMonth ? null : saved[0] || plans[0];
         const active = recent && state.months[recent]?.flow ? recent : null;
         const sample = !active || location.hash === "#overview/sample";
-        const demo = sample && (!recent || location.hash === "#overview/sample");
+        const previewCalendar = !active && location.hash === "#overview/calendar";
+        const demo = sample && (!recent || previewCalendar || location.hash === "#overview/sample");
         const context = $("desk").querySelector(".mast small");
         context.textContent = demo ? "Sample plan · May 2027" : new Date(recent + "-01T12:00").toLocaleDateString("en-CA", {month:"long",year:"numeric"}) + " · CAD";
         $("desk").querySelector(".plan-action").href = "#budget/" + (recent || month);
         $("panel").innerHTML = '<div id="outlook"></div><div id="weekReview"></div>';
-        if (sample && recent && location.hash !== "#overview/sample") {
+        if (sample && recent && !demo) {
           const monthName = new Date(recent + "-01T12:00").toLocaleDateString(
             "en-CA",
             { month: "long", year: "numeric" },
@@ -711,8 +712,19 @@ export function mountDesk({ ask, expire }) {
         if (Object.hasOwn(listings, symbol)) stockPanel(symbol);
         else unavailableMarket(symbol, period, true);
       } else if (page === "budget" || page === "activity") {
-        if (!demoPlan) budget();
-        else {
+        if (!demoPlan && monthlyEditor) budget(monthlyEditor);
+        else if (!demoPlan) {
+          // The bill and expense forms share draft and conflict handlers.
+          // Mount both synchronously, and only for the still-current account.
+          const panel = $("panel");
+          panel.textContent = "Opening month…";
+          import("./editor.mjs").then(editor => {
+            monthlyEditor = editor;
+            if (panel.isConnected) render(msg);
+          }).catch(() => {
+            if (panel.isConnected) panel.textContent = "Could not open this month. Reload to try again.";
+          });
+        } else {
           const root = $("panel");
           root.textContent = "Loading sample…";
           import("./sample.mjs").then(({sampleView}) => {
@@ -1433,7 +1445,7 @@ export function mountDesk({ ask, expire }) {
         () => commit({ type: "reset" }, "Paper portfolio reset."),
       );
   }
-  function budget() {
+  function budget({flowEditor, planTools}) {
     const plan = state.months[month],
       expenses = plan?.expenses || [];
     const iso = new Intl.NumberFormat("en-CA", {
@@ -1672,13 +1684,7 @@ export function mountDesk({ ask, expire }) {
     }
     if (plan)
       flowEditor($("flowEditor"), {
-        month,
-        plan,
-        state,
-        commit,
-        ask,
-        change,
-        other,
+        month, plan, state, commit, ask, change, other,
       });
     planTools(state, month, today, { commit, ask, money, dirty: () => dirty });
     if (!plan)
@@ -1877,7 +1883,6 @@ export function mountDesk({ ask, expire }) {
         kinds.map((k,i) => '<option value="' + i + '">' + k + '</option>').join("") +
         '</select></label><output id="activityTotal"></output>';
       const empty = document.createElement("p");
-      empty.textContent = "No expenses in this category.";
       rows.append(empty);
       const bars = document.createElement("div");
       bars.className = "activity-mix";
@@ -1894,15 +1899,31 @@ export function mountDesk({ ask, expire }) {
           showRows();
         };
       }
+      let week = null;
+      if (expenses.length) {
+        const graph = document.createElement("div");
+        rows.before(graph);
+        import("./weekly.mjs").then(({weeklyView}) => {
+          if (!graph.isConnected) return;
+          weeklyView(graph, {
+            start: month + "-01",
+            length:new Date(Date.UTC(+month.slice(0,4), +month.slice(5), 0)).getUTCDate(),
+            recorded:true, entries:expenses.map(e=>({date:e.day,amount:-e.amount})),
+            select(selected) { week = selected; showRows(); }
+          });
+        }).catch(() => { graph.textContent = "Weekly view unavailable. All expenses are still listed."; });
+      }
       const showRows = () => {
         let n=0, sum=0;
         const choice = $("activityKind").value;
         for (const b of bars.children) b.setAttribute("aria-pressed",String(b.dataset.category===choice));
         [...expenses].reverse().sort((a,b)=>b.day.localeCompare(a.day)).forEach((e,i) => {
-          const show = choice === "" || Number(choice) === e.kind;
+          const show = (choice === "" || Number(choice) === e.kind) &&
+            (!week || (e.day >= week.start && e.day <= week.end));
           dataRows[i].hidden = !show;
           if (show) { n++; sum += e.amount; }
         });
+        empty.textContent = week ? "No expenses match these filters." : "No expenses in this category.";
         empty.hidden = !expenses.length || n > 0;
         $("activityTotal").textContent = n + (n === 1 ? " expense" : " expenses") + " · C" + money(sum);
       };

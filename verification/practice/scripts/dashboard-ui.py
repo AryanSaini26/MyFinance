@@ -82,7 +82,14 @@ def check(browser, w, theme):
     p.wait_for_selector("#inspectDay:focus")
     assert p.input_value("#inspectDay")=="14" and "May 15" in p.inner_text("#dailyValue")
     p.click("#activity")
+    p.click('[data-week="0"]')
+    assert "May 1" in p.inner_text(".week-plot output")
+    assert "Rent" in p.inner_text("#sampleList") and "Paycheque" not in p.inner_text("#sampleList")
     p.click('[data-flow="in"]')
+    assert "No matching movements" in p.inner_text("#filterTotal")
+    p.click(".week-title button")
+    assert p.locator(".week-title button").is_disabled()
+    assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
     assert "Paycheque" in p.inner_text("#sampleList") and "Rent" not in p.inner_text("#sampleList")
     assert "3 deposits · +C$4,860" in p.inner_text("#filterTotal")
     assert p.locator("#sampleList [data-low]").count()==0
@@ -102,7 +109,9 @@ def check(browser, w, theme):
     assert p.inner_text("#cashReadout strong") == "−C$15"
     p.click("#budget")
     p.fill("#sampleEdit input","140.01")
+    assert "−C$0.03" in p.inner_text("#planPreview") and p.inner_text("#sampleTotals strong")=="−C$15"
     p.click("#sampleEdit button")
+    assert p.locator("#planPreview").is_hidden()
     assert p.inner_text("#sampleTotals strong") == "−C$0.03"
     p.click("#resetTrial")
     assert p.inner_text("#sampleTotals strong") == "C$130"
@@ -196,20 +205,54 @@ def check(browser, w, theme):
     p.click("#add [data-write]")
     p.locator("[data-category]").click()
     assert "27.50" in p.inner_text("#activityTotal")
+    p.click('[data-week="0"]')
+    p.click('[data-week="1"]')
+    p.click(".week-title button")
+    assert "27.50" in p.inner_text("#activityTotal")
     assert p.locator("[data-adjust=expense]:visible").count()==1
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
     assert not js_errors,js_errors
     p.close()
     print("Search, date window, historical replay retry, cancellation and activity",w,theme,flush=True)
 
+def deferred_month(browser):
+    p=browser.new_page()
+    p.set_default_timeout(5000)
+    held=[]
+    errors=[]
+    p.on("pageerror", lambda e:errors.append(str(e)))
+    def route(r):
+        name=r.request.url.split("?")[0].split("/")[-1]
+        if name in ("editor.mjs","guest-editor.mjs"):
+            held.append(r)
+            return
+        return fixtures(r)
+    p.route("**/*",route)
+    p.goto(base+"/myfinance/#overview")
+    p.wait_for_selector("#vista")
+    with p.expect_request(lambda req:"editor.mjs" in req.url):
+        p.click(".plan-action")
+    p.wait_for_selector("#panel",state="attached")
+    assert len(held)==1
+    p.click("#overview")
+    p.wait_for_selector("#vista")
+    fixtures(held[0])
+    p.click(".plan-action")
+    p.click("#tryPlan")
+    p.click("#plan [data-write]")
+    assert p.locator("#billForm").count()==1 and p.locator("#add").count()==1
+    assert not errors,errors
+    p.close()
+
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+    deferred_month(b)
     for w,theme in [(320,"light"),(390,"dark"),(768,"light"),(900,"light"),(1440,"dark")]:
         check(b,w,theme)
     b.close()
 
-# Tests for the two additional guest journeys share the existing dashboard entry point.
+# Tests for additional guest journeys share the existing dashboard entry point.
 if __name__ == "__main__":
     import subprocess, sys
-    for journey in ("variance", "usability"):
+    for journey in ("variance", "usability", "calendar"):
         subprocess.run([sys.executable, "-B", f"scripts/{journey}-ui.py"], check=True)

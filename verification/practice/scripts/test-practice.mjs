@@ -265,3 +265,22 @@ await import("./test-outlook.mjs");
 await import("./check-chart-edge.mjs");
 
 await import("./test-book-session.mjs");
+await import("./test-calendar.mjs");
+import { byWeek } from "../public/myfinance/weekly.mjs";
+assert.deepEqual(byWeek("2028-02-23", 8, [
+  {date:"2028-02-23",amount:-1}, {date:"2028-02-29",amount:450},
+  {date:"2028-02-29",amount:-1}, {date:"2028-03-01",amount:-199}
+]),[
+  {start:"2028-02-23",end:"2028-02-29",income:450,out:2},
+  {start:"2028-03-01",end:"2028-03-01",income:0,out:199}
+]);
+for (const length of [28,29,30,31,60,90]) {
+  const dated = Array.from({length}, (_,i) => ({
+    date:new Date(Date.UTC(2027,2,1+i)).toISOString().slice(0,10), amount:i%3?-101:321
+  }));
+  const grouped = byWeek("2027-03-01",length,dated);
+  assert.equal(grouped.reduce((n,v)=>n+v.income-v.out,0),dated.reduce((n,v)=>n+v.amount,0));
+  assert.equal(grouped.at(-1).end,dated.at(-1).date);
+}
+assert.throws(()=>byWeek("2027-03-01",30,[{date:"2027-03-31",amount:1}]));
+assert.throws(()=>byWeek("2027-03-01",30,[{date:"2027-03-01",amount:0.1}]));

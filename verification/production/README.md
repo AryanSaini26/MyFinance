@@ -6,6 +6,12 @@ The [Chicago public payments dataset](https://data.cityofchicago.org/Administrat
 
 Only USD amounts and check dates are requested, without names, payment numbers or account details. This is a bounded sample ordered by the source text and amount. It is neither random nor a chronological window. The live API can change. The manifest records the query, range, row count and response digest. These observations represent the captured run.
 
+## Check the handoff from Python to Go
+
+New runs record both the raw download digest and a separate `normalized_sha256` for the two-column CSV. Negative zero is written as 0.00 to match PostgreSQL. Before opening the test database, Go checks the normalized file against the adjacent manifest, requires two fields per record and compares row counts. The replay parses those same bytes. A date change or a pair of offsetting edits can preserve both the count and the net amount, so comparing totals would miss them.
+
+The digest detects a mismatched export. It cannot authenticate the upstream source or detect an error shared by the exporter and its manifest. Older checked-in evidence predates this field. Keep each fresh pair together. Run `go test -run '^TestPaymentRecords$' ./internal/syncer` from `services/sync` for offline examples, including duplicate payments that must remain separate.
+
 ## Checks
 
 1. Connect a single disposable tenant. Inject a provider error before sending any rows. Verify the ledger remains empty.

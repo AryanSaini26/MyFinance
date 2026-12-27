@@ -6,7 +6,6 @@ import {
   example,
   sampleMonth,
   dateAt,
-  cashKeys,
 } from "./cashflow.mjs";
 const cash = new Intl.NumberFormat("en-CA", {
   style: "currency",
@@ -21,95 +20,6 @@ const day = (iso) =>
     month: "short",
     day: "numeric",
   });
-const input = (key, label, c, min = "0", max = "10000000", step = ".01") =>
-  `<label>${label}<input name="${key}" id="cf-${key}" type="number" inputmode="decimal" required min="${min}" max="${max}" step="${step}" value="${cashKeys.includes(key) ? c[key] / 100 : c[key]}"></label>`;
-const amount = (key, label, c) => input(key, label, c);
-export function flowEditor(
-  root,
-  { month, plan, state, commit, ask, change, other },
-) {
-  const end = dateAt(month + "-01", 89);
-  const base = plan.flow || {
-    opening: 0,
-    payday: month + "-01",
-    pay: plan.income,
-    every: 30,
-    rent: 0,
-    rentDay: 1,
-    weekly: 0,
-    moving: 0,
-    transfer: 0,
-    saveDay: 28,
-    saved: 0,
-    target: 0,
-  };
-  root.innerHTML = `<details class="dates-editor" id="editFlow" ${location.hash.endsWith("/schedule") ? "open" : ""}>
-    <summary>${plan.flow ? "Edit cash calendar" : "Add paydays & cash calendar"}</summary>
-    <p>Start with cash on the first of this month, before payments. Use practice amounts in CAD. The forecast uses only dated payments. Extra costs below also reduce monthly room. A transfer counts towards your savings target.</p>
-    <form id="flowForm"><div class="cf-fields">
-    ${input("opening", "Opening cash", base, "-10000000")}
-    <label>First payday<input required type="date" name="payday" id="cf-payday" value="${base.payday}" min="${month}-01" max="${end}"></label>
-    ${amount("pay", "Net pay per deposit", base)}
-    <label>Pay frequency<select name="every" id="cf-every">${[
-      [7, "Weekly"],
-      [14, "Every 2 weeks"],
-      [30, "Monthly"],
-      [0, "Just once"],
-    ]
-      .map(
-        ([k, s]) =>
-          `<option value="${k}" ${k === base.every ? "selected" : ""}>${s}</option>`,
-      )
-      .join("")}</select></label></div>
-    <h3>Additional costs</h3><p>Reserved bills and recorded expenses are already included. Leave rent or weekly spending at zero if recorded elsewhere. Weekly costs start on day one.</p>
-    <div class="cf-fields">${amount("rent", "Monthly rent", base)}${input("rentDay", "Rent day", base, "1", "31", "1")}
-    ${amount("weekly", "Weekly spending", base)}${amount("moving", "Move-in costs", base)}</div>
-    <h3>Savings goal</h3><p>Only scheduled transfers reduce your forecast. A day beyond the end of the month uses the last day instead.</p>
-    <div class="cf-fields">${amount("saved", "Already saved", base)}${amount("target", "Goal amount", base)}${amount("transfer", "Monthly transfer", base)}${input("saveDay", "Transfer day", base, "1", "31", "1")}</div>
-    <div class="line"><button class="primary" data-write>Save calendar</button><button type="button" id="cf-cancel">Cancel</button>${plan.flow ? '<button id="cf-remove" data-write type="button">Delete calendar</button>' : ""}</div>
-    <p role="status" id="cf-error"></p></form></details>`;
-  const form = root.querySelector("form"),
-    field = (k) => form.elements.namedItem(k);
-  form.oninput = () => change("calendar", true);
-  root.querySelector("#cf-cancel").onclick = () => {
-    form.reset();
-    change("calendar", false);
-    root.firstElementChild.open = false;
-  };
-  if (plan.flow)
-    root.querySelector("#cf-remove").onclick = () =>
-      !other("calendar") &&
-      ask(
-        "Delete cash calendar?",
-        "Your budget, expenses and bills will stay in this month.",
-        "Delete calendar",
-        () =>
-          commit({ type: "schedule", month, flow: null }, "Calendar removed."),
-      );
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    if (other("calendar")) return;
-    try {
-      const flow = {
-        payday: field("payday").value,
-        every: Number(field("every").value),
-        rentDay: +field("rentDay").value,
-        saveDay: +field("saveDay").value,
-      };
-      for (const key of cashKeys)
-        flow[key] = Math.round(field(key).valueAsNumber * 100);
-      project(month, flow, state.months);
-      commit(
-        { type: "schedule", month, flow },
-        "Cash calendar saved. Review the lowest balance below.",
-      );
-    } catch (e) {
-      root.querySelector("#cf-error").textContent = e.message;
-    }
-  };
-  if (root.firstElementChild.open) root.scrollIntoView({ block: "start" });
-}
-
 const glyph = name => `<svg class="mf-icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const categories = {
   "Opening cash":"wallet", "Paycheque":"briefcase-business", "Move-in costs":"package",
@@ -173,6 +83,7 @@ function cashPlot(r, baseline, buffer) {
     ${buffer && buffer <= max ? `<path class="buffer-line" d="M12 ${y(buffer)}H728" stroke="var(--mf-warn)" stroke-width="1.5" stroke-dasharray="2 3"/>` : ""}
     ${baseline !== r ? `<path d="${path(baseline.days)}" stroke="var(--mf-tertiary)" stroke-width="2" opacity=".8" stroke-dasharray="5 6" fill="none"/>` : ""}
     <path d="${line}" stroke="currentColor" stroke-linejoin="round" vector-effect="non-scaling-stroke" stroke-width="2.4" fill="none"/>
+    ${r.events.filter(e=>e.label==="Paycheque").map(e=>`<circle cx="${x(e.date)}" cy="${y(e.balance)}" r="4" fill="var(--green)" stroke="var(--panel)" stroke-width="1.5"/>`).join("")}
     <path id="lowMarker" d="M${lx} ${ly}V${y(r.days.find(d => d.date === r.low.date).balance)}" stroke="currentColor" stroke-width="2" stroke-dasharray="3 4"/>
     <path id="cashCursor" stroke="var(--mf-tertiary)" stroke-dasharray="2 5"/><circle cx="${lx}" cy="${ly}" r="5.5" fill="currentColor" stroke="var(--mf-surface)" stroke-width="3"/></svg>
     <i class="inspect-dot" aria-hidden="true"></i>
@@ -203,7 +114,11 @@ export function forecastView(
   root.innerHTML = `${compact ? "" : '<div class="flow-over"><section class="vista" id="vista" aria-label="Balance outlook"></section><section id="cf-summary" aria-label="Forecast summary"></section></div>'}
   <section class="flow-wrap" aria-label="Cash flow forecast">
     <div class="flow-main">
-      <div class="flow-top"><h2>Cash forecast</h2>
+      <div class="flow-top">
+      <h2 class="forecast-mode">
+        <button type="button" id="showChart" aria-pressed="true" aria-controls="cashPlot">${glyph("chart-line")}<span>Forecast</span></button>
+        <button type="button" id="showCalendar" aria-pressed="false" aria-controls="calendarView" title="Find a date for a purchase">${glyph("calendar-days")}<span>Calendar</span></button>
+      </h2>
       <div class="seg" aria-label="Forecast length" role="group">${[30, 60, 90].map((n) => `<button data-span="${n}" aria-label="${n} days">${n}D</button>`).join("")}</div></div>
       ${trial ? '<div id="repair" hidden><span></span><button type="button" id="tryLimit"></button></div>' : ""}
       <div id="cashReadout" aria-live="polite">
@@ -222,6 +137,7 @@ export function forecastView(
       <form id="costForm" hidden><label>Extra cost · CAD<input type="number" min="0.01" max="10000000" required step=".01" inputmode="decimal" name="surprise" value="250"></label>
       <label>Expense date<input type="date" name="when" required min="${start}" value="${start}"></label><button>Compare</button><button type="button" id="undoExtra">Clear cost</button></form>
       <p class="flow-note" id="delta"></p>
+      <div id="calendarView" hidden></div>
     </div>
     <div class="flow-side"><div class="line"><h2>Cash movements</h2>${trial ? '<a href="#activity/sample">View all</a>' : '<span class="currency">CAD</span>'}</div><div id="timeline"></div>
     <p class="flow-note" id="untilPay" aria-live="polite"></p>
@@ -268,6 +184,19 @@ export function forecastView(
       read("extraCost").setAttribute("aria-expanded", true);
     }
   }
+  const main = root.querySelector(".flow-main");
+  const calendarRoot = read("calendarView");
+  const form = read("costForm");
+  let turn = 0;
+  function setCalendar(open) {
+    ++turn;
+    main.toggleAttribute("data-calendar", open);
+    read("showCalendar").setAttribute("aria-pressed", String(open));
+    read("showChart").setAttribute("aria-pressed", String(!open));
+    calendarRoot.hidden = !open;
+    if (!open) calendarRoot.replaceChildren();
+  }
+  read("showChart").onclick = () => setCalendar(false);
   function render() {
     const original = project(m, trial ? example : schedule, plans, horizon);
     const skipIfShort = read("fundingMode")?.value === "skip";
@@ -307,6 +236,56 @@ export function forecastView(
         if (box.hidden || apply.hidden) read("latePay").focus();
       };
     }
+    // The purchase replaces, rather than accumulates with, the last trial.
+    // Re-evaluate on every horizon change and ignore obsolete module loads.
+    const showCalendar = async () => {
+      const opening = calendarRoot.hidden;
+      setCalendar(true);
+      const currentTurn = turn;
+      calendarRoot.innerHTML = '<p role="status">Opening calendar…</p>';
+      try {
+        const {mountCalendar} = await import("./calendar.mjs");
+        if (!root.isConnected || turn !== currentTurn) return;
+        const result = project(m, schedule, plans, horizon, delay);
+        mountCalendar(calendarRoot, {
+          result, buffer, selected: r.days[+read("inspectDay").value].date,
+          extra, extraDate,
+          onSelect(date) {
+            select.value = r.days.findIndex(d => d.date === date);
+            syncPoint();
+          },
+          onApply(cents, date) {
+            setCalendar(false);
+            extra = cents;
+            extraDate = date;
+            form.elements.when.value = date;
+            form.elements.surprise.value = cents / 100;
+            form.hidden = false;
+            read("extraCost").setAttribute("aria-expanded","true");
+            render();
+            const slider = read("inspectDay");
+            slider.value = r.days.findIndex(d => d.date === date);
+            slider.dispatchEvent(new Event("input"));
+            slider.focus({preventScroll:true});
+            slider.scrollIntoView({block:"center"});
+          },
+        });
+        if (opening) requestAnimationFrame(() => {
+          if (!root.isConnected || turn !== currentTurn) return;
+          const header = innerWidth > 880 ? 20 : document.querySelector("header").getBoundingClientRect().bottom + 8;
+          const top = main.getBoundingClientRect().top;
+          if (top > header + 4 || top < header)
+            window.scrollTo({top:scrollY + top - header, behavior:"instant"});
+        });
+        if (skipIfShort) calendarRoot.insertAdjacentHTML("afterbegin",
+          "<p>Room reserves all savings transfers. The chart still skips unfunded transfers.</p>");
+      } catch {
+        calendarRoot.innerHTML = '<p role="status">Calendar unavailable. Return to Forecast to try another date there.</p>';
+      }
+    };
+    read("showCalendar").onclick = () => {
+      if (calendarRoot.hidden) showCalendar();
+    };
     const close = r.days.find(d => d.date === low.date).balance;
     const describe = low.label + " · " + day(low.date) + ". " +
       (close !== low.balance ? "The dot marks the low before deposits. Day close " + short(close) + ". " : "") +
@@ -342,7 +321,10 @@ export function forecastView(
       if (tip) {
         tip.hidden = !showTip;
         if (showTip) {
-          tip.textContent = line;
+          const changes = r.events.filter(e => e.date === point.date);
+          tip.innerHTML = `<b>${line}</b>` + changes.slice(0, 3)
+            .map(e => `<span>${e.label} <b>${short(e.amount)}</b></span>`).join("") +
+            (changes.length > 3 ? `<small>+${changes.length - 3} more</small>` : "");
           const edge = tip.offsetWidth / 2;
           tip.style.left = Math.max(edge, Math.min(graph.clientWidth - edge, graph.clientWidth * x / 740)) + "px";
         }
@@ -375,7 +357,7 @@ export function forecastView(
     };
     read("delta").textContent = compare
       ? `Original low ${short(original.low.balance)} (dashed). ${delay ? "Paydays shift from " + day(schedule.payday) + " to " + day(dateAt(schedule.payday, delay)) + ". " : ""}${extra ? "Includes " + short(extra) + " on " + day(extraDate) + "." : ""}`
-      : `Opening cash ${short(schedule.opening)} · First pay ${schedule.pay ? day(schedule.payday) : "unscheduled"} · Daily closing balances`;
+      : `Daily closing balances${r.income ? " · Green dots mark paydays" : ""}`;
     const row = (e,i) =>
       `<button class="cash-row" type="button" data-date="${e.date}" aria-controls="inspectDay" title="Inspect ${day(e.date)} on chart"><i class="round ${categories[e.label]||"other"}">${glyph(categories[e.label]||"receipt-text")}</i><span class="movement"><b>${e.label}</b><span>${day(e.date)}</span></span><strong class="${i && e.amount > 0 ? "gain" : ""}">${i && e.amount > 0 ? "+" : ""}${trial ? short(e.amount) : cents(e.amount)}</strong></button>`;
     const items = [
@@ -386,6 +368,7 @@ export function forecastView(
     read("timeline").onclick = event => {
       const item = event.target.closest(".cash-row");
       if (!item) return;
+      setCalendar(false);
       select.value = r.days.findIndex(d => d.date === item.dataset.date);
       select.focus({preventScroll:true});
       const rect = select.getBoundingClientRect();
@@ -451,6 +434,7 @@ export function forecastView(
         <div><b>${net}</b> over ${horizon} days</div>
         <span class="date-window">${glyph("calendar-days")} ${day(start)} – ${day(r.days.at(-1).date)}, ${r.days.at(-1).date.slice(0,4)}</span>`;
       if (warning) read("showRisk").onclick = () => {
+        setCalendar(false);
         select.value = r.days.findIndex(d => d.date === warning.date);
         select.focus({preventScroll:true});
         select.scrollIntoView({block:"center"});
@@ -480,6 +464,7 @@ export function forecastView(
     read("onTime").setAttribute("aria-pressed", !delay);
     read("costForm").elements.when.max = dateAt(start, horizon - 1);
     read("undoExtra").hidden = !extra;
+    if (!calendarRoot.hidden) showCalendar();
   }
   if (read("fundingMode")) read("fundingMode").onchange = render;
   root.querySelectorAll("[data-span]").forEach(
@@ -519,4 +504,7 @@ export function forecastView(
     render();
   };
   render();
+  if (!compact && location.hash === "#overview/calendar") {
+    read("showCalendar").click();
+  }
 }

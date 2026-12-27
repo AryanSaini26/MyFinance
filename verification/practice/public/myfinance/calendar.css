@@ -1,0 +1,163 @@
+/* One forecast card can be a narrow side column or the full mobile width. */
+.purchase-calendar {
+  container-type: inline-size;
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+#calendarView .cal-input, #calendarView .cal-head, #calendarView .cal-answer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+#calendarView .cal-input {
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
+  align-items: flex-end;
+}
+#calendarView .cal-input label, #calendarView .cal-input > div {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 500;
+}
+#calendarView .cal-input > div {
+  text-align: right;
+  min-width: 0;
+  flex: 1 1 120px;
+  overflow-wrap: anywhere;
+}
+#calendarView .cal-input #calCost {
+  min-width: 0;
+  width: clamp(112px, 34cqw, 155px);
+  min-height: 43px;
+  margin: 0;
+  padding: 8px 12px;
+  font-weight: 550;
+  font-size: 16px;
+}
+#calendarView #calCost[aria-invalid=true] { border-color: var(--loss) }
+#calendarView #calRoom {
+  font-size: clamp(23px, 5cqw, 30px);
+  color: var(--text);
+  font-weight: 590;
+  line-height: 1.4;
+  letter-spacing: -.035em;
+}
+#calendarView .cal-head { margin: 12px 0 7px; gap: 4px 8px }
+#calendarView .cal-head > div, #calendarView .cal-key span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#calendarView .cal-head b { font-weight: 580; font-size: 16px; letter-spacing: -.025em }
+#calendarView .cal-head button {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  margin: 0;
+  min-height: 36px;
+  width: 36px;
+  background: transparent;
+  border-color: var(--line);
+}
+#calendarView .cal-head button:hover:not(:disabled) { background: var(--bg) }
+#calendarView .cal-head .cal-key { color: var(--sub); font-size: 13px; gap: 12px }
+#calFits i, #calendarView [data-fits]::after {
+  content: "";
+  background: var(--green);
+  border-radius: 3px;
+  height: 3px;
+  width: 11px;
+}
+#calendarView .cal-pay {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--compare);
+}
+#calendarView table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 3px;
+  margin: 0;
+}
+#calendarView #calKeys {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#calendarView th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  padding: 3px 0;
+}
+#calendarView td { padding: 0 }
+#calendarView #calDays button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  margin: 0;
+  padding: 3px 0 6px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 8px;
+  font-weight: 510;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  scroll-margin-block: 90px;
+}
+#calendarView #calDays button[data-fits] { background: color-mix(in srgb, var(--green) 8%, transparent) }
+#calendarView .cal-conditional #calDays button[data-fits] { background: var(--mf-warn-soft) }
+#calendarView .cal-conditional #calFits i, #calendarView .cal-conditional [data-fits]::after { background: var(--mf-warn) }
+#calendarView [data-fits]::after { position: absolute; bottom: 5px }
+#calendarView button .cal-pay { position: absolute; top: 6px; right: 12% }
+#calendarView #calDays button:hover { box-shadow: inset 0 0 0 1px var(--accent) }
+#calendarView #calDays [aria-selected=true] button[data-cal-day] {
+  background: var(--accent);
+  color: var(--inv);
+  font-weight: 640;
+}
+#calendarView [aria-selected=true] .cal-pay { background: var(--inv) }
+#calendarView #calDays [aria-selected=true] [data-fits]::after { background: var(--inv) }
+#calendarView #calDays button:focus-visible { outline: 2px solid var(--mf-focus); outline-offset: 1px }
+#calendarView .cal-answer { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line) }
+#calendarView #calOutcome { display: grid; gap: 4px; flex: 1 1 200px; color: var(--sub); overflow-wrap: anywhere }
+#calendarView #calOutcome b { color: var(--ink); font-size: 16px; font-weight: 580 }
+#calendarView #calOutcome b.gain { color: var(--green) }
+#calendarView #calOutcome .cal-warning { color: var(--mf-warn) }
+#calendarView .cal-actions { display: flex; flex-wrap: wrap; gap: 6px }
+#calendarView .cal-actions button { min-height: 42px; font-size: 14px; padding: 8px 12px; margin: 0; flex: auto }
+#calendarView #calHelp { margin: 12px 0 0; font-size: 13px; color: var(--muted); line-height: 1.5 }
+@container (max-width: 455px) {
+  #calendarView .cal-actions { flex: 1 1 100% }
+  #calendarView .cal-head .cal-key { gap: 8px; font-size: 12px }
+  #calendarView #calDays button { min-height: 38px; font-size: 14px }
+  #calendarView .cal-head b { font-size: 15px }
+  #calendarView .cal-actions button { padding-inline: 9px; font-size: 13px }
+}
+@container (max-width: 330px) {
+  #calendarView .cal-input { gap: 8px; padding-block: 10px }
+  #calendarView table { border-spacing: 2px }
+  #calendarView button .cal-pay { width: 5px; height: 5px; top: 4px; right: 8% }
+  #calendarView .cal-actions button { padding-inline: 7px }
+  #calendarView .cal-head .cal-key { margin-left: auto }
+}

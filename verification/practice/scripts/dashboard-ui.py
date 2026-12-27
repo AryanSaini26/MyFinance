@@ -39,7 +39,25 @@ def check(browser, w, theme):
     assert '60 days' in p.inner_text('#vista')
     p.click('#latePay')
     assert '−C$15' in p.inner_text('#cashReadout')
+    assert "First shortfall · May 15" in p.inner_text("#vista")
+    assert "60 days · Projected close" in p.inner_text("#vista")
+    assert p.inner_text("#vista strong")=="−C$15"
+    assert "Weekly spending" in p.inner_text("#showRisk")
+    p.locator("#showRisk").press("Enter")
+    assert p.locator("#inspectDay:focus").count()==1 and p.input_value("#inspectDay")=="14"
+    p.evaluate("scrollTo(0,0)")
     assert p.locator("#latePay").bounding_box()["y"] < 650
+    # The first shortfall can predate the worst balance. Follow the former.
+    p.click("#extraCost")
+    p.fill('#costForm [name="when"]',"2027-05-10")
+    p.fill('#costForm [name="surprise"]',"300")
+    p.click("#costForm button:first-of-type")
+    assert p.inner_text("#vista strong")=="−C$170" and "May 10" in p.inner_text("#vista")
+    assert p.inner_text("#cashReadout strong")=="−C$315"
+    p.click("#showRisk")
+    assert p.input_value("#inspectDay")=="9" and "May 10" in p.inner_text("#dailyValue")
+    p.click("#undoExtra")
+    p.click("#extraCost")
     assert "C$140/week" in p.inner_text("#tryLimit")
     p.click("#tryLimit")
     assert p.inner_text("#cashReadout strong") == "C$0"
@@ -95,6 +113,9 @@ def check(browser, w, theme):
     assert p.locator("#cashBuffer:focus").count()==1 and "C$100" in p.inner_text("#cashBuffer")
     set_buffer("200")
     assert "C$70 below buffer" in p.inner_text("#lowEvent")
+    assert "Below C$200 buffer · May 8" in p.inner_text("#vista")
+    assert p.inner_text("#vista strong")=="C$130"
+    assert "Projected close C$2,935" in p.inner_text("#vista")
     assert not p.locator("#cashReadout.breach").count() and "C$110/week" in p.inner_text("#tryLimit")
     set_buffer("100")
     p.click("#latePay")
@@ -102,6 +123,7 @@ def check(browser, w, theme):
     assert "C$106.66/week" in p.inner_text("#tryLimit")
     p.click("#tryLimit")
     assert p.inner_text("#cashReadout strong")=="C$100.02"
+    assert p.locator("#showRisk").count()==0 and "Projected balance" in p.inner_text("#vista")
     p.click("#activity")
     assert "Cash buffer C$100" in p.inner_text("#sampleTotals")
     p.click("#budget")

@@ -198,7 +198,7 @@ export function forecastView(
     extra = trial?.extra ?? 0,
     extraDate = trial?.extraDate ?? start;
   const read = (id) => root.querySelector("#" + id);
-  root.innerHTML = `${compact ? "" : '<div class="flow-over"><section class="vista" id="vista" aria-label="Projected balance"></section><section id="cf-summary" aria-label="Forecast summary"></section></div>'}
+  root.innerHTML = `${compact ? "" : '<div class="flow-over"><section class="vista" id="vista" aria-label="Balance outlook"></section><section id="cf-summary" aria-label="Forecast summary"></section></div>'}
   <section class="flow-wrap" aria-label="Cash flow forecast">
     <div class="flow-main">
       <div class="flow-top"><h2>Cash forecast</h2>
@@ -416,10 +416,26 @@ export function forecastView(
     const change = r.balance - r.opening;
     if (!compact) {
       const net = (change > 0 ? "+" : "") + short(change);
-      read("vista").innerHTML = `<span>Projected balance</span>
+      const vista = read("vista");
+      // Lead with the first negative event. If the account stays solvent,
+      // show the first dip under the requested minimum instead.
+      const warning = r.gap || (r.opening < buffer
+        ? {date: start, label: "Opening cash", balance: r.opening}
+        : buffer && r.events.find(e => e.balance < buffer));
+      vista.classList.toggle("at-risk", !!warning);
+      vista.innerHTML = warning ? `<span>${r.gap ? "First shortfall" : "Below " + short(buffer) + " buffer"} · ${day(warning.date)}</span>
+        <strong>${fmtHero(warning.balance)}</strong>
+        <div><button type="button" id="showRisk">${glyph("chart-line")}${warning.label} →</button></div>
+        <span class="date-window">${horizon} days · Projected close ${short(r.balance)}</span>` : `<span>Projected balance</span>
         <strong>${fmtHero(r.balance)}</strong>
         <div><b>${net}</b> over ${horizon} days</div>
         <span class="date-window">${glyph("calendar-days")} ${day(start)} – ${day(r.days.at(-1).date)}, ${r.days.at(-1).date.slice(0,4)}</span>`;
+      if (warning) read("showRisk").onclick = () => {
+        select.value = r.days.findIndex(d => d.date === warning.date);
+        select.focus({preventScroll:true});
+        select.scrollIntoView({block:"center"});
+        syncPoint(true);
+      };
     }
     const marks = ["briefcase-business","receipt-text","wallet","piggy-bank"];
     if (trial) marks[3] = "calendar-days";

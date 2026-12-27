@@ -353,7 +353,8 @@ export function forecastView(
       const idx = Math.max(0, Math.min(horizon - 1, +select.value));
       const point = r.days[idx];
       const line = day(point.date) + (point.minimum < point.balance ? " · low " + short(point.minimum) + " · " : " · ") + "close " + short(point.balance);
-      read("dailyValue").textContent = day(point.date) + " · close " + short(point.balance);
+      read("dailyValue").textContent = line;
+      read("dailyValue").toggleAttribute("data-swing", point.minimum < point.balance);
       activeDay?.(idx);
       select.setAttribute("aria-valuetext", line);
       const frac = idx / Math.max(1, horizon - 1);

@@ -27,6 +27,7 @@ def check(browser, width, theme):
     assert "C$275" in text(".trace-rows") and "−C$145" in text(".trace-entry")
     page.press(".trace-nav button:last-child","Enter")
     assert "May 14" in text(".trace-nav") and "C$130" in text(".trace-min")
+    assert "low C$130" in text("#dailyValue")
     assert "C$1,750" in text(".trace-close") and "C$130 available" in text(".trace-room")
     assert page.input_value("#inspectDay") == "13"
     assert "Paycheque" in text("#timeline [data-day]")
@@ -83,6 +84,10 @@ def check(browser, width, theme):
     page.wait_for_selector(".trace-nav")
     assert "May 21" in text(".trace-nav") and "Paycheque" in text(".trace-rows")
     assert page.locator("#inspectDay:focus").count()==1
+    fit()
+    page.goto(base+"/myfinance/#overview/day")
+    page.wait_for_selector("#dayPanel .trace-nav")
+    assert page.get_attribute("#traceDay", "aria-expanded") == "true"
     fit()
     page.close()
 

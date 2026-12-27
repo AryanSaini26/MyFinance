@@ -1678,3 +1678,8 @@ body.mf {
  .mf #desk .day-inspect{display:grid;grid-template-columns:1fr auto}
  .mf #desk #inspectDay{grid-column:1/-1;width:100%}
 }
+@container forecast (min-width:307px) and (max-width:450px){
+ .mf #desk .day-inspect:has([data-swing]){display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .mf #desk .day-inspect:has([data-swing]) #inspectDay{grid-column:1/-1;width:100%}
+}
+.mf #desk #dailyValue{overflow-wrap:anywhere}

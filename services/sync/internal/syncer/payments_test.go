@@ -167,6 +167,55 @@ func TestPaymentRecordsSummary(t *testing.T) {
 	}
 }
 
+// The third pass changes both ordering and pagination. Carry the final row
+// of each page into the next one, as an inclusive resume cursor would.
+// IDs refer to the immutable positions in the original export, not to a
+// row's position on its latest page. Equal dates and amounts stay distinct.
+func resumedPaymentPages(n int) [][]int {
+	const size = 317
+	var pages [][]int
+	for high := n; high > 0; {
+		low := max(0, high-size)
+		page := make([]int, 0, high-low)
+		for id := high - 1; id >= low; id-- {
+			page = append(page, id)
+		}
+		pages = append(pages, page)
+		if low == 0 {
+			break
+		}
+		high = low + 1
+	}
+	return pages
+}
+
+func TestResumedPaymentPages(t *testing.T) {
+	for _, n := range []int{0, 1, 2, 316, 317, 318, 500, 632, 633, 634, 1000, 50000} {
+		pages := resumedPaymentPages(n)
+		next := n - 1
+		for i, page := range pages {
+			if len(page) == 0 || len(page) > 317 || (i > 0 && len(page) == 1) {
+				t.Fatalf("n=%d page=%d length=%d", n, i, len(page))
+			}
+			if i > 0 {
+				if page[0] != next+1 {
+					t.Fatalf("n=%d page=%d resumed from %d, want %d", n, i, page[0], next+1)
+				}
+				page = page[1:]
+			}
+			for _, id := range page {
+				if id != next {
+					t.Fatalf("n=%d page=%d id=%d, want %d", n, i, id, next)
+				}
+				next--
+			}
+		}
+		if next != -1 {
+			t.Fatalf("n=%d missed %d source rows", n, next+1)
+		}
+	}
+}
+
 func TestChicagoReplay(t *testing.T) {
 	path := os.Getenv("MF_PAYMENTS")
 	endpoint := os.Getenv("MF_TEST_TEMPO")
@@ -210,11 +259,19 @@ func TestChicagoReplay(t *testing.T) {
 		t.Fatal("published partial batch")
 	}
 	start := time.Now()
-	var batches int
-	for pass := 0; pass < 2; pass++ {
-		for i := 0; i < len(records); i += 500 {
+	var batches, deliveries int
+	var original [][]int
+	for i := 0; i < len(records); i += 500 {
+		var page []int
+		for j := i; j < min(i+500, len(records)); j++ {
+			page = append(page, j)
+		}
+		original = append(original, page)
+	}
+	for pass, pages := range [][][]int{original, original, resumedPaymentPages(len(records))} {
+		for i, page := range pages {
 			p := paymentBatch{slow: pass == 0 && i == 0}
-			for j := i; j < min(i+500, len(records)); j++ {
+			for _, j := range page {
 				row := records[j]
 				entry := txEntry(strconv.Itoa(j), row[1])
 				entry.Date = row[0]
@@ -226,6 +283,7 @@ func TestChicagoReplay(t *testing.T) {
 				t.Fatal(err)
 			}
 			batches++
+			deliveries += len(page)
 		}
 		if cursor, _ := state(t, db, owner.item); cursor != initial+strings.Repeat("x", batches) {
 			t.Fatal("payment cursor does not match committed batches")
@@ -263,7 +321,7 @@ func TestChicagoReplay(t *testing.T) {
 			t.Fatal(rows.Err(), n)
 		}
 		rows.Close()
-		t.Logf("PAYMENTS pass=%d rows=%d events=%d cumulative_batches=%d elapsed_s=%.3f mismatches=0", pass+1, n, events, batches, time.Since(start).Seconds())
+		t.Logf("PAYMENTS pass=%d rows=%d events=%d cumulative_batches=%d cumulative_deliveries=%d elapsed_s=%.3f mismatches=0", pass+1, n, events, batches, deliveries, time.Since(start).Seconds())
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for len(exports) > 0 && time.Now().Before(deadline) {

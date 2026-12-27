@@ -178,4 +178,16 @@ for (const date of ["2027-02-28", "2028-02-29", "2028-04-30", "2028-05-31"]) {
   assert.doesNotThrow(() => postBatch(plan, m, { rows: [{ ...row, amount: 129999 }] }));
   assert.doesNotThrow(() => postBatch(plan, m, { rows: [{ ...row, day: m + "-03" }] }));
 }
+// A Saturday rent debit can post on Monday. Only flag the selected
+// month and always leave an explicit separate-purchase path.
+for (const rentDay of [1, 15, 29]) {
+  const flow = { ...scheduled.months[month].flow, rent: 130000, rentDay };
+  const plan = apply(initial, { type: "schedule", month, flow });
+  for (const d of [1, 2, 3, 4, 12, 13, 14, 15, 16, 17, 18, 26, 27, 28, 29]) {
+    const [row] = read(`Date,Amount\n${month}-${String(d).padStart(2,"0")},-1300`).rows;
+    const post = () => postBatch(plan, month, { rows: [row] });
+    if (Math.abs(d - rentDay) <= 2) assert.throws(post, /Choose/);
+    else assert.doesNotThrow(post);
+  }
+}
 console.log("Guest statements passed calendar, quoting, money, bill matching, transfers and atomicity checks.");

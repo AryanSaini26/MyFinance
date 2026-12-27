@@ -1,5 +1,5 @@
 import { apply, kinds, validMonth } from "./ledger.mjs";
-import { dayOK, monthly, project } from "./cashflow.mjs";
+import { dateAt, dayOK, monthly, project } from "./cashflow.mjs";
 import { pace } from "./plans.mjs";
 
 // Read a single record at a time. Reject ambiguous fields, including multiline
@@ -57,9 +57,15 @@ function candidates(row, bills = []) {
 }
 
 // Rent recurs in the calendar without a bill ID. It already reduces the
-// monthly balance, so accepting an identical debit must be an explicit choice.
+// monthly balance. Allow two days either way for posting delays, without
+// using another month's reserve or treating the amount as proof of identity.
 function plannedRent(row, { flow }) {
-  return flow?.rent === row.amount && monthly(row.day, flow.rentDay);
+  if (flow?.rent !== row.amount) return;
+  const month = row.day.slice(0, 7);
+  for (const offset of [0, 1, -1, 2, -2]) {
+    const day = dateAt(row.day, offset);
+    if (day.startsWith(month) && monthly(day, flow.rentDay)) return day;
+  }
 }
 
 export function compareStatement(text, month, expenses, options = {}) {
@@ -301,7 +307,7 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
         caption.textContent = text + (row.uncertain ? " · Possible transfer" : "") +
           (row.matched ? " · Possible recorded expense" : "") +
           (choices.length ? " · Same amount as a reserved bill" : "") +
-          (rent ? " · Rent is already scheduled. Skip if this is the same payment." : "");
+          (rent ? ` · Rent is already scheduled for ${rent}. Skip the same payment to keep that date.` : "");
         select.name = "decision" + row.line;
         select.required = true;
         select.add(new Option("Choose how to record", ""));

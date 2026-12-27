@@ -200,10 +200,10 @@ def calendar_review(browser, width):
     assert p.inner_text("#available") == "$1,600.00"
     p.click(".statement summary")
     p.locator("#chooseCSV:enabled").wait_for()
-    csv = (f"Date,Description,Amount\n{month}-01,Private landlord,-1300\n"
+    csv = (f"Date,Description,Amount\n{month}-03,Private landlord,-1300\n"
            f"{month}-03,Private cafe,-4.50\n{month}-04,Private payroll,200")
     p.set_input_files("#statementFile", {"name": "calendar.csv", "mimeType": "text/csv", "buffer": csv.encode()})
-    p.get_by_text("Rent is already scheduled", exact=False).wait_for()
+    p.get_by_text("Rent is already scheduled for " + month + "-01", exact=False).wait_for()
     assert "Private" not in p.inner_text(".statement")
     p.select_option("#csvFilter", "picked")
     assert p.is_disabled("#postCSV") and p.locator(".csv-item:visible").count() == 1
@@ -233,6 +233,39 @@ def calendar_review(browser, width):
     p.click("#undoCSV")
     assert p.inner_text("#available") == "$1,600.00"
     assert p.input_value("#cf-rent") and float(p.input_value("#cf-rent")) == 1300
+    p.close()
+
+def full_statement(browser):
+    p, fits = page_for(browser, 320, serve)
+    p.click("#tryPlan")
+    p.click("#plan [data-write]")
+    p.click(".statement summary")
+    p.locator("#chooseCSV:enabled").wait_for()
+    def upload(rows):
+        data = "Date,Description,Amount\n" + "\n".join(rows)
+        p.set_input_files("#statementFile", {"name": "limit.csv", "mimeType": "text/csv", "buffer": data.encode()})
+    expense, credit = f"{month}-02,Private cafe,-1", f"{month}-04,Payroll,1"
+    rows = [expense] * 300 + [credit] * 4700
+    upload(rows)
+    p.select_option("#csvFilter", "excluded")
+    assert "Row 5001" in p.inner_text(".excluded-row")
+    p.select_option("#csvFilter", "picked")
+    assert p.locator(".csv-item:visible").count() == 300
+    p.locator(".csv-item:visible input").first.uncheck()
+    assert p.inner_text("#postCSV") == "Add 299 · $299.00"
+    fits("large-file")
+    p.click("#postCSV")
+    assert p.inner_text("#available") == "$2,601.00"
+    p.click(".statement summary")
+    p.click("#undoCSV")
+    assert p.inner_text("#available") == "$2,900.00"
+    p.click(".statement summary")
+    p.locator("#chooseCSV:enabled").wait_for()
+    upload(rows + [credit])
+    p.get_by_text("Use up to 5,000 statement rows.").wait_for()
+    upload([expense] * 301)
+    p.get_by_text("Use up to 300 expenses", exact=False).wait_for()
+    assert not p.is_visible("#postCSV")
     p.close()
 
 def account(browser,width):
@@ -416,6 +449,7 @@ def delayed_check(browser,status):
 
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+    full_statement(b)
     recovery(b,390)
     recovery(b,1440)
     delayed_check(b,200)

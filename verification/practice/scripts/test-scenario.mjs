@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { may, scenario, snapshot } from "../public/myfinance/scenario.mjs";
-import { example, project } from "../public/myfinance/cashflow.mjs";
+import { example, nextPayday, project } from "../public/myfinance/cashflow.mjs";
 import { apply, blank } from "../public/myfinance/ledger.mjs";
 
 const cases = [];
@@ -17,13 +17,30 @@ const bridged = project("2027-05", sameDay);
 assert.equal(bridged.low.label, "Rent");
 assert.equal(bridged.low.balance, -130000);
 assert.deepEqual(bridged.days[0], { date: "2027-05-01", minimum: -130000, balance: 220000 });
+assert.deepEqual(nextPayday(bridged), {
+  start: "2027-05-01", opening: 0, payday: "2027-05-01", low: bridged.low,
+});
+const later = nextPayday(bridged, "2027-05-02");
+assert.equal(later.payday, null);
+assert.deepEqual(later.low, { label: "Opening cash", date: "2027-05-02", balance: 220000 });
+assert.equal(nextPayday(bridged, "2027-05-31"), null);
+const afterPay = project("2027-05", example, {}, 30, 0, 200000, "2027-05-15");
+assert.ok(afterPay.low.balance < 0);
+const before = nextPayday(afterPay);
+assert.deepEqual([before.payday, before.low.date, before.low.balance, before.low.label],
+  ["2027-05-14", "2027-05-08", 13000, "Weekly spending"]);
+const shifted = nextPayday(project("2027-05", example, {}, 30, 7));
+assert.deepEqual([shifted.payday, shifted.low.date, shifted.low.balance], ["2027-05-21", "2027-05-15", -1500]);
 const noCash = { ...sameDay, rent: 0, pay: 0, transfer: 60000, target: 60000 };
 const nominal = project("2027-05", noCash);
 assert.equal(nominal.balance, -60000);
 assert.equal(nominal.savings, 60000);
 assert.equal(nominal.reached, null);
 assert.equal(nominal.unfunded[0].date, "2027-05-28");
+assert.equal(nextPayday(nominal).payday, null);
+assert.equal(nextPayday(nominal).low.balance, -60000);
 const skip = project("2027-05", noCash, {}, 30, 0, 0, "2027-05-01", { skipIfShort: true });
+assert.equal(nextPayday(skip).low.balance, 0);
 assert.deepEqual([skip.balance, skip.savings, skip.reached, skip.skipped.length], [0, 0, null, 1]);
 const covered = project("2027-05", { ...noCash, opening: 60000 });
 assert.equal(covered.reached, "2027-05-28");
@@ -58,6 +75,12 @@ assert.equal(calendar.days[58].date, "2028-02-28");
 assert.equal(calendar.days[59].entries[0].date, "2028-02-29");
 assert.equal(calendar.days[89].balance, -7);
 assert.deepEqual(calendar.days.map(d => d.balance), project(month, flow, state.months, 90).days.map(d => d.balance));
+assert.equal(nextPayday(project(month, flow, state.months)).payday, null);
+const leap = project(month, flow, state.months, 90);
+assert.equal(nextPayday(leap).low.balance, -129);
+const feb = nextPayday(leap, "2028-02-01");
+assert.deepEqual([feb.opening, feb.payday, feb.low.date, feb.low.balance],
+  [-6, "2028-02-29", "2028-02-29", -130]);
 state.months[month].flow.opening = 100;
 assert.equal(base.opening, 0);
 const changed = compare(base, { cut: true, rent: true, delay: 2, extra: 1, when: "2028-02-01", buffer: 0 });

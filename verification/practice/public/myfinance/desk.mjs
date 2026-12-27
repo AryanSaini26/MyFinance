@@ -697,15 +697,9 @@ export function mountDesk({ ask, expire }) {
             recent +
             '">Open budget</a></div>' +
             monthOverview(state.months[recent], recent, localDay(), money) +
-            '<div class="pay-call"><div><b>Will rent clear before payday?</b><p>Add your pay dates to replace the preview forecast below with your real schedule.</p></div><a class="cta" href="#budget/' +
+            '<div class="pay-call"><div><b>Will rent clear before payday?</b><p>Add your pay dates to forecast your daily balance. <a href="#overview/sample">See example</a></p></div><a class="cta" href="#budget/' +
             recent +
-            '/schedule">Add paydays</a></div><div id="overviewPreview"></div>';
-          forecastView($("overviewPreview"), {
-            state,
-            month,
-            sample: true,
-            compact: true,
-          });
+            '/schedule">Add paydays</a></div>';
         } else
           forecastView($("outlook"), {
             state,
@@ -1337,7 +1331,7 @@ export function mountDesk({ ask, expire }) {
             const stamp = new Date(history.end).toISOString().slice(0, 16).replace("T", " ");
             put("seriesname", `${history.market} · ${history.interval} closes through ${stamp} UTC` +
               (data.fallback ? " · Fallback" : ""));
-            $("movement").style.color = history.change >= 0 ? "#62e7bb" : "#ff8496";
+            $("movement").style.color = history.change >= 0 ? "var(--mf-action)" : "var(--mf-loss)";
             reconcileChart();
             graph(data);
             countVisit(data.delayedUntil ? "delayed" : data.fallback ? "fallback" : "chart");
@@ -1629,7 +1623,7 @@ export function mountDesk({ ask, expire }) {
       root.innerHTML = `<summary>Compare a bank CSV${previous ? " · Receipt and undo" : ""}</summary>
         <p>Your file stays in this tab. Reloading clears guest entries and the last receipt. Use practice amounts for ${month}.</p>
         <div id="csvReceipt" hidden><p></p><div class="exports"><button id="exportReceipt">Save receipt</button><button id="undoCSV">Undo import</button></div></div>
-        <p>Use the eight RBC columns (M/D/YYYY), six Wealthsimple Cash columns or Date and Amount (YYYY-MM-DD, negative spending). Debit and Credit columns also work. Review possible transfers and reserved bills before posting. Credits, pending rows, known transfers and other months are excluded.</p>
+        <p>Use the eight RBC columns (M/D/YYYY), six Wealthsimple Cash columns or Date and Amount (YYYY-MM-DD, negative spending). Debit and Credit columns also work. Review possible transfers, scheduled rent and reserved bills before posting. Credits, pending rows, known transfers and other months are excluded.</p>
         <div class="cf-fields">
           <label>CAD per US$1<input id="csvRate" type="text" inputmode="decimal" placeholder="USD files only"></label>
           <label>Rate date<input id="csvRateDate" type="date"></label>

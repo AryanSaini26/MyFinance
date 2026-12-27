@@ -5,37 +5,37 @@ export const rules = {
     "Trend filter",
     "Hold above the prior 20-day mean. Move to cash below it.",
     20,
-    "#77e9c4",
+    "var(--rule-trend)",
   ],
   range: [
     "Range breakout",
     "Enter above the prior 20-day high. Exit below the prior 10-day low.",
     20,
-    "#b4a1ff",
+    "var(--rule-range)",
   ],
   dip: [
     "Dip recovery",
     "Enter 4% below the prior 14-day mean. Exit at its mean.",
     14,
-    "#ffc87c",
+    "var(--rule-dip)",
   ],
   slow: [
     "Slow trend",
     "Hold above the prior 60-day mean. Move to cash below it.",
     60,
-    "#72c5ff",
+    "var(--rule-slow)",
   ],
   pulse: [
     "Weekly momentum",
     "Hold when the close beats the price seven days earlier.",
     7,
-    "#fe98b6",
+    "var(--rule-pulse)",
   ],
   buffer: [
     "Trend with a buffer",
     "Enter 2% above the prior 30-day mean. Exit 2% below it.",
     30,
-    "#c8f477",
+    "var(--rule-buffer)",
   ],
 };
 function decide(a, i, id, held) {

@@ -1,6 +1,7 @@
 import { count } from "./signals.mjs";
 import {
   project,
+  nextPayday,
   example,
   sampleMonth,
   dateAt,
@@ -172,7 +173,7 @@ export function forecastView(
       <div id="cashReadout" aria-live="polite"></div>
       <div id="cashPlot"></div>
       <div class="day-inspect"><input type="range" id="inspectDay" name="inspectDay" aria-label="Inspect daily closing cash" min="0" step="1"><output id="dailyValue" for="inspectDay"></output></div>
-      <div class="what-if"><div class="seg"><button id="onTime">On time</button><button id="latePay">7 days late</button></div>
+      <div class="what-if"><div class="seg" ${schedule.pay ? "" : "hidden"}><button id="onTime">On time</button><button id="latePay">7 days late</button></div>
       <button id="extraCost" aria-expanded="false">Add a surprise cost</button></div>
       ${schedule.transfer ? '<label>Savings transfers<select id="fundingMode"><option value="planned">As scheduled</option><option value="skip">Skip if short</option></select></label>' : ""}
       <form id="costForm" hidden><label>Extra cost · CAD<input type="number" min="0.01" max="10000000" required step=".01" inputmode="decimal" name="surprise" value="250"></label>
@@ -180,7 +181,8 @@ export function forecastView(
       <p class="flow-note" id="delta"></p>
     </div>
     <div class="flow-side"><div class="line"><h3>Cash movements</h3><span class="eyebrow">CAD</span></div><div id="timeline"></div>
-    <details id="cf-more"><summary>Full calendar</summary><div id="allDays" tabindex="0" role="region" aria-label="Daily forecast"></div></details>
+    <p class="flow-note" id="untilPay" aria-live="polite"></p>
+    <details id="cf-more"><summary aria-describedby="untilPay">Full calendar</summary><div id="allDays" tabindex="0" role="region" aria-label="Daily forecast"></div></details>
     <p class="flow-note">${sample ? "Fictional amounts. Try a late paycheque, then switch back." : "Other months contribute recorded items only. This schedule repeats through the selected horizon."} Payments come before same-day deposits. Changes here are temporary.</p>
     ${compact ? "" : `<a class="cta" href="#budget/${month}${sample ? "" : "/schedule"}">${sample ? "Plan my month" : "Edit cash calendar"}</a>`}
     </div></section>
@@ -256,15 +258,39 @@ export function forecastView(
       ...r.events,
     ];
     read("timeline").innerHTML = items.slice(0, 6).map(row).join("");
-    read("allDays").innerHTML = r.days
+    const now = new Date();
+    const today = new Date(+now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const period = nextPayday(r, !sample && today.startsWith(m) ? today : start);
+    const focusDay = period?.low.date;
+    if (period) {
+      const { opening, start: from, payday, low: beforePay } = period;
+      const when = payday ? `Before the ${day(payday)} paycheque` : `No pay through ${day(r.days.at(-1).date)}`;
+      const detail = from === start ? `${short(opening - beforePay.balance)} out` : `${day(from)} opening ${short(opening)}`;
+      const reason = beforePay.label === "Opening cash" ? "at opening" : `after ${beforePay.label.toLowerCase()}`;
+      read("untilPay").innerHTML =
+        `${when} · ${detail}<br><strong class="${beforePay.balance < 0 ? "loss" : ""}">${short(beforePay.balance)} low</strong> ${reason} on ${day(focusDay)}.`;
+    } else {
+      read("untilPay").textContent = "Choose a longer forecast to include today.";
+    }
+    const calendar = read("cf-more"), days = read("allDays");
+    calendar.querySelector("summary").textContent = focusDay ? "Full calendar · view " + day(focusDay) : "Full calendar";
+    days.innerHTML = r.days
       .map((d) => {
         const labels = r.events
           .filter((e) => e.date === d.date)
           .map((e) => e.label + " " + short(e.amount))
           .join(" · ");
-        return `<div class="cash-row"><span>${day(d.date)}</span><b>${labels || "No movement"}</b><strong>${cents(d.balance)}</strong></div>`;
+        const minimum = d.minimum < d.balance ? " · Low " + short(d.minimum) : "";
+        return `<div class="cash-row"${d.date === focusDay ? " data-selected" : ""}><span>${day(d.date)}</span><b>${labels || "No movement"}${minimum}</b><strong>${cents(d.balance)}</strong></div>`;
       })
       .join("");
+    const revealDay = () => {
+      const row = days.querySelector("[data-selected]");
+      if (calendar.open && row)
+        days.scrollTop += row.getBoundingClientRect().top - days.getBoundingClientRect().top;
+    };
+    calendar.ontoggle = revealDay;
+    revealDay();
     const summary = [
       ["Income", r.income],
       ["Outflows", r.out],

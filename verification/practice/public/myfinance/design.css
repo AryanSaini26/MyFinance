@@ -1,5 +1,3 @@
-@import "./tokens.css";
-
 /* ── Root typography & browser surface polish ───────────────────────────────── */
 html {
   background: var(--mf-canvas);
@@ -53,6 +51,10 @@ body.mf {
   width: min(1220px, 100% - 2 * var(--edge));
   padding-top: 8px;
   margin-inline: auto;
+}
+
+.mf #desk {
+  --loss: var(--mf-loss);
 }
 
 .mf #main > #desk:not([hidden]) {
@@ -412,6 +414,11 @@ body.mf {
   font-size: 13px;
   font-weight: 480;
   color: var(--mf-tertiary);
+}
+
+.mf #incident,
+.mf .scenario .thin {
+  color: var(--mf-warn);
 }
 
 .mf .syncbox {
@@ -779,7 +786,8 @@ body.mf {
 }
 
 .mf :is(input:not([type="checkbox"], [type="range"]), select, textarea)::placeholder {
-  color: var(--mf-disabled);
+  color: var(--mf-tertiary);
+  opacity: 1;
 }
 
 .mf :is(input:not([type="checkbox"], [type="range"]), select, textarea):focus {
@@ -1088,6 +1096,11 @@ body.mf {
   border-radius: var(--mf-panel-radius);
 }
 
+.mf #desk .pay-call p a {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
 .mf #desk .bar:has(#month) {
   justify-content: flex-start;
   gap: 10px;
@@ -1098,9 +1111,13 @@ body.mf {
   max-width: calc(50% - 5px);
 }
 
+.mf .ledger-head,
+.mf #desk .row:has([data-adjust]) {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(8rem, 0.85fr) 156px;
+}
+
 .mf .ledger-head {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.85fr) 156px;
   gap: 12px;
   padding: 10px 16px;
   font-size: 11.5px;
@@ -1149,8 +1166,10 @@ body.mf {
   text-decoration: none;
 }
 
-.mf #desk .row:has([data-adjust]) {
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.85fr) 156px;
+@media (min-width: 761px) {
+  .mf #desk .row:has([data-pay]) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(8rem, 1fr) max-content;
+  }
 }
 
 .mf #desk .row:has([data-adjust]) > span:nth-of-type(2) {
@@ -1933,9 +1952,6 @@ body.mf {
   .mf #replaybody dl > div:nth-child(n + 3) {
     border-top: 1px solid var(--mf-line);
   }
-  .mf .ledger-head {
-    display: none;
-  }
   .mf .assets {
     gap: 6px;
   }
@@ -1965,6 +1981,33 @@ body.mf {
   }
   .mf footer a {
     min-height: 40px;
+  }
+}
+
+@media (max-width: 760px) {
+  .mf .ledger-head {
+    display: none;
+  }
+  .mf #desk .row:has([data-adjust]) {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 4px 8px;
+  }
+  .mf #desk .row:has([data-adjust]) > span:first-of-type {
+    grid-column: 1 / -1;
+    text-align: left;
+    font-size: 13px;
+    color: var(--mf-muted);
+  }
+  .mf #desk .row:has([data-adjust]) > span:nth-of-type(2) {
+    grid-area: 1 / 2;
+  }
+  .mf #desk .row:has([data-adjust]) > .line {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 5px;
+  }
+  .mf #desk .row:has([data-adjust]) > .line button {
+    min-height: 44px;
   }
 }
 
@@ -2044,4 +2087,48 @@ body.mf {
   display: grid;
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* Statement decisions stay visible even when the user narrows the list. */
+.mf #desk #csvFilter {
+  width: min(100%, 19rem);
+  margin: 0 0 12px;
+}
+.mf #desk .csv-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 10rem);
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--mf-line);
+  padding: 8px 2px;
+}
+.mf #desk .csv-item > label {
+  border-top: 0;
+  min-width: 0;
+  color: var(--mf-text);
+  font-variant-numeric: tabular-nums;
+}
+.mf #desk .csv-item select {
+  min-width: 0;
+  width: 100%;
+}
+.mf #desk .csv-item:has(> select[hidden]) > label {
+  grid-column: 1 / -1;
+}
+.mf #desk .statement-rows {
+  container-type: inline-size;
+  padding: 3px;
+}
+.mf #desk .statement-rows [hidden],
+.mf #desk #csvFilter[hidden] {
+  display: none;
+}
+.mf #desk .excluded-row {
+  white-space: pre-line;
+}
+@container (max-width: 32rem) {
+  .mf #desk .csv-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
 }

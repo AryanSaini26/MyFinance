@@ -17,7 +17,7 @@
   /* Four-tier typography ramp */
   --mf-text: #f2f5f8;
   --mf-muted: #98a6b4;
-  --mf-tertiary: #6d7b8a;
+  --mf-tertiary: #8d9cac;
   --mf-disabled: #495563;
 
   /* State-only semantic palette */
@@ -38,9 +38,15 @@
   /* Chart tokens */
   --chart-grid: rgba(255, 255, 255, 0.055);
   --chart-zero: rgba(255, 255, 255, 0.2);
-  --chart-axis: #7a8999;
+  --chart-axis: var(--mf-tertiary);
   --chart-band: rgba(96, 165, 250, 0.16);
   --chart-band-stroke: #60a5fa;
+  --rule-trend: #77e9c4;
+  --rule-range: #b4a1ff;
+  --rule-dip: #ffc87c;
+  --rule-slow: #72c5ff;
+  --rule-pulse: #fe98b6;
+  --rule-buffer: #c8f477;
 
   /* Shadows — dark mode relies on crisp hairlines + subtle popover depth */
   --mf-shadow-card: 0 0 0 1px var(--mf-line);
@@ -92,18 +98,18 @@ html[data-theme="light"] {
 
   --mf-text: #0f172a;
   --mf-muted: #475569;
-  --mf-tertiary: #64748b;
+  --mf-tertiary: #5b6b80;
   --mf-disabled: #94a3b8;
 
-  --mf-action: #059669;
-  --mf-action-hover: #047857;
+  --mf-action: #047857;
+  --mf-action-hover: #065f46;
   --mf-action-ink: #ffffff;
   --mf-select: color-mix(in oklab, #059669 10%, #ffffff);
   --mf-select-border: color-mix(in oklab, #059669 32%, transparent);
   --mf-focus: #2563eb;
   --mf-warn: #b45309;
   --mf-warn-soft: color-mix(in oklab, #f59e0b 12%, #ffffff);
-  --mf-loss: #dc2626;
+  --mf-loss: #b91c1c;
   --mf-loss-soft: color-mix(in oklab, #dc2626 9%, #ffffff);
   --mf-compare: #7c3aed;
   --mf-blue: #2563eb;
@@ -111,9 +117,14 @@ html[data-theme="light"] {
 
   --chart-grid: rgba(15, 23, 42, 0.065);
   --chart-zero: rgba(15, 23, 42, 0.24);
-  --chart-axis: #64748b;
   --chart-band: rgba(37, 99, 235, 0.12);
   --chart-band-stroke: #2563eb;
+  --rule-trend: var(--mf-action);
+  --rule-range: var(--mf-compare);
+  --rule-dip: var(--mf-warn);
+  --rule-slow: var(--mf-blue);
+  --rule-pulse: #be185d;
+  --rule-buffer: #456d0d;
 
   --mf-shadow-card: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -2px rgba(15, 23, 42, 0.03);
   --mf-shadow-popover: 0 16px 40px -8px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.08);

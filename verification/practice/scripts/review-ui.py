@@ -1,6 +1,6 @@
 """Local Chromium regression tests for the budget, trade review and interrupted writes."""
 from pathlib import Path
-import copy
+import copy, json
 from datetime import date
 exec(Path("scripts/account-ui.py").read_text().split("with sync_playwright()")[0])
 
@@ -187,6 +187,52 @@ def match_rent(browser, width):
     assert p.is_enabled("#postCSV")
     p.click("#cancelCSV")
     fits("held-transfer")
+    p.close()
+
+def calendar_review(browser, width):
+    p, fits = page_for(browser, width, serve)
+    p.click("#tryPlan")
+    p.click("#plan [data-write]")
+    p.click("#editFlow summary")
+    p.fill("#cf-rent", "1300")
+    p.fill("#cf-rentDay", "1")
+    p.click("#flowForm [data-write]")
+    assert p.inner_text("#available") == "$1,600.00"
+    p.click(".statement summary")
+    p.locator("#chooseCSV:enabled").wait_for()
+    csv = (f"Date,Description,Amount\n{month}-01,Private landlord,-1300\n"
+           f"{month}-03,Private cafe,-4.50\n{month}-04,Private payroll,200")
+    p.set_input_files("#statementFile", {"name": "calendar.csv", "mimeType": "text/csv", "buffer": csv.encode()})
+    p.get_by_text("Rent is already scheduled", exact=False).wait_for()
+    assert "Private" not in p.inner_text(".statement")
+    p.select_option("#csvFilter", "picked")
+    assert p.is_disabled("#postCSV") and p.locator(".csv-item:visible").count() == 1
+    p.get_by_label("Category for row 3").select_option(label="Dining")
+    p.select_option("#csvFilter", "excluded")
+    assert "Row 4 · credit or zero" in p.inner_text(".excluded-row")
+    assert p.is_disabled("#postCSV")
+    p.select_option("#csvFilter", "review")
+    p.locator(".review-choice select").scroll_into_view_if_needed()
+    fits("calendar-review")
+    p.select_option(".review-choice select", "skip")
+    assert p.inner_text("#postCSV") == "Add 1 · $4.50"
+    assert "C$1,595.50" in p.inner_text("#csvImpact")
+    p.select_option("#csvFilter", "skip")
+    assert p.locator(".csv-item:visible").count() == 1
+    p.select_option("#csvFilter", "picked")
+    assert p.get_by_label("Category for row 3").input_value() == "3"
+    p.click("#postCSV")
+    assert p.inner_text("#available") == "$1,595.50"
+    p.click(".statement summary")
+    with p.expect_download() as proof:
+        p.click("#exportReceipt")
+    receipt = json.loads(proof.value.path().read_text())
+    assert "Private" not in str(receipt)
+    assert receipt["ignored"] == [{"line": 2, "reason": "scheduled rent"}]
+    assert receipt["rows"][0]["kind"] == 3
+    p.click("#undoCSV")
+    assert p.inner_text("#available") == "$1,600.00"
+    assert p.input_value("#cf-rent") and float(p.input_value("#cf-rent")) == 1300
     p.close()
 
 def account(browser,width):
@@ -378,6 +424,7 @@ with sync_playwright() as pw:
     for width in (390,1440,320,768,1024):
         guest(b,width)
         match_rent(b,width)
+        calendar_review(b,width)
         account(b,width)
         print("Budget, CSV, conflict, lost response and history passed at",width,flush=True)
     b.close()

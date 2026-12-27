@@ -59,6 +59,12 @@ function setup(el) {
   if (!el.hasAttribute("tabindex")) el.tabIndex = 0;
   const bar = doc.createElement("div");
   bar.className = "range-measure";
+  // The standalone terminal has no workspace stylesheet. Keep its inline
+  // readout usable without placing an unstyled overlay on the story chart.
+  const workspace = el.closest(".mf");
+  if (!workspace)
+    bar.style.cssText =
+      "display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 0;min-width:0;font:12px/1.45 system-ui;font-variant-numeric:tabular-nums";
   const button = (label) => {
     const b = doc.createElement("button");
     b.type = "button";
@@ -73,10 +79,12 @@ function setup(el) {
     "flex:1 1 170px;white-space:normal;overflow-wrap:anywhere";
   out.setAttribute("role", "status");
   bar.append(out);
-  const canHud = !el.matches("svg");
+  const canHud = workspace && !el.matches("svg");
   const hud = canHud ? doc.createElement("div") : null;
   if (hud) {
     hud.className = "range-hud";
+    hud.style.cssText =
+      "width:max-content;flex-wrap:wrap;justify-content:center;row-gap:0";
     hud.setAttribute("aria-hidden", "true");
     hud.hidden = true;
   }
@@ -196,11 +204,14 @@ function setup(el) {
       if (!hud.isConnected) el.append(hud);
       const midPct = Math.max(18, Math.min(82, (((x + end) / 2) / vbW) * 100));
       const toneClass = change >= 0 ? "hud-gain" : "hud-loss";
+      // Use the same fraction of the plot and pill widths. This positions
+      // the pill within the available space even after resizing.
       hud.style.left = midPct + "%";
+      hud.style.transform = "translateX(-" + midPct + "%)";
+      // Strategy chart spans are positioned absolutely as axis labels.
       hud.innerHTML =
-        `<span class="${toneClass}">${deltaText}</span>` +
-        `<span class="hud-sep">·</span><span>${elapsed}</span>` +
-        `<span class="hud-sep">·</span><span>DD ${ddText}</span>`;
+        `<bdi class="${toneClass}">${deltaText}</bdi>` +
+        `<bdi>${elapsed} <bdi class="hud-sep">·</bdi> DD ${ddText}</bdi>`;
       hud.hidden = false;
     }
     out.textContent = [

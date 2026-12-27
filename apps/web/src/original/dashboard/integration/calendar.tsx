@@ -9,6 +9,12 @@ import {
   type Timeline,
 } from "@/lib/timeline";
 import { attempt, Grid, Metrics, Plot, download, fmt } from "./instruments";
+const statementDay = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
 type Event = Timeline["events"][number];
 export default function Calendar({
   v,
@@ -52,6 +58,7 @@ export default function Calendar({
     });
   };
   const [matches, suggest] = useState<ReturnType<typeof recurring>>([]);
+  const [ignored, setIgnored] = useState<string[]>([]);
   const [feedback, message] = useState("");
   const review = async () => {
     try {
@@ -69,6 +76,7 @@ export default function Calendar({
               x.every === y.every,
           ),
       );
+      setIgnored([]);
       suggest(items);
       message(
         items.length +
@@ -158,39 +166,92 @@ export default function Calendar({
         <details>
           <summary>Review recurring payments</summary>
           <p>
-            {localRows ? "Local statement. " : "Connected accounts. "}Looks for
-            three matching posted debits in the most recent 100 entries. Review
-            the next date and choose the right scenario account before adding.
+            {localRows ? "Local statement. " : "Connected accounts. "}We look
+            for three similar charges from one merchant on the same account in
+            your last 100 entries. Review the account and date before adding a
+            draft.
           </p>
           <button onClick={review}>Find recurring bills</button>
-          <p>{feedback}</p>
+          <p role="status">{feedback}</p>
           {matches.map((x) => (
-            <div key={x.id} className="mx-row">
-              <span>
-                {x.name} · {fmt(x.amount)} {x.every} · last posted {x.last}
-              </span>
-              <button
-                onClick={() => {
-                  change({
-                    name: x.name,
-                    from: 0,
-                    to: null,
-                    date: x.date,
-                    every: x.every,
-                    amount: x.amount,
-                    delay: 0,
-                  });
-                  edit(null);
-                  suggest(matches.filter((y) => y.id !== x.id));
-                  message("Review the draft in Schedule below.");
+            <div
+              key={x.id}
+              className="mx-panel mx-row"
+              style={{ marginBlock: 12 }}
+            >
+              <div
+                style={{
+                  flex: "1 1 16rem",
+                  minWidth: 0,
+                  overflowWrap: "anywhere",
                 }}
               >
-                Review draft
-              </button>
+                <b>
+                  {x.name} · {fmt(-Number(x.amount))}
+                </b>
+                {ignored.includes(x.id) ? (
+                  <p>Ignored for this review</p>
+                ) : (
+                  <>
+                    <p>
+                      {x.every} · estimated{" "}
+                      {statementDay.format(Date.parse(x.date))}
+                    </p>
+                    {x.high > x.low && (
+                      <p>
+                        Variable bill · {fmt(x.low)} to {fmt(x.high)}. The draft
+                        uses the latest amount.
+                      </p>
+                    )}
+                    <details>
+                      <summary>Why this bill?</summary>
+                      <p>
+                        Three regular payments. The largest is within 20% of the
+                        smallest.
+                      </p>
+                      <ul>
+                        {x.evidence.map((row) => (
+                          <li key={row.date}>
+                            {statementDay.format(Date.parse(row.date))} ·{" "}
+                            {fmt(-Number(row.amount))}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </>
+                )}
+              </div>
+              {!ignored.includes(x.id) && (
+                <button
+                  onClick={() => {
+                    change({
+                      name: x.name,
+                      from: 0,
+                      to: null,
+                      date: x.date,
+                      every: x.every,
+                      amount: x.amount,
+                      delay: 0,
+                    });
+                    edit(null);
+                    suggest(matches.filter((y) => y.id !== x.id));
+                    message("Review the draft in Schedule below.");
+                  }}
+                >
+                  Review draft
+                </button>
+              )}
               <button
-                onClick={() => suggest(matches.filter((y) => y.id !== x.id))}
+                type="button"
+                onClick={() =>
+                  setIgnored((ids) =>
+                    ids.includes(x.id)
+                      ? ids.filter((id) => id !== x.id)
+                      : [...ids, x.id],
+                  )
+                }
               >
-                Ignore
+                {ignored.includes(x.id) ? "Undo ignore" : "Ignore"}
               </button>
             </div>
           ))}

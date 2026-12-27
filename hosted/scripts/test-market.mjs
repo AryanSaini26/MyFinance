@@ -193,6 +193,38 @@ assert.equal(
   ).length,
   0,
 );
+const early = bills.map((bill, i) => ({
+  ...bill,
+  date: ["2026-01-15", "2026-02-15", "2026-03-14"][i],
+}));
+const [suggestion] = recurring(early, "2026-03-15");
+assert.equal(suggestion.date, "2026-04-15");
+assert.deepEqual(
+  suggestion.evidence,
+  early.map(({ date, amount }) => ({ date, amount })),
+);
+const fixed = bills.map((x) => ({ ...x, amount: "-80" }));
+const other = bills.map((x) => ({
+  ...x,
+  date: x.date.slice(0, 8) + "06",
+  id: x.id + "b",
+  amount: "-88",
+}));
+assert.deepEqual(
+  recurring([...fixed, ...other], "2026-03-07")
+    .map((x) => x.date)
+    .sort(),
+  ["2026-04-01", "2026-04-06"],
+);
+const variable = [...fixed.slice(0, 2), { ...fixed[2], amount: "-96.00" }];
+assert.equal(recurring(variable, "2026-03-07").length, 1);
+assert.equal(
+  recurring(
+    [...variable.slice(0, 2), { ...variable[2], amount: "-96.01" }],
+    "2026-03-07",
+  ).length,
+  0,
+);
 const credential = {
   APCA_API_KEY_ID: "fixture-key",
   APCA_API_SECRET_KEY: "fixture-secret",

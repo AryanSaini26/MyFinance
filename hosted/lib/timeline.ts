@@ -199,7 +199,10 @@ export function timeline(input: Timeline, depositLag = 0) {
       // Opening balances already include deposits before the window.
       // Transfers have their own settlement lag and must never move here.
       const lag = e.to === null && cents(e.amount) > 0n ? depositLag : 0;
-      if (i >= lag && occurs(lag ? iso(now - lag * dayMS) : day, e.date, e.every))
+      if (
+        i >= lag &&
+        occurs(lag ? iso(now - lag * dayMS) : day, e.date, e.every)
+      )
         ops.push({
           name: e.name,
           index: e.from,
@@ -287,34 +290,36 @@ type Posted = {
   pending: boolean;
   category_id: string;
 };
-// Conservative suggestions only. Keep different accounts separate and require three consistent charges.
+// A suggestion needs three posted debits. Keep the supporting dates and amounts
+// so a reviewer can distinguish a subscription from coincidental spending.
 export function recurring(rows: Posted[], start: string) {
   if (!date.safeParse(start).success) return [];
-  const groups = new Map<string, Posted[]>();
+  const merchants = new Map<string, Posted[]>();
   for (const x of rows) {
     if (
       x.pending ||
       x.category_id === "transfer" ||
       !date.safeParse(x.date).success ||
       !money.safeParse(x.amount).success ||
-      Number(x.amount) >= 0
+      cents(x.amount) >= 0n
     )
       continue;
     const normalized = x.description.trim().toLowerCase().replace(/\s+/g, " ");
+    if (!normalized) continue;
     const key = JSON.stringify([x.account_id, normalized]);
-    groups.set(key, [...(groups.get(key) ?? []), x]);
+    const group = merchants.get(key) ?? [];
+    group.push(x);
+    merchants.set(key, group);
   }
-  return Array.from(groups.values()).flatMap((group) => {
-    const recent = group
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .slice(0, 3);
-    if (recent.length !== 3) return [];
-    const [a, b, c] = recent;
-    const magnitudes = recent.map((x) => -Number(x.amount));
-    const low = Math.min(...magnitudes),
-      high = Math.max(...magnitudes);
-    if (high > low * 1.2 + 1e-8) return [];
 
+  function candidate(group: Posted[]) {
+    if (group.length < 3) return [];
+    const recent = group.slice(0, 3);
+    const [a, b, c] = recent;
+    const amounts = recent.map((x) => -cents(x.amount));
+    const low = amounts.reduce((m, n) => (n < m ? n : m));
+    const high = amounts.reduce((m, n) => (n > m ? n : m));
+    if (high * 5n > low * 6n) return [];
     const intervals = [
       stamp(a.date) - stamp(b.date),
       stamp(b.date) - stamp(c.date),
@@ -327,27 +332,51 @@ export function recurring(rows: Posted[], start: string) {
           ? "Monthly"
           : null;
     if (!every || stamp(start) - stamp(a.date) > dayMS * 65) return [];
-    // Keep the original monthly anchor to avoid permanent February drift.
+
+    // Retain the month-end anchor across February. An early posting has
+    // already satisfied this cycle, even if the nominal date is still ahead.
     const anchor =
       every === "Monthly"
         ? recent
             .map((x) => x.date)
             .sort((x, y) => Number(y.slice(8)) - Number(x.slice(8)))[0]
         : a.date;
-    let next = Math.max(stamp(start), stamp(a.date) + dayMS);
-    while (!occurs(iso(next), anchor, every)) next += dayMS;
+    const interval = every === "Monthly" ? 27 : every === "Weekly" ? 7 : 14;
+    let next = Math.max(stamp(start), stamp(a.date) + interval * dayMS);
+    const lastDate = stamp("9999-12-31");
+    while (next <= lastDate && !occurs(iso(next), anchor, every)) next += dayMS;
+    if (next > lastDate) return [];
     return [
       {
-        low,
-        high,
+        low: Number(low) / 100,
+        high: Number(high) / 100,
         id: a.id,
         name: a.description.slice(0, 60),
         amount: a.amount,
         date: iso(next),
         last: a.date,
         every: every as Timeline["events"][number]["every"],
+        evidence: recent
+          .reverse()
+          .map(({ date, amount }) => ({ date, amount })),
       },
     ];
+  }
+
+  return Array.from(merchants.values()).flatMap((group) => {
+    group.sort((a, b) => b.date.localeCompare(a.date));
+    // Distinct fixed subscriptions can interleave at a single merchant.
+    // Never reuse their evidence in a third, variable suggestion.
+    const prices = new Map<bigint, Posted[]>();
+    for (const row of group) {
+      const price = cents(row.amount);
+      const series = prices.get(price) ?? [];
+      series.push(row);
+      prices.set(price, series);
+    }
+    const fixed = Array.from(prices.values()).flatMap(candidate);
+    if (fixed.length > 1) return fixed;
+    return candidate(group);
   });
 }
 

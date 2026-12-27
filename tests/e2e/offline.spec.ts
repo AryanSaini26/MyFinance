@@ -158,6 +158,16 @@ test("links spending to a draft, reviews recurring charges and restores a saved 
   await page.getByText("Review recurring payments", { exact: true }).click();
   await button("Find recurring bills").click();
   await expect(button("Review draft")).toHaveCount(2);
+  const reasons = page.getByText("Why this bill?", { exact: true });
+  await expect(reasons).toHaveCount(2);
+  await reasons.first().click();
+  await expect(reasons.first().locator("..").getByRole("listitem")).toHaveCount(
+    3,
+  );
+  await button("Ignore").first().click();
+  await expect(button("Review draft")).toHaveCount(1);
+  await button("Undo ignore").click();
+  await expect(button("Review draft")).toHaveCount(2);
   await button("Review draft").first().click();
   await expect(page.getByLabel("Description", { exact: true })).not.toHaveValue(
     "",

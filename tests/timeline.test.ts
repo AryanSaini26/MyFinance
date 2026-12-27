@@ -153,3 +153,64 @@ it("orders competing goals without double-counting cash and preserves duplicate 
     }).success,
   ).toBe(false);
 });
+
+function debits(dates: string[], amounts = ["-80"]) {
+  return dates.map((date, i) => ({
+    id: date,
+    date,
+    account_id: "checking",
+    description: "Phone",
+    pending: false,
+    amount: amounts[i] ?? amounts[0],
+    category_id: "utilities",
+  }));
+}
+
+it("skips an already posted month and preserves the monthly anchor through February", () => {
+  for (const [dates, start, next] of [
+    [["2027-01-15", "2027-02-15", "2027-03-14"], "2027-03-15", "2027-04-15"],
+    [["2027-01-31", "2027-02-28", "2027-03-28"], "2027-03-29", "2027-04-30"],
+    [["2027-11-30", "2027-12-31", "2028-01-31"], "2028-02-01", "2028-02-29"],
+  ] as const) {
+    expect(recurring(debits([...dates]), start)).toMatchObject([
+      { every: "Monthly", date: next },
+    ]);
+  }
+});
+
+it("keeps weekly and biweekly charges on their exact intervals", () => {
+  const next = (dates: string[]) => recurring(debits(dates), "2027-02-16");
+  expect(next(["2027-02-01", "2027-02-08", "2027-02-15"])).toMatchObject([
+    { every: "Weekly", date: "2027-02-22" },
+  ]);
+  expect(next(["2027-01-18", "2027-02-01", "2027-02-15"])).toMatchObject([
+    { every: "Biweekly", date: "2027-03-01" },
+  ]);
+});
+
+it("bounds variable debits at 20%, preserves evidence order and separates subscriptions", () => {
+  const dates = ["2027-01-15", "2027-02-15", "2027-03-15"];
+  const start = "2027-03-16";
+  const bills = debits(dates, ["-80", "-88", "-96"]);
+  const rows = [bills[1], bills[2], bills[0]];
+  const original = structuredClone(rows);
+  expect(recurring(rows, start)).toMatchObject([
+    {
+      amount: "-96",
+      low: 80,
+      high: 96,
+      evidence: bills.map(({ date, amount }) => ({ date, amount })),
+    },
+  ]);
+  expect(rows).toEqual(original);
+  expect(recurring(debits(dates, ["-80", "-88", "-96.01"]), start)).toEqual([]);
+  const other = debits(["2027-01-10", "2027-02-10", "2027-03-10"], ["-88"]);
+  expect(
+    recurring([...debits(dates), ...other], start)
+      .map((x) => [x.date, x.amount])
+      .sort(),
+  ).toEqual([
+    ["2027-04-10", "-88"],
+    ["2027-04-15", "-80"],
+  ]);
+});

@@ -21,8 +21,16 @@ def check(browser, w, h, theme):
     p.goto(base+"/myfinance/#overview")
     p.wait_for_selector("#traceDay")
     p.evaluate("document.fonts.ready")
-    assert p.evaluate("""() => document.querySelector("#traceDay").getBoundingClientRect().bottom <=
-        (innerWidth <= 880 ? document.querySelector("header nav").getBoundingClientRect().top : innerHeight)"""), w
+    def check_fold():
+        bottom, edge = p.evaluate("""() => [document.querySelector("#traceDay").getBoundingClientRect().bottom,
+            innerWidth <= 880 ? document.querySelector("header nav").getBoundingClientRect().top : innerHeight]""")
+        assert bottom <= edge, (w,bottom,edge)
+    check_fold()
+    if w == 320:
+        fallback = p.add_style_tag(content="* {font-family: 'DejaVu Sans', sans-serif !important}")
+        check_fold()
+        fit()
+        fallback.evaluate("el=>el.remove()")
     fit()
     if w == 320:
         click("#compactView")

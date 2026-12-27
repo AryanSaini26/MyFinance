@@ -1644,3 +1644,9 @@ body.mf {
 @media(max-width:685px) and (min-height:761px) and (max-height:830px){
  .mf #desk #cashPlot{--plot:clamp(112px,calc(100svh - 692px),138px)}
 }
+/* Leave room for the wider system font while the web font is unavailable. */
+@container forecast (max-width:300px){
+ .mf #desk .flow-top .seg button{padding-inline:2px;min-width:32px}
+ .mf #desk .day-inspect:not(:has([data-swing])){gap:4px;padding-inline:5px}
+ .mf #desk .day-inspect #dailyValue{font-size:12px}
+}

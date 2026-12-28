@@ -149,7 +149,7 @@ export function forecastView(
       <div id="calendarView" hidden></div>
     </div>
     <div class="flow-side"><div class="line"><h2 id="timelineTitle">Cash movements</h2>${trial ? '<a href="#activity/sample">View all</a>' : '<span class="currency">CAD</span>'}</div><div id="timeline"></div>
-    ${trial ? `<a class="link-bill" href="#activity/bills">${trial.bill === "linked" ? "Bill settled · View receipt" : trial.bill === "partial" ? "C$30 due · View receipt" : trial.bill ? "C$80 due · Review bill" : "Compare a recurring bill"} →</a>` : ""}
+    ${trial ? `<a class="link-bill" href="#activity/bills">${trial.bill==="history" ? "C$"+trial.remaining/100+" due · Two payments" : trial.bill === "linked" ? "Bill settled · View receipt" : trial.bill === "partial" ? "C$30 due · View receipt" : trial.bill ? "C$80 due · Review bill" : "Compare a recurring bill"} →</a>` : ""}
     <p class="flow-note" id="untilPay" aria-live="polite"></p>
     <details id="cf-more"><summary aria-describedby="untilPay">Full calendar</summary><div id="allDays" tabindex="0" role="region" aria-label="Daily forecast"></div></details>
     </div></section>

@@ -262,3 +262,38 @@ it("scopes changed evidence, keeps an earlier label as history and rejects a sta
   expect(stale.status).toBe(409);
   expect((await stale.json()).error.code).toBe("LEDGER_CHANGED");
 });
+
+it("binds bill edits to the signed-in owner and validates the worker receipt", async () => {
+  const data = {
+    accountId,
+    currency: "CAD",
+    action: "open",
+    operation: randomUUID(),
+    occurrence: randomUUID(),
+    expected: 0,
+    cents: 8000,
+    due_on: "2027-05-14",
+  };
+  const bill = (value: unknown, cookie?: string) =>
+    submit(value, cookie, "bills");
+  expect((await bill(data, otherCookie)).status).toBe(404);
+  expect((await bill({ ...data, user_id: other })).status).toBe(400);
+  expect((await bill({ ...data, cents: 0.001 })).status).toBe(400);
+  expect((await bill(data, "")).status).toBe(401);
+  expect(worker).not.toHaveBeenCalled();
+  const saved = { revision: 1, due: 8000, unpaid: 8000 };
+  worker.mockResolvedValueOnce(Response.json(saved));
+  expect(await (await bill(data)).json()).toEqual(saved);
+  expect(worker.mock.calls[0][0]).toBe("http://worker.test/bills");
+  expect(JSON.parse(String(worker.mock.calls[0][1]?.body))).toMatchObject({
+    user_id: owner,
+    account_id: accountId,
+  });
+  worker.mockResolvedValueOnce(Response.json({ ...saved, unpaid: 8001 }));
+  expect((await bill(data)).status).toBe(503);
+  worker.mockResolvedValueOnce(new Response(null, { status: 409 }));
+  expect((await bill(data)).status).toBe(409);
+  expect(
+    await (await bill({ action: "inbox", currency: "CAD", accountId })).json(),
+  ).toMatchObject({ invoices: [] });
+});

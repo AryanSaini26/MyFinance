@@ -150,3 +150,27 @@
 }
 .mf #desk .br-options button:hover{border-color:var(--accent)}
 .br-options:has([data-bill=partial]) span:first-child i{flex:none}
+.br-inside #twoPayments{display:block;width:100%;border-top:1px solid var(--line);margin-top:10px;color:var(--accent);min-height:46px}
+.pay-record{border:1px solid var(--line);border-radius:16px;padding:clamp(14px,2vw,24px);background:var(--panel);font-size:15px;font-variant-numeric:tabular-nums}
+.ph-header,.ph-meta,.ph-payment,.ph-bottom{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.ph-amount{color:var(--sub);margin:6px 0 12px}
+.ph-amount strong{font-size:34px;letter-spacing:-.04em;color:var(--text);font-weight:600}
+.ph-track{height:8px;background:var(--mf-select);border-radius:5px;overflow:hidden}
+.ph-track i{display:block;height:100%;background:var(--accent)}
+.pay-record small,.ph-meta,.pay-record p,.pay-record ol{display:block;color:var(--sub);font-size:14px;line-height:1.55}
+.pay-record .ph-meta{display:flex;padding-top:6px}
+.ph-payment{border-top:1px solid var(--line);padding:12px 0}
+.mf #desk .pay-record button,.ph-bottom a{font-size:14px;min-height:44px;color:var(--accent);padding:10px 0}
+.mf #desk .ph-payment button{background:var(--mf-select);padding:10px 14px;border-radius:9px}
+.pay-record ol{padding-left:24px;margin:4px 0 14px}
+.pay-record .ph-low{border-block:1px solid var(--line);padding:14px 0;color:var(--text)}
+#billLink{scroll-margin-top:96px}
+.mf #desk .ph-header button,.mf #desk .ph-bottom button{padding:10px 8px;border-color:transparent;background:transparent}
+.mf #desk .ph-header button{margin-right:-8px}
+.mf #desk .ph-bottom button{margin-left:-8px}
+.pay-record .ph-payment small,.pay-record>small{font-size:13px;font-weight:450;letter-spacing:normal}
+.mf #desk .pay-record button{scroll-margin-block:94px}
+.ph-payment>div:first-child{flex:1;min-width:90px}
+.ph-payment>div:last-child{text-align:right}
+.ph-payment>div:last-child small{margin-top:4px}
+@media(max-width:370px){.mf #desk .ph-payment button{padding-inline:8px}.ph-payment>div:last-child{max-width:101px}.ph-payment>div:last-child small{font-size:12px}}

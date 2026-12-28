@@ -1,5 +1,6 @@
 import { example, project, sampleMonth as month } from "./cashflow.mjs";
 import { compareStatement, postBatch, reviewedDecision, undoBatch } from "./statement.mjs";
+import { paymentHistory } from "./payment-history.mjs";
 import { decision } from "./settlement.mjs";
 
 // Exercise the same CSV detector, pay, amend, receipt and reversal as a local
@@ -34,13 +35,22 @@ export function billTimelines(trial) {
     const result = forecast(state);
     return {state,batch,result,delta:result.out-original.out};
   };
-  return {original,base,charge,partial:trial.smaller ? offer("partial") : null,linked:offer(months[month].bills[0].id,"Confirmed payee"),
+  return {original,base,forecast,charge,partial:trial.smaller ? offer("partial") : null,linked:offer(months[month].bills[0].id,"Confirmed payee"),
     separate:offer("purchase","Separate charge")};
 }
 
 export function billReview(host,trial,refresh) {
   const model = billTimelines(trial);
   const {original,linked,separate,partial,charge} = model;
+  if(trial.bill==="history"){
+    paymentHistory(host,trial,model.base,refresh,()=>{
+      for(const k of ["bill","remaining","months","receipt"])delete trial[k];
+      refresh();
+      billReview(host,trial,refresh);
+      host.querySelector("summary").focus();
+    },model.forecast);
+    return;
+  }
   const debit = money(charge.amount);
   const closing = day(original.days.at(-1).date);
   const button = (key, label, option) => {
@@ -82,7 +92,7 @@ export function billReview(host,trial,refresh) {
       <div class="br-actions">${selected?'<button id="undoBill">Undo</button>':""}
       ${trial.bill?'<button id="clearBill">Remove sample bill</button>':""}
       <a href="#overview">View forecast →</a></div>
-    </div></details>`;
+    <button id="twoPayments" type="button">Review two payments →</button></div></details>`;
   const commit = (key,months,focus) => {
     trial.bill = key;
     trial.receipt = model[key]?.batch;
@@ -92,6 +102,11 @@ export function billReview(host,trial,refresh) {
     host.querySelector(focus).focus({preventScroll:true});
   };
   const find = s=>host.querySelector(s);
+  find("#twoPayments").onclick=()=>{
+    trial.bill="history";
+    billReview(host,trial,refresh);
+    host.scrollIntoView({block:"start"});
+  };
   for (const button of host.querySelectorAll("[data-charge]")) button.onclick = () => {
     if (button.getAttribute("aria-pressed")==="true") return;
     trial.smaller = button.dataset.charge==="50";

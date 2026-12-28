@@ -217,6 +217,16 @@ test("a private forecast previews the reserve and follows a linked payment and i
   await panel.getByLabel("Recent posted entry").selectOption({ index: 1 });
   await panel.getByLabel("Amount to link").fill("30");
   await expect(view).toContainText("10.00 → 40.00");
+  await expect(
+    panel.getByText("Lowest daily close 10.00 → 40.00"),
+  ).toBeVisible();
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(
+      await panel.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBeTruthy();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await button("Confirm link").click();
   await expect(view).toContainText("unpaid 30.00 = 40.00");
   await button("Reverse entry 2").click();

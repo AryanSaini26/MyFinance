@@ -321,36 +321,66 @@ export default function BillPanel({
                 sx={{ fontVariantNumeric: "tabular-nums" }}
                 overflowWrap="anywhere"
               >
-                <Text fontWeight="bold">
-                  Lowest daily close {current.low} on {current.lowDay}
+                <Grid
+                  templateColumns={{
+                    base: "minmax(0,1fr)",
+                    md: preview ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)",
+                  }}
+                  gap="3"
+                >
+                  {[current, preview].map(
+                    (result, index) =>
+                      result && (
+                        <Box
+                          key={index}
+                          px="3"
+                          py="2"
+                          borderLeftWidth="3px"
+                          borderColor={index ? "teal.400" : "var(--mf-line)"}
+                          bg="var(--mf-raised)"
+                          borderRightRadius="md"
+                          minW="0"
+                        >
+                          <Text fontSize="sm" fontWeight="semibold">
+                            {index ? "If saved" : "Current plan"} · Lowest daily
+                            close
+                          </Text>
+                          <Text
+                            fontSize="2xl"
+                            fontWeight="bold"
+                            letterSpacing="tight"
+                          >
+                            {result.low}{" "}
+                            <Box
+                              as="span"
+                              whiteSpace="nowrap"
+                              fontWeight="normal"
+                              fontSize="sm"
+                            >
+                              {result.lowDay}
+                            </Box>
+                          </Text>
+                          {result.shortfall && (
+                            <Text color="var(--mf-warn)">
+                              First negative close on {result.shortfall}
+                            </Text>
+                          )}
+                        </Box>
+                      ),
+                  )}
+                </Grid>
+                <Text fontSize="sm">
+                  Posted entries ·{" "}
+                  {shown.posted.reduce((sum, p) => sum + p.count, 0)}
                 </Text>
                 <Text>
-                  {shown.posted.reduce((sum, p) => sum + p.count, 0)} posted
-                  entries · Closing cash {current.cash} − unpaid{" "}
-                  {current.reserved} = {current.close}
+                  Closing cash {current.cash} − unpaid {current.reserved} ={" "}
+                  {current.close}
                 </Text>
-                {current.shortfall && (
-                  <Text color="var(--mf-warn)">
-                    First negative close on {current.shortfall}
-                  </Text>
-                )}
                 {preview && (
-                  <Box
-                    role="status"
-                    borderLeftWidth="3px"
-                    borderColor="teal.400"
-                    pl="3"
-                  >
-                    <Text fontWeight="semibold">
-                      If saved · Lowest close {preview.low} on {preview.lowDay}
-                    </Text>
-                    <Text>
-                      Closing balance {current.close} → {preview.close}
-                      {preview.shortfall
-                        ? " · First negative close " + preview.shortfall
-                        : ""}
-                    </Text>
-                  </Box>
+                  <Text fontWeight="semibold">
+                    Closing balance {current.close} → {preview.close}
+                  </Text>
                 )}
                 <details>
                   <summary>Daily changes and final balance</summary>
@@ -487,6 +517,29 @@ export default function BillPanel({
                   Showing the 50 latest settled entries, filtered by direction.
                   A payment may be split across invoices.
                 </Text>
+              )}
+              {preview && current && (
+                <Box
+                  role="status"
+                  p="3"
+                  borderWidth="1px"
+                  borderRadius="md"
+                  sx={{ fontVariantNumeric: "tabular-nums" }}
+                  overflowWrap="anywhere"
+                >
+                  <Text fontWeight="semibold">If saved · {currency}</Text>
+                  <Text>
+                    Lowest daily close {current.low} → {preview.low}
+                  </Text>
+                  <Text fontSize="sm">
+                    On {preview.lowDay} · {preview.reserved} reserved for bills
+                  </Text>
+                  {preview.shortfall && (
+                    <Text color="var(--mf-warn)">
+                      First negative close on {preview.shortfall}
+                    </Text>
+                  )}
+                </Box>
               )}
               <Flex align="center" gap="3" wrap="wrap">
                 <Button

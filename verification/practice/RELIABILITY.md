@@ -47,3 +47,14 @@ Open [Service health](https://myfinance.aryansaini.dev/#status). Each of the 96 
 The scheduled smoke workflow checks both public hosts. A separate read-only job fails when it cannot find a successful browser step in the last 36 hours among the five most recent successful runs on main. Check [the journey](https://github.com/AryanSaini26/MyFinance/actions/workflows/journey.yml) before interpreting an alert. Both rely on GitHub scheduling. A total scheduler outage can delay both checks. An independent monitor can poll the guest root and portfolio entry without waking the Go replay. No third-party account or periodic replay request is required by this release.
 
 A visible status page retries a historical or unavailable receipt once after 16 seconds. Each attempt times out after seven seconds. Navigation and manual refresh cancel the old request and timer. The current revision and time from the public pilot remain separate from the practice deployment. This status check never reads a private ledger.
+
+### Monitoring gaps
+
+The status view reports the longest and trailing runs of empty 15-minute
+intervals across the last 95 completed slots. The open slot is shown in
+the chart but excluded from these statistics. A gap means no observations
+were recorded. It can reflect scheduler delay, delivery or recording failure.
+A partial run breaks the empty streak. Server errors are counted separately
+and can coincide with a partial run. The latest complete timestamp is the
+start of a slot with all three monitored routes, regardless of their outcomes.
+These are coverage diagnostics, not an uptime estimate. No extra probes run.

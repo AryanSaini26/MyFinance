@@ -297,3 +297,54 @@ it("binds bill edits to the signed-in owner and validates the worker receipt", a
     await (await bill({ action: "inbox", currency: "CAD", accountId })).json(),
   ).toMatchObject({ invoices: [] });
 });
+
+it("forecasts beyond the picker and pauses on a changed live link until reversal", async () => {
+  const input = {
+    action: "inbox",
+    currency: "CAD",
+    accountId,
+    period: { start: "2028-02-28", days: 30 },
+  };
+  const read = async () => (await submit(input, ownerCookie, "bills")).json();
+  expect((await submit(input, otherCookie, "bills")).status).toBe(404);
+  expect(
+    (
+      await submit(
+        { ...input, period: { ...input.period, days: 31 } },
+        ownerCookie,
+        "bills",
+      )
+    ).status,
+  ).toBe(400);
+  const rows = await db().query(
+    `INSERT INTO transactions(user_id,account_id,source,date,amount,currency,description,pending)
+ SELECT $1,$2,'manual','2028-02-29',-1.23,'CAD','Test',i>51 FROM generate_series(1,52) i RETURNING id`,
+    [owner, accountId],
+  );
+  const posting = rows.rows[0].id,
+    occ = randomUUID(),
+    link = randomUUID();
+  await db().query(
+    `INSERT INTO bill_events(user_id,account_id,occurrence,revision,operation,action,unit,request,due,unpaid,posting)
+ VALUES($1,$2,$3,1,$4,'open','CAD','{"due_on":"2028-02-29"}',200,200,NULL),
+ ($1,$2,$3,2,$5,'allocate','CAD','{"posted":-123}',200,77,$6)`,
+    [owner, accountId, occ, randomUUID(), link, posting],
+  );
+  const report = await read();
+  expect(report.postings).toHaveLength(50);
+  expect(report.projection.posted).toEqual([
+    { day: "2028-02-29", net: "-6273", count: 51 },
+  ]);
+  expect(report.invoices).toMatchObject([{ unpaid: "77", changed: false }]);
+  await db().query("UPDATE transactions SET amount=-2 WHERE id=$1", [posting]);
+  expect((await read()).invoices[0].changed).toBe(true);
+  await db().query(
+    `INSERT INTO bill_events(user_id,account_id,occurrence,revision,operation,action,unit,request,due,unpaid,target)
+ VALUES($1,$2,$3,3,$4,'reverse','CAD','{}',200,200,$5)`,
+    [owner, accountId, occ, randomUUID(), link],
+  );
+  expect((await read()).invoices).toMatchObject([
+    { unpaid: "200", changed: false },
+  ]);
+  expect(worker).not.toHaveBeenCalled();
+});

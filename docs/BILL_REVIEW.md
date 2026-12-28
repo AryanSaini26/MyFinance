@@ -8,6 +8,14 @@ Create an 80.00 CAD occurrence. Link a 50.00 debit, then 10.00 from another debi
 
 The public [two-payment example](https://myfinance.aryansaini.dev/#activity/bills) uses the same arithmetic with two fictional entries. Choose **Review two payments**. Its edits affect the sample forecast. The example saves only action names and a version in this browser's IndexedDB. Reset links clears those choices. Signed-in allocations live in PostgreSQL. No guest record is uploaded or synchronized with a private account.
 
+## Private cash forecast
+
+After selecting Review bills, choose a first day, enter that day's opening balance and load 30, 90 or 365 days. The opening balance stays in the tab. Include all earlier transactions in that amount and exclude activity on the first day itself. The new inbox parameter `period: {start, days}` requests daily posted totals alongside all invoice balances in one read-only, repeatable-read PostgreSQL snapshot. The 50-entry picker limit applies only to matching.
+
+The projection shows closing cash, outstanding commitments, the lowest daily close and the first negative day. Overdue amounts are reserved on day one. Only the latest unpaid amount is reserved on each original due date, including any adjustments and linked refunds. A proposed link changes the reserve without creating a new debit. For example, a 100 opening balance, a 30 posted debit and a 60 invoice leave 10 before matching and 40 after linking that debit. Reversing restores 10.
+
+These are end-of-day scenarios using recorded transactions and bill occurrences. They do not predict unrecorded income or intraday overdrafts. A changed active posting pauses the forecast until reviewed. Refresh after a sync. Refresh clears draft edits and fetches a new snapshot.
+
 ## Boundaries
 
 * Each occurrence has a UUID and a due date. The original amount is the first event. Correcting the invoice changes its total explicitly. The unpaid amount is the current total less linked debits plus linked refunds. It cannot be negative or exceed the current total.

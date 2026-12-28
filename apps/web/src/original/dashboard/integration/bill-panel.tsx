@@ -13,9 +13,15 @@ import {
 } from "@chakra-ui/react";
 import { api } from "@/lib/client-api";
 
-type Invoice = { occurrence: string; day: string; unpaid: string };
+import {
+  projectBills,
+  type Invoice,
+  type Projection,
+} from "@/lib/bill-forecast";
+import { date } from "@/lib/validation";
 type Inbox = {
   invoices: Invoice[];
+  projection?: Projection;
   postings: { id: string; day: string; description: string; posted: string }[];
 };
 type Event = {
@@ -54,6 +60,9 @@ export default function BillPanel({
   accountId: string;
   currency: string;
 }) {
+  const [start, setStart] = useState("");
+  const [days, setDays] = useState<Projection["days"]>(30);
+  const [opening, setOpening] = useState("");
   const [box, setBox] = useState<Inbox>();
   const [id, setId] = useState("");
   const [review, setReview] = useState<Review>();
@@ -99,6 +108,30 @@ export default function BillPanel({
     (!transfer || (!!row && Math.abs(Number(row.posted)) >= n)) &&
     (kind !== "refund" || (!!target && next <= (review?.due ?? 0))) &&
     (kind !== "open" || !!day);
+  const periodOK = date.safeParse(start).success && start < "9999-01-01";
+  const shown =
+    !busy &&
+    !stale &&
+    box?.projection?.start === start &&
+    box.projection.days === days
+      ? box.projection
+      : undefined;
+  const dueDay = id ? box?.invoices.find((b) => b.occurrence === id)?.day : day;
+  const current =
+    shown && box ? projectBills(shown, box.invoices, opening) : null;
+  const preview =
+    shown &&
+    box &&
+    valid &&
+    next !== null &&
+    dueDay &&
+    date.safeParse(dueDay).success
+      ? projectBills(shown, box.invoices, opening, {
+          day: dueDay,
+          unpaid: String(next),
+          occurrence: id,
+        })
+      : null;
   function clear() {
     setPosting("");
     setTarget("");
@@ -110,10 +143,22 @@ export default function BillPanel({
     setError("");
     setNotice("");
     try {
-      const inbox = await request<Inbox>({ action: "inbox" });
+      const inbox = await request<Inbox>({
+        action: "inbox",
+        ...(periodOK ? { period: { start, days } } : {}),
+      });
       const snapshot = selected
         ? await request<Review>({ action: "read", occurrence: selected })
         : undefined;
+      const invoice = inbox.invoices.find((b) => b.occurrence === selected);
+      if (
+        snapshot &&
+        (!invoice ||
+          snapshot.revision !== invoice.revision ||
+          snapshot.unpaid !== Number(invoice.unpaid) ||
+          snapshot.needs_review !== invoice.changed)
+      )
+        throw Error("The bill changed during review.");
       setBox(inbox);
       setReview(snapshot);
       setId(selected);
@@ -193,6 +238,167 @@ export default function BillPanel({
           minW={0}
           mt="3"
         >
+          <Box borderWidth="1px" borderRadius="lg" p="4" minW={0}>
+            <Heading as="h4" size="sm">
+              Cash after bills · {currency}
+            </Heading>
+            <Text fontSize="sm" mb="3">
+              Enter your balance before the first day’s transactions. The amount
+              stays in this tab. Refreshing clears unsaved bill edits.
+            </Text>
+            <Grid
+              templateColumns={{
+                base: "minmax(0, 1fr)",
+                md: "repeat(3,minmax(0, 1fr))",
+              }}
+              gap="3"
+            >
+              <Box as="label">
+                First day
+                <Input
+                  type="date"
+                  max="9998-12-31"
+                  value={start}
+                  onChange={(e) => {
+                    setStart(e.target.value);
+                    setOpening("");
+                    setBox({ ...box, projection: undefined });
+                  }}
+                />
+              </Box>
+              <Box as="label">
+                Opening balance
+                <Input
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  value={opening}
+                  onChange={(e) => setOpening(e.target.value)}
+                />
+              </Box>
+              <Box as="label">
+                Forecast period
+                <Select
+                  value={days}
+                  onChange={(e) => {
+                    setDays(Number(e.target.value) as Projection["days"]);
+                    setBox({ ...box, projection: undefined });
+                  }}
+                >
+                  {[30, 90, 365].map((d) => (
+                    <option key={d} value={d}>
+                      {d} days
+                    </option>
+                  ))}
+                </Select>
+              </Box>
+            </Grid>
+            <Button
+              size="sm"
+              my="3"
+              isDisabled={!periodOK || busy || stale}
+              onClick={() => refresh(id)}
+            >
+              {shown ? "Refresh forecast" : "Load forecast"}
+            </Button>
+            {shown && box.invoices.some((b) => b.changed) ? (
+              <Text role="alert">
+                Forecast paused. Review changed postings on{" "}
+                {box.invoices
+                  .filter((b) => b.changed)
+                  .map((b) => b.occurrence.slice(0, 6))
+                  .join(", ")}
+                .
+              </Text>
+            ) : shown && !current ? (
+              <Text>
+                Enter the opening balance with up to two decimal places.
+              </Text>
+            ) : null}
+            {current && shown && (
+              <Stack
+                spacing="2"
+                id="bill-outlook"
+                sx={{ fontVariantNumeric: "tabular-nums" }}
+                overflowWrap="anywhere"
+              >
+                <Grid
+                  templateColumns={{
+                    base: "minmax(0,1fr)",
+                    md: preview ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)",
+                  }}
+                  gap="3"
+                >
+                  {[current, preview].map(
+                    (result, index) =>
+                      result && (
+                        <Box
+                          key={index}
+                          px="3"
+                          py="2"
+                          borderLeftWidth="3px"
+                          borderColor={index ? "teal.400" : "var(--mf-line)"}
+                          bg="var(--mf-raised)"
+                          borderRightRadius="md"
+                          minW="0"
+                        >
+                          <Text fontSize="sm" fontWeight="semibold">
+                            {index ? "If saved" : "Current plan"} · Lowest daily
+                            close
+                          </Text>
+                          <Text
+                            fontSize="2xl"
+                            fontWeight="bold"
+                            letterSpacing="tight"
+                          >
+                            {result.low}{" "}
+                            <Box
+                              as="span"
+                              whiteSpace="nowrap"
+                              fontWeight="normal"
+                              fontSize="sm"
+                            >
+                              {result.lowDay}
+                            </Box>
+                          </Text>
+                          {result.shortfall && (
+                            <Text color="var(--mf-warn)">
+                              First negative close on {result.shortfall}
+                            </Text>
+                          )}
+                        </Box>
+                      ),
+                  )}
+                </Grid>
+                <Text fontSize="sm">
+                  Posted entries ·{" "}
+                  {shown.posted.reduce((sum, p) => sum + p.count, 0)}
+                </Text>
+                <Text>
+                  Closing cash {current.cash} − unpaid {current.reserved} ={" "}
+                  {current.close}
+                </Text>
+                {preview && (
+                  <Text fontWeight="semibold">
+                    Closing balance {current.close} → {preview.close}
+                  </Text>
+                )}
+                <details>
+                  <summary>Daily changes and final balance</summary>
+                  {current.activity.map((a) => (
+                    <Text fontSize="sm" key={a.day}>
+                      {a.day} · Posted {a.net} · Due {a.due} · Left{" "}
+                      {a.available}
+                    </Text>
+                  ))}
+                </details>
+                <Text fontSize="sm">
+                  Each settled entry counts once. Only unpaid amounts are
+                  reserved, with overdue bills on day one. Pending entries and
+                  unrecorded income are excluded. Refresh after syncing.
+                </Text>
+              </Stack>
+            )}
+          </Box>
           <Select
             aria-label="Invoice by amount still due"
             value={id}
@@ -311,6 +517,29 @@ export default function BillPanel({
                   Showing the 50 latest settled entries, filtered by direction.
                   A payment may be split across invoices.
                 </Text>
+              )}
+              {preview && current && (
+                <Box
+                  role="status"
+                  p="3"
+                  borderWidth="1px"
+                  borderRadius="md"
+                  sx={{ fontVariantNumeric: "tabular-nums" }}
+                  overflowWrap="anywhere"
+                >
+                  <Text fontWeight="semibold">If saved · {currency}</Text>
+                  <Text>
+                    Lowest daily close {current.low} → {preview.low}
+                  </Text>
+                  <Text fontSize="sm">
+                    On {preview.lowDay} · {preview.reserved} reserved for bills
+                  </Text>
+                  {preview.shortfall && (
+                    <Text color="var(--mf-warn)">
+                      First negative close on {preview.shortfall}
+                    </Text>
+                  )}
+                </Box>
               )}
               <Flex align="center" gap="3" wrap="wrap">
                 <Button

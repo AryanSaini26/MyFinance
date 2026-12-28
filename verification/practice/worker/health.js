@@ -82,6 +82,26 @@ export async function measure(route, work, env, ctx) {
     console.warn("Practice service error", route, response.status);
   return response;
 }
+// A quiet window is missing evidence. Only closed intervals count toward a gap.
+// Error and coverage are independent: a failed request can still be observed.
+function sampling(seen, bucket) {
+  const byBucket = new Map(seen.map(row => [row.bucket, row]));
+  let longest = 0, streak = 0, latest = null, partial = 0, failed = 0;
+  for (let i = bucket - 95; i < bucket; i++) {
+    const row = byBucket.get(i);
+    if (!row) {
+      longest = Math.max(longest, ++streak);
+      continue;
+    }
+    streak = 0;
+    if (row.n < 3) partial++;
+    else latest = i * block;
+    if (row.errors > 0) failed++;
+  }
+  return { longestMinutes: longest * 15, trailingMinutes: streak * 15,
+    lastCompleteStart: latest, partial, failed };
+}
+
 export async function health(r, env, revision = null) {
   const headers = { "Cache-Control": "no-store" };
   if (r.method !== "GET") return new Response(null, { status: 405 });
@@ -108,6 +128,7 @@ export async function health(r, env, revision = null) {
           return { route, outcome, cause, count: row.requests };
         }),
         intervals,
+        sampling: sampling(seen, bucket),
         coverage: seen.filter(s=>s.n===3).length,
         revision,
         replayOK: replayCheck(),

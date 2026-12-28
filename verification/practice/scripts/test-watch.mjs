@@ -18,6 +18,7 @@ export async function watchTests(db) {
   db.exec("SAVEPOINT histogram; DELETE FROM practice_health");
   const probe = () => health(new Request("https://example.org/api/practice-health"), env);
   const empty = await (await probe()).json();
+  assert.deepEqual(empty.sampling,{longestMinutes:1425,trailingMinutes:1425,lastCompleteStart:null,partial:0,failed:0});
   assert.equal(empty.replayOK, true);
   assert.equal(empty.routes.length, 0);
   const writes = [];
@@ -57,6 +58,11 @@ export async function watchTests(db) {
   const bad = await (await probe()).json();
   assert.equal(bad.coverage,1);
   assert.deepEqual(bad.intervals.slice(-2),[3,3]);
+  assert.deepEqual(bad.sampling,{longestMinutes:1410,trailingMinutes:0,lastCompleteStart:null,partial:1,failed:1});
+  for(const name of ["smoke_books","smoke_markets","smoke_history"]) seed.run(bucket-4,name,1);
+  db.prepare("DELETE FROM practice_health WHERE bucket=?").run(bucket-1);
+  const gaps = (await (await probe()).json()).sampling;
+  assert.deepEqual(gaps,{longestMinutes:1365,trailingMinutes:45,lastCompleteStart:(bucket-4)*900000,partial:0,failed:0});
   assert.deepEqual(after.diagnostics,[{route:"markets",cause:"timeout",outcome:"recovered",count:1}]);
   assert.equal(after.routes.filter(r=>r.route.startsWith("diag")).length,0);
   db.exec("ROLLBACK TO histogram; RELEASE histogram");

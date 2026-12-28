@@ -143,7 +143,7 @@ func (s *Service) Sync(ctx context.Context, item, user string) (out Result, outc
 			s.Pressure.resolve(reservation, err == nil && claimed)
 		}
 	} else {
-		err = scan(s.DB.QueryRowContext(ctx, lock+apply, item, user, false))
+		err = s.Pressure.queueOnly(ctx, intentKey{s.DB, item, user}, func(c *sql.Conn) error { return scan(c.QueryRowContext(ctx, lock+apply, item, user, false)) })
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return Result{}, ErrNotFound

@@ -23,7 +23,7 @@ export function sampleView(root, { page, month, trial }) {
     const style = document.createElement("link");
     style.id = "sampleStyles";
     style.rel = "stylesheet";
-    style.href = "/myfinance/sample.css?v=56";
+    style.href = "/myfinance/sample.css?v=58";
     document.head.append(style);
   }
   const plan = page === "budget";

@@ -18,6 +18,7 @@ const MutationCode = "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION"
 type APIError struct {
 	Code       string
 	Retryable  bool
+	Throttled  bool
 	RetryAfter time.Duration
 }
 
@@ -93,7 +94,7 @@ func (c *Client) Fetch(ctx context.Context, token, cursor string) (Page, error) 
 		}
 		_ = json.Unmarshal(data, &failure)
 		// Only codes, never request/response bodies, leave this boundary.
-		return Page{}, &APIError{Code: failure.Code, RetryAfter: retryDelay(resp.Header.Get("Retry-After"), time.Now()), Retryable: resp.StatusCode == 429 || resp.StatusCode >= 500 || failure.Code == "PRODUCT_NOT_READY"}
+		return Page{}, &APIError{Code: failure.Code, Throttled: resp.StatusCode == http.StatusTooManyRequests, RetryAfter: retryDelay(resp.Header.Get("Retry-After"), time.Now()), Retryable: resp.StatusCode == 429 || resp.StatusCode >= 500 || failure.Code == "PRODUCT_NOT_READY"}
 	}
 	var page Page
 	if err = json.Unmarshal(data, &page); err != nil {

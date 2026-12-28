@@ -12,6 +12,12 @@ Choose **Same-day purchases**. Classify the discrepancy, then change the example
 
 [Compare](verification/practice/public/myfinance/paydays.mjs) runs all 15 delays against the same schedule, bills, optional cost and cash minimum. It measures the low before same-day deposits. When a transfer can be skipped, the result can change discontinuously. The summary stops at the first missed minimum, and the comparison leaves out the fixed-schedule spending limit. [Check the arithmetic](verification/practice/scripts/test-paydays.mjs) or [run the browser journey](verification/practice/scripts/paydays-ui.py).
 
+**[C$50 paid against a C$80 bill](https://myfinance.aryansaini.dev/#activity/bills)**. Choose **C$50 charge**, then compare a part payment, a lower final price and a separate purchase. The three 30-day closing balances are C$2,855, C$2,885 and C$2,805. Only the first keeps C$30 due. Undo restores the full bill.
+
+In guest CSV review, **Find a reserved bill** lets a reviewer inspect unpaid bills across the loaded months even if price, category or date disagree. The directory respects the account on imported reservations. Manually created bills belong to the plan. Check the payee against the statement and choose whether the balance is still due. Other suggestions and purchase defaults stay unchanged.
+
+A [part payment](verification/practice/public/myfinance/statement.mjs) posts one expense and reduces the reservation by the same number of cents. The remaining balance keeps the due date and identity. Undo checks both revisions. An edited remainder stops reversal, an edited expense stays in place, and a corrected bank reference for a part payment needs manual review. One row can use a reservation per batch. This is a browser-local exercise with one undo receipt, excluded from private sync. [Test cases](verification/practice/scripts/test-settlement.mjs) cover cross-month totals, duplicate payments, a later settlement, corrections and account boundaries.
+
 [Two CSV imports, one account](docs/CSV_RETRY.md) shows how reversed rows could deadlock, how the fix handles concurrent retries and where it trades parallelism for consistency. [Hosting limits](docs/FREE_HOSTING.md) explains the public, synthetic and private boundaries.
 
 The [recovery exercise](verification/soak) restores two snapshots and redelivers 24 payments across 12 synthetic tenants without adding a ledger event. A separate [57,600-request experiment](verification/skew/admission) tests whether an account can monopolize the statement queue.

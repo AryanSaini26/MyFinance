@@ -541,7 +541,7 @@ export function mountDesk({ ask, expire }) {
       const sheet = document.createElement("link");
       sheet.id = "planningStyles";
       sheet.rel = "stylesheet";
-      sheet.href = "/myfinance/planning.css?v=56";
+      sheet.href = "/myfinance/planning.css?v=58";
       document.head.append(sheet);
     }
     const demoPlan = !signed && !Object.keys(state.months).length &&

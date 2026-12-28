@@ -15,7 +15,7 @@ const dashboard=JSON.parse(readFileSync('observability/sync.json','utf8').replac
 delete dashboard.__inputs
 const saved=await api('dashboards/db',{dashboard,overwrite:true})
 const actual=(await api('dashboards/uid/'+saved.uid)).dashboard
-assert.equal(actual.panels.length,3)
+assert.deepEqual(actual.panels.map(p=>p.id).sort(),[1,2,3,4])
 const evidence=[]
 const proxy='datasources/proxy/uid/'+uid+'/api/'
 for (const panel of actual.panels){
@@ -39,12 +39,26 @@ for (const panel of actual.panels){
    assert.ok(BigInt(s.endTimeUnixNano)-BigInt(s.startTimeUnixNano)>2000000000n)
  }
  if(panel.id===3)assert.ok(byName('sync.publish'))
+ if(panel.id===4)assert.ok(byName('sync.claim'))
+ // The wall clock for admission includes pool and SQL waits, but must
+ // exclude the subsequent provider request and publication on this trace.
+ const claim=byName('sync.claim')
+ const provider=byName('sync.provider')
+ if(provider){
+   assert.ok(claim,'missing admission span')
+   assert.ok(BigInt(claim.endTimeUnixNano)<=BigInt(provider.startTimeUnixNano),
+     'claim includes provider time')
+   assert.ok(![2,'STATUS_CODE_ERROR'].includes(claim.status?.code),
+     'successful admission attributed a later failure to the database')
+ }
+ const publication=byName('sync.publish')
+ if(publication)assert.ok(provider && BigInt(provider.endTimeUnixNano)<=BigInt(publication.startTimeUnixNano))
  evidence.push({panel:panel.title,returned:matches.length,spans:spans.map(s=>s.name)})
  console.log('LIVE',JSON.stringify(evidence.at(-1)))
 }
 const browser=await chromium.launch()
 try{
- const page=await browser.newPage({viewport:{width:1440,height:1400}})
+ const page=await browser.newPage({viewport:{width:1440,height:1800}})
  const login=await page.request.post(base+'/login',{data:{user:'admin',password:pass}})
  assert.ok(login.ok())
  await page.goto(base+saved.url)

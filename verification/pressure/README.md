@@ -69,6 +69,8 @@ The synthetic pilot has no adaptive controller and omits the controller series. 
 
 ## Reproduce
 
+The recorded build B is [62198c5](https://github.com/AryanSaini26/MyFinance/tree/62198c57bc67f485fc9eb0b9537ee35d0a6c826b). Use that revision for both runners to isolate the change as measured. A subsequent fix separates claim and provider trace spans. These comparisons use caller timestamps independent of trace exports.
+
 From the repository root, verify the committed tables without connecting to a database.
 
 ```bash

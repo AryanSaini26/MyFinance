@@ -111,7 +111,8 @@ func (s *Service) Sync(ctx context.Context, item, user string) (out Result, outc
  SELECT l.item_id,l.user_id,l.take AND c.item_id IS NOT NULL,
         CASE WHEN l.take THEN l.access_token_encrypted ELSE '' END,coalesce(c.cursor,''),coalesce(c.fence,0)
  FROM locked l LEFT JOIN changed c USING(item_id)`
-	defer startSpan(ctx, "sync.claim")(&outcome)
+	endClaim := startClaimSpan(ctx, &outcome)
+	defer endClaim()
 	started := time.Now()
 	// PostgreSQL may normalize the input UUID when scanning the result.
 	reservation := item
@@ -157,6 +158,7 @@ func (s *Service) Sync(ctx context.Context, item, user string) (out Result, outc
 	if s.Pressure != nil {
 		defer func() { s.Pressure.leave(time.Since(started), outcome) }()
 	}
+	endClaim()
 	return s.publishClaim(ctx, item, user, encrypted, start, fence)
 }
 
@@ -172,7 +174,8 @@ func (s *Service) claim(ctx context.Context, item, user string) (Result, error) 
 }
 
 func (s *Service) runClaim(ctx context.Context, recovery bool, item, user string) (out Result, outcome error) {
-	defer startSpan(ctx, "sync.claim")(&outcome)
+	endClaim := startClaimSpan(ctx, &outcome)
+	defer endClaim()
 	idle := false
 	if s.Pressure != nil {
 		if !s.Pressure.enter() {
@@ -224,6 +227,7 @@ func (s *Service) runClaim(ctx context.Context, recovery bool, item, user string
 	if err != nil {
 		return Result{}, err
 	}
+	endClaim()
 	return s.publishClaim(ctx, item, user, encrypted, start, fence)
 }
 

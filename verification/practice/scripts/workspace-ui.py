@@ -12,6 +12,9 @@ def workspace(browser, width):
     p.on("pageerror", lambda e: errors.append(str(e)))
 
     def arrived(name):
+        if name == "history":
+            # Wait for the deferred panel before checking focus, even on reload.
+            p.wait_for_selector("#horizon")
         p.wait_for_function("""key => document.body.dataset.view === key &&
           !document.querySelector('#moreTools').open && document.querySelector('#toolsMenu').hidden &&
           document.activeElement.tagName === 'H1'""", arg=name)

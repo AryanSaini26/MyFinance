@@ -713,7 +713,7 @@ export function mountDesk({ ask, expire }) {
         if (Object.hasOwn(listings, symbol)) stockPanel(symbol);
         else unavailableMarket(symbol, period, true);
       } else if (page === "budget" || page === "activity") {
-        if (!demoPlan && monthlyEditor) monthlyEditor.budget({
+        const mountMonth = editor => editor.budget({
           $, put, status, kinds, localDay, monthOverview, render, forecastView, commit, ask, validMonth, csv,
           get state() { return state; }, set state(value) { state = value; },
           get month() { return month; },
@@ -724,6 +724,7 @@ export function mountDesk({ ask, expire }) {
           get page() { return page; },
           get failed() { return failed; },
         });
+        if (!demoPlan && monthlyEditor) mountMonth(monthlyEditor);
         else if (!demoPlan) {
           // The bill and expense forms share draft and conflict handlers.
           // Mount both synchronously, and only for the still-current account.
@@ -731,7 +732,11 @@ export function mountDesk({ ask, expire }) {
           panel.textContent = "Opening month…";
           import("./editor.mjs").then(editor => {
             monthlyEditor = editor;
-            if (panel.isConnected) render(msg);
+            if (!panel.isConnected) return;
+            mountMonth(editor);
+            status(msg);
+            if (page === "budget" && location.hash.endsWith("/schedule"))
+              $("editFlow")?.scrollIntoView({ block: "start" });
           }).catch(() => {
             if (panel.isConnected) panel.textContent = "Could not open this month. Reload to try again.";
           });
@@ -749,25 +754,34 @@ export function mountDesk({ ask, expire }) {
         if (Object.hasOwn(names, symbol)) markets(p);
         else unavailableMarket(symbol, period, false);
       }
-      else if (trades) trades.historyPanel(p, {
-        state, filter, horizon, names, money, marketRoute, strategyRoute,
-        reviewTrades, $, csv, ask, commit, studyOpen: location.hash === "#history/fill-study"
-      });
       else {
-        const panel = $("panel");
-        panel.textContent = "Loading history…";
-        import("./trade-history.mjs").then(module => {
-          trades = module;
-          if (panel.isConnected && page === "history") render(msg);
-        }).catch(() => {
-          if (panel.isConnected && page === "history") panel.textContent = "History unavailable. Reload to retry.";
+        // A late module must leave the focused heading and toolbar intact.
+        const showHistory = module => module.historyPanel(p, {
+          state, filter, horizon, names, money, marketRoute, strategyRoute,
+          reviewTrades, $, csv, ask, commit, studyOpen: location.hash === "#history/fill-study"
         });
+        if (trades) showHistory(trades);
+        else {
+          const panel = $("panel");
+          panel.textContent = "Loading history…";
+          import("./trade-history.mjs").then(module => {
+            trades = module;
+            if (!panel.isConnected || page !== "history") return;
+            showHistory(module);
+            finishPanel(msg);
+          }).catch(() => {
+            if (panel.isConnected && page === "history") panel.textContent = "History unavailable. Reload to retry.";
+          });
+        }
       }
     } else
       put(
         "panel",
         locked ? "Loading account…" : "Refresh to load your saved data.",
       );
+    finishPanel(msg);
+  }
+  function finishPanel(msg) {
     if ($("resting")) {
       const visible =
         page === "history"

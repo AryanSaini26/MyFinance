@@ -1,5 +1,7 @@
 # MyFinance
 
+[Review partial payments, refunds and corrections](docs/BILL_REVIEW.md) · [Try two fictional payments](https://myfinance.aryansaini.dev/#activity/bills)
+
 [![Build and tests](https://github.com/AryanSaini26/MyFinance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AryanSaini26/MyFinance/actions/workflows/ci.yml)
 
 Two grocery purchases can add up to the correct balance even when both amounts are wrong. MyFinance compares statements, keeps a history of review decisions and reopens the affected day when the evidence changes. A private Go service imports transactions into PostgreSQL. The public app uses fictional examples and a browser-local CSV comparison.

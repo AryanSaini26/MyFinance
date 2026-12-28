@@ -23,7 +23,7 @@ export function sampleView(root, { page, month, trial }) {
     const style = document.createElement("link");
     style.id = "sampleStyles";
     style.rel = "stylesheet";
-    style.href = "/myfinance/sample.css?v=58";
+    style.href = "/myfinance/sample.css?v=59";
     document.head.append(style);
   }
   const plan = page === "budget";
@@ -47,7 +47,7 @@ export function sampleView(root, { page, month, trial }) {
     <aside class="sample-result" aria-label="Sample forecast">
       <div id="sampleTotals" role="status"></div>
       <a href="${plan ? "#activity/sample" : "#budget/sample"}">${plan ? "See projected activity" : "Edit sample plan"} →</a>
-      <p>Fictional amounts. Changes stay in this tab until you reload or sign in.</p>
+      <p>Fictional amounts. Two-payment history stays in this browser. Other changes reset on reload.</p>
       <a id="startPlan" class="cta" href="#budget/${month}">Start a plan</a>
     </aside></div>`;
   addVariance(find("#sampleList"));

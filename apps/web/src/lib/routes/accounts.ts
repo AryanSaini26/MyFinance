@@ -1,3 +1,4 @@
+import { bills } from "./bills";
 import { statementReview } from "./statement-review";
 import { z } from "zod";
 import { db } from "../db";
@@ -28,6 +29,7 @@ export async function accounts(req: Request, path: string[], user: string) {
     return ok(
       (await db().query("SELECT * FROM categories ORDER BY name")).rows,
     );
+  if (route === "accounts/bills" && method === "POST") return bills(req, user);
   if (route === "accounts/reviews" && method === "POST")
     return statementReview(req, user);
   if (route === "accounts/reconcile" && method === "POST")

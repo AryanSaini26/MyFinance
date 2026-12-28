@@ -428,3 +428,8 @@ for (const horizon of [30,60,90]) {
   assert.deepEqual(undoBatch(partial.state,partial.batch),base);
 }
 console.log("Reviewed bill lookup, account scope, part payments, correction conflicts and exact reversal passed.");
+const { replay: paymentRecord } = await import("../public/myfinance/payment-history.mjs");
+const billReceipts=paymentRecord(["first","second","first","adjust"]);
+assert.deepEqual(billReceipts.timeline.map(row=>row.due),[3000,2000,7000,6500]);
+assert.deepEqual(billReceipts.linked,[false,true]);
+assert.throws(()=>paymentRecord(["bad"]));

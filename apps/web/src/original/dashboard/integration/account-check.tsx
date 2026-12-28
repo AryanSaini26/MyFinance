@@ -15,6 +15,7 @@ import {
   Text,
 } from "@chakra-ui/react";
 import { FileSearch, CircleCheck, CircleAlert } from "lucide-react";
+import BillPanel from "./bill-panel";
 import { api } from "@/lib/client-api";
 import Card from "../components/card/Card";
 import { useWorkspace } from "./context";
@@ -687,6 +688,11 @@ export default function AccountCheck() {
         </Text>
       )}
       {result && <Result {...result} accountId={accountId} />}
+      {accounts
+        .filter((a) => a.id === accountId)
+        .map((a) => (
+          <BillPanel key={a.id} accountId={a.id} currency={a.currency} />
+        ))}
     </Card>
   );
 }

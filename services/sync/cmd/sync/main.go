@@ -135,6 +135,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /metrics", internal(secret, obs.metrics(database.Stats, queueStats(database))))
 	mux.Handle("POST /replay", replay.Handler(database, secret))
+	mux.HandleFunc("POST /bills", internal(secret, bills(database)))
 	mux.HandleFunc("POST /reconcile", internal(secret, reconcile(database)))
 	registerProbes(mux, database.PingContext)
 	if operator := os.Getenv("SYNC_OPERATOR_SECRET"); len(operator) >= 32 && operator != secret {

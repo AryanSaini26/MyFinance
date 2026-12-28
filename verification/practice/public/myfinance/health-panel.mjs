@@ -1,15 +1,23 @@
 import {showReplay} from "./receipt.mjs";
 const $ = name=>document.getElementById(name);
 
-function coverageChart(slots) {
+function coverageChart(slots, sampling) {
   if (!Array.isArray(slots) || slots.length!==96 || slots.some(n=>!Number.isInteger(n)||n<0||n>3)) return "";
   const count = code=>slots.filter(n=>n===code).length;
   const labels = ["Unsampled","Partial","All sampled","Error observed"];
+  let summary = "";
+  if (sampling && ["longestMinutes","trailingMinutes","partial","failed"].every(key =>
+    Number.isInteger(sampling[key]) && sampling[key] >= 0 && sampling[key] <= 1425)) {
+    const latest = Number.isSafeInteger(sampling.lastCompleteStart)
+      ? new Date(sampling.lastCompleteStart).toLocaleString() : "none recorded";
+    summary = `<p>Last 95 closed intervals · Longest gap ${sampling.longestMinutes} min · Current gap ${sampling.trailingMinutes} min</p>
+    <p>Partial coverage in ${sampling.partial} · Server errors in ${sampling.failed}. These can overlap. Last interval with all routes started at ${latest}.</p>`;
+  }
   return `<section class="sampling" aria-label="15-minute monitoring intervals, oldest first">
   <h3>Monitoring coverage</h3>
   <div class="observations" aria-hidden="true">${slots.map(n=>`<i class="state-${n}"></i>`).join("")}</div>
   <div class="health-key">${[2,1,3,0].map(n=>`<span><i class="state-${n}"></i>${labels[n]} · ${count(n)}</span>`).join("")}</div>
-  <p>Each bar represents 15 minutes, oldest first. The last interval is still open. Missing observations leave availability unknown.</p></section>`;
+  <p>Each bar represents 15 minutes, oldest first. The last interval is still open. Missing observations leave availability unknown.</p>${summary}</section>`;
 }
 
 export async function statusPanel(signal) {
@@ -32,7 +40,7 @@ export async function statusPanel(signal) {
       signal: AbortSignal.any([cancel,AbortSignal.timeout(8000)]),
     });
     if (!r.ok) throw Error();
-    const { routes, at, watch, replayOK, revision, coverage, intervals, diagnostics = [] } = await r.json();
+    const { routes, at, watch, replayOK, revision, coverage, intervals, sampling, diagnostics = [] } = await r.json();
     const probes = routes.filter((t) => t.route.startsWith("smoke_"));
     const total = probes.reduce((sum, t) => sum + t.requests, 0);
     const errors = probes.reduce((sum, t) => sum + t.errors, 0);
@@ -48,7 +56,7 @@ export async function statusPanel(signal) {
     view.innerHTML =
       '<div class="line"><h2>Storage reachable</h2><button id="probe">Refresh status</button></div><p class="caption">Rolling day · Updated ' +
       new Date(at).toLocaleString() +
-      build + "</p>" + coverageChart(intervals) + "<p>" +
+      build + "</p>" + coverageChart(intervals, sampling) + "<p>" +
       monitor +
       (Number.isInteger(coverage) ? ` ${coverage}/96 quarter-hours sampled across all three routes.` : "") +
       (diagnostics.length ? "</p><p>Provider signals · " + diagnostics

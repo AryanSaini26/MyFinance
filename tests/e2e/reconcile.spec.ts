@@ -169,3 +169,58 @@ test("same-day changes reopen the review, while reorder, checkpoints and closing
   await expect(result).toContainText("Running balance · 1 mismatch");
   await expect(state).toContainText("Awaiting review · Revision 0");
 });
+
+test("a private forecast previews the reserve and follows a linked payment and its reversal", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  const headers = { Origin: "http://localhost:3000" };
+  const register = await page.request.post("/api/auth/register", {
+    headers,
+    data: {
+      email: crypto.randomUUID() + "@example.test",
+      password: "disposable sandbox test",
+    },
+  });
+  expect(register.ok()).toBeTruthy();
+  const [account] = await (await page.request.get("/api/accounts")).json();
+  const debit = await page.request.post("/api/transactions", {
+    headers,
+    data: {
+      accountId: account.id,
+      date: "2026-02-12",
+      amount: "-30.00",
+      description: "Example instalment",
+    },
+  });
+  expect(debit.ok()).toBeTruthy();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard/transactions");
+  await page.locator("#account-check-account").selectOption(account.id);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Review bills").click();
+  const panel = page
+    .locator("fieldset")
+    .filter({ has: page.locator('[aria-label="Invoice by amount still due"]') })
+    .last();
+  await panel.getByLabel("First day").fill("2026-02-01");
+  await panel.getByLabel("Opening balance").fill("100");
+  await button("Load forecast").click();
+  const view = page.locator("#bill-outlook");
+  await expect(view).toContainText("Closing cash 70.00");
+  await panel.getByLabel("Due date").fill("2026-02-16");
+  await panel.getByLabel("Invoice total").fill("60");
+  await expect(view).toContainText("70.00 → 10.00");
+  await button("Create invoice").click();
+  await expect(view).toContainText("unpaid 60.00 = 10.00");
+  await panel.getByLabel("Recent posted entry").selectOption({ index: 1 });
+  await panel.getByLabel("Amount to link").fill("30");
+  await expect(view).toContainText("10.00 → 40.00");
+  await button("Confirm link").click();
+  await expect(view).toContainText("unpaid 30.00 = 40.00");
+  await button("Reverse entry 2").click();
+  await expect(view).toContainText("unpaid 60.00 = 10.00");
+  await panel.getByLabel("Forecast period").selectOption("90");
+  await expect(view).toHaveCount(0);
+});

@@ -14,6 +14,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"myfinance/sync/internal/syncer"
 )
 
 // Probe the same readiness route as the web service, without a shell or curl.
@@ -100,6 +102,7 @@ func (w *latencyWindow) p95() (int64, int) {
 }
 
 type observations struct {
+	pressure  func() syncer.Snapshot
 	latency   latencyWindow
 	completed atomic.Uint64
 	failed    atomic.Uint64
@@ -173,6 +176,20 @@ func (m *observations) metrics(stats func() sql.DBStats, count func(context.Cont
 		fmt.Fprintf(w, "# TYPE myfinance_sync_errors_total counter\nmyfinance_sync_errors_total %d\n", m.failed.Load())
 		fmt.Fprintf(w, "# TYPE myfinance_recovery_errors_total counter\nmyfinance_recovery_errors_total %d\n", m.recovery.Load())
 		fmt.Fprintf(w, "# TYPE myfinance_scheduler_errors_total counter\nmyfinance_scheduler_errors_total %d\n", m.scheduler.Load())
-		fmt.Fprintf(w, "# TYPE myfinance_db_in_use gauge\nmyfinance_db_in_use %d\n", stats().InUse)
+		pool := stats()
+		fmt.Fprintf(w, "# TYPE myfinance_db_in_use gauge\nmyfinance_db_in_use %d\n", pool.InUse)
+		fmt.Fprintf(w, "# TYPE myfinance_db_waits_total counter\nmyfinance_db_waits_total %d\n", pool.WaitCount)
+		fmt.Fprintf(w, "# TYPE myfinance_db_wait_seconds_total counter\nmyfinance_db_wait_seconds_total %.9f\n", pool.WaitDuration.Seconds())
+		// The synthetic pilot uses its own pool and has no adaptive controller.
+		if m.pressure != nil {
+			p := m.pressure()
+			fmt.Fprintf(w, "# TYPE myfinance_sync_admission_limit gauge\nmyfinance_sync_admission_limit %d\n", p.Limit)
+			fmt.Fprintf(w, "# TYPE myfinance_sync_active gauge\nmyfinance_sync_active %d\n", p.Active)
+			fmt.Fprintf(w, "# TYPE myfinance_sync_reserved gauge\nmyfinance_sync_reserved %d\n", p.Reserved)
+			fmt.Fprintf(w, "# TYPE myfinance_sync_waiting_writes gauge\nmyfinance_sync_waiting_writes %d\n", p.PendingWrites)
+			fmt.Fprintf(w, "# TYPE myfinance_sync_intent_joins_total counter\nmyfinance_sync_intent_joins_total %d\n", p.Joined)
+			fmt.Fprintf(w, "# TYPE myfinance_sync_throttles_total counter\nmyfinance_sync_throttles_total %d\n", p.Throttles)
+			fmt.Fprintf(w, "# TYPE myfinance_sync_deferred_total counter\nmyfinance_sync_deferred_total{reason=\"same_item\"} %d\nmyfinance_sync_deferred_total{reason=\"capacity\"} %d\n", p.ItemDeferred, p.CapacityDeferred)
+		}
 	}
 }

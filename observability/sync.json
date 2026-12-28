@@ -97,6 +97,33 @@
           }
         }
       ]
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Sync admission and database claims",
+      "datasource": {
+        "type": "tempo",
+        "uid": "${DS_TEMPO}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ resource.service.name = \"myfinance-sync\" && name = \"sync.claim\" }",
+          "limit": 50,
+          "datasource": {
+            "type": "tempo",
+            "uid": "${DS_TEMPO}"
+          }
+        }
+      ]
     }
   ]
 }

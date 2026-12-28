@@ -15,12 +15,18 @@ function bind(item, info) {
 const daysApart = (a,b) => Math.abs(Date.parse(a)-Date.parse(b))/86400000;
 const near = (value, baseline) => 5*Math.abs(value-baseline) <= baseline;
 
+// The manual directory and the recommendation list share the same account
+// boundary. Unassigned, user-created bills belong to the whole guest plan.
+export function inAccount(row, bill) {
+  const scope = evidence(bill)?.scope;
+  return !scope || scope === keys.get(row)?.scope;
+}
+
 function eligible(row, bills, outside) {
   if (row.unit && row.unit !== "CAD") return [];
   const info = keys.get(row);
   return bills.filter(b => {
-    const scope = evidence(b)?.scope;
-    if (scope && scope !== info?.scope) return false;
+    if (!inAccount(row,b)) return false;
     // An already linked correction can change substantially. Reconfirm the
     // original bill explicitly, even when outside the new-candidate window.
     if (info?.previous?.bill === b) return !outside;
@@ -40,10 +46,10 @@ export function decision(row, choice, kind = row.kind, reason) {
   if (keys.has(row)) keys.set(next,keys.get(row));
   return next;
 }
-export function remember(row, entry, bill) {
+export function remember(row, entry, bill, partial) {
   const info = keys.get(row);
   if (info) bind(entry, {scope:info.scope,ref:info.ref,observation:info.observation,native:row.native,unit:row.unit,
-    day:row.day,amount:row.amount,bill,reason:row.reason});
+    day:row.day,amount:row.amount,bill,partial,reason:row.reason});
 }
 export function attachScope(row,bill) { bind(bill,{scope:keys.get(row)?.scope}); }
 export function assertFresh(row,expenses) {
@@ -139,7 +145,7 @@ export function reviewRows(rows, entries, expenses, month) {
       row.matched = true;
       if (old.day !== past.day || old.amount !== past.amount) row.edited = true;
       if (row.day !== old.day || row.amount !== old.amount || old.native !== row.native) {
-        info.previous = {entry:past, bill:old.bill};
+        info.previous = {entry:past, bill:old.bill, partial:old.partial};
         row.corrected = true;
       } else row.recorded = true;
       if (old.reason) row.previousReason = old.reason;

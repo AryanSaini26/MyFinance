@@ -80,6 +80,7 @@ func main() {
 	}
 	endpoint := os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")
 	pressure := syncer.NewPressure()
+	obs.pressure = pressure.Stats
 	service := &syncer.Service{Pressure: pressure, DB: database, Provider: provider, Key: key}
 	pollMinutes := 0
 	if raw := os.Getenv("SYNC_POLL_MINUTES"); raw != "" && raw != "0" {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {apply} from "../public/myfinance/ledger.mjs";
 import {billTimelines} from "../public/myfinance/bill-review.mjs";
 import {billChoices,decision} from "../public/myfinance/settlement.mjs";
-import {compareStatement,manualDecision,otherBills,postBatch,undoBatch} from "../public/myfinance/statement.mjs";
+import {compareStatement,findBills,reviewedDecision,manualDecision,otherBills,postBatch,undoBatch} from "../public/myfinance/statement.mjs";
 import {example,project} from "../public/myfinance/cashflow.mjs";
 
 const m = "2027-05", june = "2027-06";
@@ -359,3 +359,72 @@ for (let month=0;month<12;month++) {
 }
 assert.deepEqual([pairs,wrongOnly,recoverable],[2880,288,288]);
 console.log("Earlier reservation grid · 288 wrong-only suggestions in 2,880 fictional pairs. All 288 intended alternatives could be chosen manually and undone.");
+
+// Review a smaller charge with the wrong category, across a month boundary.
+// Manual lookup must never turn an exception into a stronger suggestion.
+{
+  const food = row("small",m+"-02",-50).replace(",Bills,",",Dining,");
+  const state = {months:{[m]:{...plan(),flow:example},[june]:plan()}};
+  const due = reserve(june+"-26");
+  state.months[june].bills.push(due);
+  const read = state => bank(state,[food])[0];
+  const debit = read(state);
+  assert.deepEqual(billChoices(debit,[due]),[]);
+  assert.deepEqual(otherBills(state.months,m,debit),[]);
+  assert.deepEqual(findBills(state.months,m,debit),[due]);
+  const split = reviewedDecision(debit,due,"partial");
+  const [updated,batch] = settle(state,split);
+  const left = updated.months[june].bills[0];
+  assert.deepEqual(left,{...due,amount:3000});
+  assert.equal(updated.months[m].expenses[0].kind,due.kind);
+  assert.equal(batch.receipt.rows[0].remainingCents,3000);
+  assert.equal(batch.receipt.releasedCents,5000);
+  assert.equal(batch.receipt.impact.netCents,0);
+  assert.equal(batch.receipt.impact.before.close,batch.receipt.impact.after.close);
+  assert.equal(read(updated).recorded,true);
+  assert.deepEqual(findBills(updated.months,m,read(updated)),[]);
+  assert.throws(()=>settle(updated,split),/reference|posted/);
+  assert.doesNotMatch(JSON.stringify([batch,updated]),/private-|secret/);
+  assert.deepEqual(undoBatch(updated,batch),state);
+  const other = bank(state,[row("again",m+"-11",-30)])[0];
+  assert.throws(()=>postBatch(state,m,{rows:[split,reviewedDecision(other,due,"full")]}),/one bill/);
+  const [finished,final] = settle(updated,reviewedDecision(other,left,"full"));
+  assert.equal(finished.months[june].bills.length,0);
+  assert.throws(()=>undoBatch(finished,batch),/remaining bill/);
+  assert.deepEqual(undoBatch(undoBatch(finished,final),batch),state);
+  const changed = apply(updated,{type:"amend",month:june,target:"bill",...left,amount:3100});
+  assert.throws(()=>undoBatch(changed,batch),/remaining bill/);
+  const adjusted = apply(updated,{type:"amend",month:m,target:"expense",...batch.entries[0],amount:5001});
+  assert.equal(undoBatch(adjusted,batch),adjusted);
+  const correction=bank(updated,[food.replace("-50","-49")])[0];
+  assert.throws(()=>settle(updated,decision(correction,"purchase")),/part payment/);
+  assert.deepEqual(findBills(updated.months,m,correction),[]);
+  assert.throws(()=>settle(state,{...split}),/changed/);
+  assert.throws(()=>settle(state,reviewedDecision(debit,{...due},"full")),/changed/);
+  const tampered = reviewedDecision(debit,due,"partial");
+  tampered.settlement = "full";
+  assert.throws(()=>settle(state,tampered),/changed/);
+  assert.throws(()=>reviewedDecision(candidate,due,"partial"),/smaller/);
+  assert.throws(()=>reviewedDecision(debit,due,""),/Choose/);
+  const [full,fullProof] = settle(state,reviewedDecision(debit,due,"full"));
+  assert.equal(fullProof.receipt.impact.netCents,-3000);
+  assert.deepEqual(undoBatch(full,fullProof),state);
+  const [usd] = bank(state,[row("usd",m+"-02",-50,"Posted","a","USD")]);
+  assert.deepEqual(findBills(state.months,m,usd),[]);
+  assert.throws(()=>settle(state,reviewedDecision(usd,due,"full")),/changed/);
+
+  // A scheduled bill retains its account even after a part payment.
+  const scheduled=paid.months[june].bills[0];
+  const foreign=bank(paid,[row("incoming",m+"-14",-10,"Posted","another")])[0];
+  assert.ok(!findBills(paid.months,m,foreign).includes(scheduled));
+  assert.throws(()=>settle(paid,reviewedDecision(foreign,scheduled,"partial")),/changed/);
+  const [part] = settle(paid,reviewedDecision(debit,scheduled,"partial"));
+  assert.ok(!findBills(part.months,m,foreign).includes(part.months[june].bills[0]));
+}
+for (const horizon of [30,60,90]) {
+  const {partial,linked,separate,base} = billTimelines({smaller:true,horizon});
+  assert.deepEqual([partial.delta,linked.delta,separate.delta],[0,-3000,5000]);
+  assert.equal(partial.state.months[m].bills[0].amount,3000);
+  assert.deepEqual(undoBatch(partial.state,partial.batch),base);
+}
+console.log("Reviewed bill lookup, account scope, part payments, correction conflicts and exact reversal passed.");

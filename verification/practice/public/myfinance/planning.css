@@ -119,6 +119,27 @@
   }
 }
 
+/* Show a single decision path while browsing the plan. */
+.mf #desk .csv-item.finding > :not(.find-bill,.bill-finder) {display:none}
+.mf #desk .csv-item.finding {grid-template-columns:minmax(0,1fr)}
+.mf #desk .csv-item .find-bill {
+  grid-column:1/-1;justify-self:start;min-height:44px;
+  padding:6px 8px;color:var(--accent);background:transparent;
+  font-size:14px;border:0;text-align:left;
+}
+.mf #desk .find-bill[aria-expanded=false]::after {content:"  ↗"}
+.mf #desk .statement-rows:has(.finding) {max-height:clamp(19rem,62dvh,36rem)}
+.mf #desk .bill-finder {
+  display:grid;gap:10px;min-width:0;padding:14px;background:var(--mf-select);
+  border-radius:var(--mf-inner-radius);font-size:14px;line-height:1.5;
+  font-variant-numeric:tabular-nums;
+}
+.mf #desk .bill-finder span {color:var(--sub)}
+.mf #desk .bill-finder span:empty {display:none}
+.mf #desk .bill-finder select {min-height:44px;text-overflow:ellipsis}
+.mf #desk .bill-finder label {display:flex;gap:10px;align-items:center;min-height:44px;font-weight:550}
+.mf #desk .bill-finder input {flex:none;width:20px;height:20px}
+
 /* The comparison fits both the full month and the narrower sample ledger. */
 #desk #variance .vf {
   container-type:inline-size;

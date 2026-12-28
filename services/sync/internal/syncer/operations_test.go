@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -115,4 +116,58 @@ func TestMillion(t *testing.T) {
 	if elapsed > 12*time.Minute {
 		t.Fatal("exceeded 12 minute ingest budget")
 	}
+}
+
+// Trace boundaries must stay disjoint even when publication returns an error.
+// A provider failure does not mean the earlier SQL claim failed.
+func TestClaimTraceBoundary(t *testing.T) {
+	db := integrationDB(t)
+	key := []byte(strings.Repeat("a", 32))
+	owners := tenants(t, db, key, 3, false)
+	s := Service{DB: db, Key: key, Provider: burstProvider{1, false}}
+	instant := func(v any) int64 {
+		t.Helper()
+		n, err := strconv.ParseInt(v.(string), 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	check := func(name string, fail bool, sync func(context.Context) error) {
+		t.Helper()
+		tr := &trace{id: randomID(16), root: randomID(8)}
+		err := sync(context.WithValue(context.Background(), traceKey{}, tr))
+		if (err != nil) != fail {
+			t.Fatalf("%s: unexpected result %v", name, err)
+		}
+		want := []string{"sync.claim", "sync.provider"}
+		if !fail {
+			want = append(want, "sync.publish")
+		}
+		if len(tr.spans) != len(want) {
+			t.Fatalf("%s: expected %d stages, got %d", name, len(want), len(tr.spans))
+		}
+		for i, stage := range want {
+			span := tr.spans[i]
+			if span["name"] != stage {
+				t.Fatalf("%s: expected %s at %d, got %v", name, stage, i, span["name"])
+			}
+			if i > 0 && instant(tr.spans[i-1]["endTimeUnixNano"]) > instant(span["startTimeUnixNano"]) {
+				t.Fatalf("%s: %s overlaps preceding stage", name, stage)
+			}
+			if (span["status"].(map[string]int)["code"] == 2) != (fail && stage == "sync.provider") {
+				t.Fatalf("%s: wrong status on %s", name, stage)
+			}
+		}
+	}
+	check("direct", false, func(ctx context.Context) error {
+		_, err := s.Sync(ctx, owners[0].item, owners[0].user)
+		return err
+	})
+	check("recovery", false, s.RecoverOne)
+	s.Provider = paymentBatch{fault: true}
+	check("failure", true, func(ctx context.Context) error {
+		_, err := s.Sync(ctx, owners[2].item, owners[2].user)
+		return err
+	})
 }

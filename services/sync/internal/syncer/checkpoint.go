@@ -99,7 +99,10 @@ func (b *pageBatch) Fetch(ctx context.Context, token, cursor string) (Page, erro
 	p, e := b.s.Provider.Fetch(ctx, token, cursor)
 	if e != nil {
 		var api *APIError
-		if errors.As(e, &api) && api.Code == MutationCode {
+		if errors.As(e, &api) && api.Throttled && b.s.Pressure != nil {
+			b.s.Pressure.throttled()
+		}
+		if api != nil && api.Code == MutationCode {
 			if err := b.reset(ctx); err != nil {
 				return Page{}, err
 			}

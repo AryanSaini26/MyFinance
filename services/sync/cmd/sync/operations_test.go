@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"myfinance/sync/internal/syncer"
 )
 
 func TestSyncContextCancellation(t *testing.T) {
@@ -69,6 +71,9 @@ func TestReadinessProbe(t *testing.T) {
 
 func TestSyncObservations(t *testing.T) {
 	var m observations
+	m.pressure = func() syncer.Snapshot {
+		return syncer.Snapshot{Limit: 4, Active: 2, Reserved: 1, PendingWrites: 3, Joined: 13, Throttles: 5, ItemDeferred: 11, CapacityDeferred: 7}
+	}
 	var wg sync.WaitGroup
 	for i := 0; i < 25; i++ {
 		wg.Add(1)
@@ -93,7 +98,7 @@ func TestSyncObservations(t *testing.T) {
 		}
 		return queueTotals{3, 1, 2, 20}, nil
 	}
-	serve := internal("fixture", m.metrics(func() sql.DBStats { return sql.DBStats{InUse: 2} }, count))
+	serve := internal("fixture", m.metrics(func() sql.DBStats { return sql.DBStats{InUse: 2, WaitCount: 19, WaitDuration: 1250 * time.Millisecond} }, count))
 	req := httptest.NewRequest("GET", "/metrics", nil)
 	w := httptest.NewRecorder()
 	serve(w, req)
@@ -113,6 +118,10 @@ func TestSyncObservations(t *testing.T) {
 		"myfinance_sync_oldest_due_seconds 20\n",
 		"myfinance_sync_recent_success_samples 25\n", "myfinance_sync_recent_success_p95_seconds ",
 		"myfinance_sync_errors_total 1\n", "myfinance_db_in_use 2\n",
+		"myfinance_db_waits_total 19\n", "myfinance_db_wait_seconds_total 1.250000000\n",
+		"myfinance_sync_admission_limit 4\n", "myfinance_sync_active 2\n", "myfinance_sync_reserved 1\n",
+		"myfinance_sync_waiting_writes 3\n", "myfinance_sync_intent_joins_total 13\n",
+		"myfinance_sync_throttles_total 5\n", "myfinance_sync_deferred_total{reason=\"same_item\"} 11\n", "myfinance_sync_deferred_total{reason=\"capacity\"} 7\n",
 	} {
 		if !strings.Contains(got, metric) {
 			t.Fatalf("missing %q", metric)

@@ -24,6 +24,22 @@ func randomID(n int) string {
 	return hex.EncodeToString(b)
 }
 
+// End admission before any provider or publication work. The deferred call
+// handles all early exits, including a busy, failed or idle claim. Traces
+// follow one sequential sync, so an already closed span needs no lock.
+func startClaimSpan(ctx context.Context, outcome *error) func() {
+	if ctx.Value(traceKey{}) == nil {
+		return func() {}
+	}
+	end := startSpan(ctx, "sync.claim")
+	return func() {
+		if end != nil {
+			end(outcome)
+			end = nil
+		}
+	}
+}
+
 func startSpan(ctx context.Context, name string) func(*error) {
 	t, _ := ctx.Value(traceKey{}).(*trace)
 	if t == nil {

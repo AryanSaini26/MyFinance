@@ -13,21 +13,26 @@ type Pressure struct {
 	counters Snapshot
 	clean    int
 	reserved map[string]struct{}
+	writes   map[intentKey]*intentWrite
 }
 
 type Snapshot struct {
-	Limit, Active, Peak                                int
+	Limit, Active, Peak, Reserved, PendingWrites       int
+	Joined, CapacityDeferred, ItemDeferred, Throttles  uint64
 	Completed, Deferred, Busy, Errors, Slow, ElapsedMS uint64
 }
 
 func NewPressure() *Pressure {
-	return &Pressure{counters: Snapshot{Limit: 2}, reserved: make(map[string]struct{})}
+	return &Pressure{counters: Snapshot{Limit: 2}, reserved: make(map[string]struct{}), writes: make(map[intentKey]*intentWrite)}
 }
 
 func (p *Pressure) Stats() Snapshot {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.counters
+	result := p.counters
+	result.Reserved = len(p.reserved)
+	result.PendingWrites = len(p.writes)
+	return result
 }
 
 func (p *Pressure) enter() bool {
@@ -36,6 +41,7 @@ func (p *Pressure) enter() bool {
 	c := &p.counters
 	if c.Active+len(p.reserved) >= c.Limit {
 		c.Deferred++
+		c.CapacityDeferred++
 		return false
 	}
 	p.activate()
@@ -49,12 +55,26 @@ func (p *Pressure) enter() bool {
 func (p *Pressure) reserve(item string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if _, waiting := p.reserved[item]; waiting || p.counters.Active+len(p.reserved) >= p.counters.Limit {
+	// Count the key conflict first when both constraints apply.
+	if _, waiting := p.reserved[item]; waiting {
+		p.counters.ItemDeferred++
+		p.counters.Deferred++
+		return false
+	}
+	if p.counters.Active+len(p.reserved) >= p.counters.Limit {
+		p.counters.CapacityDeferred++
 		p.counters.Deferred++
 		return false
 	}
 	p.reserved[item] = struct{}{}
 	return true
+}
+
+// Record individual upstream 429s, including calls which succeed on retry.
+func (p *Pressure) throttled() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.counters.Throttles++
 }
 
 func (p *Pressure) resolve(item string, claimed bool) {

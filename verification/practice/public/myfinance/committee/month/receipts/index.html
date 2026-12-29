@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Family deposit review · MyFinance</title>
+    <link rel="icon" href="../../../mark.svg" />
+    <link rel="stylesheet" href="../../sheet.css" />
+    <link rel="stylesheet" href="../../replay/review.css" />
+    <link rel="stylesheet" href="./receipts.css" />
+    <script type="module" src="./receipts.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="/myfinance/"
+          ><img alt="" src="../../../mark.svg" width="27" height="27" />MyFinance</a
+        >
+        <a href="../">Month check</a>
+      </div>
+    </header>
+    <main id="app" class="wrap">
+      <div class="frame">
+        <div class="intro">
+          <div>
+            <small>Fictional family RESP · Jan–Jun 2026</small>
+            <h1>Which child got the deposit?</h1>
+            <p>
+              Six deposits of C$250 add up to C$1,500. See which receipts tell you how much each child
+              received.
+            </p>
+          </div>
+          <button id="reset">Start over</button>
+        </div>
+        <div class="split">
+          <section class="left">
+            <div id="finding" role="status"></div>
+            <div id="examples"></div>
+            <button class="primary" id="next">Add child totals</button>
+          </section>
+          <section class="right">
+            <h2>Records available</h2>
+            <label
+              >Instruction effective January 1
+              <select data-key="scope">
+                <option value="standing">Jan–Mar A, Apr–Jun B</option>
+                <option value="single">Jan only, to A</option>
+                <option value="missing">Missing instruction</option>
+              </select></label
+            >
+            <label
+              >Coverage
+              <select data-key="period">
+                <option value="aligned">All six posted by June 30</option>
+                <option value="pending">A deposit is pending</option>
+                <option value="transfer">Includes a transfer</option>
+                <option value="other">Dates do not match</option>
+              </select></label
+            >
+            <label
+              >Confirmed totals through June 30
+              <select data-key="total">
+                <option value="unknown">Account · C$1,500</option>
+                <option value="equal">A and B · C$750 each</option>
+              </select></label
+            >
+            <fieldset>
+              <legend>Child on each receipt</legend>
+              <div id="rows"></div>
+            </fieldset>
+          </section>
+        </div>
+        <div class="revision">
+          <label
+            >Review as of
+            <select id="version"></select
+          ></label>
+          <p id="history">Earlier findings remain available until you leave this tab.</p>
+        </div>
+        <details>
+          <summary>What this example can show</summary>
+          <p>
+            Each posted deposit goes to exactly one of two children. There are no other deposits. The
+            review checks every possible assignment. It compares the possibilities with the instruction
+            separately because an instruction alone cannot show where the money went.
+          </p>
+          <p>
+            The suggested receipt divides the remaining possibilities as evenly as possible. Each edit
+            takes effect when entered. Change a receipt to Unknown to withdraw it. Earlier revisions are
+            read only.
+          </p>
+          <p>
+            This is a fictional exercise. It uses no personal records, writes nothing to storage and makes
+            no grant or tax calculations.
+          </p>
+        </details>
+      </div>
+    </main>
+  </body>
+</html>

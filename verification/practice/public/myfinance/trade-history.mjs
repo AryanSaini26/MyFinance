@@ -25,7 +25,7 @@ export function historyPanel(p, { state, filter, horizon, names, money, marketRo
         <p>Filters use rolling 24-hour periods. The fills export uses execution time. The orders export covers retained limit and stop orders by placement time, including cancellations. Market orders appear only in fills. Running cash includes other assets.</p>
         <p>Simulated orders require enough volume at the best observed price. The simulator cannot reproduce queue position, market impact or every price between checks. Performance here is hypothetical.</p>
       </details>
-      <div class="line history-foot"><a href="${strategyRoute(marketRoute)}">Explore strategies →</a><button data-write id="wipe">Reset portfolio</button></div>`;
+      <div class="line history-foot"><a href="#reconcile/exposure">Check a pending cancellation</a><a href="${strategyRoute(marketRoute)}">Explore strategies →</a><button data-write id="wipe">Reset portfolio</button></div>`;
     const study = $("fillStudy");
     import("./fill-study.mjs").then(({mountFillStudy}) => {
       if (!study.isConnected) return;

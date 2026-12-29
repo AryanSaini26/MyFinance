@@ -1,5 +1,9 @@
 # Verify MyFinance Practice
 
+**[Can the club commit C$1,000?](https://myfinance.aryansaini.dev/#reconcile/club)** · [Check a pending cancellation](https://myfinance.aryansaini.dev/#reconcile/exposure)
+
+Enter fictional claims and posted debits. See which payment reference changes the answer, inspect the assignments at both balances and pass the review to a second officer. [File format, assumptions and verification](../../docs/CLUB_CLOSE.md).
+
 **[Was the purchase made twice?](https://myfinance.aryansaini.dev/#reconcile/bank)** · [Replay a paper order](https://myfinance.aryansaini.dev/#reconcile/fills) · [Explain the C$523 change](https://myfinance.aryansaini.dev/#reconcile/portfolio)
 
 Try 17 fictional histories, step through each delivery and check the close. [Get the JSON cases and handoff guide](../../docs/LEDGER_REVIEW.md).

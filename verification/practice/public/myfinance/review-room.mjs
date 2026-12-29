@@ -105,6 +105,8 @@ export function reviewRoom(root,kind) {
   root.innerHTML = `<div class="lr">
     <div class="lr-nav" role="navigation" aria-label="Review examples">
       ${Object.entries(routes).map(([key,label])=>`<a href="#reconcile/${key}" ${key===kind?'aria-current="page"':''}>${label}</a>`).join("")}
+      <a href="#reconcile/club">Club close</a>
+      <a href="#reconcile/exposure">Order exposure</a>
       <a href="#reconcile">CSV check</a>
     </div>
     <div class="lr-intro">

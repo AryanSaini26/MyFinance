@@ -12,6 +12,13 @@ import { review, facts } from '../public/myfinance/committee/month/receipts/mode
 const csv = sampleCSV(),
   rows = parseBars(csv)
 assert.equal(rows.length, 1440)
+const exact = rows.map(({ t }, i) => {
+  const start = 10000000000000n, end = 10010000000001n
+  return { t, o: i ? end : start, h: end, l: i ? end : start, c: end }
+})
+const tiny = analyzeDay(exact).totals.minute
+assert.equal(tiny.winner, 'A')
+assert.ok(tiny.min > 0 && tiny.min < 1e-8)
 const day = analyzeDay(rows)
 assert.deepEqual(day.totals.sweeps, { winner: 'A', min: 20, max: 20 })
 assert.deepEqual(day.totals.hour, { winner: 'Unresolved', min: -40, max: 20 })
@@ -65,6 +72,7 @@ assert.equal(review([{ key: 'rule', value: 'unsupported' }]).possible, undefined
 const text =
   'ref,debit_date,cad,posted_date,status,effective_date,rule,child_a,child_b\nA1,2026-01-01,1,2026-01-02,posted,2026-01-01,half,0.50,0.50'
 const current = statement(text)
+assert.equal(compare(current, statement(text.replace(',1,', ',1.00,'))).changes.length, 0)
 assert.equal(compare(current, current).changes.length, 0)
 for (const change of [
   text.replace('half', 'other'),

@@ -24,6 +24,7 @@ with sync_playwright() as pw:
         p.wait_for_selector('#daily strong')
         assert 'Rule B leads' in p.inner_text('#daily')
         assert p.input_value('#hour')=='17'
+        assert p.locator(".file").bounding_box()["height"] < 68
         capture(p,"study")
         with p.expect_download() as sample:
             p.click('#template')

@@ -126,6 +126,17 @@ const label = (lo, hi) => (lo > 0n ? 'A' : hi < 0n ? 'B' : lo === 0n && hi === 0
 function show(r) {
   return { min: Number(r.lo) / Number(r.d), max: Number(r.hi) / Number(r.d), winner: label(r.lo, r.hi) }
 }
+// Avoid overflow in long products. The decision always uses exact integers.
+function displayRatio(n, d) {
+  if (n === 0n) return 0
+  const magnitude = (n < 0n ? -n : n).toString()
+  const divisor = d.toString()
+  const a = magnitude.slice(0, 16)
+  const b = divisor.slice(0, 16)
+  const exponent = magnitude.length - a.length - (divisor.length - b.length)
+  const ratio = Number(a) / Number(b) * 10 ** exponent
+  return (n < 0n ? -1 : 1) * (ratio || Number.MIN_VALUE)
+}
 function total(list) {
   let lo = 0n,
     hi = 0n,
@@ -137,8 +148,8 @@ function total(list) {
   }
   // Do not coerce the product of 24 entry prices to floating point.
   return {
-    min: Number((lo * 100000000n) / d) / 1e8,
-    max: Number((hi * 100000000n) / d) / 1e8,
+    min: displayRatio(lo, d),
+    max: displayRatio(hi, d),
     winner: label(lo, hi),
   }
 }

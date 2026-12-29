@@ -59,7 +59,8 @@ export function statement(text) {
       debit,
       posted,
       effective,
-      line,
+      status,
+      line: JSON.stringify([ref, debit, cost, posted, status, effective, rule, a, b]),
       question,
       amount: fmt(cost),
       allocation: a === null || b === null ? 'Awaiting receipt' : 'A ' + fmt(a) + ' · B ' + fmt(b),
@@ -97,7 +98,7 @@ export function setupStatements() {
       add('h4', r.ref + ' · ' + r.amount + ' on ' + r.debit)
       add(
         'p',
-        (r.posted ? 'Posted ' + r.posted : 'Posting unconfirmed') +
+        (r.posted ? (r.status === 'posted' ? 'Posted ' : 'Reported date ') + r.posted : 'Posting unconfirmed') +
           ' · ' +
           (r.effective ? 'Effective ' + r.effective : 'No instruction date'),
       )

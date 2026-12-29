@@ -1,0 +1,115 @@
+/* Local planner uses the same rail, type scale, chart colors and focus as the desk. */
+.mf #desk .dv {
+  container: decision / inline-size;
+  min-width: 0;
+  color: var(--ink);
+  font: 460 15px/1.48 var(--mf-font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.mf #desk .dv :is(h2,h3,h4,p,label,ul) {margin:0;padding:0}
+.mf #desk .dv h2 {font-weight:620;font-size:24px;letter-spacing:-.03em;line-height:1.25;text-wrap:balance}
+.mf #desk .dv h3 {font-size:17px;line-height:1.35;font-weight:610;letter-spacing:-.015em}
+.mf #desk .dv h4 {font-size:15px;font-weight:600;margin-top:12px}
+.mf #desk .dv p {color:var(--muted);font-size:14px;line-height:1.55;max-width:68ch}
+.mf #desk .dv p:empty,.mf #desk .dv [hidden] {display:none!important}
+.mf #desk .dv :is(h2,h3)+p {margin-top:5px}
+.mf #desk .dv a {color:var(--accent);text-underline-offset:.22em;font-size:15px}
+.mf #desk .dv :is(button,select,input,textarea) {
+  min-width:0;max-width:100%;min-height:44px;line-height:1.36;font-size:14px;
+  font-weight:550;white-space:normal;transition:background-color var(--dur-fast) var(--ease-out);
+}
+.mf #desk .dv button {padding:10px 15px}
+.mf #desk .dv button:not(.primary):hover {background:var(--mf-hover);border-color:var(--mf-line-hover)}
+.mf #desk .dv button:active {box-shadow:inset 0 0 0 1px currentColor}
+.mf #desk .dv button:disabled {opacity:.52;cursor:not-allowed}
+.mf #desk .dv :is(input,textarea,select) {box-sizing:border-box;width:100%;display:block;margin:5px 0 0;font-size:16px;font-weight:480;color:var(--ink)}
+.mf #desk .dv label {min-width:0;font-weight:540;font-size:14px;color:var(--ink);display:block}
+.mf #desk .dv :is(button,select,textarea,input,a,summary):focus-visible {outline:2px solid var(--mf-focus);outline-offset:3px}
+.mf #desk .dv :is(.dv-nav,.dv-row,.dv-intro,.dv-pair) {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mf #desk .dv .dv-nav {position:static;overflow:visible;justify-content:flex-start;border-bottom:1px solid var(--line-strong);gap:0 22px;min-height:0;width:auto;padding:0;margin:0;background:transparent;box-shadow:none}
+.mf #desk .dv .dv-nav a {display:flex;align-items:center;padding:0;min-height:44px;font-weight:550;background:none;border-radius:0;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
+.mf #desk .dv .dv-nav a:is(:hover,[aria-current]) {color:var(--accent);border-color:currentColor}
+.mf #desk .dv .dv-intro {justify-content:space-between;gap:16px;margin:24px 0 18px}
+.mf #desk .dv #dvExample {width:auto;font-size:14px;margin:0}
+.mf #desk .dv #dvStatus {color:var(--muted)}
+.mf #desk .dv #dvFinding {padding:16px 24px;font-weight:620;line-height:1.35;letter-spacing:-.02em;font-size:19px;color:var(--ink);background:var(--mf-select);border-bottom:1px solid var(--line-strong)}
+.mf #desk .dv .dv-panel {overflow:clip;border-radius:var(--mf-panel-radius);background:var(--panel);border:1px solid var(--line-strong)}
+.mf #desk .dv .dv-split {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.mf #desk .dv :is(.dv-editor,.dv-proof) {padding:22px 24px;min-width:0}
+.mf #desk .dv .dv-proof {background:color-mix(in srgb,var(--panel),var(--mf-canvas) 52%);border-left:1px solid var(--line-strong)}
+.mf #desk .dv .dv-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:14px}
+.mf #desk .dv .dv-fields>* {min-width:0}
+.mf #desk .dv .dv-roster {margin:16px 0 7px;gap:6px}
+.mf #desk .dv .dv-roster h3 {margin-right:auto}
+.mf #desk .dv .dv-roster button {font-weight:550;font-size:14px;padding:6px 10px;min-height:40px}
+.mf #desk .dv :is(#dvDates,#dvWeek) {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.mf #desk .dv #dvWeek {color:var(--muted);font-size:14px;text-align:center;padding:6px 0}
+.mf #desk .dv #dvDates button {padding:0;width:100%;height:44px;background:none;color:var(--muted);border:1px solid transparent;line-height:1}
+.mf #desk .dv #dvDates button[aria-pressed="true"] {color:var(--accent);background:var(--mf-select);border:1px solid var(--mf-select-border);font-weight:640}
+.mf #desk .dv #dvDates button:hover {border-color:var(--accent);background:var(--mf-hover)}
+.mf #desk .dv #dvDates button:active {color:var(--inv);background:var(--accent)}
+.mf #desk .dv #dvDates+p {margin-top:13px}
+.mf #desk .dv .dv-pair {justify-content:space-between;align-items:baseline;gap:2px 12px;margin-top:12px}
+.mf #desk .dv .dv-pair span {color:var(--muted)}
+.mf #desk .dv strong {font-weight:610;color:var(--ink)}
+.mf #desk .dv .dv-pair strong {text-align:right;margin-left:auto}
+.mf #desk .dv .dv-fare[data-best="true"] :is(span,strong) {color:var(--green);font-weight:600}
+.mf #desk .dv .dv-track {display:flex;width:100%;border-radius:2px;height:10px;overflow:hidden;margin-top:6px;background:var(--line)}
+.mf #desk .dv .dv-track i:first-child,.mf #desk .dv .dv-legend span:first-child::before {background:var(--accent)}
+.mf #desk .dv .dv-track i+i,.mf #desk .dv .dv-legend span+span::before {background:var(--mf-amber)}
+.mf #desk .dv .dv-legend {display:flex;gap:16px;align-items:center;margin:12px 0;font-size:13px;color:var(--muted)}
+.mf #desk .dv .dv-legend span::before {content:"";width:9px;height:9px;display:inline-block;border-radius:2px;margin-right:6px}
+.mf #desk .dv p+p,.mf #desk .dv .dv-plan+p,.mf #desk .dv .dv-pair+p,.mf #desk .dv .dv-proof details+p {margin-top:10px}
+.mf #desk .dv .dv-plan {align-items:end;margin:18px 0 8px}
+.mf #desk .dv .dv-plan label {flex:1 1 10rem}
+.mf #desk .dv .dv-plan button {flex:1 0 auto}
+.mf #desk .dv :is(.dv-note,#dvError,#dvProblem,[role="alert"]) {font-weight:520;color:var(--mf-warn);margin:10px 0}
+.mf #desk .dv details {margin:12px 0 0;background:none;padding:0;border:0;border-top:1px solid var(--line-strong);border-radius:0}
+.mf #desk .dv summary {cursor:pointer;font-weight:570;font-size:15px;line-height:1.4;padding:14px 0}
+.mf #desk .dv summary:hover {color:var(--accent)}
+.mf #desk .dv .dv-files {margin-top:16px;gap:10px 16px}
+.mf #desk .dv .dv-footer {margin:18px 0}
+.mf #desk .dv .dv-kept {margin:24px 0}
+.mf #desk .dv #dvSavedTitle {margin-right:auto;scroll-margin-top:60px}
+.mf #desk .dv .dv-kept .dv-row+p {margin:8px 0 20px}
+.mf #desk .dv .dv-sources {margin:12px 0}
+.mf #desk .dv .dv-sources select {width:auto;margin:0}
+.mf #desk .dv #dvReview:not(:empty) {margin:10px 0;background:var(--mf-select);padding:14px 16px;border-radius:var(--mf-control-radius);font-size:16px}
+.mf #desk .dv .dv-posting {display:grid;grid-template-columns:1.5fr 1fr 1fr;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line-strong)}
+.mf #desk .dv .dv-posting>* {min-width:0}
+.mf #desk .dv :is(.dv-fees,#dvOriginal) {margin-top:24px}
+.mf #desk .dv input[type="range"] {padding:0;accent-color:var(--accent)}
+.mf #desk .dv #dvFlips>div {padding-bottom:10px;border-bottom:1px solid var(--line)}
+.mf #desk .dv #dvFlips p {margin:3px 0 0}
+@media(prefers-reduced-motion:no-preference) {
+  .mf #desk .dv .dv-track i {transform-origin:left;animation:dv-fill 200ms var(--ease-out)}
+  @keyframes dv-fill {from{transform:scaleX(.9);opacity:.7}}
+}
+@container decision (width<780px) {
+  .mf #desk .dv .dv-split {grid-template-columns:minmax(0,1fr)}
+  .mf #desk .dv .dv-proof {border:0;border-top:1px solid var(--line-strong)}
+  .mf #desk .dv .dv-posting {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mf #desk .dv .dv-posting>div {grid-column:1/-1}
+}
+@container decision (width<500px) {
+  .mf #desk .dv :is(.dv-editor,.dv-proof,#dvFinding) {padding:16px 14px}
+  .mf #desk .dv .dv-nav {gap:0 16px}
+  .mf #desk .dv .dv-nav a {font-size:14px}
+  .mf #desk .dv h2 {font-size:22px}
+  .mf #desk .dv .dv-fields {gap:10px}
+  .mf #desk .dv .dv-fields input[type="month"] {font-size:14px;padding:6px}
+  .mf #desk .dv :is(#dvDates,#dvWeek) {gap:3px}
+  .mf #desk .dv #dvDates button {height:42px;min-height:42px}
+}
+@container decision (width<410px) {
+  .mf #desk .dv .dv-fields :is(input,select) {padding-inline:8px;font-size:16px}
+  .mf #desk .dv .dv-fields select {padding-right:24px}
+  .mf #desk .dv .dv-fields input[type="month"] {padding-inline:4px;font-size:14px}
+}
+@container decision (width<345px) {
+  .mf #desk .dv .dv-fields,.mf #desk .dv .dv-posting {grid-template-columns:minmax(0,1fr)}
+  .mf #desk .dv #dvFinding {font-size:17px}
+  .mf #desk .dv .dv-roster button {font-size:13px;padding:5px 9px}
+  .mf #desk .dv .dv-roster h3 {font-size:15px}
+}

@@ -101,7 +101,7 @@ function arrange(page) {
   }
   const labels = id("toolsMenu").querySelectorAll("span");
   labels[1].hidden = wide;
-  id("moreTools").classList.toggle("here", !wide && ["account","status","reconcile"].includes(page) || ["classic","study","household","payday"].includes(page));
+  id("moreTools").classList.toggle("here", !wide && ["account","status","reconcile"].includes(page) || ["classic","study","household","payday","decisions"].includes(page));
 }
 export function syncNavigation(page,month,marketRoute,signed) {
   const area = page === "stocks" ? "markets" : page;
@@ -131,6 +131,7 @@ export function reviewMonth(root,state,month,batch,funds,example) {
   const held = funds.reserved ? " · "+usd(funds.reserved)+" reserved" : "";
   root.innerHTML = '<div class="review-line"><div><h2></h2><p></p></div><a></a></div>' +
     '<a class="review-line paper-line" href="#performance"><div><h2>Paper portfolio</h2><p>Simulated USD · separate from your budget</p></div><strong></strong></a>' +
+    '<a class="review-line" href="#decisions"><div><h2>Decision replay</h2><p>Would a Brampton pass cover your commute? Check your travel days.</p></div><strong>Compare fares</strong></a>' +
     '<a class="review-line" href="#reconcile/split"><div><h2>Statement check</h2><p>Two statements total C$25 in groceries. Which purchases differ?</p></div><strong>Review statement</strong></a>';
   const link = root.querySelector("a");
   const lead = root.querySelector("h2"), detail = root.querySelector("p");
@@ -183,6 +184,12 @@ function setupSearch() {
     ["Duplicate purchases", "#reconcile/bank", "bank review duplicates"],
     ["Paper order replay", "#reconcile/fills", "fill duplicate cancellation"],
     ["Portfolio review", "#reconcile/portfolio", "investment transfer split handoff"],
+    ["Decision replay", "#decisions", "commute brampton transit ttc presto fares pass"],
+    ["Subscription costs", "#decisions/subscriptions", "annual monthly renewal"],
+    ["Card rewards", "#decisions/cards", "credit fee cash back"],
+    ["Broker costs", "#decisions/investing", "investment forex commission"],
+    ["Transfer matching", "#decisions/transfers", "brokerage monthly currency"],
+    ["Paper alternatives", "#decisions/replay", "compare investment decisions"],
     ["Monthly plan", "budget", "bills savings income"],
     ["Activity", "activity", "expenses transactions import csv"],
     ["Markets", "markets", "crypto trading price"],

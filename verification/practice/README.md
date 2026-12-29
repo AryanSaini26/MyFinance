@@ -1,5 +1,9 @@
 # Verify MyFinance Practice
 
+**[Would a Brampton pass save money?](https://myfinance.aryansaini.dev/#decisions)** · [Compare broker fees](https://myfinance.aryansaini.dev/#decisions/investing) · [Match a transfer](https://myfinance.aryansaini.dev/#decisions/transfers) · [Change one paper decision](https://myfinance.aryansaini.dev/#decisions/replay)
+
+The fictional commuter spends C$150.70. A C$148.50 pass would cost C$70.40 more because the trip home starts on the TTC. Try the local 6 / 6 / 5 / 5 schedule, move June 26 to June 20 and see the lowest-cost option change. Keep a plan for a private comparison with posted charges. [Assumptions, sources and verification](../../docs/DECISION_REPLAY.md).
+
 **[Can the club commit C$1,000?](https://myfinance.aryansaini.dev/#reconcile/club)** · [Check a pending cancellation](https://myfinance.aryansaini.dev/#reconcile/exposure)
 
 Enter fictional claims and posted debits. See which payment reference changes the answer, inspect the assignments at both balances and pass the review to a second officer. [File format, assumptions and verification](../../docs/CLUB_CLOSE.md).

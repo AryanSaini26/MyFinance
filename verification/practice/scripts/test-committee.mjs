@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import {
   example,
@@ -164,3 +165,24 @@ for (const bad of [
 console.log(
   'CSV overlap, quote, privacy, ambiguity and 24 FX permutations passed. Row-order pairing failed 12 of 24.',
 )
+
+const examples = ['a', 'b'].map((suffix) =>
+  readFileSync(
+    new URL('../public/myfinance/committee/imports/statement-' + suffix + '.csv', import.meta.url),
+    'utf8',
+  ),
+)
+const replay = review(examples)
+assert.deepEqual(replay.sizes, [8, 6])
+assert.deepEqual(replay.repeats, [
+  ['A5', 'B2'],
+  ['A6', 'B5'],
+  ['A7', 'B4'],
+  ['A8', 'B3'],
+])
+assert.deepEqual(replay.overlaps, [['A9', 'B6']])
+assert.deepEqual(
+  replay.groups.map((g) => g.matches.length),
+  [2, 2],
+)
+console.log('Both downloadable sample statements verified.')

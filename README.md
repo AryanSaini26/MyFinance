@@ -1,5 +1,9 @@
 # MyFinance
 
+**[Run a paper investment meeting](https://myfinance.aryansaini.dev/myfinance/committee/)** · [Check brokerage CSVs locally](https://myfinance.aryansaini.dev/myfinance/committee/imports/)
+
+Two teams ask for C$13,000 from a C$10,000 reserve. Vote solo or invite a group, agree on a funding rule and compare the outcome with keeping the reserve. Reverse the speaking order to see the same votes swing from C$80 ahead to C$40 behind. [Rules, privacy and verification](docs/COMMITTEE.md).
+
 **[Would a Brampton pass save money?](https://myfinance.aryansaini.dev/#decisions)** · [Compare broker fees](https://myfinance.aryansaini.dev/#decisions/investing) · [Match a transfer](https://myfinance.aryansaini.dev/#decisions/transfers) · [Change one paper decision](https://myfinance.aryansaini.dev/#decisions/replay)
 
 The fictional commuter spends C$150.70. A C$148.50 pass would cost C$70.40 more because the trip home starts on the TTC. Try the local 6 / 6 / 5 / 5 schedule, move June 26 to June 20 and see the lowest-cost option change. Keep a plan for a private comparison with posted charges. [Assumptions, sources and verification](docs/DECISION_REPLAY.md).

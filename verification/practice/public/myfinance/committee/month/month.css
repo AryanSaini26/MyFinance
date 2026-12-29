@@ -245,3 +245,8 @@
     border: 3px double Highlight;
   }
 }
+.frame p a,
+.frame .tools a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

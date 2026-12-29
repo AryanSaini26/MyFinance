@@ -98,7 +98,8 @@ function csv(name, lines) {
   el.click();
   setTimeout(() => URL.revokeObjectURL(el.href), 2000);
 }
-export function mountDesk({ ask, expire }) {
+export function mountDesk({ ask, expire, readReplay }) {
+  let decisions = {};
   let monthlyEditor, trades;
   let lastStatement, trial = {}, watchScope, watch = {pins: new Set()};
   const navigation = setupNavigation();
@@ -194,6 +195,7 @@ export function mountDesk({ ask, expire }) {
   }
   async function session(on, announce = false) {
     trial = {};
+    decisions = {};
     if (on !== signed || announce || !on) {
       watchScope = undefined;
       watch = {pins: new Set()};
@@ -480,6 +482,7 @@ export function mountDesk({ ask, expire }) {
       "activity",
       "account",
       "study",
+      "decisions",
       "household",
       "payday",
       "performance",
@@ -569,6 +572,7 @@ export function mountDesk({ ask, expire }) {
       budget: "Monthly plan",
       account: "Account & privacy",
       study: "Usability study",
+      decisions: "Decision replay",
       activity: "Activity",
       household: "Household replay",
       payday: "First paycheque",
@@ -620,6 +624,18 @@ export function mountDesk({ ask, expire }) {
           if (root.isConnected) root.textContent = "Study unavailable. Reload to try again.";
         });
       }
+    } else if (page === "decisions") {
+      const root = $("panel");
+      $("desk").querySelector(".syncbox").hidden = true;
+      $("desk").querySelector(".mast small").textContent = "Private to this tab · No account changes";
+      root.textContent = "Opening comparison…";
+      const section = location.hash.split("/")[1];
+      import("./decisions.mjs").then(({decisionView}) => {
+        if (root.isConnected)
+          return decisionView(root, section, decisions, readReplay, state.months);
+      }).catch(() => {
+        if (root.isConnected) root.textContent = "Comparison unavailable. Reload to try again.";
+      });
     } else if (page === "reconcile") {
       const root = $("panel");
       root.textContent = "Opening statement check…";
@@ -1415,7 +1431,7 @@ export function mountDesk({ ask, expire }) {
         result.revision === prior
       )
         return;
-      if (editing() || $("closeReview")) {
+      if (editing() || $("closeReview") || page === "decisions") {
         status(
           "Your account changed on another device. Refresh before continuing.",
         );

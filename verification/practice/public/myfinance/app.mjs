@@ -1,4 +1,4 @@
-import { mountDesk } from "./desk.mjs?v=62";
+import { mountDesk } from "./desk.mjs?v=64";
 import { trendChoices } from "./closes.mjs";
 import { validateSeries } from "../terminal/strategy.mjs";
 import { initial, replay, tape } from "./replay.mjs";
@@ -576,6 +576,7 @@ $("restore").onclick = () =>
     },
   );
 const desk = mountDesk({
+  readReplay: () => ({ state: state.slice(), series, instrument }),
   ask,
   expire: () => {
     signed = false;

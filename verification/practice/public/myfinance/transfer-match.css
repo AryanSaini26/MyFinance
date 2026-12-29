@@ -1,0 +1,91 @@
+.dv .tx {
+  max-width: 50rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.tx .tx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 1rem;
+}
+.dv .tx :is(input, select, textarea, button, summary) {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+.dv .tx :is(details, label, summary) {
+  min-width: 0;
+}
+.dv .tx :is(input, select, textarea) {
+  width: 100%;
+  margin-block: 0.4rem 0.7rem;
+  display: block;
+}
+.dv .tx textarea {
+  padding: 0.75rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--mf-text);
+  border: 1px solid var(--mf-line-strong);
+  background: var(--mf-inset);
+  border-radius: var(--mf-control-radius);
+}
+.dv .tx summary {
+  padding-block: 0.8rem;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.dv .tx .tx-summary {
+  border-radius: var(--mf-panel-radius);
+  padding: 1rem 1.25rem;
+  background: var(--mf-select);
+}
+.dv .tx .tx-summary :is(h3, p) {
+  margin: 0.25rem 0;
+}
+.dv .tx #txMsg {
+  color: var(--mf-warn);
+}
+.dv .tx .tx-trace {
+  border-block-start: 1px solid var(--mf-line-strong);
+}
+.dv .tx .tx-trace ol {
+  padding: 0;
+  margin: 0 0 1rem;
+}
+.dv .tx .tx-trace li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  padding: 0.75rem 0;
+  line-height: 1.5;
+  color: var(--mf-muted);
+}
+.dv .tx .tx-trace li + li {
+  border-top: 1px solid var(--mf-line);
+}
+.dv .tx .tx-trace :is(b, strong) {
+  color: var(--mf-text);
+}
+.dv .tx #txInspect {
+  margin-top: 1rem;
+}
+.dv .tx :focus-visible {
+  outline: 2px solid var(--mf-focus);
+  outline-offset: 2px;
+}
+.dv .tx [aria-pressed="true"] {
+  background: var(--mf-action);
+  color: var(--mf-action-ink);
+}
+.dv .tx #txCalculation h3 {
+  margin-top: 1.3rem;
+}
+.dv .tx #txTotal {
+  color: var(--mf-text);
+  font-weight: 600;
+}

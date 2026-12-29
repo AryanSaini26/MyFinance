@@ -308,3 +308,22 @@ html[data-theme="light"] .mf #desk .rc { --rc-alert:#8b490d; }
 .mf #desk .rc .rc-intro {margin-bottom:12px}
 .mf #desk .rc-examples {display:flex;gap:0 20px;flex-wrap:wrap;margin:0 0 16px}
 .mf #desk .rc-examples a {display:inline-flex;align-items:center;min-height:44px;font-size:14px}
+.mf #desk .rc-window { margin-block:16px; font-size:16px; }
+.mf #desk .rc-window summary { padding:12px 0; cursor:pointer; font-weight:650; color:var(--rc-ink); }
+.mf #desk .rc-window p { margin:10px 0; line-height:1.5; max-width:68ch; }
+.mf #desk .rc-lag { display:grid; gap:16px; align-items:center; grid-template-columns:minmax(180px,1fr) 2fr; background:var(--rc-tint); padding:16px; }
+.mf #desk .rc-lag label { display:grid; gap:6px; font-size:15px; }
+.mf #desk .rc-lag select { min-height:44px; width:100%; font-size:16px; }
+.mf #desk .rc-lag p { font-weight:600; margin:0; }
+.mf #desk #lagRows>div { display:grid; grid-template-columns:1fr 1.6fr 1.6fr 1fr; border-top:1px solid var(--line); gap:6px 12px; padding:12px 0; align-items:center; }
+.mf #desk #lagRows>div span:first-child { font-weight:650; }
+.mf #desk #lagRows>div span:last-child { font-weight:600; }
+.mf #desk #lagMore[hidden]{ display:none; }
+@container rc (max-width:740px) {
+  .mf #desk #lagRows>div { grid-template-columns:1fr 1fr; }
+  .mf #desk #lagRows>div span:last-child { grid-area:1/2; text-align:right; }
+}
+@container rc (max-width:500px) {
+  .mf #desk .rc-lag { grid-template-columns:1fr; gap:8px; }
+  .mf #desk #lagRows>div { font-size:15px; }
+}

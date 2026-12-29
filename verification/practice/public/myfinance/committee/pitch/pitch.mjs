@@ -1,3 +1,4 @@
+import { forwardView } from './forward-view.mjs'
 import { study } from './study.mjs'
 import { attribution, cases, next, path, readParams, replay, sizes } from './model.mjs'
 
@@ -200,4 +201,5 @@ el('copy').onclick = async () => {
   }
 }
 if (options.get('study') === 'path') study()
+else if (options.get('study') === 'forward') forwardView()
 else render()

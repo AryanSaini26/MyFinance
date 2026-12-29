@@ -1,5 +1,9 @@
 # MyFinance
 
+**[Was the purchase made twice?](https://myfinance.aryansaini.dev/#reconcile/bank)** · [Replay a paper order](https://myfinance.aryansaini.dev/#reconcile/fills) · [Explain the C$523 change](https://myfinance.aryansaini.dev/#reconcile/portfolio)
+
+Try 17 fictional histories, step through each delivery and check the close. [Get the JSON cases and handoff guide](docs/LEDGER_REVIEW.md).
+
 [Review partial payments, refunds and corrections](docs/BILL_REVIEW.md) · [Try two fictional payments](https://myfinance.aryansaini.dev/#activity/bills)
 
 [![Build and tests](https://github.com/AryanSaini26/MyFinance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AryanSaini26/MyFinance/actions/workflows/ci.yml)

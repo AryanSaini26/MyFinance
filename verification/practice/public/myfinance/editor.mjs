@@ -134,15 +134,18 @@ export function budget(desk) {
       root.innerHTML = `<summary>Compare a bank CSV${previous ? " · Receipt and undo" : ""}</summary>
         <p>Your file stays in this tab. Reloading clears guest entries and the last receipt. Use practice amounts for ${desk.month}.</p>
         <div id="csvReceipt" hidden><p></p><div class="exports"><button id="exportReceipt">Save receipt</button><button id="undoCSV">Undo import</button></div></div>
-        <p>Use the eight RBC columns (M/D/YYYY), six Wealthsimple Cash columns or Date and Amount (YYYY-MM-DD, negative spending). Debit and Credit columns also work. Review possible transfers, scheduled rent and reserved bills before posting. Credits, pending rows, known transfers and other months are excluded.</p>
+        <input type="file" hidden id="statementFile" name="statementFile" aria-label="Bank CSV" accept=".csv,text/csv">
+        <div class="exports"><button id="sampleCSV" disabled>Try sample CSV</button><button id="chooseCSV" disabled>Choose CSV</button>
+          <button id="rbcCSV" disabled>RBC example</button><button id="cashCSV" disabled>Cash example</button></div>
+        <p>Try the RBC file, then the overlapping Cash example. A new valid file replaces the current preview.</p>
+        <details><summary>USD exchange rate and supported formats</summary>
+        <p>Enter one dated exchange rate before choosing a USD file. To change it, cancel your current preview first.</p>
         <div class="cf-fields">
           <label>CAD per US$1<input id="csvRate" type="text" inputmode="decimal" placeholder="USD files only"></label>
           <label>Rate date<input id="csvRateDate" type="date"></label>
         </div>
-        <p>For USD expenses, enter one dated rate for this file before choosing it. Try the fictional RBC file, then the overlapping Cash example.</p>
-        <input type="file" hidden id="statementFile" name="statementFile" aria-label="Bank CSV" accept=".csv,text/csv">
-        <div class="exports"><button id="chooseCSV" disabled>Choose CSV</button><button id="sampleCSV" disabled>Try sample CSV</button>
-          <button id="rbcCSV" disabled>RBC example</button><button id="cashCSV" disabled>Cash example</button></div>
+        <p>Use the eight RBC columns (M/D/YYYY), six Wealthsimple Cash columns or Date and Amount (YYYY-MM-DD, negative spending). Debit and Credit columns also work. Review possible transfers, scheduled rent and reserved bills before posting. Credits, pending rows, known transfers and other months are excluded.</p>
+        </details>
         <p role="status"></p>
         <section hidden><div class="statement-rows"></div>
           <div class="exports"><button class="primary" id="postCSV"></button><button id="cancelCSV">Cancel</button></div>

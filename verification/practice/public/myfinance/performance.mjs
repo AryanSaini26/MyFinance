@@ -94,7 +94,7 @@ export function performanceView(root, { state, rows, period, commit, dirty, mark
     <p>No completed trades. ${funds.pending
       ? "Open buy orders reserve cash for the purchase and its fee. Review or cancel them in Trade history."
       : "After your first paper buy, compare your results with buying and holding that asset, including fees."}</p>
-    <a class="cta" href="${marketRoute}">${marketRoute.startsWith("#stocks") ? "Research stocks" : "Practise a trade"}</a> <a href="#replay">Replay six decisions</a></div></section>`;
+    <a class="cta" href="${marketRoute}">${marketRoute.startsWith("#stocks") ? "Research stocks" : "Practise a trade"}</a> <a href="#replay">Replay six decisions</a> <a href="#reconcile/fills">Review partial fills</a></div></section>`;
     return () => {};
   }
   root.innerHTML = `<section class="flow-wrap perf-grid"><div class="flow-main">
@@ -112,6 +112,7 @@ export function performanceView(root, { state, rows, period, commit, dirty, mark
     <p class="flow-note" id="returnNote" role="status"></p>
     <details class="dates-editor"><summary>How to read these returns</summary><p>The account starts with US$10,000. The comparison invests the same starting value in your first asset at the first fill price, or at the opening sample for a shorter window. Both include a 0.05% entry fee. Your trades also include sale fees. Cash earns no interest.</p>
     <p>Closed candles mark earlier positions every ${period === "1D" ? "15 minutes" : period === "1W" ? "hour" : "4 hours"}. A month spans 30 days. Current estimates use the bid on the original market, before selling fees. A quote from a different venue cannot substitute. Drawdown uses sampled account peaks. No funding, tax, deposits or dividends. The chart omits missing prices.</p></details>
+    <p class="flow-note"><a href="#reconcile/fills">Review partial fills</a> · <a href="#reconcile/portfolio">Explain a portfolio change</a></p>
     <div class="line jp-title"><h2>Decision journal</h2><a href="#history">All orders & fills</a></div>
     <div id="journalEntry"></div>`;
   const el = (id) => root.querySelector("#" + id);

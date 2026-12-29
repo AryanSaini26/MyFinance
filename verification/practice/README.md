@@ -1,5 +1,9 @@
 # Verify MyFinance Practice
 
+**[Was the purchase made twice?](https://myfinance.aryansaini.dev/#reconcile/bank)** · [Replay a paper order](https://myfinance.aryansaini.dev/#reconcile/fills) · [Explain the C$523 change](https://myfinance.aryansaini.dev/#reconcile/portfolio)
+
+Try 17 fictional histories, step through each delivery and check the close. [Get the JSON cases and handoff guide](../../docs/LEDGER_REVIEW.md).
+
 [Run the simulation](https://myfinance.aryansaini.dev/) · [Read the privacy policy](https://myfinance.aryansaini.dev/myfinance/privacy/)
 
 This is a reproducible snapshot of the public UI, ledger, quote adapter, Google identity handler and SQLite schema. The client ID is a fixture. The production deployment lives separately from this snapshot and from the private budgeting workspace. This package has no Google account requirement, deployment credentials, real financial data or broker connection.

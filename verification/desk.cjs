@@ -388,6 +388,15 @@ async function checkStream(page) {
   await page.click('#watch [data-name="AAPL"]');
   await page.evaluate(() => window.fixture.tick(0));
   await page.fill("#qty", "2");
+  // Force the same ticket refresh as a quote between press and release.
+  // Replacing the label here used to swallow the click in WebKit.
+  await page.locator("#place").evaluate((button) => {
+    button.addEventListener(
+      "mousedown",
+      () => document.getElementById("qty").dispatchEvent(new Event("input")),
+      { once: true },
+    );
+  });
   await page.click("#place");
   assert.equal(
     await page.textContent("#insight"),

@@ -52,13 +52,16 @@ def visit(browser, width, theme):
     assert "Enter a quote" in p.inner_text("#txTotal")
     assert "PrivateExample" in p.inner_text("#txPairs")
     p.press("#txInspect summary","Enter")
+    # The browser dispatches the details toggle event after the key event.
+    p.wait_for_selector("#txInspect[open] #txExport:enabled")
     fits()
     with p.expect_download() as out:
         p.press("#txExport","Enter")
     fixture=out.value.path().read_text()
     assert "PrivateExample" not in fixture and "1375.00" not in fixture and "Asset1" in fixture
     upload([h,i,s],[h,b,o,i.replace("USD,0","USD,1")])
-    p.wait_for_selector("#txMsg:not(:empty)")
+    p.wait_for_function("""() => { const text=document.querySelector("#txMsg").textContent;
+      return !!text && text !== "Reading locally…"; }""")
     assert not p.locator("#txResults").inner_text().strip()
     assert not writes and not errors and p.context.storage_state()==start, (writes,errors)
     p.close()

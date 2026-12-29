@@ -2743,3 +2743,14 @@ dialog.sync-books{inset:0;margin:auto;box-sizing:border-box;max-width:94vw;max-h
     outline-offset: 3px;
   }
 }
+#insideQuote {margin:2px 0 8px;font-size:.9375rem;line-height:1.5;font-variant-numeric:tabular-nums;color:var(--text)}
+#reviewOrder {width:min(440px,92vw);padding:22px;line-height:1.55;max-height:90dvh;overflow:auto}
+#reviewOrder h2{font-size:1.2rem;line-height:1.35}
+#reviewOrder p{font-size:1rem;white-space:normal;overflow-wrap:anywhere}
+#reviewOrder button{min-height:44px;height:auto;white-space:normal}
+#reviewOrder::backdrop{background:rgb(4 13 22/.72)}
+@media(max-width:700px){
+ body .quick-jumps button, .center .quote-context, .center #company, .center #spread, #ticket label, #hint {font-size:.875rem}
+ .center .quote-context {align-items:baseline;flex-wrap:wrap}
+ #ticket .pair button{min-height:44px}
+}

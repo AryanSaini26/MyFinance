@@ -240,6 +240,8 @@ function ticket() {
   const qty = Number($("qty").value),
     kind = $("kind").value;
   $("ticketSymbol").textContent = s + "  /  USD";
+  const inside=state.quotes[s];
+  $("insideQuote").textContent = inside && ready() ? "Bid " + cash(inside.bid) + "   ·   Ask " + cash(inside.ask) : "Waiting for a fresh quote";
   $("trigger").hidden = kind === "market";
   $("trigger").firstChild.nodeValue = kind.startsWith("stop")
     ? "Stop price"
@@ -519,10 +521,14 @@ function transact(e) {
     note(err.message);
   }
 }
+const orderReview = $("reviewOrder");
+let draft;
+$("backOrder").onclick = () => orderReview.close();
+orderReview.onclose = () => { draft = null; };
 $("ticket").onsubmit = (e) => {
   e.preventDefault();
-  if (!ready()) return;
-  transact({
+  if (!ready() || $("place").disabled || orderReview.open) return;
+  draft = {
     type: "order",
     time: live ? Date.now() : state.quotes[s].time,
     ticket: {
@@ -546,7 +552,32 @@ $("ticket").onsubmit = (e) => {
           ? { stop: cents("loss"), target: cents("target") }
           : null,
     },
-  });
+  };
+  const d = draft.ticket;
+  $("orderDraft").textContent = [
+    $("place").textContent, d.kind, d.tif.toUpperCase(),
+    d.kind !== "market" ? "at " + cash(d.trigger) : "",
+    d.kind === "stop-limit" ? "limit " + cash(d.limit) : "",
+    d.exits ? "Target " + cash(d.exits.target) + ", stop " + cash(d.exits.stop) : "",
+    d.fee + "¢ fee and " + d.slip + "¢ slippage per share",
+  ].filter(Boolean).join(" · ");
+  $("orderEstimate").textContent = $("insideQuote").textContent;
+  orderReview.showModal();
+};
+$("sendOrder").onclick = () => {
+  const saved = draft;
+  orderReview.close();
+  if (!saved || !ready() || saved.ticket.symbol !== s || $("place").disabled) {
+    note("Quote or account changed. Review the ticket again.");
+    return;
+  }
+  saved.time=live?Date.now():state.quotes[s].time;
+  if (saved.ticket.tif==="day" && live && saved.ticket.expires <= saved.time) {
+    note("Session changed. Review the ticket again.");
+    return;
+  }
+  draft=null;
+  transact(saved);
 };
 for (const id of ["buy", "sell"])
   $(id).onclick = () => {

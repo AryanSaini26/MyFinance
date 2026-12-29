@@ -231,7 +231,7 @@ func TestSyncReplayWorkload(t *testing.T) {
 				if phase != 0 {
 					messages = 100 * scaleItems
 				}
-				t.Logf("verified workers=%d phase=%s records=%d elapsed_ms=%.2f records_per_sec=%.1f p50_us=%d p95_us=%d pool_waits=%d mismatches=0", workers, name, messages, elapsed.Seconds()*1000, float64(messages)/elapsed.Seconds(), samples[9], samples[18], after.WaitCount-before.WaitCount)
+				t.Logf("verified workers=%d phase=%s records=%d elapsed_ms=%.6f records_per_sec=%.6f p50_us=%d p95_us=%d pool_waits=%d mismatches=0", workers, name, messages, elapsed.Seconds()*1000, float64(messages)/elapsed.Seconds(), samples[9], samples[18], after.WaitCount-before.WaitCount)
 			}
 		})
 	}

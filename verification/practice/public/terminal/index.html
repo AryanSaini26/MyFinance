@@ -8,8 +8,8 @@
     <title>MyFinance | Paper trading terminal by Aryan Saini</title>
     <meta name="description" content="Trade fictional shares, inspect partial fills and replay the ledger in Aryan Saini’s MyFinance paper trading terminal.">
     <link rel="preload" href="/web-geist.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./desk.css?account=68" />
-    <link rel="modulepreload" href="./desk.mjs?account=39" />
+    <link rel="stylesheet" href="./desk.css?account=69" />
+    <link rel="modulepreload" href="./desk.mjs?account=40" />
     <link rel="modulepreload" href="./engine.mjs" />
     <link rel="modulepreload" href="./investor.mjs" />
     <link rel="modulepreload" href="./lens.mjs" />
@@ -95,6 +95,7 @@
         </section>
         <section class="right" tabindex="-1" aria-label="Order ticket">
           <h2>Order ticket <span id="ticketSymbol">Paper · USD</span></h2>
+          <p id="insideQuote">Waiting for a quote</p>
           <form id="ticket">
             <div class="pair">
               <button type="button" id="buy" aria-pressed="true">Buy</button
@@ -176,6 +177,12 @@
     </dialog>
     
     <dialog id="level"><h2 id="levelTitle">Price alert</h2><form id="levelForm"><label>Price (USD)<input name="levelPrice" autocomplete="off" inputmode="decimal" id="levelPrice" type="number" min="0.01" max="1000000" step="0.01" required></label><small id="direction"></small><button class="primary">Set alert</button><div class="pair"><button type="button" data-stage="buy">Draft limit buy</button><button type="button" data-stage="sell">Draft limit sell</button></div><button type="button" data-close>Close</button></form></dialog>
+ <dialog id="reviewOrder" aria-labelledby="checkTrade">
+ <h2 id="checkTrade">Review paper order</h2>
+ <p id="orderDraft"></p><p id="orderEstimate"></p>
+ <p>Simulation only. Execution starts on the next eligible quote. Prices and available size may change.</p>
+ <div class="pair"><button type="button" id="backOrder" autofocus>Go back</button><button type="button" class="primary" id="sendOrder">Submit order</button></div>
+ </dialog>
  <dialog id="modify"><form id="modifyForm"><h2 id="editName"></h2><label>Shares remaining<input name="newQty" autocomplete="off" inputmode="numeric" id="newQty" type="number" min="1" max="100000" required/></label><label>Limit · USD<input name="newLimit" autocomplete="off" inputmode="decimal" id="newLimit" type="number" min="0.01" required step="0.01"/></label><p>Prior fills stay in your account. Replacement loses queue priority and keeps any attached exits and expiration.</p><button type="button" id="noEdit">Keep order</button> <button>Replace order</button></form></dialog>
  <dialog id="guide">
       <h2>Using the desk</h2>
@@ -202,6 +209,6 @@
       </p>
       <button data-close>Close</button>
     </dialog>
-    <script type="module" src="./desk.mjs?account=39"></script>
+    <script type="module" src="./desk.mjs?account=40"></script>
   </body>
 </html>

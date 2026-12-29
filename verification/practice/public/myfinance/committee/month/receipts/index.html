@@ -35,16 +35,18 @@
               received.
             </p>
           </div>
-          <button id="reset">Start over</button>
+          <a href="#statements">Compare statements</a>
         </div>
         <div class="split">
           <section class="left">
             <div id="finding" role="status"></div>
             <div id="examples"></div>
             <button class="primary" id="next">Add child totals</button>
+            <div class="history-buttons"><button id="review" hidden>Review history</button><button id="undo" hidden>Undo last change</button><button id="reset" hidden>Start over</button></div>
           </section>
           <section class="right">
             <h2>Records available</h2>
+            <label>Provider allocation rule<select data-key="rule"><option value="whole">One child per deposit</option><option value="half">Allow half each</option><option value="unsupported">Other or unknown split</option></select></label>
             <label
               >Instruction effective January 1
               <select data-key="scope">
@@ -85,12 +87,12 @@
         <details>
           <summary>What this example can show</summary>
           <p>
-            Each posted deposit goes to exactly one of two children. There are no other deposits. The
+            The default assigns each deposit to one child. Allow half each to include equal splits. There are no other deposits. The
             review checks every possible assignment. It compares the possibilities with the instruction
             separately because an instruction alone cannot show where the money went.
           </p>
           <p>
-            The suggested receipt divides the remaining possibilities as evenly as possible. Each edit
+            The suggested receipt divides the remaining possibilities as evenly as possible. Undo reverses the latest edit. A reset can be undone until you make another change. Each edit
             takes effect when entered. Change a receipt to Unknown to withdraw it. Earlier revisions are
             read only.
           </p>
@@ -100,6 +102,17 @@
           </p>
         </details>
       </div>
+    <section id="statements" tabindex="-1">
+          <h2>Did the debit reach the intended child?</h2>
+          <p>Compare a bank debit, a provider posting and the instruction that applied on the debit date. Use aliases A and B. Leave account numbers and names out.</p>
+          <div class="history-buttons"><button id="example">Try a correction</button><button id="download">Sample CSV</button>
+          <label class="choose-file">Load statement<input type="file" id="statement" accept=".csv,text/csv" /></label>
+          <button id="clear" hidden>Clear files</button></div>
+          <p id="bad" role="alert"></p><div id="comparison" role="status"></div>
+          <details><summary>Prepare a local file</summary>
+          <p>Use the sample header and one row per debit. Dates use YYYY-MM-DD and amounts are Canadian dollars. Supply your effective instruction for each debit, with A, B or half. Use posted, pending or transfer. Leave a value blank if unconfirmed. A pending debit or transfer stays open.</p>
+          <p>Load another file for the same period to compare corrections. Keep reference aliases stable and unique. Files stay in this tab until you clear or reload. Maximum 500 rows, 128 KiB. No tax or grant calculations.</p></details>
+        </section>
     </main>
   </body>
 </html>

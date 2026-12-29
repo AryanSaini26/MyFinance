@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Keep or sell? · MyFinance</title>
+    <meta
+      name="description"
+      content="Follow a paper sale through later decisions, compare cash constraints and see what keeping the holding would cost."
+    />
+    <link rel="icon" href="/myfinance/mark.svg" />
+    <link rel="stylesheet" href="../sheet.css" />
+    <link rel="stylesheet" href="review.css" />
+    <script type="module" src="replay.mjs"></script>
+  </head>
+  <body>
+    <a href="#app" class="skip">Skip to the case</a>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="/myfinance/"
+          ><img alt="" src="/myfinance/mark.svg" width="27" height="27" />MyFinance</a
+        >
+        <nav aria-label="Committee">
+          <a href="../">Committee</a><a href="./" aria-current="page">Sale replay</a
+          ><a href="../imports/">Import check</a>
+        </nav>
+        <a class="away" href="/myfinance/#performance">Paper portfolio</a>
+      </div>
+    </header>
+    <main class="wrap" id="app" tabindex="-1">
+      <div class="frame">
+        <div id="content"></div>
+        <p id="error" role="alert"></p>
+        <section class="fine">
+          <details>
+            <summary>Rules, assumptions and privacy</summary>
+            <p>
+              Each fictional purchase happens once, in full, on its listed date. New cash arrives before that
+              order. The original sale funds every order. If you keep the holding, earlier or later orders
+              take priority. Cash cannot go below zero, even temporarily.
+            </p>
+            <p>
+              The range covers every affordable plan where you cannot add another whole order. The endpoints
+              use hindsight and are only for comparison. There are no fees, interest, loans, taxes, partial
+              fills or other sales. Enter Canadian dollars. This is a learning exercise.
+            </p>
+            <p>
+              Cases stay in this tab until you export them or leave. A case file contains all inputs,
+              including ending values. Imported totals are ignored and recalculated. Use fictional names and
+              numbers only.
+            </p>
+          </details>
+          <a href="../history/">Review a transfer gap</a><a href="../">Run a committee vote</a>
+        </section>
+      </div>
+      <noscript>Enable JavaScript to compare these paper decisions.</noscript>
+    </main>
+  </body>
+</html>

@@ -56,3 +56,17 @@ python3 scripts/committee-ui.py
 ```
 
 Optional `CHROMIUM_PATH` selects an installed browser. Tests cover vote validation, simultaneous retries and closure, cent conservation, all 720 six-pitch priorities, portable replay, nested CSV quotes, 24 four-row permutations, local file privacy and separate host and voter contexts. In the synthetic four-row example, matching by position gives the wrong pairs for 12 of 24 permutations. This result describes the fixture alone.
+
+## Replay a sale
+
+[Compare two meetings](https://myfinance.aryansaini.dev/myfinance/committee/replay/). Decide which orders get priority before revealing outcomes. An opening C$1,000 plus selling a C$1,000 holding funds both proposals. Keeping the holding frees just one slot. The holding ends at C$1,300, the first order at C$1,500 and the second at C$900. Funding the earlier purchase yields C$2,800. Protecting the later one yields C$2,200. Selling yields C$2,400.
+
+The example is fictional. Work in Canadian cents with 2–10 whole orders, no loans, fees, taxes, partial sales or interest. Deposits arrive before their dated order. The chronological and reverse policies add a purchase only when every prefix still has nonnegative cash. The amount unavailable now is the amount needed to meet the tightest future cash constraint. Equal-day proposals follow input order. The range enumerates every affordable subset to which no other entire order can be added. It is an after-the-fact comparison. Cases and outcomes are public to anyone with the export. A new round has no trusted voting state or tamper protection.
+
+## Check dated transfers
+
+[Review a balance gap](https://myfinance.aryansaini.dev/myfinance/committee/history/). Keep Friday selected and advance the record cutoff twice. A matching reference appears, then a correction identifies an external deposit instead. The displayed balance stays at C$4,000. Download the seven-column normalized CSV template in the viewer. IDs and references must be short aliases. This local educational format is separate from the brokerage importer.
+
+A later observation replaces one ID, repeated equal observations are ignored and conflicting same-day versions are rejected. An in/out link requires exactly two movements sharing a nonempty reference, opposite accounts and equal amounts. A link establishes neither settlement timing nor spendability. Missing or conflicting snapshots are unknown. Only cash in two nonnegative CAD accounts is modeled. No record is uploaded or written back.
+
+From verification/practice, run `npm test` with Node 24 and `python scripts/allocation-ui.py` with Playwright Chromium. The tests compare 300 generated schedules with a separate enumeration, cover every ordering of four revisions, and exercise the editor, local exports and correction flow across four widths.

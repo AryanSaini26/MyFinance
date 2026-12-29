@@ -1,5 +1,9 @@
 # MyFinance
 
+**[Was it worth selling?](https://myfinance.aryansaini.dev/myfinance/committee/replay/)** · [Check a transfer gap](https://myfinance.aryansaini.dev/myfinance/committee/history/)
+
+Lock a funding rule before revealing paper returns. Replaying two meetings can leave the same holding C$400 ahead or C$200 behind. Edit the dates, cash and proposals or inspect how a late correction reopens a transfer. [Examples and scope](docs/COMMITTEE.md#replay-a-sale).
+
 **[Run a paper investment meeting](https://myfinance.aryansaini.dev/myfinance/committee/)** · [Check brokerage CSVs locally](https://myfinance.aryansaini.dev/myfinance/committee/imports/)
 
 Two teams ask for C$13,000 from a C$10,000 reserve. Vote solo or invite a group, agree on a funding rule and compare the outcome with keeping the reserve. Reverse the speaking order to see the same votes swing from C$80 ahead to C$40 behind. [Rules, privacy and verification](docs/COMMITTEE.md).

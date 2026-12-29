@@ -138,9 +138,14 @@ def visit(browser, width, theme):
     key("#dvOriginal")
     assert p.input_value("#dvBps")=="5"
     key('.dv-intro a[href="#replay"]')
+    # The classic replay stays in the DOM while hidden. A keyboard press
+    # can otherwise target it before hashchange has activated the view.
+    p.wait_for_selector("#replaybody #invest", state="visible")
     key("#invest")
+    p.wait_for_selector("#records .entry", state="visible")
+    assert p.locator("#records .entry").count()==1
     key('.journal a[href="#decisions/replay"]')
-    p.wait_for_selector("#dvFlips")
+    p.wait_for_selector("#dvFlips>div", state="visible")
     assert p.locator("#dvFlips>div").count()==1
     assert "Your replay" in p.inner_text(".dv")
     fits()

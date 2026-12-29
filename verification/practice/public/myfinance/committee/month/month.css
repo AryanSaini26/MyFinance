@@ -176,3 +176,72 @@
     gap: 0.5rem;
   }
 }
+
+#exampleLink {
+  margin: 1rem 0;
+}
+#exampleLink[hidden],
+#lines {
+  display: none;
+}
+#clearDialog {
+  max-width: min(92vw, 30rem);
+  padding: 1.5rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+}
+#clearDialog::backdrop {
+  background: rgb(12 26 44 / 0.58);
+}
+#discard {
+  color: var(--loss);
+}
+#clearDialog .tools {
+  margin-top: 1.5rem;
+}
+#evidence dl div:nth-child(3) {
+  font-weight: 650;
+}
+#evidence dl div:last-child {
+  border-bottom: 0;
+}
+#evidence .minus ~ dl div:last-child dd {
+  color: var(--loss);
+  font-weight: 650;
+}
+@media (max-width: 780px) {
+  .frame .split .right {
+    grid-row: 1;
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #lines {
+    display: block;
+    margin-top: 0.75rem;
+  }
+  #lines[aria-expanded='false'] + #items {
+    display: none;
+  }
+  #evidence dl div {
+    padding: 0.45rem 0;
+  }
+  #evidence .headline {
+    font-size: 1.4rem;
+  }
+  #evidence dl {
+    margin-block: 0.5rem;
+  }
+  .frame .intro h1 {
+    font-size: 1.5rem;
+  }
+  .period label {
+    font-size: 0.9rem;
+  }
+}
+@media (forced-colors: active) {
+  #items button[aria-pressed='true'] {
+    border: 3px double Highlight;
+  }
+}

@@ -1,5 +1,13 @@
 # MyFinance
 
+**[Sell F to buy E?](https://myfinance.aryansaini.dev/myfinance/committee/pitch/)** · [Try the smaller order](https://myfinance.aryansaini.dev/myfinance/committee/pitch/?case=96&size=950)
+
+Lock a group vote for a 30-tick paper switch. The first quotes put switching US$34.11 ahead of keeping F. On tick 12 the final sale fill erases that advantage. At US$9,500 the switch finishes US$37.63 behind. At US$950 it finishes US$1.16 ahead. Trace each difference to a fill, compare unlimited depth, download the vote and pass a new case to the next chair. Links contain only the fictional case and budget.
+
+**[Which child got the deposit?](https://myfinance.aryansaini.dev/myfinance/committee/month/receipts/)**
+
+A six-deposit family example starts with 64 possible assignments. Add the per-child totals and four receipts to narrow those to one. Correct a receipt or change the reporting period to see when the evidence stops supporting a conclusion. This example never takes personal records.
+
 **[Check a brokerage month](https://myfinance.aryansaini.dev/myfinance/committee/month/)** · [Try the corrected statement](https://myfinance.aryansaini.dev/myfinance/committee/month/?example=corrected)
 
 The opening statement lists 20 units. The closing statement lists 18. No trades explain the difference. Inspect the source rows, replace the closing snapshot and see how a late dividend reopens just the USD cash balance. The example is fictional. You can adapt three CSVs for one account and save a private review locally. [Templates, privacy and limits](docs/BROKERAGE_MONTH.md).

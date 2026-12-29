@@ -1654,3 +1654,17 @@ body.mf {
  .mf #desk .flow-top+.what-if .pay-prefix{display:none}
  .mf #desk .flow-top+.what-if .pay-normal{display:inline}
 }
+
+/* Give Classic the viewport. Keep a single exit and the tool picker. */
+@media (max-width:880px){
+ body.mf[data-view=classic]{padding-bottom:0}
+ .mf[data-view=classic] header :is(#jump,.rail-foot,nav>a),
+ .mf[data-view=classic] main :is(#marketNav,.mast small,.syncbox,#panel>.line) {display:none}
+ .mf[data-view=classic] header nav {position:static;display:flex;width:auto;padding:0;border:0}
+ .mf[data-view=classic] #moreTools summary {flex-direction:row;min-height:42px;padding:6px 10px;font-size:.875rem}
+ .mf[data-view=classic] #toolsMenu {inset:56px 8px auto auto;transform-origin:top right}
+ .mf[data-view=classic] #main {width:100%;max-width:none;padding-inline:0}
+ .mf[data-view=classic] .mast {margin:0;padding:7px var(--edge)}
+ .mf[data-view=classic] .mast h1 {font-size:1rem;line-height:1.4}
+ .mf[data-view=classic] .classic-view {margin:0;height:calc(100dvh - 94px);min-height:320px;border-radius:0}
+}

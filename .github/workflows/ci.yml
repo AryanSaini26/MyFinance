@@ -42,6 +42,8 @@ jobs:
           python scripts/committee-ui.py
           python scripts/allocation-ui.py
           python scripts/month-ui.py
+          python scripts/pitch-ui.py
+          python scripts/committee-layout-ui.py
           python scripts/test-iex.py
   hosted:
     runs-on: ubuntu-latest

@@ -2730,3 +2730,16 @@ dialog.sync-books{inset:0;margin:auto;box-sizing:border-box;max-width:94vw;max-h
   .headline .session-menu button:is(#strategy-view,#map-view,#practice-view,#iv-open):hover { background:var(--lift) }
   .headline .session-menu summary { padding-inline:10px; font-size:14px; gap:5px }
 }
+
+/* Selection persists when keyboard focus moves to order quantity. */
+@media (forced-colors: active) {
+  .pair :is(#buy, #sell)[aria-pressed="true"] {
+    border: 3px double Highlight;
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
+  :is(#buy, #sell):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 3px;
+  }
+}

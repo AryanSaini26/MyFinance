@@ -1008,3 +1008,10 @@ header .wrap nav a {
     display: none;
   }
 }
+
+/* A square SVG must not set the row height in wide conversion views. */
+.pair-map svg {height:0; min-height:100%; align-self:center}
+.pair-map small {display:block}
+@media(forced-colors:active){
+ .rules [aria-pressed=true] {border:3px double Highlight;text-decoration:underline}
+}

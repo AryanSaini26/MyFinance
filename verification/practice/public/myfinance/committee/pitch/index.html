@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta
+      name="description"
+      content="Vote on a fictional stock switch and trace each fill back to the value of keeping the original holding."
+    />
+    <title>Pitch review · MyFinance</title>
+    <link rel="icon" href="/myfinance/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./pitch.css" />
+    <script type="module" src="./pitch.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/myfinance/"><img src="../../mark.svg" width="27" height="27" alt="" />MyFinance</a>
+      <a href="../">Committee</a>
+    </header>
+    <main>
+      <div class="bar"><strong>Pitch review</strong><span>Synthetic USD · 30 ticks</span></div>
+      <noscript>This paper exercise requires JavaScript.</noscript>
+      <section id="exercise"></section>
+      <div id="share">
+        <button id="copy">Copy case link</button><span id="status" role="status"></span>
+        <input id="fallback" readonly hidden aria-label="Copy this case link" />
+      </div>
+      <details>
+        <summary>How the simulation works</summary>
+        <p>
+          Every case starts with $10,000 in paper funds. The chosen budget buys whole units of the
+          original holding, valued at the opening bid. The rest stays in cash. Both options use the same
+          fictional closing bids 30 ticks later. The closing prices are given so you can focus on how the
+          switch gets funded.
+        </p>
+        <p>
+          The instant estimate sells at the first bid and buys as many whole units as the budget allows at
+          the first ask. The replay starts selling on the next tick. Only after every unit sells can the
+          buy order enter. It starts filling one tick later, capped by the target and cash available. Both
+          orders can span several ticks. No fees, interest or extra slippage.
+        </p>
+        <p>
+          The depth comparison repeats the delayed orders with enough available units to fill each one in
+          a single tick. The prices stay the same. There are 56 ordered pairs across 60 windows of a
+          synthetic price series. Cases share prices and are not independent samples.
+        </p>
+        <p>
+          No account or market data. Votes and notes stay in this tab until you change case or reload.
+          Links contain only the public case number and budget. Download the handoff to keep your decision
+          and note.
+        </p>
+      </details>
+      <a class="terminal" href="/terminal/">Open the paper terminal</a>
+    </main>
+  </body>
+</html>

@@ -128,3 +128,11 @@ For the responsive browser suite install Python Playwright with Chromium and run
 From the repository root, install the root and hosted lockfiles with npm ci and npm ci --prefix hosted. Then, in verification/practice, run npm ci --ignore-scripts and npm run examples to materialize the example frames from the same source. The generated browser assets stay outside version control. Run npm test and see the practice job in the main workflow for the isolated Chromium fixtures.
 
 Overview, Activity, Plan and Markets use the same in-memory workspace. Try a fictional rent charge in Activity after reserving a bill in Plan. Confirm the bill explicitly, inspect the receipt on Overview, then undo the batch. Available cash is the plan income less savings, posted expenses and unpaid bills. The lowest balance is the smallest running balance across ordered cash events, including the starting balance. Simulated US-dollar order reservations are separate from the Canadian-dollar plan. Practice does not connect a bank or broker.
+
+## Repeatable paper exercises
+
+Run `npm test` from this directory. The pitch checks replay 56 ordered pairs over 60 adjacent 30-tick windows from the terminal’s synthetic feed. At each of three budgets they independently reconstruct cash and inventory at normal and high depth. Strict winner changes between instant quotes and normal execution total 410, 257 and 104 in descending budget order. Holding order timing fixed and changing only depth yields 314, 154 and 9. The cases share price paths and are neither independent samples nor market observations.
+
+The receipt checks enumerate all 729 partial assignments with and without confirmed child totals. This is a bounded example of evidence reconciliation. One standing instruction and one single-deposit instruction are available. Neither constrains which histories are possible without supporting receipts.
+
+Run `python scripts/pitch-ui.py`, `python scripts/committee-layout-ui.py` and `python scripts/month-ui.py` with Playwright Chromium. The scripts serve fixtures locally, check phone and desktop layouts, and exercise private downloads. Set `REVIEW_SHOTS` to a scratch directory for screenshots.

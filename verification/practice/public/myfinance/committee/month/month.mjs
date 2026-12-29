@@ -23,16 +23,26 @@ let journal = append([], example),
   mode,
   trigger
 
+const examples = ['', 'corrected', 'dividend', 'cash']
 function draw(index = journal.length - 1) {
   const month = journal[index]
   const current = index === journal.length - 1
   by('source').textContent = demo == null ? 'Local review' : 'Fictional example'
+  by('exampleLink').hidden = demo == null
+  by('copyStatus').textContent = ''
+  by('fallback').hidden = true
+  by('fallback').value = ''
+  const stage = demo == null ? '' : examples[index]
+  history.replaceState(null, '', location.pathname + (stage ? '?example=' + stage : ''))
+  by('lines').setAttribute('aria-expanded', 'false')
+  by('lines').textContent = 'View all lines (' + month.results.length + ')'
   by('version').replaceChildren(
     ...journal.map((m, i) => new Option(period(m.to) + (m.mode === 'revise' ? ' · v' + (i + 1) : ''), i)),
   )
   by('version').value = index
   by('demo').hidden = demo == null || !current || demo === 3
-  by('demo').textContent = ['Try corrected holdings', 'Add late dividend', 'Update cash balance'][demo] || ''
+  by('demo').textContent =
+    ['Try corrected holdings', 'Add late dividend', 'Update cash balance'][demo] || ''
   by('reset').textContent = demo == null ? 'Clear review' : 'Reset example'
   by('next').disabled = by('revise').disabled = !current
   const flags = month.results.filter((r) => r.state !== 'Agrees')
@@ -52,7 +62,8 @@ function draw(index = journal.length - 1) {
     month.results.length +
     ' agree'
   const carried = outstanding(journal.slice(0, index + 1))
-  if (carried.length) by('guidance').textContent += ' · ' + carried.length + ' still open in earlier months'
+  if (carried.length)
+    by('guidance').textContent += ' · ' + carried.length + ' still open in earlier months'
   by('carry').replaceChildren()
   by('carry').hidden = !carried.length
   if (carried.length) {
@@ -111,10 +122,11 @@ function detail(month, r, focus = false) {
     r.delta == null
       ? 'Verify the position or balance. Enter zero only if the statement confirms it.'
       : r.delta !== 0n
-        ? fmt(r, r.expected) + ' expected, ' + fmt(r, r.closing.amount) + ' reported. Verify the source rows.'
+        ? 'Check row ' + r.closing.line + ' in the closing file.'
         : 'Opening plus activity equals the reported close.'
   line('p', (r.change ? r.change + ' · ' : '') + hint)
-  if (r.duplicate) line('p', 'Possible repeat. Both entries count until you verify them.').className = 'minus'
+  if (r.duplicate)
+    line('p', 'Possible repeat. Both entries count until you verify them.').className = 'minus'
   const entries = line('dl', '')
   function pair(name, value) {
     const block = document.createElement('div'),
@@ -128,7 +140,7 @@ function detail(month, r, focus = false) {
   pair('Opening' + (r.opening ? ' · row ' + r.opening.line : ''), r.opening?.amount)
   pair('Net activity', r.net)
   pair('Expected close', r.expected)
-  pair('Closing' + (r.closing ? ' · row ' + r.closing.line : ''), r.closing?.amount)
+  pair('Reported close' + (r.closing ? ' · row ' + r.closing.line : ''), r.closing?.amount)
   if (!r.changes.length) line('p', 'No activity rows for this item. Check both snapshots.')
   else {
     const details = line('details', '')
@@ -174,7 +186,8 @@ function choose(kind, button) {
       'Resupply activity and closing holdings for the current month. The previous version stays available.',
   }[kind]
   fields[0].hidden = fields[0].disabled = kind !== 'new'
-  by('previous').textContent = kind === 'new' ? '' : 'From ' + journal.at(-1)[kind === 'next' ? 'to' : 'from']
+  by('previous').textContent =
+    kind === 'new' ? '' : 'From ' + journal.at(-1)[kind === 'next' ? 'to' : 'from']
   upload.hidden = false
   fields[kind === 'new' ? 0 : 1].focus()
 }
@@ -192,12 +205,44 @@ by('version').onchange = () => {
   cancel()
   draw(Number(by('version').value))
 }
+by('lines').onclick = () => {
+  const expanded = by('lines').getAttribute('aria-expanded') !== 'true'
+  by('lines').setAttribute('aria-expanded', String(expanded))
+  by('lines').textContent =
+    (expanded ? 'Hide lines' : 'View all lines') + ' (' + by('items').childElementCount + ')'
+}
+by('copy').onclick = async () => {
+  if (demo == null) return
+  const url = location.origin + location.pathname + location.search
+  try {
+    await navigator.clipboard.writeText(url)
+    if (demo != null && url === location.href) by('copyStatus').textContent = 'Link copied'
+  } catch {
+    if (demo == null || url !== location.href) return
+    by('fallback').hidden = false
+    by('fallback').value = url
+    by('fallback').select()
+  }
+}
 by('reset').onclick = () => {
+  if (demo != null) return clearReview()
+  const count = journal.length
+  by('clearTitle').textContent = 'Clear ' + count + ' local version' + (count === 1 ? '' : 's') + '?'
+  by('clearDialog').showModal()
+}
+by('keep').onclick = () => by('clearDialog').close()
+by('saveFirst').onclick = () => by('save').click()
+by('discard').onclick = () => {
+  by('clearDialog').close()
+  clearReview()
+}
+function clearReview() {
   cancel()
   journal = append([], example)
   demo = 0
   draw()
-  by('ledger').focus()
+  by('source').focus({ preventScroll: true })
+  by('source').scrollIntoView({ block: 'center' })
 }
 by('demo').onclick = () => {
   cancel()
@@ -225,7 +270,9 @@ function failure(error) {
 }
 async function read(file, cap) {
   if (!file || file.size > cap)
-    throw Error(cap === limit ? 'Choose a saved review under 4 MB.' : 'Choose CSV files under 512 KB each.')
+    throw Error(
+      cap === limit ? 'Choose a saved review under 4 MB.' : 'Choose CSV files under 512 KB each.',
+    )
   return file.text()
 }
 upload.onsubmit = async (event) => {
@@ -281,5 +328,6 @@ by('save').onclick = () => {
 document.querySelector('a[href="#format"]').onclick = () => {
   by('format').open = true
 }
-if (new URLSearchParams(location.search).get('example') === 'corrected') by('demo').click()
-else draw()
+const stage = examples.indexOf(new URLSearchParams(location.search).get('example'))
+draw()
+for (let i = 0; i < stage; i++) by('demo').click()

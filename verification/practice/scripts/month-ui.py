@@ -42,14 +42,17 @@ with sync_playwright() as pw:
         page.on('dialog',lambda d:d.accept())
         page.route("**/*",route)
         page.goto(base)
-        page.wait_for_selector("#items button")
+        page.wait_for_selector("#items button", state="attached")
+        page.wait_for_selector("#evidence .headline")
         page.evaluate("document.fonts.ready")
         loaded = True
         assert '2 units short' in page.inner_text('#evidence')
         shot(page,"month")
         page.click("#demo")
+        assert page.url == base+"?example=corrected"
         assert "All reported items agree" in page.inner_text("#title")
         page.click("#demo")
+        assert page.url == base+'?example=dividend'
         assert 'USD cash reopened' in page.inner_text('#title')
         assert "US$6.40 short" in page.inner_text("#evidence")
         shot(page, "dividend")
@@ -88,7 +91,20 @@ with sync_playwright() as pw:
             page.click("#save")
         file = download.value.path()
         assert len(json.loads(file.read_text())['entries']) == 2
+        assert not page.locator("#copy").is_visible()
+        assert "?" not in page.url
         page.click("#reset")
+        assert "Clear 2 local versions?" in page.inner_text("#clearTitle")
+        page.click("#keep")
+        assert page.locator("#version option").count() == 2
+        page.click("#reset")
+        with page.expect_download() as another:
+            page.click("#saveFirst")
+        assert another.value.path().read_bytes() == file.read_bytes()
+        page.click("#discard")
+        assert page.locator("#version option").count() == 1
+        assert page.evaluate("document.activeElement.id === 'source'")
+        assert 0 <= page.locator("#source").bounding_box()["y"] < 844
         page.set_input_files("#review-file", file)
         page.locator('#carry button').wait_for()
         page.click('#carry button')
@@ -101,7 +117,8 @@ with sync_playwright() as pw:
     page = browser.new_page()
     page.route("**/*",route)
     page.goto(base+"?example=corrected")
-    page.wait_for_selector("#items button")
+    page.wait_for_selector("#items button", state="attached")
+    page.wait_for_selector("#evidence .headline")
     assert "All reported items agree" in page.inner_text("#title")
     assert "Resolved" in page.inner_text("#evidence")
     assert page.locator("#version option").count()==2

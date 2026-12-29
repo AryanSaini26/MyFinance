@@ -1,0 +1,119 @@
+.intro small {
+  color: var(--brand);
+  font-weight: 600;
+}
+.frame h1 {
+  margin-top: 0.35rem;
+}
+label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 570;
+  min-width: 0;
+  font-size: 0.92rem;
+}
+select {
+  min-width: 0;
+  width: 100%;
+  font-size: 1rem;
+}
+.right {
+  display: grid;
+  gap: 1rem;
+}
+#finding h2 {
+  font-size: clamp(1.55rem, 4vw, 2.25rem);
+  line-height: 1.15;
+}
+#finding h3 {
+  margin: 1.5rem 0 0.25rem;
+  color: var(--brand);
+  font-size: 1rem;
+}
+#finding h3 + p {
+  font-size: 1.12rem;
+  color: var(--ink);
+}
+#rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: 0.6rem;
+}
+fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+legend {
+  padding: 0;
+  margin: 0 0 0.5rem;
+  font-weight: 620;
+}
+table {
+  width: 100%;
+  margin: 1.5rem 0;
+  border-collapse: collapse;
+}
+caption {
+  margin-bottom: 0.65rem;
+  text-align: left;
+  font-weight: 610;
+}
+th,
+td {
+  text-align: center;
+  padding: 0.45rem 0.1rem;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+td {
+  font-weight: 650;
+}
+.ask {
+  color: var(--brand);
+  background: var(--soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.revision {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 1.35rem 0;
+}
+.revision label {
+  min-width: min(100%, 13rem);
+}
+details summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+}
+details p {
+  margin-block: 0.75rem;
+}
+@media (max-width: 500px) {
+  .frame h1 {
+    font-size: 1.65rem;
+  }
+  #app {
+    padding-top: 1rem;
+  }
+  .intro {
+    gap: 0.75rem;
+  }
+  .intro p {
+    font-size: 0.93rem;
+  }
+  table {
+    margin-block: 0.85rem;
+  }
+  #finding h3 {
+    margin-top: 1rem;
+  }
+}

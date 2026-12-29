@@ -92,7 +92,7 @@ function arrange(page) {
   const wide = window.innerWidth > 880, links = id("marketNav");
   if (wide && links.previousElementSibling !== id("markets")) id("markets").after(links);
   if (!wide && links.parentNode !== id("main")) id("main").prepend(links);
-  links.hidden = !wide && !marketViews.has(page);
+  links.hidden = !wide && (page === "classic" || !marketViews.has(page));
   for (const link of id("toolsMenu").querySelectorAll("a")) {
     if (link.id === "guestStudy") continue;
     const section = link.hash.split("/")[0].slice(1);
@@ -202,6 +202,8 @@ function setupSearch() {
     ["Account & privacy", "#account", "export save sign"],
     ["Service health", "#status", "uptime reliability postgres"],
     ["Classic terminal", "#classic", "stocks"],
+    ["Pitch review", "/myfinance/committee/pitch/", "committee vote practice fill"],
+    ["Monthly brokerage check", "/myfinance/committee/month/", "reconcile csv holdings"],
     ["Usability study", "#study", "feedback test"],
     ...Object.entries(listings).map(([key, [exchange, name]]) => [key+" · "+name, "#stocks/"+key, exchange+" stocks"]),
     ...["BTC","ETH","SOL","LINK","AVAX"].map(s=>[s, "#markets/"+s, "crypto"])
@@ -212,7 +214,7 @@ function setupSearch() {
       query.split(/\s+/).every(q => (name+" "+tags).toLowerCase().includes(q)));
     results.replaceChildren(...matches.slice(0,14).map(([name, dest])=>{
       const a = document.createElement("a");
-      a.href = dest.startsWith("#") ? dest : id(dest).hash;
+      a.href = dest.startsWith("#") || dest.startsWith("/") ? dest : id(dest).hash;
       a.textContent = name;
       a.onclick = () => dialog.close();
       return a;

@@ -26,7 +26,12 @@ function plot(batch, pairs) {
   const { outgoing, incoming } = batch
   if (outgoing.length > 10 || incoming.length > 10)
     return '<p>Large conversion group. Review the row references below.</p>'
-  const node = (leg) => `<div><small>Line ${leg.ref}</small><b>${money(leg)}</b></div>`
+  const node = (leg) => {
+    const match = pairs.find(([from]) => from === leg.ref)
+    const paired = match && incoming.find(item => item.ref === match[1])
+    const label = paired ? `<small>${rate(leg,paired)} CAD/USD</small>` : ''
+    return `<div><small>Line ${leg.ref}</small><b>${money(leg)}</b>${label}</div>`
+  }
   const y = (i, n) => (100 * (i + 0.5)) / n
   const paths = pairs
     .map(([from, to]) => {
@@ -38,7 +43,7 @@ function plot(batch, pairs) {
     })
     .join('')
   return `<div class="pair-map"><div>${outgoing.map(node).join('') || 'No debit'}</div>
-    <svg role="img" aria-label="${pairs.length} matched pairs" viewBox="0 0 100 100" preserveAspectRatio="none">${paths}</svg>
+    <svg role="img" aria-label="${pairs.length} matched pairs. ${pairs.map(([from,to])=>from+' to '+to).join(', ')}" viewBox="0 0 100 100" preserveAspectRatio="none">${paths}</svg>
     <div>${incoming.map(node).join('') || 'No credit'}</div></div>`
 }
 function fx(batch) {
@@ -47,7 +52,7 @@ function fx(batch) {
   const pairs = matches.slice()
   if (manual !== undefined)
     for (const i of [0, 1]) pairs.push([select.out[i].ref, select.inc[manual === i ? 0 : 1].ref])
-  const verified = pairs
+  const verified = outgoing.length <= 10 && incoming.length <= 10 ? "" : pairs
     .map(([a, b], i) => {
       const from = outgoing.find((leg) => leg.ref === a),
         to = incoming.find((leg) => leg.ref === b)
@@ -76,10 +81,6 @@ function walkthrough(batch) {
   const naive = batch.outgoing.map((leg, i) => rate(leg, batch.incoming[i]))
   return `<h2>Same totals, different rates</h2>
     <p>Two exchanges share a timestamp. Pair each debit with the next credit in file order and watch what changes.</p>
-    <div class="rules" role="group" aria-label="Example row order">
-      <button id="original" aria-pressed="${!shuffled}">Original rows</button>
-      <button id="shuffle" aria-pressed="${shuffled}">Swap credits</button>
-    </div>
     <dl><div><dt>Debited</dt><dd>C$206.25</dd></div><div><dt>Credited</dt><dd>US$150.00</dd></div>
       <div><dt>Rates by row order</dt><dd>${naive.join(' &amp; ')}</dd></div></dl>
     <p class="${shuffled ? 'warning' : 'hint'}">${shuffled ? 'The same four rows now imply two different rates by position.' : 'The file order happens to give the right answer. Try swapping the credits.'}</p>
@@ -110,6 +111,10 @@ function draw(focus) {
          batch
            ? `<p>File ${batch.file} · ${batch.date} at ${batch.clock}</p>
        ${data.groups.length > 1 ? `<div class="row spacer"><button id="prev" ${!group ? 'disabled' : ''}>Previous</button><small>${group + 1} of ${data.groups.length}</small><button id="next" ${group + 1 === data.groups.length ? 'disabled' : ''}>Next</button></div>` : ''}
+       ${report ? '' : `<div class="rules" role="group" aria-label="Example row order">
+      <button id="original" aria-pressed="${!shuffled}">Original rows</button>
+      <button id="shuffle" aria-pressed="${shuffled}">Swap credits</button>
+    </div>`}
        ${fx(batch)}`
            : '<p>No qualifying conversion rows. Other activities are included in the row comparison.</p>'
        }

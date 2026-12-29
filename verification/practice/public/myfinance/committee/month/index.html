@@ -30,7 +30,8 @@
           <a href="/myfinance/committee/month/" aria-current="page">Month check</a
           ><a href="/myfinance/committee/history/">Transfers</a
           ><a href="/myfinance/committee/imports/">Import check</a
-          ><a href="/myfinance/committee/">Committee</a><a href="/myfinance/committee/replay/">Sale replay</a>
+          ><a href="/myfinance/committee/">Committee</a
+          ><a href="/myfinance/committee/replay/">Sale replay</a>
         </nav>
         <details class="tool-list">
           <summary>Month check</summary>
@@ -62,8 +63,8 @@
           <h2 id="mode"></h2>
           <p id="method"></p>
           <p>
-            Use the CSV templates for one account. Replace account numbers with the same alias in every file.
-            Each file can be up to 512 KB.
+            Use the CSV templates for one account. Replace account numbers with the same alias in every
+            file. Each file can be up to 512 KB.
           </p>
           <div class="sources">
             <label
@@ -71,8 +72,12 @@
                 id="previous"
               ></small
             ></label>
-            <label>Monthly activity<input type="file" accept=".csv,text/csv" id="activity" required /></label>
-            <label>Closing holdings<input type="file" accept=".csv,text/csv" id="closing" required /></label>
+            <label
+              >Monthly activity<input type="file" accept=".csv,text/csv" id="activity" required
+            /></label>
+            <label
+              >Closing holdings<input type="file" accept=".csv,text/csv" id="closing" required
+            /></label>
           </div>
           <div class="tools">
             <button type="submit" class="primary">Compare statements</button
@@ -82,7 +87,7 @@
         <p id="issue" role="alert"></p>
         <div id="ledger" tabindex="-1">
           <div class="period">
-            <label for="version" id="source">Example</label
+            <label for="version" id="source" tabindex="-1">Example</label
             ><select id="version"></select>
             <button type="button" id="demo"></button>
           </div>
@@ -90,12 +95,35 @@
             <div class="left">
               <h2 id="title"></h2>
               <p id="guidance"></p>
+              <button id="lines" type="button" aria-expanded="false" aria-controls="items">
+                View all lines
+              </button>
               <div id="items"></div>
             </div>
             <section class="right" id="evidence" aria-label="Source records" tabindex="-1"></section>
           </div>
           <p id="carry"></p>
+          <p>
+            <a href="./receipts/">Which child got the deposit?</a> Try a fictional family RESP review.
+          </p>
           <p class="sr" id="status" role="status"></p>
+          <div class="tools" id="exampleLink">
+            <button id="copy" type="button">Copy example link</button>
+            <span id="copyStatus" role="status"></span>
+            <input id="fallback" hidden readonly aria-label="Example link" />
+          </div>
+          <dialog id="clearDialog" aria-labelledby="clearTitle">
+            <h2 id="clearTitle">Clear review?</h2>
+            <p>
+              This removes the review from this tab. Your original files stay on this device. A saved
+              review contains your full CSVs.
+            </p>
+            <div class="tools">
+              <button id="keep" autofocus>Cancel</button>
+              <button id="saveFirst">Save review</button>
+              <button id="discard">Clear review</button>
+            </div>
+          </dialog>
           <div class="tail">
             <div class="tools">
               <button id="revise">Correct month</button><button id="next">Next month</button>
@@ -106,8 +134,8 @@
             </div>
           </div>
           <p class="privacy">
-            The report removes account IDs and symbols. Dates, quantities and amounts remain. A saved review
-            includes your original CSVs.
+            The report removes account IDs and symbols. Dates, quantities and amounts remain. A saved
+            review includes your original CSVs.
           </p>
         </div>
         <details id="format">
@@ -118,39 +146,40 @@
           </div>
           <p>
             Adapt your broker’s reports to these columns. Use UTF-8 and YYYY-MM-DD dates, one ledger date
-            convention and two consecutive month ends. The first snapshot is the previous month’s close. Use a
-            consistent symbol and currency for each listing.
+            convention and two consecutive month ends. The first snapshot is the previous month’s close.
+            Use a consistent symbol and currency for each listing.
           </p>
           <p>
-            Give each holding its own row. Use an explicit 0 for a confirmed empty position. To check cash,
-            enter a separate row per currency with no symbol or quantity. Missing rows are unknown. Use up to
-            eight decimal places for units and two for cash, without thousands separators.
+            Give each holding its own row. Use an explicit 0 for a confirmed empty position. To check
+            cash, enter a separate row per currency with no symbol or quantity. Missing rows are unknown.
+            Use up to eight decimal places for units and two for cash, without thousands separators.
           </p>
           <p>
-            Use posted activity only. Enter Trade with BUY or SELL as the subtype, positive units and signed
-            net cash including fees. Use TransferIn or TransferOut with positive units and zero cash for
-            shares, or leave units and symbol empty for cash. Cash entries include Deposit, Withdrawal,
-            Dividend, Fee, Interest, Tax and FxExchange. Use a negative amount for money leaving the account.
+            Use posted activity only. Enter Trade with BUY or SELL as the subtype, positive units and
+            signed net cash including fees. Use TransferIn or TransferOut with positive units and zero
+            cash for shares, or leave units and symbol empty for cash. Cash entries include Deposit,
+            Withdrawal, Dividend, Fee, Interest, Tax and FxExchange. Use a negative amount for money
+            leaving the account.
           </p>
           <p>
             Use transaction_date or effective_date. For a quiet month use a single NoActivity row dated at
-            month end, with your alias, currency and zero cash. Include no other activity rows. Extra columns
-            are ignored during comparison. Up to 5,000 rows per CSV, 500 items per month and 24 versions per
-            review, within 4 MB.
+            month end, with your alias, currency and zero cash. Include no other activity rows. Extra
+            columns are ignored during comparison. Up to 5,000 rows per CSV, 500 items per month and 24
+            versions per review, within 4 MB.
           </p>
         </details>
         <details id="limits">
           <summary>What can the evidence prove?</summary>
           <p>
             Matching figures show that the supplied rows add up. They cannot establish ownership, transfer
-            identity, missing activity that nets to zero or whether the statement itself is correct. Repeated
-            movements stay in the calculation and require a check. No automatic exchange rates or tax
-            calculations.
+            identity, missing activity that nets to zero or whether the statement itself is correct.
+            Repeated movements stay in the calculation and require a check. No automatic exchange rates or
+            tax calculations.
           </p>
           <p>
-            Use one long-only CAD/USD account. Independently verify any pending orders, splits or corporate
-            actions. Unsupported entries stop the import. No bank connection or automatic saving. Close this
-            tab to discard the current review.
+            Use one long-only CAD/USD account. Independently verify any pending orders, splits or
+            corporate actions. Unsupported entries stop the import. No bank connection or automatic
+            saving. Close this tab to discard the current review.
           </p>
         </details>
         <noscript>Enable JavaScript to compare records in your browser.</noscript>

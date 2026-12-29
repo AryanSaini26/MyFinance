@@ -29,7 +29,7 @@ with sync_playwright() as pw:
         with p.expect_download() as sample:
             p.click('#template')
         p.set_input_files('#csv',sample.value.path())
-        p.wait_for_function("document.querySelector('#source').textContent.startsWith('Local')")
+        p.locator('#source').filter(has_text='Local file').wait_for()
         p.set_input_files('#csv',dict(name='bad.csv',mimeType='text/csv',buffer=b'nope'))
         p.wait_for_selector('#loadError:not(:empty)')
         assert 'Rule B leads' in p.inner_text('#daily')
@@ -67,7 +67,7 @@ with sync_playwright() as pw:
         with p.expect_download() as d:
             p.click('#download')
         p.set_input_files('#statement',d.value.path())
-        p.wait_for_function("document.querySelector('#comparison').innerText.includes('Your file')")
+        p.locator('#comparison').filter(has_text='Your file').wait_for()
         p.click('#clear')
         assert not p.inner_text('#comparison')
         visit('/terminal/')

@@ -1,5 +1,9 @@
 # MyFinance
 
+**[Does the winner repeat?](https://myfinance.aryansaini.dev/myfinance/committee/pitch/?study=forward)** · [Check a posting delay](https://myfinance.aryansaini.dev/myfinance/#reconcile/dates) · [Methods and reproduction](docs/FORWARD_AUDIT.md)
+
+A rule that follows the last seven days picked 56 of 108 clear winners. Always picking A got 63 on those same days. Inspect a miss, change the lookback or try a local minute file. In the statement check, change the posting window to see which same-amount pairs are forced by the dates and which could be swapped.
+
 **[Sell F to buy E?](https://myfinance.aryansaini.dev/myfinance/committee/pitch/)** · [Try the smaller order](https://myfinance.aryansaini.dev/myfinance/committee/pitch/?case=96&size=950)
 
 Lock a group vote for a 30-tick paper switch. The first quotes put switching US$34.11 ahead of keeping F. On tick 12 the final sale fill erases that advantage. At US$9,500 the switch finishes US$37.63 behind. At US$950 it finishes US$1.16 ahead. Trace each difference to a fill, compare unlimited depth, download the vote and pass a new case to the next chair. Links contain only the fictional case and budget.

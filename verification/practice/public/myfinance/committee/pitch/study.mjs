@@ -69,7 +69,7 @@ export function study() {
   history.replaceState(null, '', location.pathname + '?study=path')
   document.title = 'Trading replay · MyFinance'
   document.querySelector('main').innerHTML = `<section id="study">
- <div class="bar"><a href="./">Pitch review</a><span id="source">Synthetic prices · UTC</span></div>
+ <div class="bar"><a href="?study=forward">Test the next day</a><span id="source">Synthetic prices · UTC</span></div>
  <h1>Which exit wins?</h1>
  <p>Two paper trades start at the same price each hour. Look inside the candle to see which exit happened first.</p>
  <div class="toolbar">

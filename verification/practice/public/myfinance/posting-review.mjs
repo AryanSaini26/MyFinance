@@ -1,0 +1,91 @@
+import { postingWindow } from './posting-window.mjs'
+
+// This preview deliberately cannot alter the exact date comparison or post rows.
+export function showWindow(host, statement, ledger, money, expanded) {
+  host.innerHTML = `<details class="rc-window" ${expanded ? 'open' : ''}>
+    <summary>Could a posting delay explain the difference?</summary>
+    <div class="rc-lag"><label>Maximum date difference
+      <select id="lagDays">${[0, 1, 2, 3, 7].map((n) => '<option value="' + n + '" ' + (n === 2 ? 'selected' : '') + '>' + (n === 0 ? 'Same date only' : n + ' calendar day' + (n === 1 ? '' : 's')) + '</option>').join('')}</select>
+    </label><p role="status" id="lagResult"></p></div>
+    <p>Each posted row can pair once, with the same signed amount. A fixed pair occurs in every way to match the most rows. Another purchase could have the same amount.</p>
+    <div id="lagRows"></div><button type="button" id="lagMore">Show more pairs</button>
+    <p>One possible pairing, by file line. Merchant names are ignored. The exact date comparison above stays unchanged.</p>
+    <button type="button" id="lagDownload">Save pairing report</button>
+    <p>Includes dates, line numbers and amounts. Keep this report private.</p>
+  </details>`
+  const find = (id) => host.querySelector('#' + id)
+  const select = find('lagDays'),
+    more = find('lagMore'),
+    list = find('lagRows')
+  let result, count
+  function paint() {
+    const page = result.matches.slice(count, count + 20)
+    for (const row of page) {
+      const line = document.createElement('div')
+      for (const value of [
+        money(row.amount),
+        'Statement ' + row.statement + ' · ' + row.from,
+        'Ledger ' + row.ledger + ' · ' + row.to,
+        row.forced ? 'Fixed' : 'Alternative exists',
+      ]) {
+        const cell = document.createElement('span')
+        cell.textContent = value
+        line.append(cell)
+      }
+      list.append(line)
+    }
+    count += page.length
+    more.hidden = count >= result.matched
+    more.textContent = 'Show next ' + Math.min(20, result.matched - count) + ' pairs'
+  }
+  more.onclick = () => {
+    const before = count
+    paint()
+    const row = list.children[before]
+    if (row) {
+      row.tabIndex = -1
+      row.focus()
+    }
+  }
+  function update() {
+    result = postingWindow(statement.trace, ledger.trace, Number(select.value))
+    const { matched, forced } = result
+    find('lagResult').textContent =
+      matched +
+      ' paired · ' +
+      forced +
+      ' fixed · ' +
+      (matched - forced) +
+      ' with alternatives. Unpaired rows include ' +
+      result.statement.length +
+      ' in the statement, ' +
+      result.ledger.length +
+      ' in the ledger.'
+    list.replaceChildren()
+    count = 0
+    paint()
+  }
+  select.onchange = update
+  const details = host.firstElementChild
+  details.ontoggle = () => {
+    if (details.open && !result) update()
+  }
+  if (expanded) update()
+  find('lagDownload').onclick = () => {
+    const doc = {
+      format: 'myfinance.posting-window.v1',
+      currency: statement.currency,
+      units: 'signed integer cents',
+      scope:
+        'One maximum pairing of posted rows. Unpaired line numbers can vary. No identity verified.',
+      ...result,
+    }
+    const link = document.createElement('a')
+    link.download = 'posting-window.json'
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
+    )
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  }
+}

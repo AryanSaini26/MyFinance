@@ -178,6 +178,7 @@ function setupSearch() {
     ["Overview", "#overview", "cash forecast"],
     ["Compare paydays", "#overview/compare", "forecast late paycheque delay risk"],
     ["Purchase calendar", "#overview/calendar", "spending room find date"],
+    ["Posting delays", "#reconcile/dates", "late posting bank dates duplicates"],
     ["Statement check", "#reconcile", "compare bank csv reconciliation"],
     ["Club close", "#reconcile/club", "reimbursement claims decision club ledger"],
     ["Order exposure", "#reconcile/exposure", "pending cancellation paper shares"],

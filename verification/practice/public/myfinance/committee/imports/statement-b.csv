@@ -1,0 +1,7 @@
+effective_date,effective_time,account_id,activity_type,description,currency,net_cash_amount,symbol
+2026-03-09,10:00:05,Paper-1,FxExchange,Converted 137.50 CAD to 100.00 USD,CAD,-137.50,
+2026-03-09,10:00:05,Paper-1,FxExchange,Converted 68.75 CAD to 50.00 USD,USD,50.00,
+2026-03-09,10:00:05,Paper-1,FxExchange,Converted 68.75 CAD to 50.00 USD,CAD,-68.75,
+2026-03-09,10:00:05,Paper-1,FxExchange,Converted 137.50 CAD to 100.00 USD,USD,100.00,
+2026-03-11,09:01:03,Paper-1,Fee,"Account fee, March",CAD,-7.50,
+2026-03-12,16:20:00,Paper-1,Dividend,Fictional dividend,CAD,2.00,RAIL

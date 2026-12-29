@@ -1,0 +1,5 @@
+as_of,account_id,symbol,currency,quantity,cash_balance
+2026-09-30,Demo,RAIL,CAD,20,
+2026-09-30,Demo,COAST,USD,4,
+2026-09-30,Demo,,CAD,,2300.00
+2026-09-30,Demo,,USD,,500.00

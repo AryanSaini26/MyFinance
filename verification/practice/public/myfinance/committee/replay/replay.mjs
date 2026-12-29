@@ -47,27 +47,38 @@ function problem(e) {
 function start(focus = true) {
   choice = null
   const options = `<div class="tools">${btn('edit', 'Edit case')}${btn('open', 'Open case')}<input type="file" hidden id="local" name="file" accept=".json,application/json"></div>`
-  const orders = data.orders
-    .map(
-      (o) =>
-        `<li><div><time>${day(o.date)}</time><strong>${esc(o.name)}</strong></div><div><strong>${money(o.cost)}</strong><small>${o.inflow ? 'Deposit ' + money(o.inflow) + ' first' : 'Full order'}</small></div></li>`,
-    )
-    .join('')
+  const r = replay(data)
   show(
-    `<div class="intro"><div><h1>Was it worth selling?</h1><p>Your committee sold a holding to fund every proposal. Keep it this time and decide which purchases come first.</p></div>${options}</div>
- <div class="split"><div class="left"><h2>What the sale funded</h2>
- <dl class="metrics"><div><dt>Starting cash</dt><dd>${money(data.initial)}</dd></div><div><dt>Sale proceeds</dt><dd>${money(data.proceeds)}</dd></div></dl>
- <ol class="path">${orders}</ol>
- <div class="sum"><span>Cash left after purchases</span><strong>${money(replay(data).sale.cash)}</strong></div></div>
- <form id="choose" class="right"><h2>Keep the holding</h2>
- <p>Start with ${money(data.initial)} in cash. Choose before you see how the investments performed.</p>
+    `<div class="intro"><div><h1>Keep the holding?</h1><p>Without the sale, which purchases would you fund first?</p></div>${options}</div>
+ <div class="split agenda"><div class="left">
+ <div class="labels"><h2>Cash available</h2><strong class="headline">C${money(data.initial)}</strong></div>
+ <ol aria-live="polite" class="path" id="funding"></ol>
+ <details><summary>How the sale funded every order</summary>
+ <p>The sale added ${money(data.proceeds)}. After all purchases and scheduled deposits, ${money(r.sale.cash)} remained.</p></details></div>
+ <form id="choose" class="right">
  <fieldset><legend>Which orders take priority?</legend>
- ${['first', 'last'].map((k, i) => `<label class="opt"><input type="radio" required name="policy" value="${k}"><span>${rules[k]}<small>${i ? 'Reserve enough for the latest affordable orders, working backwards.' : 'Buy each proposal as it comes up, if cash allows.'}</small></span></label>`).join('')}
- </fieldset><button class="primary" type="submit">Lock rule and reveal</button>
- <p class="tail">Paper exercise · CAD · Local to this tab</p></form></div>
+ ${['first', 'last'].map((k, i) => `<label class="opt"><input type="radio" required name="policy" value="${k}" ${i ? '' : 'checked'}><span>${i ? 'Reserve for later' : 'Earlier first'}</span></label>`).join('')}
+ </fieldset><p id="method"></p><button class="primary" type="submit">Lock rule and reveal</button>
+ <p class="tail">Fictional case · CAD · Returns stay hidden until you lock.</p></form></div>
  <div class="tail"><p>Facilitating a group? Print the agenda before revealing outcomes.</p><div class="tools">${btn('print', 'Print agenda')}${btn('reset', 'Reset example')}</div></div>`,
     focus,
   )
+  const form = view.querySelector('#choose')
+  function preview() {
+    const key = form.elements.policy.value
+    view.querySelector('#method').textContent =
+      key === 'first'
+        ? 'Buy each order as it comes up, if cash allows.'
+        : 'Reserve cash for the latest affordable orders first.'
+    view.querySelector('#funding').innerHTML = data.orders
+      .map((o, i) => {
+        const funded = r[key].rows[i].funded
+        return `<li><div><strong>${esc(o.name)}</strong><time>${day(o.date)}</time>${o.inflow ? '<small>Deposit ' + money(o.inflow) + ' first</small>' : ''}</div><div><strong>C${money(o.cost)}</strong><small class="${funded ? 'plus' : 'minus'}">${funded ? 'Funded' : 'Unfunded'}</small></div></li>`
+      })
+      .join('')
+  }
+  form.onchange = preview
+  preview()
 }
 function reveal(focus = true) {
   const r = replay(data),

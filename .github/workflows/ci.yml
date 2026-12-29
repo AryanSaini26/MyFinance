@@ -40,6 +40,8 @@ jobs:
           python scripts/studio-ui.py
           python scripts/account-ui.py
           python scripts/committee-ui.py
+          python scripts/allocation-ui.py
+          python scripts/month-ui.py
           python scripts/test-iex.py
   hosted:
     runs-on: ubuntu-latest

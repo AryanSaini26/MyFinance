@@ -2703,3 +2703,30 @@ dialog.sync-books{inset:0;margin:auto;box-sizing:border-box;max-width:94vw;max-h
   }
   .center #change { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* Quote provenance belongs beside the changing price on a small screen. */
+#chart-tools, #quote-origin { display:none }
+.center #pin { min-width:44px; min-height:44px }
+@media (max-width:730px) {
+  header #feed { font-size:12px; letter-spacing:0; padding-inline:5px; white-space:normal }
+  .headline #clock { display:none }
+  .headline :is(#strategy-view,#map-view,#practice-view,#iv-open) { grid-row:2 }
+  #chart-tools { display:block; grid-row:1/3; padding-inline:10px; font-size:13px }
+  #chart-tools[aria-expanded=true] { background:var(--wash); color:var(--accent) }
+  .center:has(#chart-tools[aria-expanded=false]) #chart-options { display:none }
+  .center .quote-context { gap:4px 8px; padding-block:3px 6px; font-size:12px }
+  #quote-origin { display:block; width:100%; color:var(--text); font-size:14px; font-weight:520 }
+  #chart-options .tools { display:flex; flex-wrap:wrap; gap:3px }
+  #chart-options .tools button { min-width:44px; font-size:12px; padding-inline:7px }
+  #chart-options .tools :is(.spacer,.divider) { display:none }
+}
+@media (max-width:730px) {
+  .quick-jumps { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px }
+  body .quick-jumps button { padding-inline:2px }
+  .headline .session-menu button:is(#strategy-view,#map-view,#practice-view,#iv-open) {
+    display:block; width:100%; text-align:left; font-size:14px;
+    min-height:44px; padding:8px 12px; border:0; background:transparent
+  }
+  .headline .session-menu button:is(#strategy-view,#map-view,#practice-view,#iv-open):hover { background:var(--lift) }
+  .headline .session-menu summary { padding-inline:10px; font-size:14px; gap:5px }
+}

@@ -419,6 +419,10 @@ for (const k of [
     draw();
   };
 }
+$("chart-tools").onclick = () => {
+  const button = $("chart-tools");
+  button.setAttribute("aria-expanded", String(button.getAttribute("aria-expanded") !== "true"));
+};
 $("account-toggle").onclick = () => {
   const toggle = $("account-toggle");
   const open = toggle.getAttribute("aria-expanded") !== "true";
@@ -1065,6 +1069,7 @@ function draw() {
   // Patch quotes in place. Replacing a button between pointerdown and
   // pointerup can swallow a click and leave the old order symbol active.
   const list = $("watch");
+  if (list.querySelector(".pending-ticker")) list.replaceChildren();
   const rows = new Map(
     Array.from(list.children, (button) => [button.dataset.name, button]),
   );
@@ -1146,6 +1151,8 @@ function draw() {
       (live ? (ready() ? "Fresh" : "Stale") : "Sample")
     : "Waiting";
   $("feed").textContent = live ? feed : paused ? "REPLAY PAUSED" : "SYNTHETIC";
+  const source = live ? feed : paused ? "Synthetic · Paused" : "Synthetic";
+  $("quote-origin").textContent = source + (q ? " · " + time(q.time) + " UTC" : " · Waiting");
   if ($("connect"))
     $("connect").textContent = live ? "Disconnect" : "Connect IEX";
   $("pause").textContent = paused ? "Play" : "Pause";
@@ -1452,6 +1459,23 @@ if (location.hash === "#investor") {
 
 const sessionMenu=document.querySelector(".session-menu");
 if (sessionMenu){
+ // Move controls rather than duplicating them. Keyboard order follows the layout.
+ const mobile = window.matchMedia("(max-width: 730px)");
+ const tabs = ["strategy-view","map-view","practice-view","iv-open"].map($);
+ const charts = document.querySelector(".workspace .center");
+ const symbols = document.querySelector(".workspace .left");
+ const arrange = () => {
+   sessionMenu.open = false;
+   if (mobile.matches) {
+     sessionMenu.querySelector("div").prepend(...tabs);
+     charts.after(symbols);
+   } else {
+     sessionMenu.before(...tabs);
+     charts.before(symbols);
+   }
+ };
+ arrange();
+ mobile.addEventListener("change", arrange);
  document.addEventListener("click", e=>{
    if(!sessionMenu.contains(e.target)||e.target.closest("button"))sessionMenu.open=false;
  });

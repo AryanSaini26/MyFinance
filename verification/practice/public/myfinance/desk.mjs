@@ -11,6 +11,7 @@ import {
   incident,
 } from "./studio.mjs?v=40";
 incident();
+window.addEventListener("hashchange", incident);
 setInterval(incident, 120000);
 import { forecastView } from "./forecast.mjs";
 import { paperFunds } from "./performance.mjs";
@@ -1391,7 +1392,11 @@ export function mountDesk({ ask, expire, readReplay }) {
             put("scale", "");
             $("candles").disabled = $("lineMode").disabled = true;
             countVisit("missing");
-            put("plot", "Price history unavailable. Retrying every minute.");
+            put("plot", "Price history unavailable. Retrying every minute. ");
+            const sample = document.createElement("a");
+            sample.href = "#replay";
+            sample.textContent = "Open a sample replay";
+            empty.append(sample);
             for (const id of ["movement", "seriesname", "ticks"]) put(id, "");
           }
         },

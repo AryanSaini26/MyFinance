@@ -109,6 +109,19 @@ assert.equal(state(plus('withdraw,2026-10-13,2026-10-09,A,void,0,'), 13).transfe
 assert.deepEqual(plus(sampleLedger.split('\n').at(-1)), rows)
 assert.throws(() => plus('credit,2026-10-12,2026-10-12,B,in,1000,'))
 assert.throws(() => plus('bad,2026-02-29,2026-02-28,B,in,2000,'))
+const splitRows = readLedger(
+  sampleLedger.split('\n').slice(0, 6).join('\n') +
+    '\npart-a,2026-10-12,2026-10-12,B,in,1200,T014\npart-b,2026-10-12,2026-10-12,B,in,800,T014',
+)
+const possibleSplit = state(splitRows, 12).transfers[0]
+assert.equal(possibleSplit.credit, null)
+assert.deepEqual(
+  possibleSplit.alternatives.map((pair) => pair.map((row) => row.value)),
+  [[120000, 80000]],
+)
+const ambiguous = state(plus('credit2,2026-10-13,2026-10-12,B,in,2000,T014'), 13).transfers[0]
+assert.equal(ambiguous.alternatives.length, 2)
+assert.equal(state(rows, 13).transfers[0].alternatives.length, 0)
 const revisions = rows.slice(-4)
 let steps = 0
 function permute(remaining, seen = []) {

@@ -36,11 +36,11 @@ const choices = [
   ["NONE", "Unrelated"],
 ];
 const nav = {
-  club: "Club close",
-  exposure: "Order exposure",
   bank: "Purchases",
   fills: "Fills",
   portfolio: "Portfolio",
+  club: "Club close",
+  exposure: "Order exposure",
 };
 function download(name, body, type) {
   const anchor = document.createElement("a");

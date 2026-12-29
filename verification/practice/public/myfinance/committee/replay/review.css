@@ -422,3 +422,103 @@ small {
     width: 100%;
   }
 }
+
+.frame .dates {
+  margin-bottom: 0.85rem;
+}
+#update {
+  margin: 0 0 1rem;
+  max-width: none;
+}
+#update strong {
+  display: inline-block;
+  margin-right: 0.45rem;
+}
+.accounts {
+  margin: 1rem 0;
+}
+.accounts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  justify-content: space-between;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--line);
+}
+.accounts dt {
+  overflow-wrap: normal;
+  white-space: nowrap;
+  font-weight: 550;
+}
+.accounts dd {
+  text-align: right;
+  font-size: 1.12rem;
+  margin-left: auto;
+}
+.accounts dd small {
+  font-weight: 400;
+}
+#result .right li {
+  flex-wrap: wrap;
+}
+#result .right details {
+  flex-basis: 100%;
+}
+#result details summary,
+.agenda summary {
+  color: var(--brand);
+  cursor: pointer;
+  padding: 0.6rem 0;
+  font-weight: 560;
+}
+.agenda .headline {
+  margin: 0;
+}
+.agenda .right fieldset {
+  margin: 0;
+}
+.agenda legend {
+  font-size: 1.1rem;
+}
+.agenda .primary {
+  margin-top: 1rem;
+}
+#method {
+  min-height: 3em;
+}
+@media (max-width: 780px) {
+  .frame .agenda .path {
+    margin: 0.6rem 0 0.15rem;
+  }
+  .agenda .path li {
+    padding: 0.65rem 0;
+  }
+  .agenda .left {
+    padding-bottom: 0.55rem;
+  }
+  .agenda .right fieldset {
+    grid-template-columns: 1fr 1fr;
+  }
+  .agenda .opt {
+    padding: 0.5rem;
+    font-size: 0.93rem;
+    min-height: 46px;
+    gap: 0.4rem;
+  }
+  .agenda .labels h2 {
+    font-size: 1rem;
+  }
+  .agenda .headline {
+    font-size: 1.45rem;
+  }
+  .agenda .right .tail {
+    margin-top: 0.5rem;
+    font-size: 0.87rem;
+  }
+  #method {
+    font-size: 0.91rem;
+  }
+  .frame .dates {
+    gap: 0.5rem;
+  }
+}

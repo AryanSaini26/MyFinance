@@ -1,0 +1,4 @@
+transaction_date,account_id,activity_type,activity_sub_type,symbol,currency,quantity,net_cash_amount
+2026-10-03,Demo,Deposit,,,CAD,,700.00
+2026-10-08,Demo,Trade,BUY,COAST,USD,1.25,-125.00
+2026-10-22,Demo,Fee,,,CAD,,-3.50

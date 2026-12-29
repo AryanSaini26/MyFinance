@@ -240,7 +240,13 @@ export function visualize(series, mode) {
 }
 export async function incident() {
   const el = document.getElementById("incident");
-  if (!el || document.hidden) return;
+  if (!el) return;
+  const trading = () => /^#(markets|performance|history|classic)(?:[/?]|$)/.test(location.hash);
+  if (!trading()) {
+    el.hidden = true;
+    return;
+  }
+  if (document.hidden) return;
   try {
     const res = await fetch("/api/practice-health", {
       cache: "no-store",
@@ -249,6 +255,7 @@ export async function incident() {
     });
     const { watch } = await res.json();
     if (!res.ok || !watch) throw Error();
+    if (!trading()) return;
     const issue = ["delayed", "degraded"].includes(watch.status);
     el.hidden = !issue;
     el.textContent = issue
@@ -257,6 +264,7 @@ export async function incident() {
         " · Paper orders may be delayed. View service health →"
       : "";
   } catch {
+    if (!trading()) return;
     el.hidden = false;
     el.textContent = "Service monitor unavailable · Check status →";
   }

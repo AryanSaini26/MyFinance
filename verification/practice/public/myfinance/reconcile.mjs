@@ -64,11 +64,12 @@ export function statementView(root) {
       <input hidden type="file" accept=".csv,text/csv" aria-label="Statement to check" id="rcFile">
       <button class="primary" id="rcChoose">${icon("add")}Open CSV</button>
     </div>
-    <div class="rc-examples"><a href="#reconcile/club">Club close</a>
-      <a href="#reconcile/exposure">Order exposure</a>
-      <a href="#reconcile/bank">Purchases</a>
+    <div class="rc-examples"><a href="#reconcile/bank">Purchases</a>
       <a href="#reconcile/fills">Fills</a>
-      <a href="#reconcile/portfolio">Portfolio</a></div>
+      <a href="#reconcile/portfolio">Portfolio</a>
+      <a href="#reconcile/club">Club close</a>
+      <a href="#reconcile/exposure">Order exposure</a>
+      <a href="#reconcile" aria-current="page">CSV check</a></div>
     <div role="status" id="rcReading"></div><p role="alert" id="rcError"></p><div id="rcBook" aria-busy="false"></div>
     <details class="rc-guide"><summary>File formats and privacy</summary>
     <p>Use practice amounts only. Each file must cover one account. Enter the balances immediately before and after the file, separately for CAD and USD.</p>

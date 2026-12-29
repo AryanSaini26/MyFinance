@@ -1,0 +1,19 @@
+export const example = [
+  `as_of,account_id,symbol,currency,quantity,cash_balance
+2026-09-30,Demo,RAIL,CAD,20,
+2026-09-30,Demo,COAST,USD,4,
+2026-09-30,Demo,,CAD,,2300.00
+2026-09-30,Demo,,USD,,500.00
+`,
+  `transaction_date,account_id,activity_type,activity_sub_type,symbol,currency,quantity,net_cash_amount
+2026-10-03,Demo,Deposit,,,CAD,,700.00
+2026-10-08,Demo,Trade,BUY,COAST,USD,1.25,-125.00
+2026-10-22,Demo,Fee,,,CAD,,-3.50
+`,
+  `as_of,account_id,symbol,currency,quantity,cash_balance
+2026-10-31,Demo,RAIL,CAD,18,
+2026-10-31,Demo,COAST,USD,5.25,
+2026-10-31,Demo,,CAD,,2996.50
+2026-10-31,Demo,,USD,,375.00
+`,
+]

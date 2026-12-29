@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="description"
+      content="Vote on paper investments, split a shared reserve and replay the same meeting with a different allocation rule."
+    />
+    <title>Investment committee · MyFinance</title>
+    <link rel="icon" href="/myfinance/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/myfinance/committee/sheet.css" />
+    <script type="module" src="/myfinance/committee/meeting.mjs"></script>
+  </head>
+  <body>
+    <a href="#app" class="skip">Skip to the ballot</a>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="/myfinance/"
+          ><img alt="" src="/myfinance/mark.svg" width="27" height="27" />MyFinance</a
+        >
+        <nav aria-label="Tools">
+          <a href="/myfinance/committee/" aria-current="page">Committee</a
+          ><a href="/myfinance/committee/imports/">Import check</a>
+        </nav>
+        <a class="away" href="/myfinance/#performance">Paper portfolio</a>
+      </div>
+    </header>
+    <main class="wrap">
+      <div id="notice" role="status" aria-live="polite" hidden></div>
+      <div id="app" tabindex="-1">
+        <h1>Investment committee</h1>
+        <p>Opening your paper meeting…</p>
+      </div>
+      <input id="import" type="file" accept="application/json,.json" hidden />
+      <div id="how">
+        <details>
+          <summary>How the vote works</summary>
+          <p>
+            A pitch passes with more than half the ballots. A tie leaves it out. An unallocated balance earns
+            the reserve return. Paper outcomes are fixed before voting. The case editor and downloaded files
+            include them.
+          </p>
+          <p>
+            Agenda order funds earlier pitches first. Proportional funding uses each approved request’s share
+            of the total, then assigns spare cents to the largest remaining fractions. List order breaks ties.
+            Full funding requires enough cash for every approved pitch.
+          </p>
+          <p>
+            All returns cover the same fictional period. We round the combined ending value to Canadian cents
+            once, with half cents rounded up. Fees, taxes, currency changes and distributions are excluded.
+          </p>
+        </details>
+        <details>
+          <summary>Privacy and shared rooms</summary>
+          <p>
+            Solo meetings stay in this tab. A download includes fictional pitch names, amounts, the rule,
+            returns and any final tally. Only use fictional entries. No orders, bank connections or deposits.
+          </p>
+          <p>
+            A shared room sends the case and ballots to MyFinance. Anyone with its link can see the agenda and
+            vote. A private key in the host tab lets you close the vote. Keep that tab open. Rooms expire
+            after 24 hours. Each browser session has a voting key. This is a practice exercise without
+            identity verification.
+          </p>
+        </details>
+      </div>
+      <noscript>Enable JavaScript to run this paper meeting.</noscript>
+    </main>
+    <footer class="wrap">
+      <span>MyFinance · Paper exercise in CAD</span
+      ><a href="/myfinance/committee/imports/">Check a brokerage import</a>
+    </footer>
+    <dialog aria-labelledby="dialogtitle" id="dialog"><h2 id="dialogtitle">Paper meeting</h2></dialog>
+  </body>
+</html>

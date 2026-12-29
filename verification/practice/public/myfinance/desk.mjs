@@ -555,6 +555,7 @@ export function mountDesk({ ask, expire }) {
     $("desk").replaceChildren();
     if (page === "replay") return;
     $("desk").dataset.page = page;
+    const localReview = /^#reconcile\/(club|exposure)$/.exec(location.hash)?.[1];
     const title = {
       overview: "Overview",
       performance: "Performance",
@@ -562,7 +563,7 @@ export function mountDesk({ ask, expire }) {
       markets: "Paper trading",
       classic: "Classic terminal",
       stocks: "US stocks",
-      reconcile: /^#reconcile\/(bank|fills|portfolio)$/.test(location.hash) ? "Ledger review" : "Statement check",
+      reconcile: localReview ? (localReview === "club" ? "Club close" : "Order exposure") : /^#reconcile\/(bank|fills|portfolio)$/.test(location.hash) ? "Ledger review" : "Statement check",
       status: "Service health",
       history: "Trade history",
       budget: "Monthly plan",
@@ -623,10 +624,16 @@ export function mountDesk({ ask, expire }) {
       const root = $("panel");
       root.textContent = "Opening statement check…";
       const view = /^#reconcile\/(bank|fills|portfolio)$/.exec(location.hash)?.[1];
-      const load = view ? import("./review-room.mjs") : import("./reconcile.mjs");
+      if (localReview) {
+        $("desk").querySelector(".syncbox").hidden = true;
+        $("desk").querySelector(".mast small").textContent = "Practice only · Changes stay in this tab";
+        root.textContent = "Opening review…";
+      }
+      const load = localReview ? import("./close.mjs") : view ? import("./review-room.mjs") : import("./reconcile.mjs");
       load.then(module => {
         if (!root.isConnected) return;
-        if (view) module.reviewRoom(root, view);
+        if (localReview) module.closeView(root, localReview);
+        else if (view) module.reviewRoom(root, view);
         else module.statementView(root);
       }).catch(() => {
         if (root.isConnected) root.textContent = "Statement check could not load. Reopen it to try again.";
@@ -1408,7 +1415,7 @@ export function mountDesk({ ask, expire }) {
         result.revision === prior
       )
         return;
-      if (editing()) {
+      if (editing() || $("closeReview")) {
         status(
           "Your account changed on another device. Refresh before continuing.",
         );

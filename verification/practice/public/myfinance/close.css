@@ -1,0 +1,159 @@
+/* A single review surface. All wide layouts are measured inside the desk. */
+.mf #desk .cv {
+  container: close / inline-size;
+  min-width: 0;
+  color: var(--ink);
+  font: 450 15px/1.48 var(--mf-font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.mf #desk .cv :is(h2,h3,p,label,ul) {margin:0;padding:0}
+.mf #desk .cv h2 {font-weight:620;font-size:24px;letter-spacing:-.03em;line-height:1.25;text-wrap:balance}
+.mf #desk .cv h3 {font-size:17px;line-height:1.35;font-weight:610;letter-spacing:-.015em}
+.mf #desk .cv p {color:var(--muted);font-size:14px;line-height:1.55;max-width:68ch}
+.mf #desk .cv p:empty,.mf #desk .cv [hidden] {display:none!important}
+.mf #desk .cv :is(h2,h3)+p {margin-top:5px}
+.mf #desk .cv a {color:var(--accent);text-underline-offset:.22em;font-size:15px}
+.mf #desk .cv :is(button,select,input,textarea) {
+  min-width:0;max-width:100%;min-height:44px;line-height:1.4;font-size:14px;
+  font-weight:550;white-space:normal;transition:background-color var(--dur-fast) var(--ease-out);
+}
+.mf #desk .cv button {padding:10px 15px}
+.mf #desk .cv button:not(.primary):not(.cv-link):hover {background:var(--mf-hover);border-color:var(--mf-line-hover)}
+.mf #desk .cv button:active {box-shadow:inset 0 0 0 1px currentColor}
+.mf #desk .cv button:disabled {opacity:.52;cursor:not-allowed}
+.mf #desk .cv :is(input,textarea,select) {box-sizing:border-box;width:100%;display:block;margin:5px 0 0;font-size:16px;font-weight:480}
+.mf #desk .cv :is(input,textarea)::placeholder {color:var(--muted)}
+.mf #desk .cv textarea {padding:12px;resize:vertical;min-height:130px;color:var(--ink);background:var(--mf-inset);border:1px solid var(--line-strong);border-radius:var(--mf-control-radius);font-family:ui-monospace,monospace}
+.mf #desk .cv label {min-width:0;font-weight:540;font-size:14px;color:var(--ink);display:block}
+.mf #desk .cv :is(button,select,textarea,input,a,summary):focus-visible {outline:2px solid var(--mf-focus);outline-offset:3px}
+.mf #desk .cv :is(.cv-nav,.cv-choice,.cv-intro,.cv-end,.cv-pair) {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mf #desk .cv .cv-nav {position:static;overflow:visible;justify-content:flex-start;border-bottom:1px solid var(--line-strong);gap:0 22px;min-height:0;width:auto;padding:0;margin:0;background:transparent;box-shadow:none}
+.mf #desk .cv .cv-nav a {display:flex;align-items:center;padding:0;min-height:44px;font-weight:550;background:none;border-radius:0;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
+.mf #desk .cv .cv-nav a:is(:hover,[aria-current]) {color:var(--accent);border-color:currentColor}
+.mf #desk .cv .cv-intro {justify-content:space-between;gap:16px;margin:24px 0 18px}
+.mf #desk .cv #cvAnswer {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 15px;background:var(--mf-select);padding:16px 22px;border-radius:var(--mf-panel-radius) var(--mf-panel-radius) 0 0;border:1px solid var(--line-strong);border-bottom:0;outline-offset:3px}
+.mf #desk .cv #cvAnswer:empty {display:none}
+.mf #desk .cv #cvAnswer p {margin:0;max-width:100%;color:var(--ink)}
+.mf #desk .cv #cvAnswer:is([data-state=depends],[data-state=unknown]) {background:var(--mf-warn-soft)}
+.mf #desk .cv #cvAnswer:is([data-state=depends],[data-state=unknown]) h3 {color:var(--mf-warn)}
+.mf #desk .cv #cvAnswer[data-state=unknown] {border-radius:var(--mf-inner-radius);border-bottom:1px solid var(--line-strong)}
+.mf #desk .cv #cvAnswer[data-state=short] {background:var(--mf-loss-soft)}
+.mf #desk .cv :is(#cvAnswer[data-state=short] h3,.cv-short) {color:var(--mf-loss)}
+.mf #desk .cv :is(#cvAnswer[data-state=fits] h3,.cv-fit) {color:var(--green)}
+.mf #desk .cv .cv-paper {display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);background:var(--panel);border:1px solid var(--line-strong);border-radius:0 0 var(--mf-panel-radius) var(--mf-panel-radius);overflow:clip}
+.mf #desk .cv :is(.cv-proof,.cv-next) {padding:22px 24px;min-width:0}
+.mf #desk .cv .cv-next {border-left:1px solid var(--line-strong);background:color-mix(in srgb,var(--panel),var(--mf-canvas) 50%)}
+.mf #desk .cv .cv-outcome {margin-top:18px}
+.mf #desk .cv .cv-outcome b {letter-spacing:-.03em;font-weight:620;font-size:23px}
+.mf #desk .cv .cv-outcome .cv-pair:first-child {color:var(--muted);font-size:14px}
+.mf #desk .cv .cv-pair {justify-content:space-between;gap:3px 12px}
+.mf #desk .cv strong {font-weight:600}
+.mf #desk .cv .cv-pair>* {min-width:0}
+.mf #desk .cv .cv-scale {height:7px;position:relative;border-radius:2px;background:var(--line-strong);margin:10px 0}
+.mf #desk .cv .cv-scale::before {content:"";height:17px;width:2px;position:absolute;left:calc(50% - 1px);top:-5px;background:var(--ink);z-index:1}
+.mf #desk .cv .cv-scale i {height:100%;position:absolute;border-radius:2px}
+.mf #desk .cv .cv-before {right:50%;background:var(--mf-loss);transform-origin:right}
+.mf #desk .cv .cv-after {left:50%;background:var(--green);transform-origin:left}
+@media(prefers-reduced-motion:no-preference) {
+  .mf #desk .cv .cv-scale i {animation:review-change var(--dur-base) var(--ease-out)}
+  .mf #desk .cv .cv-strip div {transition:width var(--dur-base) var(--ease-out)}
+}
+@keyframes review-change {from{transform:scaleX(0)}}
+.mf #desk .cv .cv-caption {margin-top:20px;font-size:13px;text-align:center}
+.mf #desk .cv :is(.cv-branches,#cvBreakdown) {margin:18px 0}
+.mf #desk .cv :is(.cv-next,#cvBreakdown,.cv-claims) .cv-pair {padding:10px 0;border-bottom:1px solid var(--line-strong)}
+.mf #desk .cv .cv-next .cv-choice {gap:8px;margin:13px 0}
+.mf #desk .cv .cv-link {color:var(--accent);background:none;border:0;padding:7px 0;text-align:left;font-size:15px}
+.mf #desk .cv .cv-link:hover {text-decoration:underline;text-underline-offset:.22em}
+.mf #desk .cv #cvUndo {margin:6px 0}
+.mf #desk .cv .cv-shelf {border-bottom:1px solid var(--line-strong);margin:0}
+.mf #desk .cv summary {cursor:pointer;font-weight:580;font-size:16px;line-height:1.45;padding:17px 0}
+.mf #desk .cv summary:hover {color:var(--accent)}
+.mf #desk .cv :is(#cvForm,.cv-fields) {display:grid;gap:14px}
+.mf #desk .cv .cv-fields {grid-template-columns:1fr 1fr 1.75fr;align-items:end}
+.mf #desk .cv .cv-shelf[open] {padding-bottom:20px}
+.mf #desk .cv .cv-shelf p {max-width:87ch}
+.mf #desk .cv ul {list-style:none;margin:12px 0 20px}
+.mf #desk .cv .cv-ledger li {display:flex;justify-content:space-between;gap:10px 20px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding:12px 0}
+.mf #desk .cv .cv-ledger li>div:first-child {flex:1 1 14rem}
+.mf #desk .cv .cv-assign {display:flex;flex-direction:column;gap:4px;min-width:6rem;max-width:100%}
+.mf #desk .cv .cv-assign span {color:var(--muted);font-size:14px}
+.mf #desk .cv .cv-end {margin:23px 0;justify-content:space-between;gap:14px}
+.mf #desk .cv .cv-end .cv-choice {gap:12px 16px}
+.mf #desk .cv .cv-end>p {width:100%;color:var(--ink)}
+.mf #desk .cv [role=alert] {font-weight:520;color:var(--mf-loss);margin:10px 0}
+.mf #desk .cv .cv-order {border-radius:var(--mf-panel-radius)}
+.mf #desk .cv .cv-order .cv-fields {grid-template-columns:1fr 1fr;margin-top:15px}
+.mf #desk .cv #cvCancelLabel {margin:15px 0 6px}
+.mf #desk .cv #cvExposure b {display:block;font-size:32px;letter-spacing:-.03em;font-weight:620;margin:10px 0}
+.mf #desk .cv .cv-strip {display:flex;height:16px;border-radius:4px;overflow:hidden;margin-top:25px;gap:0}
+.mf #desk .cv :is(#cvDone,.done) {background:var(--accent)}
+.mf #desk .cv :is(#cvPending,.pending) {background:var(--mf-warn)}
+.mf #desk .cv :is(#cvOff,.off) {background:var(--muted)}
+.mf #desk .cv .cv-swatch {display:inline-block;width:10px;height:10px;margin-right:9px;border-radius:2px}
+.mf #desk .cv .cv-check {display:flex;align-items:center;gap:10px;min-height:44px;margin-top:16px;cursor:pointer}
+.mf #desk .cv .cv-check input {width:18px;height:18px;min-height:0;flex:none;margin:0;accent-color:var(--accent);appearance:auto}
+@container close (max-width: 750px) {
+  .mf #desk .cv :is(.cv-paper,.cv-fields) {grid-template-columns:minmax(0,1fr)}
+  .mf #desk .cv .cv-next {border-left:0;border-top:1px solid var(--line-strong)}
+  .mf #desk .cv .cv-nav {gap:0 15px}
+  .mf #desk .cv h2 {font-size:21px}
+  .mf #desk .cv .cv-intro {margin:18px 0 14px;gap:10px}
+  .mf #desk .cv :is(.cv-proof,.cv-next,#cvAnswer) {padding:16px}
+  .mf #desk .cv .cv-caption {margin-top:12px}
+  .mf #desk .cv .cv-ledger li>* {flex:1 1 100%}
+  .mf #desk .cv .cv-assign {flex-direction:row;justify-content:space-between}
+}
+@container close (max-width: 395px) {
+  .mf #desk .cv .cv-nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 4px}
+  .mf #desk .cv .cv-nav a {font-size:14px;text-align:center;justify-content:center;line-height:1.2}
+  .mf #desk .cv .cv-intro button {font-size:14px;padding:9px}
+  .mf #desk .cv #cvExposure b {font-size:26px}
+  .mf #desk .cv :is(.cv-proof,.cv-next,#cvAnswer) {padding:14px}
+  .mf #desk .cv .cv-next .cv-choice {gap:6px}
+  .mf #desk .cv .cv-next .cv-choice button:not(.cv-link) {padding:9px 11px}
+  .mf #desk .cv .cv-ledger li>div:first-child {flex-basis:100%}
+  .mf #desk .cv :is(.cv-nav a,.cv-link) {white-space:normal}
+}
+.mf #desk .cv .cv-nav a[aria-current] {box-shadow:none}
+.mf #desk .cv .cv-nav a[aria-current]::after {box-shadow:none}
+.mf #desk .cv .cv-check {justify-content:flex-start}
+.mf #desk .cv .cv-note {margin-top:10px}
+.mf #desk .cv #cvExposure,.mf #desk .cv #cvAnswer,.mf #desk .cv #cvInputs {scroll-margin:90px 0}
+.mf #desk .cv #cvWorkshop+span {color:var(--muted);font-size:14px}
+@container close (max-width:750px) {
+  .mf #desk .cv .cv-paper:not(.cv-order) .cv-next {grid-row:1;border-top:0;border-bottom:1px solid var(--line-strong)}
+  .mf #desk .cv .cv-next .cv-branches {margin:8px 0}
+  .mf #desk .cv .cv-next .cv-branches .cv-pair {padding:7px 0}
+  .mf #desk .cv .cv-next .cv-choice {margin:8px 0}
+  .mf #desk .cv .cv-next .cv-choice .cv-link {font-size:14px}
+}
+.mf #desk .cv #cvForm>.cv-fields {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.mf #desk .cv .cv-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(155px,1.2fr) minmax(0,1fr) minmax(0,1fr) auto;
+  align-items:end;
+  padding:12px 0;
+  gap:10px;
+  border-bottom:1px solid var(--line-strong);
+}
+.mf #desk .cv .cv-row label {font-size:13px}
+.mf #desk .cv .cv-row input {max-width:100%;min-width:0}
+.mf #desk .cv #cvRaw {min-width:0;padding:0 14px}
+.mf #desk .cv #cvRaw p {margin:10px 0}
+.mf #desk .cv :is(#cvRows,#cvForm label,#cvRaw,#cvScope) {scroll-margin:90px 0}
+@container close (max-width:750px) {
+  .mf #desk .cv .cv-row {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mf #desk .cv .cv-row .cv-link {justify-self:start}
+}
+@container close (max-width:420px) {
+  .mf #desk .cv #cvForm>.cv-fields {grid-template-columns:minmax(0,1fr)}
+  .mf #desk .cv .cv-row {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .mf #desk .cv .cv-row label:nth-child(2) {grid-column:1 / -1;grid-row:2}
+  .mf #desk .cv .cv-row label:nth-child(3) {grid-column:2;grid-row:1}
+  .mf #desk .cv .cv-row label:nth-child(4) {grid-column:1 / -1}
+  .mf #desk .cv .cv-row>span {display:none}
+  .mf #desk .cv #cvForm {grid-template-columns:minmax(0,1fr)}
+  .mf #desk .cv #cvForm select {font-size:14px}
+}

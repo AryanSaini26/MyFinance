@@ -1,5 +1,9 @@
 # Verify MyFinance Practice
 
+**[Check a brokerage month](https://myfinance.aryansaini.dev/myfinance/committee/month/)** · [Try the corrected statement](https://myfinance.aryansaini.dev/myfinance/committee/month/?example=corrected)
+
+The opening statement lists 20 units. The closing statement lists 18. No trades explain the difference. Inspect the source rows, replace the closing snapshot and see how a late dividend reopens just the USD cash balance. The example is fictional. You can adapt three CSVs for one account and save a private review locally. [Templates, privacy and limits](../../docs/BROKERAGE_MONTH.md).
+
 **[Would a Brampton pass save money?](https://myfinance.aryansaini.dev/#decisions)** · [Compare broker fees](https://myfinance.aryansaini.dev/#decisions/investing) · [Match a transfer](https://myfinance.aryansaini.dev/#decisions/transfers) · [Change one paper decision](https://myfinance.aryansaini.dev/#decisions/replay)
 
 The fictional commuter spends C$150.70. A C$148.50 pass would cost C$70.40 more because the trip home starts on the TTC. Try the local 6 / 6 / 5 / 5 schedule, move June 26 to June 20 and see the lowest-cost option change. Keep a plan for a private comparison with posted charges. [Assumptions, sources and verification](../../docs/DECISION_REPLAY.md).

@@ -353,7 +353,9 @@ function ticket() {
                     ? "Check target and stop levels"
                     : "";
   $("place").disabled = !!issue;
-  $("place").textContent = (side === "buy" ? "Buy " : "Sell ") + qty + " " + s;
+  // Replacing the pressed text node during a quote refresh can cancel a WebKit click.
+  const action = (side === "buy" ? "Buy " : "Sell ") + qty + " " + s;
+  if ($("place").textContent !== action) $("place").textContent = action;
   const row = (k, v) => "<div><span>" + k + "</span><b>" + v + "</b></div>";
   $("estimate").innerHTML =
     row("Est. value", price ? cash(amount) : "—") +

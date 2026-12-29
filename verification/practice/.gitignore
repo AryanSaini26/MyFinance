@@ -1,4 +1,6 @@
-/public/assets/
+/public/assets/*
+!/public/assets/web-geist.woff2
+!/public/assets/geist-license.txt
 /public/payday/
 /public/favicon.svg
 /public/web-geist.woff2

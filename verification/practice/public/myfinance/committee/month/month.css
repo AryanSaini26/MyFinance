@@ -1,0 +1,178 @@
+.frame h1 {
+  font-size: clamp(1.8rem, 3.2vw, 2.45rem);
+}
+.period,
+.sources,
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.period {
+  margin-bottom: 1rem;
+}
+.period label {
+  color: var(--muted);
+}
+.period select {
+  width: auto;
+  max-width: 100%;
+}
+.period button {
+  margin-left: auto;
+  color: var(--brand);
+}
+#title {
+  font-size: 1.5rem;
+}
+#items {
+  margin-top: 1.35rem;
+  max-height: min(60vh, 34rem);
+  overflow: auto;
+}
+#items button {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  width: 100%;
+  background: transparent;
+  color: var(--ink);
+  padding: 1.07rem 0.85rem;
+  border: 1px solid transparent;
+  border-bottom-color: var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+#items strong {
+  text-align: left;
+}
+#items span {
+  text-align: right;
+}
+#items button:hover {
+  background: var(--bg);
+}
+#items button[aria-pressed='true'] {
+  background: var(--soft);
+  border-color: var(--brand);
+  border-radius: 0.5rem;
+}
+#items button[aria-pressed='true'] strong {
+  color: var(--brand);
+}
+#evidence .headline {
+  display: block;
+  font-size: clamp(1.45rem, 3vw, 2rem);
+}
+#evidence dl {
+  margin-top: 1rem;
+}
+#evidence dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.3rem 0.75rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--line);
+}
+#evidence dd {
+  margin-left: auto;
+}
+#evidence dt {
+  color: var(--strong);
+}
+#evidence summary,
+#ledger .privacy,
+#carry {
+  font-size: 0.9rem;
+}
+#evidence ol {
+  font-size: 0.9rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 18rem;
+  overflow: auto;
+}
+#evidence li {
+  padding: 0.45rem 0;
+}
+#ledger {
+  margin-bottom: 1.6rem;
+}
+.frame details {
+  border-top: 1px solid var(--line);
+  padding: 0.4rem 0;
+}
+.frame details summary {
+  cursor: pointer;
+  padding: 0.7rem 0;
+  color: var(--strong);
+  font-weight: 580;
+}
+.frame details .tools {
+  margin: 0.7rem 0;
+  gap: 1.45rem;
+}
+#evidence details {
+  border-top: none;
+}
+#upload {
+  border-block: 1px solid var(--line);
+  padding-block: 1.3rem;
+  margin: 1rem auto 1.5rem;
+}
+#upload .sources {
+  margin: 1.15rem auto;
+  align-items: flex-start;
+}
+.sources label {
+  flex: 1 1 14rem;
+  overflow: hidden;
+}
+#previous {
+  margin: 0.8rem 0;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#ledger:focus,
+#evidence:focus {
+  outline-offset: 3px;
+}
+@media (max-width: 780px) {
+  #app {
+    padding-top: 1.25rem;
+  }
+  .frame .period {
+    gap: 0.5rem 0.75rem;
+  }
+  .period button {
+    margin: 0;
+  }
+  .period select {
+    flex: 1 1 9rem;
+    min-width: min(9rem, 100%);
+  }
+  #items {
+    margin-top: 0.8rem;
+  }
+  #items button {
+    padding: 0.8rem 0.55rem;
+  }
+  #items strong,
+  #items span {
+    font-size: 0.93rem;
+  }
+  #title {
+    font-size: 1.2rem;
+  }
+  .frame .tail {
+    gap: 0.5rem;
+  }
+}

@@ -27,19 +27,40 @@ function draw() {
     known = by('cutoff').value
   const { a, b, total, transfers } = assess(records, asOf, known)
   const card = (s, l) =>
-    `<div><dt>Account ${l}</dt><dd>${s ? fmt(s.value) : 'Unknown'}</dd><small>${s ? (s.stale ? 'Stale · ' : 'As of ') + s.day : 'Missing or conflicting'}</small></div>`
+    `<div><dt>Account ${l}</dt><dd>${s ? fmt(s.value) : 'Unknown'}<small>${s ? (s.stale ? 'Stale · ' : 'As of ') + s.day : 'Missing or conflicting'}</small></dd></div>`
   const movements = transfers
     .map(
       (t) =>
-        `<li><div><time>${t.day}</time><strong>${fmt(t.value)} from ${t.from}</strong></div><div>${t.credit ? '<strong class="plus">Records linked</strong><small>Credit dated ' + t.credit + '</small>' : '<strong class="minus">Unresolved</strong><small>Check the reference</small>'}</div></li>`,
+        `<li><div><time>${t.day}</time><strong>${fmt(t.value)} from ${t.from}</strong></div><div>${t.credit ? '<strong class="plus">Records linked</strong><small>Credit dated ' + t.credit + '</small>' : '<strong class="minus">Unresolved</strong><small>Check the reference</small>'}</div>${t.alternatives.length ? `<details><summary>Possible credits · check proof</summary>${t.alternatives.map((group) => '<p>' + (group.length === 2 ? 'Possible split · ' : '') + group.map((v) => fmt(v.value) + ' on ' + v.day).join(' + ') + '</p>').join('')}<small>Up to three possibilities. An amount alone cannot confirm a transfer.</small></details>` : ''}</li>`,
     )
     .join('')
   by('result').innerHTML =
     `<div class="left"><h2>Reported balances</h2><div class="headline">${total === null ? 'Incomplete' : fmt(total)}</div>
- <dl class="metrics">${card(a, 'A')}${card(b, 'B')}</dl><p>${a?.stale || b?.stale ? 'One or both balances predate the chosen day. Their sum may misstate the cash you had.' : 'Only recorded balances contribute to the total.'}</p></div>
+ <dl class="accounts">${card(a, 'A')}${card(b, 'B')}</dl><p>${a?.stale || b?.stale ? 'One or both balances predate the chosen day. Their sum may misstate the cash you had.' : 'Only recorded balances contribute to the total.'}</p></div>
  <div class="right"><h2>Outgoing transfers</h2>${movements ? '<ol class="path">' + movements + '</ol>' : '<p>No outgoing records yet.</p>'}<p>A reference links records across accounts. It does not establish when funds were available. The total stays unchanged.</p></div>`
   const s = by('cutoff')
   by('next').disabled = s.selectedIndex === s.options.length - 1
+  const before =
+    s.selectedIndex > 0 ? assess(records, asOf, s.options[s.selectedIndex - 1].value).transfers : []
+  const linked = transfers.filter((t) => t.credit).length
+  const lost = transfers.filter((t) => !t.credit && before.some((b) => b.id === t.id && b.credit))
+  const state = lost.length
+    ? 'Reopened'
+    : !transfers.length
+      ? 'No outgoing transfers'
+      : linked === transfers.length
+        ? 'Linked'
+        : 'Unresolved'
+  const example = by('source').textContent.startsWith('Fictional')
+  let explanation = linked + ' of ' + transfers.length + ' outgoing records linked.'
+  if (example && asOf === '2026-10-09') {
+    if (known === '2026-10-12') explanation = 'The October 12 credit has no transfer reference.'
+    if (known === '2026-10-13') explanation = 'The October 12 credit now shares the debit’s reference.'
+    if (known === '2026-10-14') explanation = 'The October 12 credit was corrected to payroll.'
+    if (known >= '2026-10-12') explanation += ' October 9 still shows C$4,000.'
+  }
+  by('update').innerHTML =
+    `<strong class="${state === 'Linked' ? 'plus' : 'minus'}">${state} · ${known}</strong> ${explanation}`
 }
 by('next').onclick = () => {
   by('cutoff').selectedIndex++

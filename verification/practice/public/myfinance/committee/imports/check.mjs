@@ -9,7 +9,7 @@ export function sample(shuffled = false) {
   return [header, ...entries.map((v) => '2026-03-09,10:00:05,Demo,FxExchange,' + v)].join('\n')
 }
 
-function parse(raw) {
+export function parse(raw) {
   if (typeof raw !== 'string' || raw.length > maxBytes || new TextEncoder().encode(raw).length > maxBytes)
     throw Error('Choose a CSV file up to 512 KB.')
   if (/[\0\ufffd]/u.test(raw)) throw Error('Export as UTF-8 text without binary data.')

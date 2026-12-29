@@ -21,10 +21,22 @@
         <a class="brand" href="/myfinance/"
           ><img alt="" src="/myfinance/mark.svg" width="27" height="27" />MyFinance</a
         >
-        <nav aria-label="Tools">
-          <a href="../replay/">Sale replay</a><a href="./" aria-current="page">Transfers</a
-          ><a href="../imports/">Import check</a>
+        <nav aria-label="Tools" class="all-tools">
+          <a href="/myfinance/committee/month/">Month check</a
+          ><a href="/myfinance/committee/history/" aria-current="page">Transfers</a
+          ><a href="/myfinance/committee/imports/">Import check</a
+          ><a href="/myfinance/committee/">Committee</a><a href="/myfinance/committee/replay/">Sale replay</a>
         </nav>
+        <details class="tool-list">
+          <summary>Transfers</summary>
+          <nav aria-label="Tools">
+            <a href="/myfinance/committee/month/">Month check</a
+            ><a href="/myfinance/committee/history/" aria-current="page">Transfers</a
+            ><a href="/myfinance/committee/imports/">Import check</a
+            ><a href="/myfinance/committee/">Committee</a
+            ><a href="/myfinance/committee/replay/">Sale replay</a>
+          </nav>
+        </details>
         <a class="away" href="/myfinance/">Dashboard</a>
       </div>
     </header>
@@ -33,10 +45,7 @@
         <div class="intro">
           <div>
             <h1>Did cash go missing?</h1>
-            <p>
-              Hold the balance date steady. Step through new statements to see when a transfer can be linked
-              and when a correction reopens it.
-            </p>
+            <p>Keep the balance date fixed and step through the transfer evidence.</p>
           </div>
           <div class="tools">
             <button id="open" type="button">Open CSV</button
@@ -49,6 +58,7 @@
           ><label>Records known by<select name="cutoff" id="cutoff"></select></label
           ><button id="next" class="primary" type="button">Next update</button>
         </div>
+        <p id="update" role="status"></p>
         <p id="issue" role="alert"></p>
         <section id="result" class="split" aria-label="Statement comparison" aria-live="polite"></section>
         <div class="tail">

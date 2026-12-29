@@ -72,7 +72,31 @@ export function assess(entries, asOf, knownBy) {
       const valid =
         paired.length === 2 &&
         paired.find((e) => e.kind === 'in' && e.value === out.value && e.account !== out.account)
-      return { day: out.day, value: out.value, from: out.account, credit: valid ? valid.day : null }
+      const credits = movements.filter(
+        (e) => e.kind === 'in' && e.account !== out.account && (!e.ref || !out.ref || e.ref === out.ref),
+      )
+      const alternatives = []
+      if (!valid) {
+        // Suggest possible allocations, never link by amount. Cap the list and avoid subset search.
+        const amounts = new Map()
+        for (const credit of credits) {
+          if (credit.value === out.value) alternatives.push([credit])
+          const other = amounts.get(out.value - credit.value)
+          if (other) alternatives.push([other, credit])
+          amounts.set(credit.value, credit)
+          if (alternatives.length >= 3) break
+        }
+      }
+      return {
+        id: out.id,
+        day: out.day,
+        value: out.value,
+        from: out.account,
+        credit: valid ? valid.day : null,
+        alternatives: alternatives
+          .slice(0, 3)
+          .map((group) => group.map(({ day, value }) => ({ day, value }))),
+      }
     })
   return { a, b, transfers, total: a && b ? a.value + b.value : null }
 }

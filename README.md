@@ -1,5 +1,9 @@
 # MyFinance
 
+**[Check a brokerage month](https://myfinance.aryansaini.dev/myfinance/committee/month/)** · [Try the corrected statement](https://myfinance.aryansaini.dev/myfinance/committee/month/?example=corrected)
+
+The opening statement lists 20 units. The closing statement lists 18. No trades explain the difference. Inspect the source rows, replace the closing snapshot and see how a late dividend reopens just the USD cash balance. The example is fictional. You can adapt three CSVs for one account and save a private review locally. [Templates, privacy and limits](docs/BROKERAGE_MONTH.md).
+
 **[Was it worth selling?](https://myfinance.aryansaini.dev/myfinance/committee/replay/)** · [Check a transfer gap](https://myfinance.aryansaini.dev/myfinance/committee/history/)
 
 Lock a funding rule before revealing paper returns. Replaying two meetings can leave the same holding C$400 ahead or C$200 behind. Edit the dates, cash and proposals or inspect how a late correction reopens a transfer. [Examples and scope](docs/COMMITTEE.md#replay-a-sale).

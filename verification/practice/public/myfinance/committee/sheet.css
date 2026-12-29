@@ -945,3 +945,66 @@ dialog .twocol {
     min-width: 43%;
   }
 }
+
+/* Use one native disclosure when five destinations no longer fit side by side. */
+header .tool-list {
+  display: none;
+  border: 0;
+  padding: 0;
+}
+header .wrap .all-tools {
+  gap: clamp(0.75rem, 2vw, 1.7rem);
+}
+header .wrap nav a {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  header .wrap {
+    padding-block: 0.45rem;
+    gap: 0.6rem;
+    min-height: 60px;
+  }
+  header .wrap .all-tools {
+    display: none;
+  }
+  header .wrap .tool-list {
+    display: block;
+    position: relative;
+    margin-left: auto;
+  }
+  .tool-list summary {
+    min-height: 44px;
+    padding: 0.64rem 0.35rem;
+    color: var(--brand);
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.94rem;
+  }
+  header .wrap .tool-list nav {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 5;
+    width: 13rem;
+    display: grid;
+    gap: 0;
+    padding: 0.3rem 0.9rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 0.65rem;
+    box-shadow: 0 8px 24px #13233b18;
+  }
+  .tool-list nav a {
+    min-height: 46px;
+    font-size: 1rem;
+  }
+  header .wrap .away {
+    margin-left: 0.75rem;
+  }
+}
+@media (max-width: 520px) {
+  header .wrap .away {
+    display: none;
+  }
+}

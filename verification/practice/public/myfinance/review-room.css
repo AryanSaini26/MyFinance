@@ -1,0 +1,98 @@
+.mf #desk .lr {
+  container: ledger / inline-size;
+  font: 450 15px/1.5 var(--mf-font);
+  font-variant-numeric: tabular-nums;
+  min-width:0;
+  color:var(--ink);
+  overflow-wrap:anywhere;
+}
+.mf #desk .lr :is(h2,h3,p,ol) {margin:0;padding:0}
+.mf #desk .lr p {font-size:14px;line-height:1.55;color:var(--muted);max-width:66ch}
+.mf #desk .lr :is(button,select) {min-height:44px;min-width:0;max-width:100%;font-size:14px;line-height:1.35}
+.mf #desk .lr [hidden]{display:none!important}
+.mf #desk .lr-nav, .mf #desk .lr-actions, .mf #desk .lr-end {
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+}
+.mf #desk .lr-nav {border-bottom:1px solid var(--line-strong);gap:6px 24px}
+.mf #desk .lr-nav a {display:flex;align-items:center;min-height:44px;text-decoration:none;border-bottom:2px solid transparent;font-size:15px;font-weight:550;color:var(--muted)}
+.mf #desk .lr-nav a:is(:hover,[aria-current]) {color:var(--accent);border-color:currentColor}
+.mf #desk .lr-intro {display:flex;gap:18px;align-items:center;justify-content:space-between;margin:26px 0 20px}
+.mf #desk .lr-intro h2 {font-size:24px;letter-spacing:-.03em;line-height:1.2;text-wrap:balance;margin-bottom:7px}
+.mf #desk .lr-intro label {display:grid;gap:4px;min-width:0;color:var(--muted);font-size:13px;white-space:nowrap}
+.mf #desk .lr-intro select {margin:0;padding-inline:12px 32px;width:100%;flex:1 1 auto;color:var(--ink)}
+.mf #desk .lr-paper {background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--mf-panel-radius);overflow:clip}
+.mf #desk .lr-context {padding:20px 24px 0;font-weight:550;font-size:15px}
+.mf #desk .lr-controls {display:grid;align-items:center;grid-template-columns:5.5rem auto 1fr 5.5rem;gap:16px;padding:16px 24px 20px}
+.mf #desk .lr-controls label {display:block;font:inherit;color:var(--muted);margin:0}
+.mf #desk .lr-controls input {display:block;min-width:0;width:100%;height:44px;accent-color:var(--accent);padding:0;margin:0;cursor:pointer}
+.mf #desk .lr-grid {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);border-top:1px solid var(--line-strong)}
+.mf #desk .lr-book {padding:20px 0;min-width:0}
+.mf #desk .lr-head {display:flex;justify-content:space-between;padding:0 24px 10px;font-size:14px;font-weight:600}
+.mf #desk .lr ol {list-style:none}
+.mf #desk .lr #lrEvents button {
+  width:100%;display:grid;align-items:center;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);
+  gap:6px;border:0;border-top:1px solid var(--line);border-radius:0;
+  padding:13px 24px;text-align:left;background:transparent;color:var(--ink);font-weight:550;
+}
+.mf #desk .lr #lrEvents button:hover {background:var(--mf-hover)}
+.mf #desk .lr #lrEvents button[aria-current] {background:var(--mf-select);color:var(--accent)}
+.mf #desk .lr #lrEvents button:focus-visible {outline-offset:-3px}
+.mf #desk .lr #lrEvents button span:last-child {text-align:right}
+.mf #desk .lr #lrEvents small {display:block;color:var(--muted);font-weight:450;margin-top:5px;line-height:1.4;font-size:13px}
+.mf #desk .lr #lrMeta {padding:14px 24px 0;color:var(--muted);font-size:14px}
+.mf #desk .lr #lrMeta:empty {display:none}
+.mf #desk .lr-result {padding:20px 24px;min-width:0;background:color-mix(in srgb,var(--panel),var(--mf-canvas) 55%);border-left:1px solid var(--line)}
+.mf #desk .lr h3 {font-weight:600;line-height:1.3;font-size:17px;letter-spacing:-.02em;margin-bottom:8px}
+.mf #desk .lr #lrAnswer h3 {display:flex;align-items:center;gap:7px}
+.mf #desk .lr #lrAnswer .mf-icon {width:20px;height:20px;flex:none}
+.mf #desk .lr #lrAnswer[data-state="checked"] h3 {color:var(--accent)}
+.mf #desk .lr #lrAnswer:is([data-state="review"],[data-state="mismatch"]) h3 {color:var(--mf-warn)}
+.mf #desk .lr #lrComparison {margin-top:16px}
+.mf #desk .lr #lrComparison > div {
+  display:grid;grid-template-columns:1fr auto;gap:8px;
+  color:var(--muted);padding:9px 0;border-top:1px solid var(--line-strong);font-size:14px;
+}
+.mf #desk .lr #lrComparison .lr-position {grid-template-columns:minmax(0,1fr) 18% 30%}
+.mf #desk .lr #lrComparison b {font-weight:600;color:var(--ink);text-align:right}
+.mf #desk .lr #lrDecision {margin-top:16px}
+.mf #desk .lr #lrDecision button {margin:8px 6px 0 0}
+.mf #desk .lr [aria-pressed=true] {color:var(--accent);border-color:currentColor;background:var(--mf-select)}
+.mf #desk .lr-end {margin-top:20px;gap:10px 16px}
+.mf #desk .lr-end a {font-size:14px;margin-left:auto;display:flex;align-items:center;min-height:44px}
+.mf #desk .lr-end p {flex:1;min-width:min(100%,220px);font-size:13px}
+.mf #desk .lr-transfer {margin-top:28px;padding-bottom:20px;border-bottom:1px solid var(--line-strong)}
+.mf #desk .lr-actions {margin:16px 0 12px}
+.mf #desk .lr #lrContinue {margin-top:12px}
+@container ledger (max-width:760px) {
+  .mf #desk .lr-grid {grid-template-columns:100%}
+  .mf #desk .lr-result {border-left:none;border-top:1px solid var(--line-strong)}
+  .mf #desk .lr-intro {display:grid;gap:12px;grid-template-columns:minmax(0,1fr);margin:20px 0 14px}
+  .mf #desk .lr-intro h2 {font-size:21px}
+  .mf #desk .lr .lr-context {padding:16px 14px 0;font-size:14px}
+  .mf #desk .lr-controls {grid-template-columns:4.7rem 1fr 4.7rem;gap:8px;padding:10px 14px 12px}
+  .mf #desk .lr-controls button {padding-inline:5px;white-space:nowrap}
+  .mf #desk .lr-controls label {font-size:13px;text-align:center}
+  .mf #desk .lr-controls input {grid-column:1/-1;grid-row:2}
+  .mf #desk .lr .lr-head,.mf #desk .lr #lrEvents button,.mf #desk .lr #lrMeta {padding-inline:14px}
+  .mf #desk .lr-result {padding:16px 14px}
+  .mf #desk .lr-end a {margin-left:0}
+}
+@container ledger (max-width:490px) {
+  .mf #desk .lr-nav {justify-content:space-between;gap:0 5px}
+  .mf #desk .lr-nav a {justify-content:center;font-size:13px}
+  .mf #desk .lr-intro label {display:flex;align-items:center;gap:12px;max-width:100%;width:100%}
+  .mf #desk .lr .lr-position:first-child {font-size:13px}
+  .mf #desk .lr-end {display:grid;grid-template-columns:1fr}
+  .mf #desk .lr-actions button {flex:1 0 46%}
+}
+
+
+.mf #desk .lr #lrSummary {margin:6px 24px 0;font-size:18px;font-weight:600;letter-spacing:-.02em;line-height:1.35}
+.mf #desk .lr #lrLabels {margin:8px 24px 0;font-size:14px;border:0;background:transparent;box-shadow:none;padding:0}
+.mf #desk .lr #lrLabels summary {padding:12px 0;cursor:pointer;color:var(--accent);font-weight:550}
+.mf #desk .lr #lrLabels label {display:inline-grid;margin-right:10px;gap:6px}
+.mf #desk .lr #lrComparison p {font-size:13px;padding-top:12px}
+@container ledger (max-width:760px) {
+  .mf #desk .lr #lrLabels, .mf #desk .lr #lrSummary {margin-inline:14px}
+  .mf #desk .lr #lrSummary {font-size:16px}
+}

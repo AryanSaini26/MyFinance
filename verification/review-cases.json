@@ -1,0 +1,795 @@
+[
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "checked",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "id": "retry",
+    "name": "Same event twice",
+    "reason": "The bank repeated P1 after a restart. The original debit, note and category stand.",
+    "kind": "bank",
+    "opening": {
+      "CAD": 10000
+    },
+    "account": "Practice",
+    "events": [
+      {
+        "source": "P1",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 2500,
+        "category": "Groceries",
+        "note": "Study group"
+      },
+      {
+        "source": "P1",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 2500,
+        "restart": true
+      }
+    ],
+    "expected": {
+      "CAD": 7500
+    },
+    "alternatives": []
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "checked",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "id": "distinct",
+    "name": "Two real purchases",
+    "reason": "P1 and P2 are distinct originals under a stable ID policy. Matching by price and date would drop a real purchase.",
+    "kind": "bank",
+    "opening": {
+      "CAD": 10000
+    },
+    "account": "Practice",
+    "events": [
+      {
+        "source": "P1",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 2500,
+        "category": "Groceries",
+        "note": "Study group"
+      },
+      {
+        "source": "P2",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 2500
+      }
+    ],
+    "expected": {
+      "CAD": 5000
+    },
+    "alternatives": []
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "review",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "id": "rotated",
+    "name": "IDs changed",
+    "reason": "The feed renumbered its records. Only a receipt or mapping can establish whether X9 is new.",
+    "kind": "bank",
+    "opening": {
+      "CAD": 10000
+    },
+    "account": "Practice",
+    "events": [
+      {
+        "source": "P1",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 2500,
+        "category": "Groceries",
+        "note": "Study group"
+      },
+      {
+        "source": "X9",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 2500,
+        "uncertain": true
+      }
+    ],
+    "expected": {
+      "CAD": null
+    },
+    "alternatives": [
+      {
+        "decision": "same",
+        "CAD": 7500
+      },
+      {
+        "decision": "separate",
+        "CAD": 5000
+      }
+    ]
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "review",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "id": "conflict",
+    "name": "ID reused",
+    "reason": "The source repeated P1 with a different amount and no correction reference. Request the original receipts.",
+    "kind": "bank",
+    "opening": {
+      "CAD": 10000
+    },
+    "account": "Practice",
+    "events": [
+      {
+        "source": "P1",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 2500,
+        "category": "Groceries",
+        "note": "Study group"
+      },
+      {
+        "source": "P1",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 1900
+      }
+    ],
+    "expected": {
+      "CAD": null
+    },
+    "alternatives": []
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "checked",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "id": "changed",
+    "name": "Correction and retry",
+    "reason": "A linked replacement revises P1 by C$3. Repeating that replacement changes nothing.",
+    "kind": "bank",
+    "opening": {
+      "CAD": 10000
+    },
+    "account": "Practice",
+    "events": [
+      {
+        "source": "P1",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 2500,
+        "category": "Groceries",
+        "note": "Study group"
+      },
+      {
+        "source": "P2",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 2200,
+        "replaces": "P1"
+      },
+      {
+        "source": "P2",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 2200,
+        "replaces": "P1",
+        "restart": true
+      }
+    ],
+    "expected": {
+      "CAD": 7800
+    },
+    "alternatives": []
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "checked",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "id": "pages",
+    "name": "Interrupted import",
+    "reason": "The second page arrived again after a restart. P2 appears on both pages, while P3 is new.",
+    "kind": "bank",
+    "opening": {
+      "CAD": 10000
+    },
+    "account": "Practice",
+    "events": [
+      {
+        "source": "P1",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 2500,
+        "category": "Groceries",
+        "note": "Study group"
+      },
+      {
+        "source": "P2",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 500
+      },
+      {
+        "source": "P2",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 500,
+        "restart": true
+      },
+      {
+        "source": "P3",
+        "date": "2027-05-07",
+        "merchant": "Campus Market",
+        "cents": 900
+      }
+    ],
+    "expected": {
+      "CAD": 6100
+    },
+    "alternatives": []
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "checked",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "kind": "fills",
+    "id": "reconnect",
+    "name": "Reconnect",
+    "reason": "A arrived twice. Counting both reports adds 25 phantom shares and spends an extra US$250.",
+    "opening": {
+      "USD": 100000,
+      "shares": 0
+    },
+    "order": {
+      "id": "Paper-1",
+      "quantity": 100,
+      "limit": 1000,
+      "fee": 0
+    },
+    "quote": {
+      "bid": 999,
+      "ask": 1000
+    },
+    "events": [
+      {
+        "type": "fill",
+        "id": "A",
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "fill",
+        "id": "A",
+        "shares": 25,
+        "price": 1000,
+        "restart": true
+      },
+      {
+        "type": "fill",
+        "id": "B",
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "cancel",
+        "id": "C1",
+        "shares": 50
+      }
+    ],
+    "expected": {
+      "shares": 50,
+      "USD": 50000,
+      "cancelled": 50
+    }
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "checked",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "kind": "fills",
+    "id": "third",
+    "name": "Third real fill",
+    "reason": "Execution D matches the price and size of A and B. Rejecting it by amount would lose 25 real shares.",
+    "opening": {
+      "USD": 100000,
+      "shares": 0
+    },
+    "order": {
+      "id": "Paper-1",
+      "quantity": 100,
+      "limit": 1000,
+      "fee": 0
+    },
+    "quote": {
+      "bid": 999,
+      "ask": 1000
+    },
+    "events": [
+      {
+        "type": "fill",
+        "id": "A",
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "fill",
+        "id": "A",
+        "shares": 25,
+        "price": 1000,
+        "restart": true
+      },
+      {
+        "type": "fill",
+        "id": "B",
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "fill",
+        "id": "D",
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "cancel",
+        "id": "C1",
+        "shares": 25
+      }
+    ],
+    "expected": {
+      "shares": 75,
+      "USD": 25000,
+      "cancelled": 25
+    }
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "mismatch",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "kind": "fills",
+    "id": "missing",
+    "name": "Missing message",
+    "reason": "The close implies a missing 25-share execution. Request the execution log before booking it.",
+    "opening": {
+      "USD": 100000,
+      "shares": 0
+    },
+    "order": {
+      "id": "Paper-1",
+      "quantity": 100,
+      "limit": 1000,
+      "fee": 0
+    },
+    "quote": {
+      "bid": 999,
+      "ask": 1000
+    },
+    "events": [
+      {
+        "type": "fill",
+        "id": "A",
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "cancel",
+        "id": "C1",
+        "shares": 50
+      }
+    ],
+    "expected": {
+      "shares": 50,
+      "USD": 50000,
+      "cancelled": 50
+    }
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "checked",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "kind": "fills",
+    "id": "race",
+    "name": "Cancel arrives first",
+    "reason": "A cancellation confirms only the unfilled quantity. B executed before cancellation but arrived afterward.",
+    "opening": {
+      "USD": 100000,
+      "shares": 0
+    },
+    "order": {
+      "id": "Paper-1",
+      "quantity": 100,
+      "limit": 1000,
+      "fee": 0
+    },
+    "quote": {
+      "bid": 999,
+      "ask": 1000
+    },
+    "events": [
+      {
+        "type": "fill",
+        "id": "A",
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "cancel",
+        "id": "C1",
+        "shares": 50
+      },
+      {
+        "type": "fill",
+        "id": "B",
+        "shares": 25,
+        "price": 1000
+      }
+    ],
+    "expected": {
+      "shares": 50,
+      "USD": 50000,
+      "cancelled": 50
+    }
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "checked",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "kind": "fills",
+    "id": "correction",
+    "name": "Corrected fill",
+    "reason": "A revision reduces B from 25 to 20 shares. Replaying the revision must not credit the difference twice.",
+    "opening": {
+      "USD": 100000,
+      "shares": 0
+    },
+    "order": {
+      "id": "Paper-1",
+      "quantity": 100,
+      "limit": 1000,
+      "fee": 0
+    },
+    "quote": {
+      "bid": 999,
+      "ask": 1000
+    },
+    "events": [
+      {
+        "type": "fill",
+        "id": "A",
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "fill",
+        "id": "B",
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "fill",
+        "id": "B2",
+        "shares": 20,
+        "price": 1000,
+        "replaces": "B"
+      },
+      {
+        "type": "fill",
+        "id": "B2",
+        "shares": 20,
+        "price": 1000,
+        "replaces": "B",
+        "restart": true
+      },
+      {
+        "type": "cancel",
+        "id": "C1",
+        "shares": 55
+      }
+    ],
+    "expected": {
+      "shares": 45,
+      "USD": 55000,
+      "cancelled": 55
+    }
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "review",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "kind": "fills",
+    "id": "identity",
+    "name": "Missing execution ID",
+    "reason": "The unidentified report could repeat A or represent a new fill. Matching the close alone cannot resolve it.",
+    "opening": {
+      "USD": 100000,
+      "shares": 0
+    },
+    "order": {
+      "id": "Paper-1",
+      "quantity": 100,
+      "limit": 1000,
+      "fee": 0
+    },
+    "quote": {
+      "bid": 999,
+      "ask": 1000
+    },
+    "events": [
+      {
+        "type": "fill",
+        "id": "A",
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "fill",
+        "id": null,
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "fill",
+        "id": "B",
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "cancel",
+        "id": "C1",
+        "shares": 50
+      }
+    ],
+    "expected": {
+      "shares": 50,
+      "USD": 50000,
+      "cancelled": 50
+    }
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "review",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "kind": "fills",
+    "id": "fill-conflict",
+    "name": "Conflicting reports",
+    "reason": "Two reports claim A with different quantities. A reference to the corrected execution is required.",
+    "opening": {
+      "USD": 100000,
+      "shares": 0
+    },
+    "order": {
+      "id": "Paper-1",
+      "quantity": 100,
+      "limit": 1000,
+      "fee": 0
+    },
+    "quote": {
+      "bid": 999,
+      "ask": 1000
+    },
+    "events": [
+      {
+        "type": "fill",
+        "id": "A",
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "fill",
+        "id": "A",
+        "shares": 20,
+        "price": 1000
+      },
+      {
+        "type": "fill",
+        "id": "B",
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "cancel",
+        "id": "C1",
+        "shares": 50
+      }
+    ],
+    "expected": {
+      "shares": 50,
+      "USD": 50000,
+      "cancelled": 50
+    }
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "checked",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "kind": "fills",
+    "id": "improvement",
+    "name": "Better execution price",
+    "reason": "B filled at US$9.98 inside the limit. The US$0.50 saving is execution price improvement, not a ledger error.",
+    "opening": {
+      "USD": 100000,
+      "shares": 0
+    },
+    "order": {
+      "id": "Paper-1",
+      "quantity": 100,
+      "limit": 1000,
+      "fee": 0
+    },
+    "quote": {
+      "bid": 999,
+      "ask": 1000
+    },
+    "events": [
+      {
+        "type": "fill",
+        "id": "A",
+        "shares": 25,
+        "price": 1000
+      },
+      {
+        "type": "fill",
+        "id": "B",
+        "shares": 25,
+        "price": 998
+      },
+      {
+        "type": "cancel",
+        "id": "C1",
+        "shares": 50
+      }
+    ],
+    "expected": {
+      "shares": 50,
+      "USD": 50050,
+      "cancelled": 50
+    }
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "checked",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "kind": "portfolio",
+    "id": "meeting",
+    "name": "May · full records",
+    "opening": {
+      "source": 10,
+      "destination": 0,
+      "price": 10000,
+      "rate": 130,
+      "CAD": 0,
+      "USD": 0
+    },
+    "events": [
+      {
+        "type": "deposit",
+        "CAD": 50000
+      },
+      {
+        "type": "split",
+        "ratio": 2
+      },
+      {
+        "type": "out",
+        "shares": 20,
+        "transfer": "T1"
+      },
+      {
+        "type": "in",
+        "shares": 20,
+        "transfer": "T1"
+      },
+      {
+        "type": "mark",
+        "price": 4900,
+        "rate": 135
+      }
+    ],
+    "expected": {
+      "source": 0,
+      "destination": 20,
+      "CAD": 50000,
+      "USD": 0,
+      "value": 182300
+    },
+    "reason": "The C$500 contribution accounts for most of the change. The split and transfer leave the combined value unchanged."
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "review",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "kind": "portfolio",
+    "id": "gap",
+    "name": "May · receipt missing",
+    "opening": {
+      "source": 10,
+      "destination": 0,
+      "price": 10000,
+      "rate": 130,
+      "CAD": 0,
+      "USD": 0
+    },
+    "events": [
+      {
+        "type": "deposit",
+        "CAD": 50000
+      },
+      {
+        "type": "split",
+        "ratio": 2
+      },
+      {
+        "type": "out",
+        "shares": 20,
+        "transfer": "T1"
+      },
+      {
+        "type": "mark",
+        "price": 4900,
+        "rate": 135
+      }
+    ],
+    "expected": {
+      "source": 0,
+      "destination": 20,
+      "CAD": 50000,
+      "USD": 0,
+      "value": 182300
+    },
+    "reason": "Only the sending account reports T1. Request the receiving entry before explaining the change in value."
+  },
+  {
+    "schema": "myfinance.review.v1",
+    "fictional": true,
+    "expectedReview": "checked",
+    "units": "CAD, USD, price and limit in cents. Rate in CAD cents per US dollar. Shares are whole units.",
+    "kind": "portfolio",
+    "id": "june",
+    "name": "June · late dividend",
+    "opening": {
+      "source": 0,
+      "destination": 20,
+      "price": 4900,
+      "rate": 135,
+      "CAD": 50000,
+      "USD": 0
+    },
+    "events": [
+      {
+        "type": "dividend",
+        "USD": 800
+      },
+      {
+        "type": "mark",
+        "price": 5000,
+        "rate": 132
+      }
+    ],
+    "expected": {
+      "source": 0,
+      "destination": 20,
+      "CAD": 50000,
+      "USD": 800,
+      "value": 183056
+    },
+    "reason": "A US$8 dividend posted at the former broker. Include it once as income and translate that cash at the new closing rate."
+  }
+]

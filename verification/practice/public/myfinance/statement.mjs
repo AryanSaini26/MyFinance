@@ -344,11 +344,12 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
     reconciliation.replaceChildren();
     list.replaceChildren();
     preview.hidden = true;
+    rate.disabled = rateDate.disabled = false;
     add.onclick = null;
     output.textContent = "";
   }
   const rate = root.querySelector("#csvRate"), rateDate = root.querySelector("#csvRateDate");
-  rate.oninput = rateDate.oninput = clear;
+  rate.oninput = rateDate.oninput = () => { generation++; };
   if (previous) {
     const receipt = root.querySelector("#csvReceipt");
     receipt.hidden = false;
@@ -466,6 +467,8 @@ export function reviewStatement(root, month, plan, money, publish, previous, mon
     const { rows, ...report } = compareStatement(text, month, Object.values(months).flatMap(m=>m.expenses), {
       rate: rate.value, rateDate: rateDate.value, inspect: entries => { ledger = entries; }
     });
+    clear();
+    rate.disabled = rateDate.disabled = true;
     checkFile?.(reconciliation, ledger);
     const { skipped, excluded, format, fx } = report;
     const matched = rows.filter(r => r.matched).length;
@@ -765,14 +768,13 @@ ${month}-03,PURCHASE,Transit,-5.00,25.00,CAD`);
     const source = file.files[0];
     file.value = "";
     if (!source) return;
-    clear();
-    const current = generation;
+    const current = ++generation;
     try {
       if (source.size > cap) throw Error("Choose a CSV under 500 KB.");
       const text = await source.text();
       if (current === generation && root.isConnected) show(text);
     } catch (e) {
-      if (current === generation) output.textContent = e.message;
+      if (current === generation) output.textContent = e.message + (preview.hidden ? "" : " Previous preview kept.");
     }
   };
 }

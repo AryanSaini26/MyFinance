@@ -73,7 +73,8 @@ def check(browser, width):
         chooser.value.set_files(dict(name=filename, mimeType="text/csv", buffer=source.encode()))
         if bad:
             p.locator("#rcError").get_by_text(bad, exact=False).wait_for()
-            assert not p.locator("#rcDownload").count()
+            assert p.locator("#rcDownload").count() == 1
+            assert "Previous statement kept" in p.inner_text("#rcError")
         else:
             p.wait_for_selector("#rcDownload")
             assert not p.inner_text("#rcError")
@@ -171,6 +172,8 @@ def check(browser, width):
     pair("Date,Amount\n2027-05-07,1.2345")
     p.locator("#rcBoth").get_by_text("amount on line 2", exact=False).wait_for()
     assert "Daily activity agrees" not in p.inner_text("#rcBoth")
+    p.get_by_role("button",name="Return to previous ledger").click()
+    assert "Daily activity agrees" in p.inner_text("#rcBoth")
     p.fill("#rcOpen", "60")
     p.fill("#rcEnd", "55.255")
     outcome("difference", "two decimal places")
@@ -286,6 +289,11 @@ def check(browser, width):
     assert p.input_value("#rcOpen") == "" and p.input_value("#rcEnd") == ""
     p.fill("#rcOpen", "100")
     p.fill("#rcEnd", "25")
+    outcome("balanced", "C$75.00")
+    p.set_input_files("#statementFile",dict(name=filename, mimeType="text/csv", buffer=b"Date,Amount\n2027-05-07,1.2345"))
+    p.get_by_text("Previous preview kept.",exact=False).wait_for()
+    assert p.input_value("#rcEnd") == "25" and p.inner_text("#postCSV") == "Add 3 · $30.00"
+    assert p.is_disabled("#csvRate")
     outcome("balanced", "C$75.00")
     assert p.locator(".rc-line").count() == 4 and p.inner_text("#available") == "$2,900.00"
     p.click("#postCSV")

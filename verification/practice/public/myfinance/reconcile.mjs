@@ -18,7 +18,7 @@ function styles() {
   const css = document.createElement("link");
   css.id = "rcStyles";
   css.rel = "stylesheet";
-  css.href = "/myfinance/reconcile.css?v=47";
+  css.href = "/myfinance/reconcile.css?v=61";
   document.head.append(css);
 }
 
@@ -52,6 +52,7 @@ export function checkFile(host, entries) {
 export function statementView(root) {
   styles();
   root.innerHTML = `<div class="rc rc-page">
+    <p class="rc-intro">Use fictional data only. Files stay in this tab. Opening a new statement clears the current review.</p>
     <div class="rc-toolbar">
       <span>Try an example</span>
       <div id="rcCases" role="group" aria-label="Fictional examples">
@@ -63,6 +64,9 @@ export function statementView(root) {
       <input hidden type="file" accept=".csv,text/csv" aria-label="Statement to check" id="rcFile">
       <button class="primary" id="rcChoose">${icon("add")}Open CSV</button>
     </div>
+    <div class="rc-examples"><a href="#reconcile/bank">Review duplicate purchases</a>
+      <a href="#reconcile/fills">Replay a partial fill</a>
+      <a href="#reconcile/portfolio">Explain a portfolio change</a></div>
     <p role="alert" id="rcError"></p><div id="rcBook"></div>
     <details class="rc-guide"><summary>File formats and privacy</summary>
     <p>Use practice amounts only. Each file must cover one account. Enter the balances immediately before and after the file, separately for CAD and USD.</p>
@@ -96,16 +100,18 @@ export function statementView(root) {
     const source = file.files[0];
     file.value = "";
     if (!source) return;
-    const current = reset(null);
+    const current = ++generation;
+    error.textContent = "";
     try {
       if (source.size > cap) throw Error("Choose a file under 500 KB.");
       const input = await source.text();
       if (current !== generation || !root.isConnected) return;
       const { entries } = parseBank(input);
       if (!entries.length) throw Error("No rows found. Choose a CSV with transactions.");
+      reset(null);
       mount(book, entries, { standalone:true });
     } catch (e) {
-      if (current === generation) error.textContent = e.message;
+      if (current === generation) error.textContent = e.message + " Previous statement kept.";
     }
   };
   sample(location.hash === "#reconcile/split" ? "split" : "missing");
@@ -241,7 +247,16 @@ function mount(root, entries, options = {}) {
     queue.replaceChildren();
     const gap = r?.difference == null ? "" : money(r.difference);
     if (reading) return setVerdict("Checking ledger…", "The files stay in this tab.", "waiting");
-    if (readError) return setVerdict("Ledger unavailable", readError, "warn", gap);
+    if (readError) {
+      setVerdict("Ledger unavailable", readError, "warn", gap);
+      if (other) {
+        const keep = document.createElement("button");
+        keep.textContent = "Return to previous ledger";
+        keep.onclick = () => { readError = ""; update(); verdict.focus(); };
+        queue.append(keep);
+      }
+      return;
+    }
     const identity = other && (example ? "same" : accountScope(entries, other));
     if (identity === "different")
       return setVerdict("Different accounts", "The identifiers or account types disagree. Choose a ledger for the same account.", "warn", gap);
@@ -312,8 +327,6 @@ function mount(root, entries, options = {}) {
       file.value = "";
       if (!source) return;
       const previous = other;
-      other = null;
-      confirmed = false;
       reading = true;
       readError = "";
       const current = ++pendingRead;
@@ -322,7 +335,10 @@ function mount(root, entries, options = {}) {
         if (source.size > cap) throw Error("Choose a file under 500 KB.");
         const input = await source.text();
         if (!root.isConnected || current !== pendingRead || !comparison.isConnected) return;
-        other = parseBank(input).entries;
+        const next = parseBank(input).entries;
+        if (!next.length) throw Error("No rows found. Choose a CSV with transactions.");
+        other = next;
+        confirmed = false;
         // Never carry decisions between unknown or mismatched scopes.
         if (!previous || accountScope(previous, other) !== "same") reviews = new Map();
         get("#rcPair").textContent = "Replace ledger CSV";

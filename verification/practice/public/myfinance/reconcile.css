@@ -304,3 +304,7 @@ html[data-theme="light"] .mf #desk .rc { --rc-alert:#8b490d; }
 @container rc (max-width: 330px) {
   .mf #desk .rc .rc-inputs { grid-template-columns:minmax(0,1fr); }
 }
+
+.mf #desk .rc .rc-intro {margin-bottom:12px}
+.mf #desk .rc-examples {display:flex;gap:0 20px;flex-wrap:wrap;margin:0 0 16px}
+.mf #desk .rc-examples a {display:inline-flex;align-items:center;min-height:44px;font-size:14px}

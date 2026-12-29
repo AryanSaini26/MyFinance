@@ -562,7 +562,7 @@ export function mountDesk({ ask, expire }) {
       markets: "Paper trading",
       classic: "Classic terminal",
       stocks: "US stocks",
-      reconcile: "Statement check",
+      reconcile: /^#reconcile\/(bank|fills|portfolio)$/.test(location.hash) ? "Ledger review" : "Statement check",
       status: "Service health",
       history: "Trade history",
       budget: "Monthly plan",
@@ -622,8 +622,12 @@ export function mountDesk({ ask, expire }) {
     } else if (page === "reconcile") {
       const root = $("panel");
       root.textContent = "Opening statement check…";
-      import("./reconcile.mjs").then(({ statementView }) => {
-        if (root.isConnected) statementView(root);
+      const view = /^#reconcile\/(bank|fills|portfolio)$/.exec(location.hash)?.[1];
+      const load = view ? import("./review-room.mjs") : import("./reconcile.mjs");
+      load.then(module => {
+        if (!root.isConnected) return;
+        if (view) module.reviewRoom(root, view);
+        else module.statementView(root);
       }).catch(() => {
         if (root.isConnected) root.textContent = "Statement check could not load. Reopen it to try again.";
       });

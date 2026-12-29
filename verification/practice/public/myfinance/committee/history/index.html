@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Transfer history · MyFinance</title>
+    <meta
+      name="description"
+      content="Compare what two cash accounts reported with what you learned later. Review missing balances, transfer links and corrected entries locally."
+    />
+    <link rel="icon" href="/myfinance/mark.svg" />
+    <link rel="stylesheet" href="../sheet.css" />
+    <link rel="stylesheet" href="../replay/review.css" />
+    <script type="module" src="history.mjs"></script>
+  </head>
+  <body>
+    <a class="skip" href="#app">Skip to balances</a>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="/myfinance/"
+          ><img alt="" src="/myfinance/mark.svg" width="27" height="27" />MyFinance</a
+        >
+        <nav aria-label="Tools">
+          <a href="../replay/">Sale replay</a><a href="./" aria-current="page">Transfers</a
+          ><a href="../imports/">Import check</a>
+        </nav>
+        <a class="away" href="/myfinance/">Dashboard</a>
+      </div>
+    </header>
+    <main class="wrap" id="app">
+      <div class="frame">
+        <div class="intro">
+          <div>
+            <h1>Did cash go missing?</h1>
+            <p>
+              Hold the balance date steady. Step through new statements to see when a transfer can be linked
+              and when a correction reopens it.
+            </p>
+          </div>
+          <div class="tools">
+            <button id="open" type="button">Open CSV</button
+            ><button type="button" id="reset">Reset example</button
+            ><input type="file" name="ledger" id="file" accept=".csv,text/csv" hidden />
+          </div>
+        </div>
+        <div class="tools dates">
+          <label>Balances on<select name="when" id="when"></select></label
+          ><label>Records known by<select name="cutoff" id="cutoff"></select></label
+          ><button id="next" class="primary" type="button">Next update</button>
+        </div>
+        <p id="issue" role="alert"></p>
+        <section id="result" class="split" aria-label="Statement comparison" aria-live="polite"></section>
+        <div class="tail">
+          <p id="source">Fictional example · CAD · Files stay in this tab</p>
+          <a id="sample" download="cash-history.csv">Download CSV template</a>
+        </div>
+        <section class="fine">
+          <details>
+            <summary>How to prepare your records</summary>
+            <p>
+              Use the template header exactly. Each row contains a stable ID, observation day, effective day,
+              account A or B, kind, nonnegative CAD amount and an optional reference. Use YYYY-MM-DD dates and
+              simple aliases with letters, digits, hyphens or underscores. No quoted fields or thousands
+              separators. Limit the file to 1,000 rows and 256 KB.
+            </p>
+            <p>
+              Use balance for a snapshot, out for an outgoing transfer, in for a credit and external for other
+              movements. Use the same ID on a later observation day to correct a record, or mark it void with
+              amount zero. Conflicting same-day snapshots are unknown. This tool only displays cash balances.
+              It never adds an estimated credit.
+            </p>
+            <p>
+              Only reuse a reference if both institutions identify the same transfer. A match needs one
+              outgoing and one incoming leg of the same size at different accounts. Multiple records for a
+              reference leave it unresolved. No matching by amount alone.
+            </p>
+          </details>
+          <a href="../imports/">Check an import</a>
+        </section>
+      </div>
+      <noscript>Enable JavaScript to compare dated records.</noscript>
+    </main>
+  </body>
+</html>

@@ -186,3 +186,10 @@ assert.deepEqual(
   [2, 2],
 )
 console.log('Both downloadable sample statements verified.')
+
+assert.throws(() => review([csv.replace('Comment', 'x'.repeat(129))]), /128 characters/)
+const wideHeader = Array.from({ length: 40 }, (_, i) => i + 'a'.repeat(110)).join(',')
+assert.throws(() => review([csv.replace('Comment', wideHeader)]), /4 KB/)
+assert.equal(review([csv, csv.replace('Comment', 'Notes')]).repeats.length, 0)
+assert.equal(review([csv, csv]).repeats.length, 2)
+console.log('CSV header bounds and schema separation passed.')

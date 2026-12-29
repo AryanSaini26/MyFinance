@@ -69,8 +69,13 @@ function add(map, key, value) {
   if (!map.has(key)) map.set(key, [])
   map.get(key).push(value)
 }
-function load(text, file) {
+function load(text, file, schemas) {
   const [header, ...records] = parse(text)
+  if (
+    header.fields.some((name) => name.length > 128) ||
+    new TextEncoder().encode(header.fields.join(',')).length > 4096
+  )
+    throw Error('Use headings of up to 128 characters each and 4 KB in total.')
   const names = header.fields.map(normalize)
   if (names.includes('') || new Set(names).size !== names.length)
     throw Error('Give each column a distinct heading.')
@@ -87,6 +92,10 @@ function load(text, file) {
   if ([date, type, currency, amount].includes(undefined))
     throw Error('Use a comma-separated activities file with date, type, currency and amount columns.')
   const sorted = names.map((_, i) => i).sort((a, b) => (names[a] < names[b] ? -1 : 1))
+  // Store the schema once per file so a wide header cannot multiply the memory cost per row.
+  const schema = keyOf(sorted.map((i) => names[i]))
+  if (!schemas.has(schema)) schemas.set(schema, schemas.size)
+  const schemaId = schemas.get(schema)
   return records.map(({ line, fields }) => {
     const ref = file + line
     if (names.length !== fields.length) throw Error(`${ref} has a different column count from the header.`)
@@ -122,7 +131,10 @@ function load(text, file) {
       unit,
       description: cell(description),
       // Equality considers every parsed field. Never merge entries from an overlapping statement.
-      signature: keyOf(sorted.map((i) => [names[i], fields[i]])),
+      signature: keyOf(
+        schemaId,
+        sorted.map((i) => fields[i]),
+      ),
       possible:
         value !== null && /^[A-Z]{3}$/.test(unit)
           ? keyOf(stamp[1], unit, Math.abs(value), cell(find('symbol', 'ticker')).toUpperCase())
@@ -192,7 +204,8 @@ function conversion(rows, hide) {
 export function review(inputs, hide = false) {
   if (!Array.isArray(inputs) || inputs.length < 1 || inputs.length > 2)
     throw Error('Choose one or two CSV files.')
-  const files = inputs.map((text, i) => load(text, i ? 'B' : 'A'))
+  const schemas = new Map()
+  const files = inputs.map((text, i) => load(text, i ? 'B' : 'A', schemas))
   const exact = new Map(),
     possible = new Map(),
     fx = new Map(),

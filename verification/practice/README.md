@@ -1,5 +1,17 @@
 # Verify MyFinance Practice
 
+**[Explain a fill](https://aryansaini.dev/myfinance/committee/pitch/?case=96&size=9500&explain=1)** · [Fresh ballot](https://aryansaini.dev/myfinance/committee/pitch/?blind=1) · [Compare exit rules](https://aryansaini.dev/myfinance/committee/pitch/?study=path)
+
+The ballot excludes the two worked cases, 96 and 236. Try 236 at all three budgets. A switch can lose at the middle size despite winning at both ends. Simulations do not submit orders.
+
+The exit comparison reads one to 31 complete UTC days of one-minute OHLC prices, one instrument, up to 6 MiB. Use the sample CSV header and ISO timestamps such as `2025-01-02T00:00:00Z`. Both rules follow the same path. The model resets every hour, fills at thresholds, ignores fees and slippage and sums 24 equal-size differences without compounding. Bounds that allow either winner remain unresolved. Selective row counts assume an existing index and exclude its construction. They are not latency measurements.
+
+**[Review a split contribution](https://aryansaini.dev/myfinance/committee/month/receipts/)**
+
+Try the half-split rule and confirm January. The six synthetic contributions admit 141 assignments before that receipt and 51 afterward. Use short aliases only in local CSV files. A corrected statement replaces the previous one in the tab. Pending and unsupported entries require review. This is an educational reconciliation tool.
+
+Run `npm test` for the deterministic model checks. With Playwright and Chromium available, run `python scripts/paths-ui.py` for file handling, keyboard focus, export and paper confirmation. No live account is required.
+
 **[Check a brokerage month](https://myfinance.aryansaini.dev/myfinance/committee/month/)** · [Try the corrected statement](https://myfinance.aryansaini.dev/myfinance/committee/month/?example=corrected)
 
 The opening statement lists 20 units. The closing statement lists 18. No trades explain the difference. Inspect the source rows, replace the closing snapshot and see how a late dividend reopens just the USD cash balance. The example is fictional. You can adapt three CSVs for one account and save a private review locally. [Templates, privacy and limits](../../docs/BROKERAGE_MONTH.md).

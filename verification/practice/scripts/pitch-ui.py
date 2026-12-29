@@ -39,6 +39,7 @@ with sync_playwright() as pw:
         assert "F to buy E" in page.inner_text("h1")
         assert "$37.63" not in page.inner_text("main")
         shot(page, 'pitch')
+        page.locator(".reason summary").press("Enter")
         page.fill("#note", "<script>private note</script>")
         page.check("input[value='Switch to E']")
         page.click("#ballot button")

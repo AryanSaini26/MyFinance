@@ -117,3 +117,109 @@ details p {
     margin-top: 1rem;
   }
 }
+#examples .ask {
+  text-decoration: none;
+  color: inherit;
+  background: var(--soft);
+  box-shadow: inset 0 0 0 2px var(--brand);
+}
+#examples th,
+#examples td {
+  text-align: center;
+  padding: 8px 2px;
+  font-variant-numeric: tabular-nums;
+}
+#finding h2 {
+  scroll-margin: 20vh;
+}
+#finding .instruction {
+  color: var(--brand);
+  font-weight: 620;
+  font-size: 0.9375rem;
+}
+.history-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.history-buttons [hidden] {
+  display: none;
+}
+.history-buttons button,
+.history-buttons label {
+  margin: 0;
+  font-size: 0.93rem;
+}
+#statements {
+  border-top: 1px solid var(--line);
+  padding: 26px 0;
+  scroll-margin-top: 20px;
+}
+#statements h2 {
+  font-size: 1.38rem;
+  letter-spacing: -0.03em;
+}
+#statements p {
+  max-width: 67ch;
+  overflow-wrap: anywhere;
+  margin: 6px 0 12px;
+}
+#statements details {
+  margin-top: 16px;
+}
+#statements .choose-file {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  background: var(--brand);
+  color: white;
+  position: relative;
+  padding: 8px 15px;
+  cursor: pointer;
+  border-radius: 9px;
+}
+#statements .choose-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+#statements .choose-file:focus-within {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+}
+#comparison h3,
+#comparison h4 {
+  margin: 16px 0 4px;
+}
+#app .intro a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 620;
+}
+@media (max-width: 540px) {
+  #app .intro {
+    gap: 0;
+  }
+  #app .intro p {
+    margin: 5px 0;
+  }
+  #examples table {
+    font-size: clamp(0.8rem, 3.65vw, 1rem);
+  }
+  #examples th {
+    font-size: inherit;
+  }
+  #app .intro small {
+    font-size: 0.875rem;
+  }
+  #app .intro h1 {
+    margin: 6px 0;
+  }
+}

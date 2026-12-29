@@ -1,3 +1,4 @@
+import { study } from './study.mjs'
 import { attribution, cases, next, path, readParams, replay, sizes } from './model.mjs'
 
 const el = (id) => document.getElementById(id)
@@ -8,7 +9,15 @@ const gap = (n) => (n === 0 ? 'Even' : usd(n) + (n > 0 ? ' ahead' : ' behind'))
 const row = (label, cents) =>
   `<div><dt>${label}</dt><dd class="${cents < 0 ? 'loss' : cents ? 'gain' : ''}">${delta(cents)}</dd></div>`
 let { id, size } = readParams(location.search)
-let vote
+const options = new URLSearchParams(location.search)
+if (options.get('blind') === '1') {
+  const draw = crypto.getRandomValues(new Uint32Array(1))[0]
+  id = 1 + (draw % (cases - 2))
+  if (id >= 96) id++
+  if (id >= 236) id++
+}
+const walkthrough = options.get('explain') === '1' && !options.has('blind')
+let vote = walkthrough ? { choice: 'No vote', note: '', size } : undefined
 const url = (caseId, amount) =>
   location.origin + location.pathname + '?case=' + caseId + '&size=' + amount
 const link = () => (vote ? url(next(id), vote.size) : url(id, size))
@@ -24,7 +33,11 @@ function render(focus) {
   el('copy').textContent = vote ? 'Copy next case link' : 'Copy case link'
   // The vote and the original budget are immutable for this reveal.
   const original = vote?.size ?? size
-  history.replaceState(null, '', url(id, original))
+  history.replaceState(
+    null,
+    '',
+    url(id, walkthrough ? size : original) + (walkthrough ? '&explain=1' : ''),
+  )
   const p = path(id, size)
   const { from, to } = p
   el('exercise').innerHTML = vote
@@ -32,10 +45,10 @@ function render(focus) {
     : `
   <div class="meta">Case ${id} of ${cases} · Committee vote</div>
   <h1 tabindex="-1">Sell ${from} to buy ${to}?</h1>
-  <p>Both closing prices are given. Would you still switch if the sale takes several ticks?</p>
+  <p>Would you switch if selling takes several ticks?</p>
   <div class="grid">
    <div>
-    <h2>At the opening quotes</h2>
+    <h2>If filled instantly</h2>
     <dl>${row(`Keep ${p.qty} units of ${from}`, p.keep)}${row(`Switch to ${p.target} units of ${to}`, p.instant)}</dl>
     <p class="numbers">${from} bid ${usd(p.old.bid)} → ${usd(p.closing)} close<br>${to} ask ${usd(p.idea.ask)} → ${usd(p.proposed)} close</p>
     <h2>Position budget</h2>${controls()}
@@ -45,11 +58,12 @@ function render(focus) {
      <div class="choices"><label><input type="radio" name="side" value="Keep ${from}" required>Keep ${from}</label>
      <label><input type="radio" name="side" value="Switch to ${to}">Switch to ${to}</label></div>
     </fieldset>
-    <label for="note">Why? <small>Optional, for your handoff</small></label>
-    <textarea id="note" maxlength="300" rows="2"></textarea>
+    <details class="reason"><summary>Add a reason (optional)</summary>
+    <textarea aria-label="Reason for your vote" id="note" maxlength="300" rows="2"></textarea></details>
     <button class="primary">Lock vote and reveal fills</button>
    </form>
   </div>
+  <p class="privacy">Votes stay in this tab until you reload or change cases.</p>
   <div class="change">
     <a href="${url(next(id), size)}" id="another">Try a different case</a>
     <form id="choose"><label for="case">Case number</label><input type="number" inputmode="numeric" id="case" required min="1" max="${cases}" value="${id}"><button>Open case</button></form>
@@ -78,7 +92,10 @@ function render(focus) {
       size = Number(b.dataset.size)
       // A changed budget requires a fresh choice before locking.
       render(vote ? 'h1' : '[aria-pressed="true"]')
-      if (!vote) el('note').value = note
+      if (!vote) {
+        el('note').value = note
+        if (note) el('note').parentElement.open = true
+      }
     }
   }
   if (focus) {
@@ -115,6 +132,7 @@ function results(r) {
  <div>
   <h1 tabindex="-1" class="${r.versus < 0 ? 'loss' : 'gain'}">${gap(r.versus)}</h1>
   <p>Compared with keeping ${r.from}</p>
+  ${chart(r)}
   <dl>${row('Keep ' + r.from, r.keep)}${row('Instant switch', r.instant)}${row('Simulated fills', r.executed)}</dl>
  </div>
  <div>
@@ -124,23 +142,27 @@ function results(r) {
   <p class="numbers">${r.soldAt} ${r.soldAt === 1 ? 'tick' : 'ticks'} to sell ${r.qty} ${r.from} · ${r.bought} ${r.to} bought</p>
   <h2>Try another budget</h2>${controls()}
  </div></div>
+ <div class="depths">
+ <h2>Switch versus hold by budget</h2>
+ <dl>${sizes.map((amount) => row(budget(amount), replay(id, amount).versus)).join('')}</dl>
+ <p>Each budget buys whole shares. Smaller and larger orders can agree even when the middle one goes the other way.</p>
+ </div>
  <details id="fills"><summary>View ${r.fills.length} fills</summary>
- ${chart(r)}
  <table><caption>Impact versus the opening bid or ask</caption>
  <thead><tr><th>Tick</th><th>Order</th><th>Units</th><th>Price</th><th>Impact</th></tr></thead>
  <tbody>${r.fills.map((f) => `<tr><td>${f.tick}</td><td>${f.side === 'sell' ? 'Sell ' + r.from : 'Buy ' + r.to}</td><td>${f.qty}</td><td>${usd(f.price)}</td><td>${delta(f.effect)}</td></tr>`).join('')}</tbody></table>
  <p>With the same delay but enough units at each quote, the switch ends ${gap(deep.versus).toLowerCase()} compared with keeping ${r.from}. The effect of limited size is ${delta(r.versus - deep.versus)}.</p>
  </details>
- <h2>Locked vote · ${vote.choice} at ${budget(vote.size)}</h2>
+ <h2>${walkthrough ? 'Guided example · no vote recorded' : 'Locked vote · ' + vote.choice + ' at ' + budget(vote.size)}</h2>
  <p id="note-text"></p>
- <p>Give the next chair case ${next(id)}. The link opens a fresh ballot. Only the downloaded handoff includes this vote and your note.</p>
+ <p>Give the next chair case ${next(id)}. The link opens a fresh ballot. ${walkthrough ? 'Try it before looking at the fills.' : 'Only the downloaded handoff includes this vote and your note.'}</p>
  <div class="actions"><a class="primary" href="${link()}">Start next case</a><button id="download">Download handoff</button></div>`
 }
 function download() {
-  const r = replay(id, vote.size)
+  const r = replay(id, walkthrough ? size : vote.size)
   const text = [
     'MyFinance · 30 ticks · Synthetic USD · Paper exercise',
-    `Case ${id} · ${budget(vote.size)} · ${r.from} to ${r.to}`,
+    `Case ${id} · ${budget(r.size)} · ${r.from} to ${r.to}`,
     'Vote: ' + vote.choice,
     'Reason: ' + (vote.note || 'None recorded'),
     'Keep ' + r.from + ': ' + delta(r.keep),
@@ -151,7 +173,7 @@ function download() {
     'Sale proceeds: ' + delta(r.saleDelta),
     'Buy cost: ' + delta(r.buyDelta),
     'Quantity change: ' + delta(r.quantityDelta),
-    'Replay: ' + url(id, vote.size),
+    'Replay: ' + url(id, r.size),
     'Next case: ' + link(),
     'What changed the decision? Try a different budget and compare.',
     '',
@@ -177,4 +199,5 @@ el('copy').onclick = async () => {
     el('fallback').select()
   }
 }
-render()
+if (options.get('study') === 'path') study()
+else render()

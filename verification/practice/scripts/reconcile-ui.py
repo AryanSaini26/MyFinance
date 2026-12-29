@@ -68,6 +68,7 @@ def check(browser, width):
         return data
 
     def upload(source, bad=None):
+        previous = p.query_selector("#rcDownload")
         with p.expect_file_chooser() as chooser:
             p.press("#rcChoose", "Enter")
         chooser.value.set_files(dict(name=filename, mimeType="text/csv", buffer=source.encode()))
@@ -76,9 +77,13 @@ def check(browser, width):
             assert p.locator("#rcDownload").count() == 1
             assert "Previous statement kept" in p.inner_text("#rcError")
         else:
-            p.wait_for_selector("#rcDownload")
+            # The same ID is present before the async File.text() finishes.
+            p.wait_for_function("old => !old.isConnected", arg=previous)
+            p.wait_for_selector('#rcBook[aria-busy="false"] #rcDownload')
             assert not p.inner_text("#rcError")
             assert not p.locator('[data-case][aria-pressed="true"]').count()
+        assert p.get_attribute("#rcBook", "aria-busy") == "false"
+        assert not p.locator("#rcBook").evaluate("book => book.inert || book.hidden")
         assert p.input_value("#rcFile") == ""
         assert all(s not in p.inner_text("#desk") for s in (merchant, account, filename))
         fits("file")
@@ -147,6 +152,28 @@ def check(browser, width):
     # No new HTTP request, storage entry or unsolicited download while processing files.
     before = storage()
     requests.clear()
+    # Hold the file read open deterministically. A sample clicked while waiting
+    # supersedes the file, and its controls must survive the stale completion.
+    if width == 390:
+        p.evaluate("""() => {
+          const original = File.prototype.text;
+          File.prototype.text = function() {
+            File.prototype.text = original;
+            return new Promise(resolve => {
+              window.completeRead = () => resolve("Date,Amount\\n2027-05-03,77");
+            });
+          };
+        }""")
+        p.set_input_files("#rcFile", dict(name=filename, mimeType="text/csv", buffer=mixed.encode()))
+        assert p.get_attribute("#rcBook", "aria-busy") == "true"
+        assert p.locator("#rcBook").evaluate("book => book.inert && book.hidden")
+        assert p.locator("#rcDownload").is_hidden()
+        assert "Reading statement" in p.inner_text("#rcReading")
+        p.press('[data-case="complete"]', "Enter")
+        p.evaluate("() => { window.completeRead(); delete window.completeRead; }")
+        outcome("balanced", "Balances agree")
+        assert p.get_attribute('[data-case="complete"]', 'aria-pressed') == 'true'
+        assert p.get_attribute("#rcBook", "aria-busy") == "false"
     upload(mixed)
     outcome("unverified", "Enter both balances")
     assert "2 posted · 1 pending" in p.inner_text(".rc-steps")
@@ -158,6 +185,7 @@ def check(browser, width):
     def pair(source):
         p.set_input_files("#rcLedger", dict(name=filename, mimeType="text/csv", buffer=source.encode()))
         assert p.input_value("#rcLedger") == ""
+        p.wait_for_function("!document.getElementById('rcVerdict').textContent.includes('Checking ledger')")
     pair(mixed.replace("-25.50", "-25.51"))
     p.locator("#rcBoth").get_by_text("1 date differs", exact=False).wait_for()
     assert "2027-05-02" in p.inner_text("#rcBoth")

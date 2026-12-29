@@ -69,7 +69,7 @@ export function statementView(root) {
       <a href="#reconcile/bank">Purchases</a>
       <a href="#reconcile/fills">Fills</a>
       <a href="#reconcile/portfolio">Portfolio</a></div>
-    <p role="alert" id="rcError"></p><div id="rcBook"></div>
+    <div role="status" id="rcReading"></div><p role="alert" id="rcError"></p><div id="rcBook" aria-busy="false"></div>
     <details class="rc-guide"><summary>File formats and privacy</summary>
     <p>Use practice amounts only. Each file must cover one account. Enter the balances immediately before and after the file, separately for CAD and USD.</p>
     <p>Open an RBC or Wealthsimple Cash export, or a CSV with Date (YYYY-MM-DD) and Amount (negative for money out). Separate positive Debit and Credit columns work too. Account Number or Account ID helps check the pair. Balance, Status and Currency are optional. Currency defaults to CAD. Rows without a status count as posted. Pending rows are excluded.</p>
@@ -79,7 +79,14 @@ export function statementView(root) {
   const book = root.querySelector("#rcBook"), error = root.querySelector("#rcError");
   const file = root.querySelector("#rcFile"), buttons = root.querySelectorAll("[data-case]");
   let generation = 0;
+  function setReading(active) {
+    book.setAttribute("aria-busy", String(active));
+    book.inert = active;
+    book.hidden = active;
+    root.querySelector("#rcReading").textContent = active ? "Reading statement…" : "";
+  }
   function reset(choice) {
+    setReading(false);
     error.textContent = "";
     book.replaceChildren();
     for (const b of buttons) b.setAttribute("aria-pressed", b.dataset.case === choice);
@@ -103,6 +110,9 @@ export function statementView(root) {
     file.value = "";
     if (!source) return;
     const current = ++generation;
+    // Keep the last good statement for recovery, but never offer its export
+    // or decisions while the replacement file is still being read.
+    setReading(true);
     error.textContent = "";
     try {
       if (source.size > cap) throw Error("Choose a file under 500 KB.");
@@ -114,6 +124,8 @@ export function statementView(root) {
       mount(book, entries, { standalone:true });
     } catch (e) {
       if (current === generation) error.textContent = e.message + " Previous statement kept.";
+    } finally {
+      if (current === generation && root.isConnected) setReading(false);
     }
   };
   sample(location.hash === "#reconcile/split" ? "split" : "missing");

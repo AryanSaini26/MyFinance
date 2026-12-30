@@ -8,7 +8,9 @@ const funded = base + "2027-05-05,-50,1150,Transfer\n";
 const twins = funded + "2027-05-07,-12.50,1137.50,Groceries\n2027-05-07,-12.50,1125,Groceries";
 const revised = funded + "2027-05-07,-11,1139,Groceries\n2027-05-07,-14,1125,Groceries";
 const lagLedger = base + "2027-05-05,-25,1175,Food\n2027-05-06,-25,1150,Food\n2027-05-09,-25,1125,Food";
+const crowdedLedger = lagLedger.replace("05-05","05-04").replace("05-06","05-08");
 const cases = {
+  overlap: base + "2027-05-04,-25,1175,Food\n2027-05-05,-25,1150,Food\n2027-05-09,-25,1125,Food",
   shifted: base + "2027-05-04,-25,1175,Food\n2027-05-05,-25,1150,Food\n2027-05-07,-25,1125,Food",
   missing: base + purchase,
   complete: funded + purchase,
@@ -21,7 +23,7 @@ function styles() {
   const css = document.createElement("link");
   css.id = "rcStyles";
   css.rel = "stylesheet";
-  css.href = "/myfinance/reconcile.css?v=62";
+  css.href = "/myfinance/reconcile.css?v=63";
   document.head.append(css);
 }
 
@@ -63,6 +65,7 @@ export function statementView(root) {
         <button data-case="complete">Complete file</button>
         <button data-case="offset">Offsetting errors</button>
         <button data-case="split">Same-day purchases</button>
+        <button data-case="overlap">Competing charges</button>
         <button data-case="shifted">Posting delays</button>
       </div>
       <input hidden type="file" accept=".csv,text/csv" aria-label="Statement to check" id="rcFile">
@@ -133,7 +136,7 @@ export function statementView(root) {
       if (current === generation && root.isConnected) setReading(false);
     }
   };
-  sample(location.hash === "#reconcile/dates" ? "shifted" : location.hash === "#reconcile/split" ? "split" : "missing");
+  sample(location.hash === "#reconcile/overlap" ? "overlap" : location.hash === "#reconcile/dates" ? "shifted" : location.hash === "#reconcile/split" ? "split" : "missing");
 }
 
 // Store decisions only for this statement session, keyed by the exact evidence
@@ -239,7 +242,7 @@ function mount(root, entries, options = {}) {
   const money = n => n == null ? "—" : (n < 0 ? "−" : "") + (unit.value === "CAD" ? "C$" : "US$") + fmt.format(Math.abs(n)/100);
   if (get("#rcRevision")) get("#rcRevision").onclick = options.change;
 
-  let other = example ? parseBank(example === "shifted" ? lagLedger : example === "split" ? twins : cases.complete).entries : null;
+  let other = example ? parseBank(example === "overlap" ? crowdedLedger : example === "shifted" ? lagLedger : example === "split" ? twins : cases.complete).entries : null;
   let pendingRead = 0, reading = false, readError = "", confirmed = false;
   let reviews = options.reviews ?? new Map();
   const comparison = get("#rcCompare"), queue = get("#rcQueue"), verdict = get("#rcVerdict");
@@ -299,13 +302,13 @@ function mount(root, entries, options = {}) {
         const b = reconcile(other, unit.value, null, null);
         if (!a.count || !b.count) throw Error("Both files need posted rows in " + unit.value + ".");
         const diff = comparePostings(a,b);
-        if (!example || example === "shifted") showWindow(windowHost, a, b, money, example === "shifted");
+        if (!example || ["shifted","overlap"].includes(example)) showWindow(windowHost, a, b, money, Boolean(example));
         if (diff.length) {
           const n = diff.reduce((sum, d) => sum + d.left.count, 0);
           const m = diff.reduce((sum, d) => sum + d.right.count, 0);
           const days = diff.length === 1 ? "1 date differs" : diff.length + " dates differ";
-          const caption = example === "shifted" ? "Three equal charges, different dates" : example === "split" ? "2 purchases differ" : example === "missing" ? "Missing transfer" : days;
-          const message = example === "shifted" ? "Both files show three C$25 purchases. Two dates differ on each side. Check whether a posting delay could explain them." : example === "split"
+          const caption = example === "overlap" ? "Two purchases need the same ledger row" : example === "shifted" ? "Three equal charges, different dates" : example === "split" ? "2 purchases differ" : example === "missing" ? "Missing transfer" : days;
+          const message = example === "overlap" ? "Every C$25 charge has a possible match within two days. See why they cannot all pair at once." : example === "shifted" ? "Both files show three C$25 purchases. Two dates differ on each side. Check whether a posting delay could explain them." : example === "split"
             ? `The purchases total C$25 in both files. The statement shows ${changed ? "C$11 and C$14" : "C$5 and C$20"}. The ledger shows C$12.50 twice.`
             : example === "missing"
               ? "The ledger lists a C$50 transfer on May 5. The statement leaves it out."

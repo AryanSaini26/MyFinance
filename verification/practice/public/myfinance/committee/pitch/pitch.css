@@ -829,3 +829,143 @@ header {
     min-width: 0;
   }
 }
+.fills .flow-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 14px;
+  border-block: 1px solid var(--rule);
+  margin: 20px 0;
+  padding: 18px 0;
+}
+.fills .flow-head h2 {
+  color: var(--green);
+  font-size: 1.3rem;
+  margin: 0;
+  text-transform: none;
+  letter-spacing: -0.01em;
+}
+.fills .flow-head .short {
+  color: var(--warm);
+}
+.fills .flow-head p {
+  margin: 6px 0 0;
+  max-width: 55ch;
+}
+.fills #fit {
+  color: var(--paper);
+  background: var(--green);
+  font-weight: 650;
+  min-height: 46px;
+}
+#flowChart {
+  display: block;
+}
+.fills figure {
+  max-width: none;
+  margin: 18px 0;
+  --id: 7.5rem;
+  --qty: 8rem;
+}
+#study.fills figcaption,
+.fills #allocation,
+.fills .scope {
+  color: var(--muted);
+  font-size: 0.93rem;
+  line-height: 1.5;
+  margin: 12px 0;
+}
+.fills .lane {
+  gap: 0;
+  display: grid;
+  grid-template-columns: var(--id) minmax(0, 1fr) var(--qty);
+  align-items: center;
+  padding: 5px 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.fills .lane b {
+  text-align: right;
+}
+.fills .lane small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.fills .lane svg {
+  margin: 0;
+  width: 100%;
+  height: 38px;
+  fill: var(--green);
+  background: var(--field);
+}
+.fills .lane:first-child svg {
+  height: 74px;
+}
+.fills .lane .blocked {
+  fill: var(--warm);
+}
+.fills .ticks {
+  gap: 0;
+  flex-wrap: nowrap;
+  display: flex;
+  justify-content: space-between;
+  margin: 2px calc(var(--qty) - 8px) 5px calc(var(--id) - 8px);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.fills details {
+  border-top: 1px solid var(--rule);
+  margin: 0;
+}
+.fills summary {
+  cursor: pointer;
+  padding: 14px 0;
+  font-weight: 600;
+  min-height: 48px;
+}
+.fills table {
+  width: 100%;
+  max-width: 520px;
+  text-align: right;
+}
+.fills th,
+.fills td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--rule);
+}
+.fills th:first-child,
+.fills td:first-child {
+  text-align: left;
+}
+.fills [hidden] {
+  display: none !important;
+}
+@media (max-width: 700px) {
+  .fills .flow-head {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin: 14px 0;
+    padding: 12px 0;
+  }
+  .fills figure {
+    --id: 3.7rem;
+    --qty: 5.6rem;
+  }
+  .fills .ticks span:nth-child(even) {
+    display: none;
+  }
+  .fills .lane {
+    font-size: 0.91rem;
+  }
+  .fills .lane small {
+    font-size: 0.8rem;
+  }
+  .fills .lane:first-child svg {
+    height: 54px;
+  }
+  .fills table {
+    font-size: 0.91rem;
+  }
+}

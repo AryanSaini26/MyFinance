@@ -5,8 +5,10 @@ export function showWindow(host, statement, ledger, money, expanded) {
   host.innerHTML = `<details class="rc-window" ${expanded ? 'open' : ''}>
     <summary>Could a posting delay explain the difference?</summary>
     <div class="rc-lag"><label>Maximum date difference
-      <select id="lagDays">${[0, 1, 2, 3, 7].map((n) => '<option value="' + n + '" ' + (n === 2 ? 'selected' : '') + '>' + (n === 0 ? 'Same date only' : n + ' calendar day' + (n === 1 ? '' : 's')) + '</option>').join('')}</select>
+      <select id="lagDays">${[0, 1, 2, 3, 4, 5, 6, 7].map((n) => '<option value="' + n + '" ' + (n === 2 ? 'selected' : '') + '>' + (n === 0 ? 'Same date only' : n + ' calendar day' + (n === 1 ? '' : 's')) + '</option>').join('')}</select>
     </label><p role="status" id="lagResult"></p></div>
+    <div class="rc-proof"><strong id="lagWhy"></strong><p id="lagMin"></p>
+    <button type="button" id="lagTry" hidden></button></div>
     <p>Each posted row can pair once, with the same signed amount. A fixed pair occurs in every way to match the most rows. Another purchase could have the same amount.</p>
     <div id="lagRows"></div><button type="button" id="lagMore">Show more pairs</button>
     <p>One possible pairing, by file line. Merchant names are ignored. The exact date comparison above stays unchanged.</p>
@@ -61,6 +63,46 @@ export function showWindow(host, statement, ledger, money, expanded) {
       ' in the statement, ' +
       result.ledger.length +
       ' in the ledger.'
+    const { shortages, minimumDays: n } = result
+    const w = shortages.statement ?? shortages.ledger
+    const [from, to] = shortages.statement ? ['Statement', 'ledger'] : ['Ledger', 'statement']
+    function lines(numbers) {
+      return (
+        (numbers.length === 1 ? 'line ' : 'lines ') +
+        numbers.slice(0, 6).join(', ') +
+        (numbers.length > 6 ? ' and ' + (numbers.length - 6) + ' more' : '')
+      )
+    }
+    find('lagWhy').textContent = !w
+      ? 'Every row has a place in one pairing.'
+      : from +
+        ' ' +
+        lines(w.rows) +
+        (w.eligible.length
+          ? ' can only use ' + to + ' ' + lines(w.eligible) + '.'
+          : ' can’t use any ' + to + ' row.') +
+        ' At least ' +
+        w.missing +
+        (w.missing === 1 ? ' row must' : ' rows must') +
+        ' remain unpaired on that side.'
+    find('lagMin').textContent =
+      n === null
+        ? 'Changing the dates alone cannot resolve different counts per signed amount.'
+        : 'The shortest window that pairs every row is ' +
+          n +
+          ' calendar day' +
+          (n === 1 ? '' : 's') +
+          '. ' +
+          (n > 7 ? 'That exceeds the seven-day review limit. ' : '') +
+          'Check the original receipts before accepting any match.'
+    const toggle = find('lagTry')
+    toggle.hidden = n === null || n > 7 || n === result.days
+    toggle.textContent = 'Try ' + n + (n === 1 ? ' day' : ' days')
+    toggle.onclick = () => {
+      select.value = String(n)
+      update()
+      select.focus()
+    }
     list.replaceChildren()
     count = 0
     paint()

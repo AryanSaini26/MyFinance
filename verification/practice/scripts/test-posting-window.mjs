@@ -28,6 +28,21 @@ const exact = (a, b, d) => {
   visit(0)
   const r = postingWindow(rows(a), rows(b), d)
   assert.equal(r.matched, best)
+  const certificate = (w, x, y) => {
+    if (x.length === best) return assert.equal(w, null)
+    const eligible = y.flatMap((day, i) =>
+      w.rows.some((l) => Math.abs(day - x[l - 2]) <= d) ? [i + 2] : [],
+    )
+    assert.deepEqual(w.eligible, eligible)
+    assert.equal(w.missing, x.length - best)
+    assert.equal(w.rows.length - w.eligible.length, w.missing)
+  }
+  certificate(r.shortages.statement, a, b)
+  certificate(r.shortages.ledger, b, a)
+  assert.equal(
+    r.minimumDays !== null && r.minimumDays <= d,
+    a.length === b.length && best === a.length,
+  )
   assert.deepEqual(
     new Set(r.matches.filter((x) => x.forced).map((x) => x.statement + '/' + x.ledger)),
     all,
@@ -53,6 +68,9 @@ assert.throws(() => postingWindow([...span, ...t], t, 0))
 const signed = rows([0, 1, 2])
 signed[1].amount = 500
 assert.equal(postingWindow(signed, rows([0, 1, 2]), 0).matched, 2)
+assert.equal(postingWindow(signed, rows([0, 1, 2]), 7).minimumDays, null)
+assert.equal(postingWindow(rows([4, 5, 9]), rows([4, 8, 9]), 2).minimumDays, 3)
+assert.equal(postingWindow(rows([1]), rows([13]), 7).minimumDays, 12)
 console.log(
   groups.length ** 2 * 4,
   'exhaustive maximum matching and mandatory pair comparisons passed, plus 5,000-row stress checks',

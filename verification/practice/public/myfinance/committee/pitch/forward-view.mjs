@@ -29,7 +29,7 @@ export function forwardView() {
   </div>
   <details open><summary>Every test day</summary><p>Underlined days were correct. Crossed-out days were misses. A dot means uncertain. Muted days had no pick.</p>
   <div id="historyGrid"></div></details>
-  <div class="actions"><button id="saveTest">Save test results</button><a href="?study=path">Inspect the exit rules</a></div>
+  <div class="actions"><button id="saveTest">Save test results</button><a href="?study=path">Inspect the exit rules</a><a href="?study=volume">Check shared fills</a></div>
   <details><summary>Use your own minute prices</summary>
   <p>Import 4 to 31 complete UTC days for one instrument, up to 6 MiB. Start at midnight with one row per minute, oldest first. Files stay in this tab. The saved test includes dates, picks and results, without raw prices.</p>
   <pre>time,open,high,low,close

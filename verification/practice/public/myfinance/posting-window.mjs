@@ -7,7 +7,8 @@ function buckets(rows, offset) {
     list = []
   for (const row of rows) {
     const date = Date.parse(row.day) / DAY
-    if (!Number.isInteger(date) || !Number.isSafeInteger(row.amount)) throw Error('Invalid posting.')
+    if (!Number.isInteger(date) || !Number.isSafeInteger(row.amount))
+      throw Error('Invalid posting.')
     const key = row.amount + '/' + date
     if (!map.has(key)) {
       const bucket = {
@@ -17,6 +18,7 @@ function buckets(rows, offset) {
         rows: [],
         used: 0,
         flow: new Map(),
+        partners: [],
       }
       map.set(key, bucket)
       list.push(bucket)
@@ -62,8 +64,43 @@ function components(graph, reverse) {
   return group
 }
 
+// Follow every compatible edge out and every matched edge back.
+// All neighbors must be full or an augmenting path would exist.
+// The resulting deficit proves a shortage regardless of tie breaking.
+function witness(side, other, days) {
+  const seen = new Set(side.list.filter((x) => x.used < x.rows.length))
+  if (!seen.size) return null
+  const adjacent = new Set()
+  for (const x of seen) {
+    for (let d = x.date - days; d <= x.date + days; d++) {
+      const y = other.map.get(x.amount + '/' + d)
+      if (!y || adjacent.has(y)) continue
+      adjacent.add(y)
+      for (const paired of y.partners) seen.add(paired)
+    }
+  }
+  const lines = (set) => [...set].flatMap((x) => x.rows.map((r) => r.line)).sort((a, b) => a - b)
+  const rows = lines(seen),
+    eligible = lines(adjacent)
+  return { rows, eligible, missing: rows.length - eligible.length }
+}
+
+// Uncrossing equal-amount pairs never increases their maximum distance.
+function minimum(a, b) {
+  const sequence = (side) => side.list.flatMap((x) => x.rows.map(() => x))
+  const left = sequence(a),
+    right = sequence(b)
+  if (left.length !== right.length) return null
+  let days = 0
+  for (let i = 0; i < left.length; i++) {
+    if (left[i].amount !== right[i].amount) return null
+    days = Math.max(days, Math.abs(left[i].date - right[i].date))
+  }
+  return days
+}
+
 export function postingWindow(left, right, days) {
-  if (![0, 1, 2, 3, 7].includes(days) || left.length > 5000 || right.length > 5000)
+  if (!Number.isInteger(days) || days < 0 || days > 7 || left.length > 5000 || right.length > 5000)
     throw Error('Check the posting window or file size.')
   const a = buckets(left, 2),
     b = buckets(right, 2 + a.list.length)
@@ -97,6 +134,8 @@ export function postingWindow(left, right, days) {
     }
     const n = Math.min(x.rows.length - x.used, y.rows.length - y.used)
     x.flow.set(y.id, n)
+    x.partners.push(y)
+    y.partners.push(x)
     for (let t = 0; t < n; t++) pairs.push([x, y, x.rows[x.used++], y.rows[y.used++]])
     if (x.rows.length === x.used) i++
     if (y.rows.length === y.used) j++
@@ -125,6 +164,8 @@ export function postingWindow(left, right, days) {
   const unpaired = (side) => side.list.flatMap((x) => x.rows.slice(x.used).map((r) => r.line))
   return {
     days,
+    minimumDays: minimum(a, b),
+    shortages: { statement: witness(a, b, days), ledger: witness(b, a, days) },
     matched: matches.length,
     forced: matches.filter((m) => m.forced).length,
     matches,

@@ -254,5 +254,5 @@ with sync_playwright() as pw:
 # Tests for additional guest journeys share the existing dashboard entry point.
 if __name__ == "__main__":
     import subprocess, sys
-    for journey in ("paydays", "variance", "usability", "calendar", "inspector", "settlement", "payment", "fill-study", "review-room", "close", "decisions", "transfer"):
+    for journey in ("paydays", "variance", "usability", "calendar", "inspector", "settlement", "payment", "fill-study", "review-room", "close", "decisions", "transfer", "tape"):
         subprocess.run([sys.executable, "-B", f"scripts/{journey}-ui.py"], check=True)

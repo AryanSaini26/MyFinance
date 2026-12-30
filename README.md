@@ -1,5 +1,9 @@
 # MyFinance
 
+**[Can these orders fill together?](https://myfinance.aryansaini.dev/myfinance/committee/pitch/?study=volume)** · [Find competing bank charges](https://myfinance.aryansaini.dev/myfinance/#reconcile/overlap) · [Reproduce the results](docs/VOLUME_AUDIT.md)
+
+Three simulated buys passed separately in 514 minutes of a BTCUSDT replay. In 74 of those minutes they needed more volume than they could share. Resize the orders, audit a local file or check a bank statement for rows competing for the same match.
+
 **[Does the winner repeat?](https://myfinance.aryansaini.dev/myfinance/committee/pitch/?study=forward)** · [Check a posting delay](https://myfinance.aryansaini.dev/myfinance/#reconcile/dates) · [Methods and reproduction](docs/FORWARD_AUDIT.md)
 
 A rule that follows the last seven days picked 56 of 108 clear winners. Always picking A got 63 on those same days. Inspect a miss, change the lookback or try a local minute file. In the statement check, change the posting window to see which same-amount pairs are forced by the dates and which could be swapped.

@@ -327,3 +327,6 @@ html[data-theme="light"] .mf #desk .rc { --rc-alert:#8b490d; }
   .mf #desk .rc-lag { grid-template-columns:1fr; gap:8px; }
   .mf #desk #lagRows>div { font-size:15px; }
 }
+.mf #desk .rc-proof {margin-block:16px;border-left:3px solid var(--rc-ink);padding:6px 14px;line-height:1.5}
+.mf #desk .rc-proof button {min-height:44px}
+.mf #desk .rc-proof [hidden] {display:none}

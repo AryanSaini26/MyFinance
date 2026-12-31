@@ -1,4 +1,4 @@
-import { reviewPostings } from './posting-window.mjs'
+import { reviewPostings, windowSensitivity } from './posting-window.mjs'
 
 // This preview deliberately cannot alter the exact date comparison or post rows.
 export function showWindow(host, statement, ledger, money, expanded) {
@@ -16,6 +16,13 @@ export function showWindow(host, statement, ledger, money, expanded) {
       <p role="status" id="lagOptions"></p>
     </div>
     <details id="lagAll" hidden><summary>All possible lines</summary><p></p></details>
+    <details id="lagCompare"><summary>Compare all eight date windows</summary>
+      <p id="lagSummary" role="status"></p>
+      <div id="lagChoices" class="rc-lag"></div>
+      <p>A wider window may add matches while making previously fixed pairs uncertain. Select a window to inspect the rows. This does not change your ledger.</p>
+      <button type="button" id="lagCounts">Save counts only</button>
+      <p>Includes row totals and matching counts. No dates, amounts, names or identifiers.</p>
+    </details>
     <div id="lagRows"></div><button type="button" id="lagMore">Show more pairs</button>
     <p>One possible pairing, by file line. Merchant names are ignored. The exact date comparison above stays unchanged.</p>
     <button type="button" id="lagDownload">Save pairing report</button>
@@ -150,6 +157,40 @@ export function showWindow(host, statement, ledger, money, expanded) {
     count = 0
     paint()
   }
+  const choices = find('lagChoices')
+  const compare = find('lagCompare')
+  compare.ontoggle = () => {
+    if (!compare.open || choices.children.length) return
+    const summary = windowSensitivity(statement.trace, ledger.trace)
+    const { firstBest, windows } = summary
+    const best = windows[firstBest]
+    find('lagSummary').textContent = 'The most pairs possible within seven days is ' +
+      best.matched + '. The shortest window that reaches it is ' + firstBest +
+      (firstBest === 1 ? ' day.' : ' days.') + ' At that setting, ' + best.displaced +
+      ' of ' + windows[0].forced + ' fixed same-day pairs lose their guarantee.'
+    for (const row of windows) {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.textContent = row.days + (row.days === 1 ? ' day' : ' days') + ' · ' +
+        row.matched + ' paired · ' + row.forced + ' fixed'
+      btn.onclick = () => {
+        select.value = String(row.days)
+        update()
+        select.focus()
+      }
+      choices.append(btn)
+    }
+    find('lagCounts').onclick = () => download('window-counts.json', summary)
+  }
+  function download(name, doc) {
+    const link = document.createElement('a')
+    link.download = name
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
+    )
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  }
   select.onchange = update
   const details = host.firstElementChild
   details.ontoggle = () => {
@@ -165,12 +206,6 @@ export function showWindow(host, statement, ledger, money, expanded) {
         'One maximum pairing of posted rows. Unpaired line numbers can vary. No identity verified.',
       ...result,
     }
-    const link = document.createElement('a')
-    link.download = 'posting-window.json'
-    link.href = URL.createObjectURL(
-      new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }),
-    )
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+    download('posting-window.json', doc)
   }
 }

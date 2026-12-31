@@ -1,4 +1,4 @@
-import { postingWindow } from './posting-window.mjs'
+import { reviewPostings } from './posting-window.mjs'
 
 // This preview deliberately cannot alter the exact date comparison or post rows.
 export function showWindow(host, statement, ledger, money, expanded) {
@@ -10,6 +10,12 @@ export function showWindow(host, statement, ledger, money, expanded) {
     <div class="rc-proof"><strong id="lagWhy"></strong><p id="lagMin"></p>
     <button type="button" id="lagTry" hidden></button></div>
     <p>Each posted row can pair once, with the same signed amount. A fixed pair occurs in every way to match the most rows. Another purchase could have the same amount.</p>
+    <div class="rc-lag" id="lagInspect">
+      <label>Inspect a row<select id="lagSide"><option value="statement">Statement</option><option value="ledger">Ledger</option></select></label>
+      <label>File line<select id="lagLine"></select></label>
+      <p role="status" id="lagOptions"></p>
+    </div>
+    <details id="lagAll" hidden><summary>All possible lines</summary><p></p></details>
     <div id="lagRows"></div><button type="button" id="lagMore">Show more pairs</button>
     <p>One possible pairing, by file line. Merchant names are ignored. The exact date comparison above stays unchanged.</p>
     <button type="button" id="lagDownload">Save pairing report</button>
@@ -19,7 +25,36 @@ export function showWindow(host, statement, ledger, money, expanded) {
   const select = find('lagDays'),
     more = find('lagMore'),
     list = find('lagRows')
-  let result, count
+  let result, count, inspect
+  const side = find('lagSide'),
+    line = find('lagLine'),
+    inputs = { statement: statement.trace, ledger: ledger.trace }
+  function explain() {
+    const all = find('lagAll')
+    all.hidden = true
+    all.open = false
+    if (!line.value) return
+    const { possible, canBeUnpaired } = inspect(side.value, Number(line.value))
+    const other = side.value === 'statement' ? 'ledger' : 'statement'
+    find('lagOptions').textContent = possible.length
+      ? 'Possible ' + other + (possible.length === 1 ? ' line ' : ' lines ') +
+        possible.slice(0, 8).join(', ') + (possible.length > 8 ? ' and ' + (possible.length - 8) + ' more' : '') +
+        (canBeUnpaired ? '. This row can also stay unpaired.' : '. This row always pairs when matching the most rows.')
+      : 'This row stays unpaired in every maximum pairing.'
+    if (possible.length > 8) {
+      all.hidden = false
+      all.querySelector('p').textContent = possible.join(', ')
+    }
+  }
+  function populate() {
+    const choices = inputs[side.value].map((r) => new Option(String(r.line), String(r.line)))
+    line.replaceChildren(...choices)
+    const flexible = result.matches.find((row) => !row.forced)
+    if (flexible) line.value = String(flexible[side.value])
+    explain()
+  }
+  side.onchange = populate
+  line.onchange = explain
   function paint() {
     const page = result.matches.slice(count, count + 20)
     for (const row of page) {
@@ -50,7 +85,15 @@ export function showWindow(host, statement, ledger, money, expanded) {
     }
   }
   function update() {
-    result = postingWindow(statement.trace, ledger.trace, Number(select.value))
+    const review = reviewPostings(statement.trace, ledger.trace, Number(select.value))
+    result = review.result
+    inspect = review.inspect
+    if (!line.options.length) {
+      for (const option of side.options) option.disabled = !inputs[option.value].length
+      if (!statement.trace.length) side.value = 'ledger'
+      find('lagInspect').hidden = !inputs[side.value].length
+      populate()
+    } else explain()
     const { matched, forced } = result
     find('lagResult').textContent =
       matched +

@@ -1,5 +1,11 @@
 # MyFinance
 
+MyFinance helps you reconcile bank records and test trading assumptions before acting. Public examples use practice data.
+
+**[Which payment could this be?](https://myfinance.aryansaini.dev/myfinance/#reconcile/dates)** Choose a statement or ledger line to see every counterpart that can still match the maximum number of rows. The inspector also shows when that line can be left unmatched. It never posts a transaction.
+
+Run `node verification/practice/scripts/test-posting-window.mjs` to compare every answer with brute force on 63,504 small cases and stress-test 5,000 repeated amounts.
+
 **[Can these orders fill together?](https://myfinance.aryansaini.dev/myfinance/committee/pitch/?study=volume)** · [Find competing bank charges](https://myfinance.aryansaini.dev/myfinance/#reconcile/overlap) · [Reproduce the results](docs/VOLUME_AUDIT.md)
 
 Three simulated buys passed separately in 514 minutes of a BTCUSDT replay. In 74 of those minutes they needed more volume than they could share. Resize the orders, audit a local file or check a bank statement for rows competing for the same match.

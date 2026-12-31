@@ -1,3 +1,4 @@
+import { parseStatement } from "./ofx.mjs";
 import { showWindow } from "./posting-review.mjs";
 import { parseBank, cap, accountScope } from "./bank-file.mjs";
 import { reconcile, readBalance, comparePostings } from "./reconciliation.mjs";
@@ -9,7 +10,12 @@ const twins = funded + "2027-05-07,-12.50,1137.50,Groceries\n2027-05-07,-12.50,1
 const revised = funded + "2027-05-07,-11,1139,Groceries\n2027-05-07,-14,1125,Groceries";
 const lagLedger = base + "2027-05-05,-25,1175,Food\n2027-05-06,-25,1150,Food\n2027-05-09,-25,1125,Food";
 const crowdedLedger = lagLedger.replace("05-05","05-04").replace("05-06","05-08");
+const ofxExample = "<OFX><STMTRS><CURDEF>CAD<BANKACCTFROM><BANKID>demo<ACCTID>sample</BANKACCTFROM><BANKTRANLIST>" +
+  [["02", "200.00"], ["05", "-40.00"], ["07", "-35.00"]].map(([day,amount]) =>
+    `<STMTTRN><TRNTYPE>OTHER<DTPOSTED>202705${day}<TRNAMT>${amount}<FITID>sample-${day}</STMTTRN>`).join("") +
+  "</BANKTRANLIST></STMTRS></OFX>";
 const cases = {
+  ofx: ofxExample,
   overlap: base + "2027-05-04,-25,1175,Food\n2027-05-05,-25,1150,Food\n2027-05-09,-25,1125,Food",
   shifted: base + "2027-05-04,-25,1175,Food\n2027-05-05,-25,1150,Food\n2027-05-07,-25,1125,Food",
   missing: base + purchase,
@@ -67,9 +73,10 @@ export function statementView(root) {
         <button data-case="split">Same-day purchases</button>
         <button data-case="overlap">Competing charges</button>
         <button data-case="shifted">Posting delays</button>
+        <button data-case="ofx">OFX vs CSV</button>
       </div>
-      <input hidden type="file" accept=".csv,text/csv" aria-label="Statement to check" id="rcFile">
-      <button class="primary" id="rcChoose">${icon("add")}Open CSV</button>
+      <input hidden type="file" accept=".csv,.ofx,.qfx,text/csv" aria-label="Statement to check" id="rcFile">
+      <button class="primary" id="rcChoose">${icon("add")}Open CSV or OFX</button>
     </div>
     <div class="rc-examples"><a href="#reconcile/bank">Purchases</a>
       <a href="#reconcile/fills">Fills</a>
@@ -80,6 +87,7 @@ export function statementView(root) {
     <div role="status" id="rcReading"></div><p role="alert" id="rcError"></p><div id="rcBook" aria-busy="false"></div>
     <details class="rc-guide"><summary>File formats and privacy</summary>
     <p>Use practice amounts only. Each file must cover one account. Enter the balances immediately before and after the file, separately for CAD and USD.</p>
+    <p>For OFX or QFX, use one CAD or USD bank or card statement with posted transactions. Line numbers refer to transaction positions starting at 1. Dates use the bank’s calendar day. Enter balances yourself. Corrections, mixed currencies and investment accounts are unsupported.</p>
     <p>Open an RBC or Wealthsimple Cash export, or a CSV with Date (YYYY-MM-DD) and Amount (negative for money out). Separate positive Debit and Credit columns work too. Account Number or Account ID helps check the pair. Balance, Status and Currency are optional. Currency defaults to CAD. Rows without a status count as posted. Pending rows are excluded.</p>
     <p>Use up to 5,000 rows and 500 KB. Keep dates in order, oldest or newest first. Statement checks and decisions stay in this tab until you leave. They never touch your budget. Keep downloads private. Only the first file contributes dates, totals, balances and the first mismatch to the report.</p>
     <a href="#budget">Open monthly plan</a></details>
@@ -103,7 +111,7 @@ export function statementView(root) {
   const reviews = new Map(Object.keys(cases).map(k => [k, new Map()]));
   function sample(key, changed = false) {
     reset(key);
-    mount(book, parseBank(changed ? revised : cases[key]).entries, {
+    mount(book, parseStatement(changed ? revised : cases[key]).entries, {
       standalone:true, example:key, reviews:reviews.get(key), changed,
       change:() => {
         sample(key, !changed);
@@ -126,7 +134,7 @@ export function statementView(root) {
       if (source.size > cap) throw Error("Choose a file under 500 KB.");
       const input = await source.text();
       if (current !== generation || !root.isConnected) return;
-      const { entries } = parseBank(input);
+      const { entries } = parseStatement(input);
       if (!entries.length) throw Error("No rows found. Choose a CSV with transactions.");
       reset(null);
       mount(book, entries, { standalone:true });
@@ -136,7 +144,7 @@ export function statementView(root) {
       if (current === generation && root.isConnected) setReading(false);
     }
   };
-  sample(location.hash === "#reconcile/overlap" ? "overlap" : location.hash === "#reconcile/dates" ? "shifted" : location.hash === "#reconcile/split" ? "split" : "missing");
+  sample(location.hash === "#reconcile/ofx" ? "ofx" : location.hash === "#reconcile/overlap" ? "overlap" : location.hash === "#reconcile/dates" ? "shifted" : location.hash === "#reconcile/split" ? "split" : "missing");
 }
 
 // Store decisions only for this statement session, keyed by the exact evidence
@@ -215,10 +223,10 @@ function mount(root, entries, options = {}) {
       ${example === "split" ? `<div class="rc-switch"><span>${changed ? "Both amounts changed. The total stayed the same." : "Record a decision, then try the same total with different amounts."}</span><button id="rcRevision">${changed ? "Restore original" : "Try revised statement"}</button></div>` : ""}
     </div>` : ""}
     ${standalone && !example ? `<details id="rcCompare" class="rc-guide">
-      <summary>Compare with a second CSV</summary>
+      <summary>Compare with a second CSV or OFX</summary>
       <p>Choose the same account, period and currency. Only posted dates, signed amounts and repeat counts are compared. Equal amounts can refer to different purchases.</p>
-      <input hidden type="file" id="rcLedger" aria-label="Ledger CSV" accept=".csv,text/csv">
-      <button id="rcPair">Open ledger CSV</button>
+      <input hidden type="file" id="rcLedger" aria-label="Ledger CSV or OFX" accept=".csv,.ofx,.qfx,text/csv">
+      <button id="rcPair">Open ledger CSV or OFX</button>
       </details>` : ""}
     <div class="rc-main">
       <div class="rc-sheet">
@@ -302,13 +310,13 @@ function mount(root, entries, options = {}) {
         const b = reconcile(other, unit.value, null, null);
         if (!a.count || !b.count) throw Error("Both files need posted rows in " + unit.value + ".");
         const diff = comparePostings(a,b);
-        if (!example || ["shifted","overlap"].includes(example)) showWindow(windowHost, a, b, money, Boolean(example));
+        if (!example || ["shifted","overlap","ofx"].includes(example)) showWindow(windowHost, a, b, money, Boolean(example));
         if (diff.length) {
           const n = diff.reduce((sum, d) => sum + d.left.count, 0);
           const m = diff.reduce((sum, d) => sum + d.right.count, 0);
           const days = diff.length === 1 ? "1 date differs" : diff.length + " dates differ";
-          const caption = example === "overlap" ? "Two purchases need the same ledger row" : example === "shifted" ? "Three equal charges, different dates" : example === "split" ? "2 purchases differ" : example === "missing" ? "Missing transfer" : days;
-          const message = example === "overlap" ? "Every C$25 charge has a possible match within two days. See why they cannot all pair at once." : example === "shifted" ? "Both files show three C$25 purchases. Two dates differ on each side. Check whether a posting delay could explain them." : example === "split"
+          const caption = example === "ofx" ? "Same balance, different charges" : example === "overlap" ? "Two purchases need the same ledger row" : example === "shifted" ? "Three equal charges, different dates" : example === "split" ? "2 purchases differ" : example === "missing" ? "Missing transfer" : days;
+          const message = example === "ofx" ? "The OFX statement shows C$40 and C$35. The CSV ledger shows C$50 and C$25. Both close at C$1,125." : example === "overlap" ? "Every C$25 charge has a possible match within two days. See why they cannot all pair at once." : example === "shifted" ? "Both files show three C$25 purchases. Two dates differ on each side. Check whether a posting delay could explain them." : example === "split"
             ? `The purchases total C$25 in both files. The statement shows ${changed ? "C$11 and C$14" : "C$5 and C$20"}. The ledger shows C$12.50 twice.`
             : example === "missing"
               ? "The ledger lists a C$50 transfer on May 5. The statement leaves it out."
@@ -361,13 +369,13 @@ function mount(root, entries, options = {}) {
         if (source.size > cap) throw Error("Choose a file under 500 KB.");
         const input = await source.text();
         if (!root.isConnected || current !== pendingRead || !comparison.isConnected) return;
-        const next = parseBank(input).entries;
+        const next = parseStatement(input).entries;
         if (!next.length) throw Error("No rows found. Choose a CSV with transactions.");
         other = next;
         confirmed = false;
         // Never carry decisions between unknown or mismatched scopes.
         if (!previous || accountScope(previous, other) !== "same") reviews = new Map();
-        get("#rcPair").textContent = "Replace ledger CSV";
+        get("#rcPair").textContent = "Replace ledger CSV or OFX";
       } catch (error) {
         if (current !== pendingRead || !comparison.isConnected) return;
         readError = error.message;

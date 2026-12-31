@@ -1,5 +1,9 @@
 # MyFinance
 
+**[Compare an OFX statement with a CSV](https://myfinance.aryansaini.dev/myfinance/#reconcile/ofx)** · [Repeat the parser comparison](verification/practice/OFX.md)
+
+Two ledgers close at the same amount despite different charges. Check the dates and signed amounts locally. The OFX reader matched ofxparse on eight rows from three upstream fixtures and 4,096 generated rows.
+
 MyFinance helps you reconcile bank records and test trading assumptions before acting. Public examples use practice data.
 
 **[Which payment could this be?](https://myfinance.aryansaini.dev/myfinance/#reconcile/dates)** Choose a statement or ledger line to see every counterpart that can still match the maximum number of rows. The inspector also shows when that line can be left unmatched. It never posts a transaction.

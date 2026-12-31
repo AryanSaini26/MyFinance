@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict'
+import { windowSensitivity } from '../public/myfinance/posting-window.mjs'
+const rows = days => days.map((n, i) => ({ line: i + 1, day: '2026-02-0' + n, amount: -1234 }))
+const sample = windowSensitivity(rows([1, 3, 5]), rows([1, 3, 6]))
+assert.equal(sample.firstBest, 1)
+assert.deepEqual(sample.windows[0], { days: 0, matched: 2, forced: 2, displaced: 0 })
+assert.deepEqual(sample.windows[1], { days: 1, matched: 3, forced: 3, displaced: 0 })
+assert.deepEqual(sample.windows[2], { days: 2, matched: 3, forced: 1, displaced: 2 })
+assert.doesNotMatch(JSON.stringify(sample), /2026|1234|line|amount|currency/)
+assert.equal(windowSensitivity([], []).firstBest, 0)
+assert.equal(windowSensitivity(rows([1]),rows([9])).windows[7].matched, 0)
+assert.equal(windowSensitivity(rows([1, 1]),rows([1])).windows[0].forced, 0)
+assert.equal(windowSensitivity(rows([1, 3]),rows([2])).firstBest, 1)
+assert.equal(windowSensitivity(rows([1, 3]),rows([2])).windows[1].forced, 0)
+assert.throws(() => windowSensitivity(rows([1]),rows([0])))
+const dense = rows(Array(5000).fill(2))
+assert.equal(windowSensitivity(dense,dense).windows[7].forced, 0)
+console.log('Verified same-day pair retention, shortages, empty inputs and 5,000 equal payments.')
+const {readFileSync} = await import('node:fs')
+const read = name => JSON.parse(readFileSync(new URL('../' + name, import.meta.url)))
+const sampleRun = read('windows.json')
+assert.equal(sampleRun.normalized_sha256, read('windows-source.json').normalized_sha256)
+assert.equal(sampleRun.batches.length, 10)
+const sum = field => sampleRun.batches.reduce((n, b) => n + b[field], 0)
+assert.equal(sum('edge_deletions'), 61209)
+assert.equal(sum('statementRows'), 50000)
+assert.equal(sum('ledgerRows'), 49504)
+const total = (i, field) => sampleRun.batches.reduce((n,b) => n + b.windows[i][field], 0)
+assert.equal(total(4,'matched'), total(7,'matched'))
+assert.equal(total(4,'forced') - total(7,'forced'), 511)
+for (const b of sampleRun.batches) {
+  assert.equal(b.windows.length,8)
+  for(const [i,w] of b.windows.entries()){
+    assert.equal(i,w.days)
+    assert.ok(w.forced<=w.matched && w.matched<=b.ledgerRows)
+    if(i>0) assert.ok(w.matched>=b.windows[i-1].matched)
+  }
+}

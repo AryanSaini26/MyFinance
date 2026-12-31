@@ -201,3 +201,26 @@ export function reviewPostings(left, right, days) {
   }
   return { result, inspect }
 }
+
+// Compare the exact same occurrences at every supported tolerance. Counts of
+// fixed matches alone can hide a switch from one fixed partner to another.
+export function windowSensitivity(left, right) {
+  const windows = []
+  let exact
+  for (let days = 0; days <= 7; days++) {
+    const { matches, matched, forced } = postingWindow(left, right, days)
+    const fixed = new Map(matches.filter(m => m.forced).map(m => [m.statement, m.ledger]))
+    exact ??= fixed
+    let retained = 0
+    for (const [from, to] of exact) if (fixed.get(from) === to) retained++
+    windows.push({ days, matched, forced, displaced: exact.size - retained })
+  }
+  const best = windows[7].matched
+  return {
+    format: 'myfinance.windows.v1',
+    statementRows: left.length,
+    ledgerRows: right.length,
+    firstBest: windows.find(w => w.matched === best).days,
+    windows,
+  }
+}

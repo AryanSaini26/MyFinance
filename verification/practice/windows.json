@@ -1,0 +1,575 @@
+{
+  "normalized_sha256": "69925369a354e7638deb51f1531c041c09d82c76e658ff9623d5dcd3ec23f0ee",
+  "batches": [
+    {
+      "format": "myfinance.windows.v1",
+      "statementRows": 5000,
+      "ledgerRows": 4950,
+      "firstBest": 4,
+      "windows": [
+        {
+          "days": 0,
+          "matched": 1027,
+          "forced": 800,
+          "displaced": 0
+        },
+        {
+          "days": 1,
+          "matched": 2033,
+          "forced": 1575,
+          "displaced": 23
+        },
+        {
+          "days": 2,
+          "matched": 3020,
+          "forced": 2340,
+          "displaced": 25
+        },
+        {
+          "days": 3,
+          "matched": 3998,
+          "forced": 3120,
+          "displaced": 31
+        },
+        {
+          "days": 4,
+          "matched": 4950,
+          "forced": 3882,
+          "displaced": 31
+        },
+        {
+          "days": 5,
+          "matched": 4950,
+          "forced": 3861,
+          "displaced": 34
+        },
+        {
+          "days": 6,
+          "matched": 4950,
+          "forced": 3841,
+          "displaced": 36
+        },
+        {
+          "days": 7,
+          "matched": 4950,
+          "forced": 3819,
+          "displaced": 40
+        }
+      ],
+      "edge_deletions": 5755
+    },
+    {
+      "format": "myfinance.windows.v1",
+      "statementRows": 5000,
+      "ledgerRows": 4950,
+      "firstBest": 4,
+      "windows": [
+        {
+          "days": 0,
+          "matched": 1070,
+          "forced": 761,
+          "displaced": 0
+        },
+        {
+          "days": 1,
+          "matched": 2084,
+          "forced": 1491,
+          "displaced": 38
+        },
+        {
+          "days": 2,
+          "matched": 3063,
+          "forced": 2207,
+          "displaced": 39
+        },
+        {
+          "days": 3,
+          "matched": 4024,
+          "forced": 2904,
+          "displaced": 47
+        },
+        {
+          "days": 4,
+          "matched": 4950,
+          "forced": 3609,
+          "displaced": 48
+        },
+        {
+          "days": 5,
+          "matched": 4950,
+          "forced": 3567,
+          "displaced": 48
+        },
+        {
+          "days": 6,
+          "matched": 4950,
+          "forced": 3554,
+          "displaced": 49
+        },
+        {
+          "days": 7,
+          "matched": 4950,
+          "forced": 3542,
+          "displaced": 49
+        }
+      ],
+      "edge_deletions": 6680
+    },
+    {
+      "format": "myfinance.windows.v1",
+      "statementRows": 5000,
+      "ledgerRows": 4951,
+      "firstBest": 4,
+      "windows": [
+        {
+          "days": 0,
+          "matched": 1083,
+          "forced": 782,
+          "displaced": 0
+        },
+        {
+          "days": 1,
+          "matched": 2086,
+          "forced": 1519,
+          "displaced": 41
+        },
+        {
+          "days": 2,
+          "matched": 3058,
+          "forced": 2250,
+          "displaced": 44
+        },
+        {
+          "days": 3,
+          "matched": 4021,
+          "forced": 2994,
+          "displaced": 46
+        },
+        {
+          "days": 4,
+          "matched": 4951,
+          "forced": 3706,
+          "displaced": 48
+        },
+        {
+          "days": 5,
+          "matched": 4951,
+          "forced": 3680,
+          "displaced": 51
+        },
+        {
+          "days": 6,
+          "matched": 4951,
+          "forced": 3673,
+          "displaced": 51
+        },
+        {
+          "days": 7,
+          "matched": 4951,
+          "forced": 3670,
+          "displaced": 51
+        }
+      ],
+      "edge_deletions": 5786
+    },
+    {
+      "format": "myfinance.windows.v1",
+      "statementRows": 5000,
+      "ledgerRows": 4950,
+      "firstBest": 4,
+      "windows": [
+        {
+          "days": 0,
+          "matched": 1074,
+          "forced": 668,
+          "displaced": 0
+        },
+        {
+          "days": 1,
+          "matched": 2070,
+          "forced": 1286,
+          "displaced": 44
+        },
+        {
+          "days": 2,
+          "matched": 3056,
+          "forced": 1906,
+          "displaced": 51
+        },
+        {
+          "days": 3,
+          "matched": 4028,
+          "forced": 2540,
+          "displaced": 54
+        },
+        {
+          "days": 4,
+          "matched": 4950,
+          "forced": 3170,
+          "displaced": 56
+        },
+        {
+          "days": 5,
+          "matched": 4950,
+          "forced": 3155,
+          "displaced": 57
+        },
+        {
+          "days": 6,
+          "matched": 4950,
+          "forced": 3144,
+          "displaced": 57
+        },
+        {
+          "days": 7,
+          "matched": 4950,
+          "forced": 3140,
+          "displaced": 57
+        }
+      ],
+      "edge_deletions": 5964
+    },
+    {
+      "format": "myfinance.windows.v1",
+      "statementRows": 5000,
+      "ledgerRows": 4951,
+      "firstBest": 4,
+      "windows": [
+        {
+          "days": 0,
+          "matched": 1092,
+          "forced": 714,
+          "displaced": 0
+        },
+        {
+          "days": 1,
+          "matched": 2095,
+          "forced": 1355,
+          "displaced": 38
+        },
+        {
+          "days": 2,
+          "matched": 3064,
+          "forced": 1996,
+          "displaced": 41
+        },
+        {
+          "days": 3,
+          "matched": 4033,
+          "forced": 2667,
+          "displaced": 37
+        },
+        {
+          "days": 4,
+          "matched": 4951,
+          "forced": 3317,
+          "displaced": 44
+        },
+        {
+          "days": 5,
+          "matched": 4951,
+          "forced": 3297,
+          "displaced": 44
+        },
+        {
+          "days": 6,
+          "matched": 4951,
+          "forced": 3291,
+          "displaced": 44
+        },
+        {
+          "days": 7,
+          "matched": 4951,
+          "forced": 3287,
+          "displaced": 44
+        }
+      ],
+      "edge_deletions": 6085
+    },
+    {
+      "format": "myfinance.windows.v1",
+      "statementRows": 5000,
+      "ledgerRows": 4950,
+      "firstBest": 4,
+      "windows": [
+        {
+          "days": 0,
+          "matched": 1053,
+          "forced": 743,
+          "displaced": 0
+        },
+        {
+          "days": 1,
+          "matched": 2067,
+          "forced": 1447,
+          "displaced": 37
+        },
+        {
+          "days": 2,
+          "matched": 3045,
+          "forced": 2121,
+          "displaced": 50
+        },
+        {
+          "days": 3,
+          "matched": 4014,
+          "forced": 2793,
+          "displaced": 54
+        },
+        {
+          "days": 4,
+          "matched": 4950,
+          "forced": 3464,
+          "displaced": 56
+        },
+        {
+          "days": 5,
+          "matched": 4950,
+          "forced": 3435,
+          "displaced": 63
+        },
+        {
+          "days": 6,
+          "matched": 4950,
+          "forced": 3412,
+          "displaced": 67
+        },
+        {
+          "days": 7,
+          "matched": 4950,
+          "forced": 3390,
+          "displaced": 70
+        }
+      ],
+      "edge_deletions": 6485
+    },
+    {
+      "format": "myfinance.windows.v1",
+      "statementRows": 5000,
+      "ledgerRows": 4951,
+      "firstBest": 4,
+      "windows": [
+        {
+          "days": 0,
+          "matched": 1053,
+          "forced": 788,
+          "displaced": 0
+        },
+        {
+          "days": 1,
+          "matched": 2070,
+          "forced": 1527,
+          "displaced": 40
+        },
+        {
+          "days": 2,
+          "matched": 3037,
+          "forced": 2267,
+          "displaced": 41
+        },
+        {
+          "days": 3,
+          "matched": 4009,
+          "forced": 3030,
+          "displaced": 46
+        },
+        {
+          "days": 4,
+          "matched": 4951,
+          "forced": 3771,
+          "displaced": 47
+        },
+        {
+          "days": 5,
+          "matched": 4951,
+          "forced": 3749,
+          "displaced": 51
+        },
+        {
+          "days": 6,
+          "matched": 4951,
+          "forced": 3728,
+          "displaced": 53
+        },
+        {
+          "days": 7,
+          "matched": 4951,
+          "forced": 3718,
+          "displaced": 54
+        }
+      ],
+      "edge_deletions": 5862
+    },
+    {
+      "format": "myfinance.windows.v1",
+      "statementRows": 5000,
+      "ledgerRows": 4950,
+      "firstBest": 4,
+      "windows": [
+        {
+          "days": 0,
+          "matched": 1056,
+          "forced": 742,
+          "displaced": 0
+        },
+        {
+          "days": 1,
+          "matched": 2058,
+          "forced": 1428,
+          "displaced": 42
+        },
+        {
+          "days": 2,
+          "matched": 3034,
+          "forced": 2127,
+          "displaced": 45
+        },
+        {
+          "days": 3,
+          "matched": 4011,
+          "forced": 2819,
+          "displaced": 46
+        },
+        {
+          "days": 4,
+          "matched": 4950,
+          "forced": 3527,
+          "displaced": 48
+        },
+        {
+          "days": 5,
+          "matched": 4950,
+          "forced": 3499,
+          "displaced": 52
+        },
+        {
+          "days": 6,
+          "matched": 4950,
+          "forced": 3474,
+          "displaced": 56
+        },
+        {
+          "days": 7,
+          "matched": 4950,
+          "forced": 3462,
+          "displaced": 56
+        }
+      ],
+      "edge_deletions": 6681
+    },
+    {
+      "format": "myfinance.windows.v1",
+      "statementRows": 5000,
+      "ledgerRows": 4951,
+      "firstBest": 4,
+      "windows": [
+        {
+          "days": 0,
+          "matched": 1044,
+          "forced": 733,
+          "displaced": 0
+        },
+        {
+          "days": 1,
+          "matched": 2045,
+          "forced": 1447,
+          "displaced": 18
+        },
+        {
+          "days": 2,
+          "matched": 3024,
+          "forced": 2150,
+          "displaced": 29
+        },
+        {
+          "days": 3,
+          "matched": 3998,
+          "forced": 2845,
+          "displaced": 27
+        },
+        {
+          "days": 4,
+          "matched": 4951,
+          "forced": 3542,
+          "displaced": 30
+        },
+        {
+          "days": 5,
+          "matched": 4951,
+          "forced": 3506,
+          "displaced": 37
+        },
+        {
+          "days": 6,
+          "matched": 4951,
+          "forced": 3503,
+          "displaced": 37
+        },
+        {
+          "days": 7,
+          "matched": 4951,
+          "forced": 3496,
+          "displaced": 38
+        }
+      ],
+      "edge_deletions": 4979
+    },
+    {
+      "format": "myfinance.windows.v1",
+      "statementRows": 5000,
+      "ledgerRows": 4950,
+      "firstBest": 4,
+      "windows": [
+        {
+          "days": 0,
+          "matched": 1053,
+          "forced": 761,
+          "displaced": 0
+        },
+        {
+          "days": 1,
+          "matched": 2045,
+          "forced": 1449,
+          "displaced": 58
+        },
+        {
+          "days": 2,
+          "matched": 3030,
+          "forced": 2151,
+          "displaced": 71
+        },
+        {
+          "days": 3,
+          "matched": 4019,
+          "forced": 2865,
+          "displaced": 70
+        },
+        {
+          "days": 4,
+          "matched": 4950,
+          "forced": 3518,
+          "displaced": 73
+        },
+        {
+          "days": 5,
+          "matched": 4950,
+          "forced": 3486,
+          "displaced": 78
+        },
+        {
+          "days": 6,
+          "matched": 4950,
+          "forced": 3477,
+          "displaced": 78
+        },
+        {
+          "days": 7,
+          "matched": 4950,
+          "forced": 3471,
+          "displaced": 79
+        }
+      ],
+      "edge_deletions": 6932
+    }
+  ]
+}

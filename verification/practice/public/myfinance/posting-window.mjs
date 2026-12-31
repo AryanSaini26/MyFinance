@@ -7,7 +7,8 @@ function buckets(rows, offset) {
     list = []
   for (const row of rows) {
     const date = Date.parse(row.day) / DAY
-    if (!Number.isInteger(date) || !Number.isSafeInteger(row.amount))
+    if (!Number.isInteger(date) || new Date(date * DAY).toISOString().slice(0, 10) !== row.day ||
+        !Number.isSafeInteger(row.amount))
       throw Error('Invalid posting.')
     const key = row.amount + '/' + date
     if (!map.has(key)) {
@@ -100,6 +101,10 @@ function minimum(a, b) {
 }
 
 export function postingWindow(left, right, days) {
+  return reviewPostings(left, right, days).result
+}
+
+export function reviewPostings(left, right, days) {
   if (!Number.isInteger(days) || days < 0 || days > 7 || left.length > 5000 || right.length > 5000)
     throw Error('Check the posting window or file size.')
   const a = buckets(left, 2),
@@ -162,7 +167,29 @@ export function postingWindow(left, right, days) {
     forced: x.rows.length === 1 && y.rows.length === 1 && group[x.id] !== group[y.id],
   }))
   const unpaired = (side) => side.list.flatMap((x) => x.rows.slice(x.used).map((r) => r.line))
-  return {
+  // A used edge is already feasible. An unused edge can carry flow if
+  // a residual path returns to its start. The same cycle test on the
+  // source or sink arc decides whether a full bucket can give up a row.
+  // Expand just the selected row, never the full duplicate cross product.
+  function inspect(side, line) {
+    const leftSide = side === 'statement'
+    if (!leftSide && side !== 'ledger') throw Error('Unknown side.')
+    const source = leftSide ? a : b,
+      other = leftSide ? b : a
+    const x = source.list.find((item) => item.rows.some((row) => row.line === line))
+    if (!x) throw Error('Unknown line.')
+    const possible = []
+    for (let d = x.date - days; d <= x.date + days; d++) {
+      const y = other.map.get(x.amount + '/' + d)
+      if (y && (x.flow.has(y.id) || y.flow.has(x.id) || group[x.id] === group[y.id]))
+        for (const row of y.rows) possible.push(row.line)
+    }
+    return {
+      possible: possible.sort((l, r) => l - r),
+      canBeUnpaired: x.used < x.rows.length || group[x.id] === group[leftSide ? 0 : 1],
+    }
+  }
+  const result = {
     days,
     minimumDays: minimum(a, b),
     shortages: { statement: witness(a, b, days), ledger: witness(b, a, days) },
@@ -172,4 +199,5 @@ export function postingWindow(left, right, days) {
     statement: unpaired(a),
     ledger: unpaired(b),
   }
+  return { result, inspect }
 }

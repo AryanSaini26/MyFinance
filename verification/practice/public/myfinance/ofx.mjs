@@ -46,7 +46,8 @@ export function parseStatement(input) {
       root.split('<STMTTRN>').length !== chunks.length + 1 ||
       root.split('</STMTTRN>').length !== chunks.length + 1) fail()
   const ids = new Set()
-  const csv = ['Date,Amount,Currency,Account ID,Bank ID']
+  // Card statements have no BANKID. Preserve that distinction from a blank CSV field.
+  const csv = ['Date,Amount,Currency,Account ID' + (bank ? ',Bank ID' : '')]
   for (const chunk of chunks) {
     const pair = chunk.split('</STMTTRN>')
     if (pair.length !== 2 || pair[1].trim()) fail()
@@ -57,7 +58,9 @@ export function parseStatement(input) {
     const stamp = /^(20\d\d)(\d\d)(\d\d)(?:(?:[01]\d|2[0-3])[0-5]\d[0-5]\d(?:\.\d+)?(?:\[[^\]]+\])?)?$/.exec(field(body,'DTPOSTED'))
     const amount = field(body, 'TRNAMT')
     if (!stamp || !/^[+-]?\d{1,9}(?:\.\d{1,2})?$/.test(amount)) fail()
-    csv.push([stamp.slice(1,4).join('-'),amount.replace(/^\+/,''),unit,id,bank].join(','))
+    const row = [stamp.slice(1,4).join('-'),amount.replace(/^\+/,''),unit,id]
+    if (bank) row.push(bank)
+    csv.push(row.join(','))
   }
   const { entries } = parseBank(csv.join('\n'))
   // A single OFX line can contain multiple records. Number records in file order.

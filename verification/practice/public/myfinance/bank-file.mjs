@@ -46,11 +46,17 @@ function clearIdentifier(id) {
   return id && !/[*•…]|x{2,}|^(?:n\/?a|unknown|redacted|-+)$/i.test(id);
 }
 
+// A format without an institution field can still supply account evidence.
+// A blank or masked value in a declared field cannot identify a bank.
+function usableInstitution(id) {
+  return id === undefined || clearIdentifier(id);
+}
+
 // An input to the private dashboard's per-case fingerprint only. This is
 // sensitive metadata and must never be displayed, logged or exported.
 export async function accountEvidence(entries) {
   const account = accounts.get(entries);
-  if (!account?.explicit || !clearIdentifier(account.id)) return null;
+  if (!account?.explicit || !clearIdentifier(account.id) || !usableInstitution(account.institution)) return null;
   const data = JSON.stringify(account.institution
     ? ["account.v2",account.institution,account.type || "",account.id]
     : ["account.v1",account.type || "",account.id]);
@@ -61,10 +67,12 @@ export async function accountEvidence(entries) {
 export function accountScope(statementEntries, ledgerEntries) {
   const a = accounts.get(statementEntries), b = accounts.get(ledgerEntries);
   if (!a || !b) return "unknown";
-  if (a.institution !== b.institution) return a.institution && b.institution ? "different" : "unknown";
+  if (clearIdentifier(a.institution) && clearIdentifier(b.institution) && a.institution !== b.institution)
+    return "different";
   if (a.type && b.type && a.type !== b.type) return "different";
   if (!clearIdentifier(a.id) || !clearIdentifier(b.id)) return "unknown";
   if (a.id !== b.id) return "different";
+  if (a.institution !== b.institution || !usableInstitution(a.institution)) return "unknown";
   // "Account" can contain a friendly name instead of an ID.
   return a.explicit && b.explicit ? "same" : "unknown";
 }
@@ -143,7 +151,7 @@ export function parseBank(text) {
       kind: kind < 0 ? kinds.indexOf("Other") : kind, movement,
     });
     const ref = cells[bankId], name = cells[merchant] || cells[description];
-    const scope = clearIdentifier(firstAccount) && headers[account] !== "account"
+    const scope = clearIdentifier(firstAccount) && usableInstitution(firstInstitution) && headers[account] !== "account"
       ? JSON.stringify([firstInstitution || "",firstType?.toLowerCase() || "", firstAccount, unit]) : null;
     local.set(entries.at(-1), {
       scope, ref: scope && clearIdentifier(ref) ? JSON.stringify([scope,ref]) : null,

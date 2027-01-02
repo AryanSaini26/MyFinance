@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Recurring Charge Finder for Bank CSV Files | Aryan Saini</title>
+<meta name="description" content="Find possible monthly subscriptions in a bank CSV. Check for price changes, review source lines and download a report without uploading your statement.">
+<link rel="canonical" href="https://aryansaini.dev/myfinance/recurring-charges/">
+<meta property="og:url" content="https://aryansaini.dev/myfinance/recurring-charges/"><meta property="og:title" content="Recurring Charge Finder for Bank CSV Files | Aryan Saini">
+<meta property="og:description" content="Find possible monthly subscriptions in a bank CSV. Check for price changes, review source lines and download a report without uploading your statement."><meta name="twitter:title" content="Recurring Charge Finder for Bank CSV Files | Aryan Saini">
+<link rel="stylesheet" href="../tool.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Recurring Charge Finder for Bank CSV Files", "url": "https://aryansaini.dev/myfinance/recurring-charges/", "description": "Find possible monthly subscriptions in a bank CSV. Check for price changes, review source lines and download a report without uploading your statement.", "operatingSystem": "Any", "applicationCategory": "FinanceApplication", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "CAD"}}</script>
+<script type="module" src="./tool.mjs"></script>
+</head><body class="myfinance" data-tool="recurring-charges">
+<header><div><a class="brand" href="../tools/">
+<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M8 21V16M16 21V8M24 21V12" stroke="white" stroke-width="4" stroke-linecap="round"/></svg>MyFinance</a>
+<a href="https://github.com/AryanSaini26/MyFinance">View source ↗</a></div></header>
+<main><nav aria-label="Tools"><a href="../tools/">All tools</a><a href="../recurring-charges/" aria-current="page">Monthly charges</a><a href="../duplicate-transactions/">Duplicates</a><a href="../bank-statement-reconciliation/">Reconcile</a><a href="../statement-overlap/">Overlap</a><a href="../before-payday/">Before payday</a></nav>
+<h1>Find recurring charges in a bank CSV</h1><p class="lead">See which monthly charges changed in price. Match the line numbers to your statement without uploading it or connecting your bank.</p>
+<noscript>Enable JavaScript for the local comparison.</noscript>
+<div class="grid"><section><h2>Check a statement</h2><p>Choose at least three consecutive months from one account. Use CAD or USD and at most 5,000 rows and 500 KB.</p>
+<label>Bank CSV<input type="file" accept=".csv" id="statement" name="statement"></label>
+<div class="actions"><button id="run">Find monthly charges</button><button class="secondary" id="sample">Reset example</button></div><p role="alert" id="error"></p>
+<h2>CSV format</h2><p>Use a Merchant or Description column. Replace names with consistent labels if you prefer. Amounts default to CAD.</p>
+<pre>Date,Merchant,Amount,Currency
+2026-10-31,Film Club,-9.99,CAD
+2026-11-30,Film Club,-9.99,CAD
+2026-12-31,Film Club,-12.99,CAD</pre><a id="template" download="sample-months.csv">Download the fictional CSV</a></section>
+<section aria-label="Result"><div id="output" aria-live="polite"></div></section></div>
+<aside><h2>How can I spot a subscription price increase?</h2><p>In the sample, Film Club goes from 9.99 to 12.99 in December. The 3.00 increase shows up first. Compare the source rows with your receipts to check what changed. A pending copy of December’s charge is excluded.</p>
+<h2>What counts as a recurring charge?</h2><p>Starting at each merchant’s latest posted debit, this looks for exactly one eligible debit per month for at least three consecutive months. Day numbers must stay within three days of each other. Merchant text must match after ignoring capitalization and extra spaces.</p>
+<p>These are historical patterns. They can include regular shopping, and they do not establish that a subscription is still active. Annual bills, changing descriptions, skipped months and multiple payments per month can be missed. For two charges on one day, <a href="../duplicate-transactions/">check for duplicates</a>.</p><details><summary>Was this useful?</summary><p>Optional public feedback on <a href="https://github.com/AryanSaini26/MyFinance/issues/76">GitHub</a>. Tell me whether the example or your own case changed your decision. Leave out files, names, numbers and private details. Nothing is posted automatically.</p></details></aside>
+</main><footer><span>Built by <a href="https://aryansaini.dev/#projects">Aryan Saini</a></span><a href="https://aryansaini.dev/validation/#myfinance">See the evidence ↗</a></footer></body></html>

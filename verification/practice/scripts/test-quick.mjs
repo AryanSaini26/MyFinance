@@ -1,3 +1,5 @@
+import "./test-overlap.mjs"
+import "./test-recurring.mjs"
 import assert from 'node:assert/strict'
 import {check,examples,plan,report,repeated} from '../public/myfinance/quick-checks.mjs'
 const pair=check(...examples)

@@ -28,4 +28,30 @@ with sync_playwright() as pw:
                 page.click('#sample')
                 assert expected in page.inner_text('#output')
             assert not errors,errors
+
+        for slug, expected in [('recurring-charges','2 monthly patterns'),('statement-overlap','2 shared IDs')]:
+            page.goto(base+'/myfinance/'+slug+'/')
+            page.wait_for_selector('article')
+            assert expected in page.inner_text('#output')
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            with page.expect_download() as d:
+                page.locator('#output a').click()
+            assert not any(s in Path(d.value.path()).read_text() for s in ['Film Club','sample-004'])
+            if slug=='recurring-charges':
+                page.click('#increases')
+                assert '1 monthly pattern' in page.inner_text('article')
+                with page.expect_download() as subset:
+                    page.locator('#output a').click()
+                filtered = Path(subset.value.path()).read_text()
+                assert '12.99' in filtered and '25.00' not in filtered
+                page.click('#increases')
+                assert '2 monthly patterns' in page.inner_text('article')
+                page.locator('#statement').set_input_files(dict(name='months.csv',mimeType='text/csv',buffer=b'Date,Amount,Merchant\n2026-01-31,-7,Film\n2026-02-28,-7,Film\n2026-03-31,-9,Film'))
+                page.click('#run')
+                page.wait_for_selector('article')
+                assert 'up 2.00' in page.inner_text('#output')
+            else:
+                page.click('#clear')
+                assert not page.inner_text('#output')
+            assert not errors, errors
         page.close()

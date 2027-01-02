@@ -4,6 +4,7 @@
 
 | What do you want to check? | What you get |
 | --- | --- |
+| [Why is my bank balance off?](https://aryansaini.dev/myfinance/balance-check/) | Locate running balance gaps and check whether an extra row or reversed sign could explain the difference |
 | [Find recurring charges](https://aryansaini.dev/myfinance/recurring-charges/) | Monthly patterns and changes in price with source line numbers |
 | [Compare transaction IDs](https://aryansaini.dev/myfinance/statement-overlap/) | A line-by-line overlap report without identifiers |
 | [Reconcile a statement and ledger](https://aryansaini.dev/myfinance/bank-statement-reconciliation/) | A CSV of unmatched postings, even when totals agree |

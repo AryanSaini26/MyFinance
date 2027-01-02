@@ -1,3 +1,4 @@
+import "./test-balance.mjs"
 import "./test-overlap.mjs"
 import "./test-recurring.mjs"
 import assert from 'node:assert/strict'

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Bank Balance Checker for CSV Statements | Aryan Saini</title>
+<meta name="description" content="Find the first running balance mismatch in a bank CSV. Check for possible reversed signs, extra rows and repeated purchases. No upload or account required.">
+<link rel="canonical" href="https://aryansaini.dev/myfinance/balance-check/">
+<meta property="og:url" content="https://aryansaini.dev/myfinance/balance-check/"><meta property="og:title" content="Bank Balance Checker for CSV Statements | Aryan Saini">
+<meta property="og:description" content="Find the first running balance mismatch in a bank CSV. Check for possible reversed signs, extra rows and repeated purchases. No upload or account required."><meta name="twitter:title" content="Bank Balance Checker for CSV Statements | Aryan Saini">
+<link rel="stylesheet" href="../tool.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Bank Balance Checker for CSV Statements", "url": "https://aryansaini.dev/myfinance/balance-check/", "description": "Find the first running balance mismatch in a bank CSV. Check for possible reversed signs, extra rows and repeated purchases. No upload or account required.", "operatingSystem": "Any", "applicationCategory": "FinanceApplication", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "CAD"}}</script>
+<script type="module" src="./tool.mjs"></script>
+</head><body class="myfinance" data-tool="balance-check">
+<header><div><a class="brand" href="../tools/">
+<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M8 21V16M16 21V8M24 21V12" stroke="white" stroke-width="4" stroke-linecap="round"/></svg>MyFinance</a>
+<a href="https://github.com/AryanSaini26/MyFinance">View source ↗</a></div></header>
+<main><nav aria-label="Tools"><a href="../tools/">All tools</a><a href="../balance-check/" aria-current="page">Balance</a><a href="../recurring-charges/">Monthly charges</a><a href="../duplicate-transactions/">Duplicates</a><a href="../bank-statement-reconciliation/">Reconcile</a><a href="../statement-overlap/">Overlap</a><a href="../before-payday/">Before payday</a></nav>
+<h1>Why is my bank balance off?</h1>
+<p class="lead">Find the first gap in a bank CSV. Check a possible sign error or extra entry against your original statement. Your file stays in this tab.</p>
+<noscript>Enable JavaScript to run the local check.</noscript>
+<div class="grid"><section><h2>Check one statement</h2>
+<p>Use one CAD or USD account, up to 5,000 rows and 500 KB. No login or bank connection.</p>
+<label>Statement CSV<input type="file" id="file" name="file" accept=".csv"></label>
+<p id="mode"></p>
+<label>Opening balance<input name="opening" id="opening" autocomplete="off" inputmode="decimal"></label>
+<label>Closing balance<input name="closing" id="closing" autocomplete="off" inputmode="decimal"></label>
+<p>Use the balance immediately before the first posting and after the last one. Exclude pending holds.</p>
+<div class="actions"><button id="run">Check balance</button><button class="secondary" id="clear">Clear</button><button class="secondary" id="sample">Load example</button></div>
+<p role="alert" id="error"></p>
+<details open><summary>CSV format and sample</summary>
+<pre>Date,Amount,Balance,Status
+2026-12-02,500.00,1500.00,posted
+2026-12-03,-35.00,1465.00,posted</pre>
+<p>Use YYYY-MM-DD dates, negative purchases and positive deposits. Use Amount or separate positive Debit and Credit columns. Add Currency for USD. Without a currency label, amounts default to CAD. Leave out names, IDs and account numbers.</p>
+<a id="template" download="example-balance.csv">Download the fictional CSV</a></details></section>
+<section aria-label="Result"><div id="output" aria-live="polite"></div></section></div>
+<aside><h2>How can a 12.50 charge cause a 25.00 difference?</h2>
+<p>The example starts at 1,000. Two 35.00 payments follow a 500 deposit. Both payments fit the running balances. Line 5 then shows a positive 12.50, but the recorded balance falls by 12.50. The gap is 25.00. Compare that line with the receipt before changing anything.</p>
+<h2>What if the opening or closing balance is missing?</h2>
+<p>Two running balances can verify the entries between them. The first printed balance provides a starting point when there is no opening figure. Each subsequent printed balance starts a new check. The tool cannot check the entire period without both endpoints.</p>
+<h2>What if the newest transaction comes first?</h2>
+<p>A descending file is reversed as a whole. Mixed dates or rows all on the same day do not establish order, so only the closing total is checked. A matching total can hide offsetting errors. This tool never removes transactions.</p>
+<p>Have two files? <a href="../bank-statement-reconciliation/">Compare your statement with a ledger</a>. For repeated debits, <a href="../duplicate-transactions/">check merchant evidence</a>.</p>
+<details><summary>Was this useful?</summary><p>Optional public feedback on <a href="https://github.com/AryanSaini26/MyFinance/issues/76">GitHub</a>. Tell me whether the example or your own case changed your decision. Leave out files, names, numbers and private details. Nothing is posted automatically.</p></details></aside>
+</main><footer><span>Built by <a href="https://aryansaini.dev/#projects">Aryan Saini</a></span><a href="https://aryansaini.dev/validation/#myfinance">See the evidence ↗</a></footer></body></html>

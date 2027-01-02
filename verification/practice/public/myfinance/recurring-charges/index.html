@@ -17,8 +17,8 @@
 <main><nav aria-label="Tools"><a href="../tools/">All tools</a><a href="../recurring-charges/" aria-current="page">Monthly charges</a><a href="../duplicate-transactions/">Duplicates</a><a href="../bank-statement-reconciliation/">Reconcile</a><a href="../statement-overlap/">Overlap</a><a href="../before-payday/">Before payday</a></nav>
 <h1>Find recurring charges in a bank CSV</h1><p class="lead">See which monthly charges changed in price. Match the line numbers to your statement without uploading it or connecting your bank.</p>
 <noscript>Enable JavaScript for the local comparison.</noscript>
-<div class="grid"><section><h2>Check a statement</h2><p>Choose at least three consecutive months from one account. Use CAD or USD and up to 5,000 rows or 500 KB.</p>
-<label>Bank CSV<input type="file" accept=".csv" id="statement"></label>
+<div class="grid"><section><h2>Check a statement</h2><p>Choose at least three consecutive months from one account. Use CAD or USD and at most 5,000 rows and 500 KB.</p>
+<label>Bank CSV<input type="file" accept=".csv" id="statement" name="statement"></label>
 <div class="actions"><button id="run">Find monthly charges</button><button class="secondary" id="sample">Reset example</button></div><p role="alert" id="error"></p>
 <h2>CSV format</h2><p>Use a Merchant or Description column. Replace names with consistent labels if you prefer. Amounts default to CAD.</p>
 <pre>Date,Merchant,Amount,Currency

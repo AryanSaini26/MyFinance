@@ -38,6 +38,14 @@ with sync_playwright() as pw:
                 page.locator('#output a').click()
             assert not any(s in Path(d.value.path()).read_text() for s in ['Film Club','sample-004'])
             if slug=='recurring-charges':
+                page.click('#increases')
+                assert '1 monthly pattern' in page.inner_text('article')
+                with page.expect_download() as subset:
+                    page.locator('#output a').click()
+                filtered = Path(subset.value.path()).read_text()
+                assert '12.99' in filtered and '25.00' not in filtered
+                page.click('#increases')
+                assert '2 monthly patterns' in page.inner_text('article')
                 page.locator('#statement').set_input_files(dict(name='months.csv',mimeType='text/csv',buffer=b'Date,Amount,Merchant\n2026-01-31,-7,Film\n2026-02-28,-7,Film\n2026-03-31,-9,Film'))
                 page.click('#run')
                 page.wait_for_selector('article')

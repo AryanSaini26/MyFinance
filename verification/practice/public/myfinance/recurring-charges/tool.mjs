@@ -22,15 +22,31 @@ function download(link,data){
   urls.push(link.href)
 }
 function show(text,sample=false){
-  const result=scan(text)
-  const {results,unit,excluded}=result
+  render(scan(text),sample,false)
+}
+function render(result,sample,increases){
+  const {unit,excluded}=result
+  const higher=result.results.filter(r=>r.delta>0)
+  const results=increases?higher:result.results
   const money=n=>(n/100).toFixed(2)
   const hero=add(out,'article','')
   add(hero,'small',(sample?'Fictional example':'Your file')+' · '+unit)
   add(hero,'strong',results.length===1?'1 monthly pattern':results.length+' monthly patterns')
-  const changes=results.filter(r=>r.delta!==0).length
-  add(hero,'p',!results.length?'No match under the three-month rule.':changes===1?'1 latest charge changed in amount.':changes+' latest charges changed in amount.')
-  add(out,'p',excluded+' rows excluded before grouping. Only posted debits with a merchant label are considered. Recognized transfers are skipped.')
+  const lower=result.results.filter(r=>r.delta<0)
+  const noun=n=>n===1?'charge':'charges'
+  add(hero,'p',!results.length?'No match under the three-month rule.':
+    higher.length+' '+noun(higher.length)+' went up and '+lower.length+' went down since the previous month.')
+  if(higher.length && higher.length<result.results.length){
+    const toggle=add(out,'button',increases?'Show all monthly patterns':'Show only price increases')
+    toggle.className='secondary'
+    toggle.id='increases'
+    toggle.onclick=()=>{
+      reset()
+      render(result,sample,!increases)
+      by('increases').focus()
+    }
+  }
+  add(out,'p',excluded+(excluded===1?' row':' rows')+' excluded before grouping. Only posted debits with a merchant label are considered. Recognized transfers are skipped.')
   if(!results.length)return
   for(const [i,{history,delta}] of results.slice(0,12).entries()){
     const latest=history[0]
@@ -45,9 +61,9 @@ function show(text,sample=false){
     detail.open=i===0
   }
   if(results.length>12)add(out,'p','Showing the first 12 groups by size of the latest change. The CSV includes every match.')
-  const a=add(out,'a','Download all recurring charges (CSV)')
+  const a=add(out,'a',increases?'Download price increases (CSV)':'Download all recurring charges (CSV)')
   a.download='monthly-charges.csv'
-  download(a,report(result))
+  download(a,report({results,unit}))
   add(out,'p','Keep this report private. It includes dates and amounts but leaves out merchant and account names.')
 }
 by('template').href='data:text/csv;charset=utf-8,'+encodeURIComponent(example)

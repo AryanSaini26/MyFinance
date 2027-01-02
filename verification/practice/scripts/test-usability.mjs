@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { studySummary } from "../public/myfinance/usability.mjs";
+import { feedbackInvite, studySummary } from "../public/myfinance/usability.mjs";
 import { project, sampleMonth, example } from "../public/myfinance/cashflow.mjs";
 
 const tally = { correct: 1, incorrect: 0, unsure: 1, skipped: 1 };
@@ -18,3 +18,10 @@ const low = project(sampleMonth, example, {}, 30, 7).low;
 assert.equal(low.date, "2027-05-15");
 assert.equal(low.balance, -1500);
 console.log("Study fixture and export checks passed using synthetic inputs only.");
+
+const invite = feedbackInvite(expected.source);
+assert.match(invite, /Comments are public/);
+assert.match(invite, /rel="noopener noreferrer"/);
+assert.equal(invite.match(/href="([^"]+)"/)[1], "https://github.com/AryanSaini26/MyFinance/issues/76");
+assert.equal(feedbackInvite("automated-test"), "");
+assert.equal(feedbackInvite("other"), "");

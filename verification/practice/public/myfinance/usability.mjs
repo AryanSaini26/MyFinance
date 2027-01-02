@@ -51,6 +51,14 @@ export function studySummary(tally, ease, automated) {
   };
 }
 
+// A fixed destination prevents a result, account or navigation state from
+// becoming part of the URL. Automated sessions are not field reports.
+export function feedbackInvite(source) {
+  if (source !== "unverified-session") return "";
+  return `<p>Want to help? <a href="https://github.com/AryanSaini26/MyFinance/issues/76" target="_blank" rel="noopener noreferrer">Give feedback on GitHub</a>.
+    Comments are public. Share a confusing step or your totals only. No files or financial details.</p>`;
+}
+
 function evidence(host, id, forecastView) {
   if (id === "timing") {
     // Use a disposable schedule instead of sample mode, which has usage counters.
@@ -207,6 +215,7 @@ export function studyView(root, forecastView) {
         <p>The payday task requires leaving the late setting selected.</p>
       </details>
       <p>Nothing was sent. The optional JSON file contains these counts, your rating, the session label and the study version. You decide whether to share it.</p>
+      ${feedbackInvite(data.source)}
       <div class="us-actions"><button class="primary" id="usDownload">Download summary</button><button id="usStop">Erase results</button>${exit}</div>
     </section>`);
     get("#usDownload").onclick = () => download(data);

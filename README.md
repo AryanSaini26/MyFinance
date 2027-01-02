@@ -1,6 +1,9 @@
 # MyFinance
 
-[Try the three fictional tasks](https://myfinance.aryansaini.dev/#study) · [Share a confusing step or join the two-export pilot](https://github.com/AryanSaini26/MyFinance/issues/76). No real bank files needed.
+**[Can you spot a mismatch when the totals agree?](https://myfinance.aryansaini.dev/#study)** Try three fictional tasks without signing in. Nothing is submitted automatically. [Share a confusing step or try the two-export exercise](https://github.com/AryanSaini26/MyFinance/issues/76). Please keep personal details and real bank files private.
+
+[Check overlapping fees and a missing holding](https://github.com/AryanSaini26/MyFinance/tree/539eac9e13437ce41e849ee6b933a8985638c5f8/verification/examples/replay) · [See the test run for 81 count combinations and their replays](https://github.com/AryanSaini26/MyFinance/actions/runs/53317724221)
+
 **[Could two identical holds explain one posted payment?](verification/examples/holds/)** Try the provisional matching example or [download two fictional CSVs](verification/examples/masked/) to test the account check.
 
 

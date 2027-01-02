@@ -1,0 +1,29 @@
+name: Compare review options on three fictional debits
+on:
+  push:
+    branches: [study/pair-options]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: finance
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: x-rous/actual-bench
+          ref: e818c3935f3c2655504d31d1df6305c609e7de9e
+          path: ab
+          persist-credentials: false
+      - name: Compare identical purchases and check posting windows
+        working-directory: finance
+        run: |
+          npx --yes esbuild@0.27.4 verification/examples/pairs/bench.ts --bundle --platform=node --outfile=pairs.cjs
+          node pairs.cjs
+          node verification/practice/scripts/test-posting-window.mjs
+          node verification/practice/scripts/test-usability.mjs

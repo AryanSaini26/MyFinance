@@ -1,0 +1,37 @@
+name: Check fictional statements and Galene imports
+on:
+  push:
+    branches: [study/voluntary-feedback]
+    paths:
+      - .github/workflows/statement-interop.yml
+      - verification/examples/masked/**
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: myfinance
+          persist-credentials: false
+      - name: Verify the two fictional CSVs
+        run: node myfinance/verification/examples/masked/check.mjs
+      - name: Fetch the pinned parser and test dependencies
+        shell: bash
+        run: |
+          git init -q galene
+          git -C galene fetch -q --no-tags --depth 1 https://github.com/galene-finance/galene.git 39f7f0221224ab89af87a6e72b3f942c1c75f37b
+          git -C galene checkout -q --detach 39f7f0221224ab89af87a6e72b3f942c1c75f37b
+          npm install --prefix "$RUNNER_TEMP/runtime" --ignore-scripts --no-audit --no-fund @oven/bun-linux-x64@1.5.0
+          echo "$RUNNER_TEMP/runtime/node_modules/@oven/bun-linux-x64/bin" >> "$GITHUB_PATH"
+      - name: Check parser agreement and account isolation in temporary databases
+        working-directory: galene
+        shell: bash
+        run: |
+          bun install --ignore-scripts --frozen-lockfile
+          bun test src/lib/server/ofxImport.test.ts src/lib/server/ofxImport.preview.test.ts
+          cp ../myfinance/verification/examples/masked/galene-check.ts ./interoperability.test.ts
+          bun test ./interoperability.test.ts

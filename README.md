@@ -1,9 +1,11 @@
 # MyFinance
 
-**Check bank exports and plan a purchase in your browser.** No signup or bank connection. Try the fictional examples first.
+**[Choose a bank statement tool](https://aryansaini.dev/myfinance/tools/)** No signup or bank connection. Try the fictional examples first.
 
 | What do you want to check? | What you get |
 | --- | --- |
+| [Find recurring charges](https://aryansaini.dev/myfinance/recurring-charges/) | Monthly patterns and changes in price with source line numbers |
+| [Compare transaction IDs](https://aryansaini.dev/myfinance/statement-overlap/) | A line-by-line overlap report without identifiers |
 | [Reconcile a statement and ledger](https://aryansaini.dev/myfinance/bank-statement-reconciliation/) | A CSV of unmatched postings, even when totals agree |
 | [Spot potential duplicate charges](https://aryansaini.dev/myfinance/duplicate-transactions/) | Groups by date and amount, with merchant evidence and source rows |
 | [Can I afford this before payday?](https://aryansaini.dev/myfinance/before-payday/) | A purchase limit and a breakdown of your remaining balance |

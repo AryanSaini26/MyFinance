@@ -1,6 +1,8 @@
 # MyFinance
 
 [Try the three fictional tasks](https://myfinance.aryansaini.dev/#study) · [Share a confusing step or join the two-export pilot](https://github.com/AryanSaini26/MyFinance/issues/76). No real bank files needed.
+**[Could two identical holds explain one posted payment?](verification/examples/holds/)** Try the provisional matching example or [download two fictional CSVs](verification/examples/masked/) to test the account check.
+
 
 **[When does a wider posting window stop helping?](https://aryansaini.dev/validation/#myfinance)** With 50,000 public Chicago payments and a simulated second ledger, moving from four days to seven added no matches and reduced the number of fixed pairs by 511. [Inspect the pairs](https://myfinance.aryansaini.dev/myfinance/#reconcile/dates) or [repeat all 80 SciPy comparisons](verification/practice/WINDOWS.md).
 

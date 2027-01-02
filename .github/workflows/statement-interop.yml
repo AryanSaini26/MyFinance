@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/statement-interop.yml
       - verification/examples/masked/**
+      - verification/examples/holds/**
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +18,8 @@ jobs:
         with:
           path: myfinance
           persist-credentials: false
+      - name: Keep unlinked holds provisional across competing matches
+        run: node myfinance/verification/examples/holds/check.mjs
       - name: Verify the two fictional CSVs
         run: node myfinance/verification/examples/masked/check.mjs
       - name: Fetch the pinned parser and test dependencies

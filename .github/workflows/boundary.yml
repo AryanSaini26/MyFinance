@@ -20,3 +20,12 @@ jobs:
           package-manager-cache: false
       - run: node verification/examples/boundary/check.mjs
       - run: node verification/practice/scripts/test-posting-window.mjs
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Test both directions and four browser widths with no outgoing requests
+        working-directory: verification/practice
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps --only-shell chromium
+          python scripts/boundary-ui.py

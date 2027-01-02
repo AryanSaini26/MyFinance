@@ -226,3 +226,22 @@ const paired = n => comparePostings(postings([-123, n]), postings([-124, n]))[0]
 assert.deepEqual(paired(1).amounts, paired(2).amounts);
 assert.notEqual(paired(1).evidence, paired(2).evidence);
 console.log("Local identity boundaries and 1,249 same-total review revisions passed.");
+
+// Preserve the denomination of a single signed column. Never choose between
+// two amount sources by column position or by an apparently consistent total.
+for (const headings of ["Amount (CAD),Amount (USD)", "Amount (USD),Amount (CAD)",
+  "Amount,Amount (USD)", "Amount (GHS),Amount (CAD)", "Amount,Amount [EUR]",
+  "Amount,Debit (USD)", "Amount,Amount USD", "Amount (USD),Amount (USD)"]) {
+  assert.throws(() => read("Date," + headings + "\n" + a + ",150,10"), /amount/i);
+}
+for (const unit of ["CAD","USD"]) {
+  const label = "Date,Amount (" + unit + ")";
+  const row = read(label + "\n" + a + ",-10.05")[0];
+  assert.equal(row.unit, unit);
+  assert.equal(row.amount, -1005);
+  assert.equal(read(label + ",Currency\n" + a + ",1," + unit)[0].unit, unit);
+  assert.throws(() => read(label + ",Currency\n" + a + ",1," + (unit === "CAD" ? "USD" : "CAD")), /Conflicting currency/);
+}
+for (const values of ["10,4,", "-4,4,", "4,,4", "10,,4", "-10,,10"]) {
+  assert.throws(() => read("Date,Amount,Debit,Credit\n" + a + "," + values), /Both formats/);
+}

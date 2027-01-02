@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { feedbackInvite, studySummary } from "../public/myfinance/usability.mjs";
+import { feedbackText, feedbackInvite, studySummary } from "../public/myfinance/usability.mjs";
 import { project, sampleMonth, example } from "../public/myfinance/cashflow.mjs";
 
 const tally = { correct: 1, incorrect: 0, unsure: 1, skipped: 1 };
@@ -25,3 +25,11 @@ assert.match(invite, /rel="noopener noreferrer"/);
 assert.equal(invite.match(/href="([^"]+)"/)[1], "https://github.com/AryanSaini26/MyFinance/issues/76");
 assert.equal(feedbackInvite("automated-test"), "");
 assert.equal(feedbackInvite("other"), "");
+
+assert.equal(feedbackText({ ...expected, account: "secret", name: "private", details: [] }),
+  "MyFinance v1 (unverified session) · 1 correct, 0 incorrect, 1 unsure, 1 skipped. Ease: unrated.");
+assert.equal(feedbackText({ ...expected, source: "automated-test" }), "");
+assert.equal(feedbackText({ ...expected, source: "unknown" }), "");
+assert.throws(() => feedbackText({ ...expected, correct: "private" }));
+assert.throws(() => feedbackText({ ...expected, ease: "private" }));
+assert.match(invite, /id="usCopy"/);

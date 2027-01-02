@@ -91,6 +91,7 @@ def check(browser, width, theme):
     choose(3)
     assert not downloads
     fit("summary")
+    assert not p.locator("#usCopy, #usDraft").count()
     with p.expect_download() as item:
         press("usDownload")
     assert item.value.suggested_filename == "MyFinance-study.json"
@@ -159,11 +160,47 @@ def signed_out_only(browser):
     p.close()
 
 
+def copy_fixture(browser):
+    # Exercise the optional copy path with a local stub. Never post or touch the OS clipboard.
+    p = browser.new_page(viewport=dict(width=320, height=800))
+    p.set_default_timeout(6000)
+    p.add_init_script("""
+        Object.defineProperty(navigator, 'webdriver', {get: () => false});
+        window.copies = [];
+        Object.defineProperty(navigator, 'clipboard', {value: {
+            async writeText(s) {
+                if (window.copies.length) throw Error('permission denied');
+                window.copies.push(s);
+            }
+        }});
+        window.WebSocket = class {constructor(){throw Error()}};
+    """)
+    p.route("**/*", serve)
+    p.goto(base + "/myfinance/#study")
+    p.locator("#usStart").click()
+    for _ in range(3):
+        p.locator("#usSkip").click()
+    assert p.evaluate("window.copies") == []
+    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    expected = "MyFinance v1 (unverified session) · 0 correct, 0 incorrect, 0 unsure, 3 skipped. Ease: unrated."
+    assert p.locator("#usDraft").inner_text() == expected
+    assert p.locator("#usDraft ~ p a").get_attribute("href") == "https://github.com/AryanSaini26/MyFinance/issues/76"
+    p.locator("#usCopy").press("Enter")
+    p.wait_for_selector("#usCopied:text('Nothing was posted')")
+    assert p.evaluate("window.copies") == [expected]
+    p.locator("#usCopy").click()
+    p.wait_for_selector("#usCopied:text('manually')")
+    p.locator("#usStop").click()
+    assert not p.locator("#usDraft, #usCopy").count()
+    p.close()
+
+
 with sync_playwright() as pw:
     engine = os.getenv("STUDY_BROWSER", "chromium")
     executable = os.getenv("STUDY_BROWSER_PATH") or (os.getenv("CHROMIUM_PATH") if engine == "chromium" else None)
     browser = getattr(pw, engine).launch(executable_path=executable)
     signed_out_only(browser)
+    copy_fixture(browser)
     for width, theme in [(390, "dark"), (1440, "light"), (320, "light"), (768, "dark"), (1024, "light")]:
         check(browser, width, theme)
     browser.close()

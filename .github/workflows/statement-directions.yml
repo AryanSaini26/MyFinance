@@ -1,0 +1,54 @@
+name: Check statement directions and voluntary study feedback
+on:
+  push:
+    branches: [study/statement-directions]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  practice:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Check statement review, study privacy and keyboard controls
+        working-directory: verification/practice
+        run: |
+          npm ci --ignore-scripts
+          node scripts/test-statement.mjs
+          node scripts/test-usability.mjs
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps --only-shell chromium
+          python scripts/usability-ui.py
+          python scripts/reconcile-ui.py
+          npm test
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: finance
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: EricJunior1/savewise-statement-importer
+          ref: 8fa2eb29d3312f969e37d4c7fa80aae9b9135ae1
+          path: savewise
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - working-directory: savewise
+        run: npm ci --ignore-scripts && npm test
+      - run: node finance/verification/examples/directions/check.mjs

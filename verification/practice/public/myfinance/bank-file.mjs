@@ -98,12 +98,19 @@ export function parseBank(text) {
     return hits[0];
   }
   const date = find("date", "transaction date", "posting date");
-  const amount = find("amount", "cad$", "amount (cad)"), debit = find("debit"), credit = find("credit");
+  const amount = find("amount", "cad$", "amount (cad)", "amount (usd)"), debit = find("debit"), credit = find("credit");
   const currency = find("currency"), category = find("category"), status = find("status");
   const transaction = find("transaction"), description = find("description", "description 1");
   if (!isRBC && (find("usd$") != null || headers.includes("description 2") && headers.includes("cad$")))
     throw Error("Use all eight RBC columns in their original order.");
-  if (date == null || (amount == null ? debit == null : debit != null || credit != null))
+  // Never silently select a familiar amount and discard a second denomination.
+  // The exact eight-column RBC layout handles its two currency fields per row.
+  const qualified = headers.filter(h => /^(?:amount|debit|credit)\s*(?:\([a-z]{3}\)|\[[a-z]{3}\]| [a-z]{3})$/.test(h));
+  if (!isRBC && qualified.some(h => h !== "amount (cad)" && h !== "amount (usd)"))
+    throw Error("Choose one signed amount column and specify CAD or USD.");
+  if (amount != null && (debit != null || credit != null))
+    throw Error("Choose Amount or Debit and Credit before importing. Both formats are present.");
+  if (date == null || (amount == null && debit == null))
     throw Error("Use Date and Amount, or Date with Debit and optional Credit.");
   const account = find("account number", "account id", "account_id", "account");
   const institution = find("institution id", "institution_id", "bank id");
@@ -111,6 +118,8 @@ export function parseBank(text) {
   const merchant = find("merchant", "merchant name");
   const accountType = find("account type");
   const balance = find("balance", "running balance");
+  const headerUnit = headers[amount] === "amount (usd)" ? "USD" :
+    ["cad$", "amount (cad)"].includes(headers[amount]) ? "CAD" : null;
   let firstAccount, firstType, firstInstitution;
   const entries = [];
   for (const [i, line] of lines.entries()) {
@@ -123,9 +132,9 @@ export function parseBank(text) {
     if (cells.length !== headers.length || !dayOK(day))
       throw Error(`Check line ${n}. Use ${isRBC ? "M/D/YYYY" : "YYYY-MM-DD"} dates and one entry per line.`);
     if (isRBC && !!cells[6] === !!cells[7]) throw Error(`Use either CAD$ or USD$ on line ${n}.`);
-    const unit = isRBC ? (cells[7] ? "USD" : "CAD") : cells[currency]?.toUpperCase() ?? "CAD";
+    const unit = isRBC ? (cells[7] ? "USD" : "CAD") : cells[currency]?.toUpperCase() ?? headerUnit ?? "CAD";
     if (!["CAD","USD"].includes(unit)) throw Error(`Use CAD or USD on line ${n}.`);
-    if (!isRBC && unit === "USD" && ["cad$", "amount (cad)"].includes(headers[amount]))
+    if (!isRBC && headerUnit && unit !== headerUnit)
       throw Error(`Conflicting currency on line ${n}.`);
     const cost = amount != null ? -cents(isRBC ? cells[6] || cells[7] : cells[amount], n) : cents(cells[debit] || "0", n);
     let paid = 0;

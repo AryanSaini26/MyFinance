@@ -53,10 +53,19 @@ export function studySummary(tally, ease, automated) {
 
 // A fixed destination prevents a result, account or navigation state from
 // becoming part of the URL. Automated sessions are not field reports.
+export function feedbackText(data) {
+  if (data.source !== "unverified-session") return "";
+  const summary = studySummary(data, data.ease, false);
+  return `MyFinance v1 (unverified session) · ${summary.correct} correct, ${summary.incorrect} incorrect, ${summary.unsure} unsure, ${summary.skipped} skipped. Ease: ${summary.ease ?? "unrated"}.`;
+}
+
 export function feedbackInvite(source) {
   if (source !== "unverified-session") return "";
-  return `<p>Want to help? <a href="https://github.com/AryanSaini26/MyFinance/issues/76" target="_blank" rel="noopener noreferrer">Give feedback on GitHub</a>.
-    Comments are public. Share a confusing step or your totals only. No files or financial details.</p>`;
+  return `<p id="usDraft"></p>
+    <div class="us-actions"><button id="usCopy">Copy totals and rating</button></div>
+    <p role="status" id="usCopied"></p>
+    <p>Want to help? <a href="https://github.com/AryanSaini26/MyFinance/issues/76" target="_blank" rel="noopener noreferrer">Give feedback on GitHub</a>.
+    Comments are public. Paste only the line above or describe a confusing step. No files or financial details.</p>`;
 }
 
 function evidence(host, id, forecastView) {
@@ -218,6 +227,20 @@ export function studyView(root, forecastView) {
       ${feedbackInvite(data.source)}
       <div class="us-actions"><button class="primary" id="usDownload">Download summary</button><button id="usStop">Erase results</button>${exit}</div>
     </section>`);
+    const draft = get("#usDraft");
+    if (draft) {
+      const text = feedbackText(data);
+      draft.textContent = text;
+      const status = get("#usCopied");
+      get("#usCopy").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          status.textContent = "Copied to your clipboard. Nothing was posted.";
+        } catch {
+          status.textContent = "Select the summary line above to copy it manually.";
+        }
+      };
+    }
     get("#usDownload").onclick = () => download(data);
   }
   intro();

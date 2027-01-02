@@ -1,0 +1,24 @@
+name: Reconcile overlapping fees and a partial brokerage close
+on:
+  workflow_dispatch:
+  push:
+    branches: [studies/statement-replay]
+    paths: ['verification/examples/replay/**', '.github/workflows/fictional-replay.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: node verification/examples/replay/check.mjs
+      - run: node verification/practice/scripts/test-reconciliation.mjs
+      - run: node verification/practice/scripts/test-brokerage-month.mjs
+      - run: node verification/practice/scripts/test-usability.mjs

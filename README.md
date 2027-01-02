@@ -1,6 +1,18 @@
 # MyFinance
 
-**[Can you spot a mismatch when the totals agree?](https://myfinance.aryansaini.dev/#study)** Try three fictional tasks without signing in. Nothing is submitted automatically. [Share a confusing step or try the two-export exercise](https://github.com/AryanSaini26/MyFinance/issues/76). Please keep personal details and real bank files private.
+**Check bank exports and plan a purchase in your browser.** No signup or bank connection. Try the fictional examples first.
+
+| What do you want to check? | What you get |
+| --- | --- |
+| [Reconcile a statement and ledger](https://aryansaini.dev/myfinance/bank-statement-reconciliation/) | A CSV of unmatched postings, even when totals agree |
+| [Spot potential duplicate charges](https://aryansaini.dev/myfinance/duplicate-transactions/) | Groups by date and amount, with merchant evidence and source rows |
+| [Can I afford this before payday?](https://aryansaini.dev/myfinance/before-payday/) | A purchase limit and a breakdown of your remaining balance |
+
+Files stay in the tab. Reports contain dates and amounts. Keep them private. [Full workspace](https://myfinance.aryansaini.dev/) · [Report a confusing result without sharing data](https://github.com/AryanSaini26/MyFinance/issues/76)
+
+Run locally with `python3 -m http.server 8000 --bind 127.0.0.1 --directory verification/practice/public`, then open `/myfinance/duplicate-transactions/`. Run `node verification/practice/scripts/test-quick.mjs` for regression checks.
+
+## How the ledger handles hard cases
 
 [Check overlapping fees and a missing holding](https://github.com/AryanSaini26/MyFinance/tree/539eac9e13437ce41e849ee6b933a8985638c5f8/verification/examples/replay) · [See the test run for 81 count combinations and their replays](https://github.com/AryanSaini26/MyFinance/actions/runs/53317724221)
 

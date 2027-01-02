@@ -54,4 +54,21 @@ with sync_playwright() as pw:
                 page.click('#clear')
                 assert not page.inner_text('#output')
             assert not errors, errors
+        page.goto(base+'/myfinance/balance-check/')
+        page.wait_for_selector('article')
+        assert 'First gap at line 5' in page.inner_text('#output')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.locator('#file').set_input_files(dict(name='new.csv',mimeType='text/csv',buffer=b'Date,Amount,Merchant\n2026-01-01,-1,Private'))
+        assert not page.input_value('#opening') and not page.input_value('#closing')
+        page.fill('#opening','15')
+        page.fill('#closing','13')
+        page.click('#run')
+        page.wait_for_selector('article')
+        assert 'off by 1.00' in page.inner_text('article')
+        with page.expect_download() as d:
+            page.locator('#output a').click()
+        assert 'Private' not in Path(d.value.path()).read_text()
+        page.click('#clear')
+        assert not page.inner_text('#output')
+        assert not errors, errors
         page.close()
